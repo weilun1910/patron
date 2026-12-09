@@ -323,25 +323,133 @@ function naturalBeat(step: Step, spoken: boolean, sources: number): number {
 }
 
 /**
+ * The band's pace: a short loop that gets to the first piece of work within about 8 seconds and ends on the finished
+ * picture, held long enough to read the one sentence it keeps. Each kind of step shares a fixed budget, so a profile
+ * with 200 quotes reaches its work as quickly as one with 20. Only the quotes in `read` show their words.
+ */
+const COMPACT = {
+  start: 500,
+  source: 320,
+  sourcesMax: 1300,
+  artifact: 60,
+  quotesMax: 2000,
+  quote: 48,
+  read: 2600,
+  done: 220,
+  grouping: 650,
+  firstWork: 1000,
+  work: 750,
+  worksMax: 4800,
+  hiddenWork: 120,
+  showsMax: 2800,
+  show: 110,
+  edgesMax: 1300,
+  edge: 25,
+  summary: 400,
+  suggestion: 700,
+  end: 5500,
+} as const;
+
+function compactBeats(rec: Pick<Recording, "steps" | "sources">, read: Set<string>): Array<{ step: Step; index: number; spoken: boolean; dur: number }> {
+  const n = (k: StepKind) => rec.steps.filter((s) => s.kind === k).length;
+  const quotes = rec.steps.filter((s) => s.kind === "quote" && !read.has(s.quote.id)).length;
+  const shows = rec.steps.filter((s) => s.kind === "node" && !isWorkNode(s.node)).length;
+  const per = (each: number, max: number, count: number) => (count ? Math.min(each, max / count) : each);
+  const source = per(COMPACT.source, COMPACT.sourcesMax, n("source"));
+  const quote = per(COMPACT.quote, COMPACT.quotesMax, quotes);
+  const show = per(COMPACT.show, COMPACT.showsMax, shows);
+  const edge = per(COMPACT.edge, COMPACT.edgesMax, n("edge"));
+  const visibleWorks = rec.steps.filter((s) => s.kind === "node" && isWorkNode(s.node) && s.node.visible).length;
+  const work = per(COMPACT.work, COMPACT.worksMax - COMPACT.firstWork, Math.max(0, visibleWorks - 1));
+  let firstWork = true;
+  return rec.steps.map((step, index) => {
+    let dur: number;
+    let spoken = false;
+    switch (step.kind) {
+      case "quote":
+        spoken = read.has(step.quote.id) && step.quote.quote !== "";
+        dur = spoken ? COMPACT.read : quote;
+        break;
+      case "node":
+        if (!isWorkNode(step.node)) dur = show;
+        else if (!step.node.visible) dur = COMPACT.hiddenWork;
+        else {
+          dur = firstWork ? COMPACT.firstWork : work;
+          firstWork = false;
+        }
+        break;
+      case "start":
+        dur = COMPACT.start;
+        break;
+      case "source":
+        dur = source;
+        break;
+      case "artifact":
+        dur = COMPACT.artifact;
+        break;
+      case "source.done":
+        dur = COMPACT.done;
+        break;
+      case "grouping":
+        dur = COMPACT.grouping;
+        break;
+      case "edge":
+        dur = edge;
+        break;
+      case "summary":
+        dur = COMPACT.summary;
+        break;
+      case "suggestion":
+        dur = COMPACT.suggestion;
+        break;
+      case "end":
+        dur = COMPACT.end;
+        break;
+      default:
+        dur = naturalBeat(step, false, rec.sources.length);
+    }
+    return { step, index, spoken, dur };
+  });
+}
+
+/** The band's loop stays between these at 1x. */
+export const BAND_MIN_MS = 18_000;
+export const BAND_MAX_MS = 32_000;
+
+/**
  * Turns a recording into a playback timeline. A replay is paced to last between 40 and 60 seconds at 1x, so a search
  * that really took a second still reads as a sequence and a long build doesn't drag. A live run (`live`) keeps its
  * natural pace instead, so steps that arrive later never move the ones already played.
+ *
+ * `compact` is the homepage band's pace for a profile: about 25 seconds, the first piece of work within about 8. A
+ * search keeps the room's pace. `read` names quotes whose words always show, like the sentence the picture keeps at
+ * the end, so the viewer has already seen it once.
  */
-export function pace(rec: Pick<Recording, "steps" | "sources">, opts: { live?: boolean } = {}): Timeline {
-  const quotes = rec.steps.filter((s) => s.kind === "quote");
-  // Which quotes show their words: every one when there are few, or an even spread when there are many.
-  const spoken = new Set<number>();
-  // A live run doesn't know how many quotes are coming, so it shows every third one.
-  if (opts.live) quotes.forEach((_, i) => i % 3 === 0 && spoken.add(i));
-  else if (quotes.length <= QUOTES_READ_ALOUD) quotes.forEach((_, i) => spoken.add(i));
-  else for (let k = 0; k < QUOTES_READ_ALOUD; k++) spoken.add(Math.floor(((k + 0.5) * quotes.length) / QUOTES_READ_ALOUD));
-  let qi = 0;
-  const raw = rec.steps.map((step, index) => {
-    const isSpoken = step.kind === "quote" ? spoken.has(qi++) && !(step.quote.quote === "") : false;
-    return { step, index, spoken: isSpoken, dur: naturalBeat(step, isSpoken, rec.sources.length) };
-  });
+export function pace(rec: Pick<Recording, "steps" | "sources"> & { kind?: Recording["kind"] }, opts: { live?: boolean; compact?: boolean; read?: string[] } = {}): Timeline {
+  const read = new Set(opts.read ?? []);
+  let raw: Array<{ step: Step; index: number; spoken: boolean; dur: number }>;
+  let lo = REPLAY_MIN_MS;
+  let hi = REPLAY_MAX_MS;
+  if (opts.compact && !opts.live && rec.kind !== "search") {
+    raw = compactBeats(rec, read);
+    lo = BAND_MIN_MS;
+    hi = BAND_MAX_MS;
+  } else {
+    const quotes = rec.steps.filter((s) => s.kind === "quote");
+    // Which quotes show their words: every one when there are few, or an even spread when there are many.
+    const spoken = new Set<number>();
+    // A live run doesn't know how many quotes are coming, so it shows every third one.
+    if (opts.live) quotes.forEach((_, i) => i % 3 === 0 && spoken.add(i));
+    else if (quotes.length <= QUOTES_READ_ALOUD) quotes.forEach((_, i) => spoken.add(i));
+    else for (let k = 0; k < QUOTES_READ_ALOUD; k++) spoken.add(Math.floor(((k + 0.5) * quotes.length) / QUOTES_READ_ALOUD));
+    let qi = 0;
+    raw = rec.steps.map((step, index) => {
+      const isSpoken = step.kind === "quote" ? (spoken.has(qi++) || read.has(step.quote.id)) && step.quote.quote !== "" : false;
+      return { step, index, spoken: isSpoken, dur: naturalBeat(step, isSpoken, rec.sources.length) };
+    });
+  }
   const natural = raw.reduce((n, r) => n + r.dur, 0);
-  const scale = opts.live || natural === 0 ? 1 : Math.min(REPLAY_MAX_MS, Math.max(REPLAY_MIN_MS, natural)) / natural;
+  const scale = opts.live || natural === 0 ? 1 : Math.min(hi, Math.max(lo, natural)) / natural;
   let at = 0;
   const beats: Beat[] = raw.map((r) => {
     const dur = Math.round(r.dur * scale);
