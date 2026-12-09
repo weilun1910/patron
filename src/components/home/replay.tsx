@@ -26,9 +26,6 @@ export function Replay() {
       </span>
       <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-x-16 gap-y-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         <h2 className="max-w-[24ch] text-balance text-[1.625rem] font-semibold leading-[2rem] tracking-[-0.012em] text-ink sm:text-title">Watch Patron do the reading.</h2>
-        <p className="max-w-[54ch] text-body text-ink-2 lg:pt-1.5">
-          The first recording builds a sample student&apos;s profile from what they linked. The second runs a sample startup&apos;s search, from the job post to the students it shortlists.
-        </p>
       </div>
       <div className="mt-8">
         <ReplayTabs profile={build} search={search} />

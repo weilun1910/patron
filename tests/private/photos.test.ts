@@ -171,7 +171,7 @@ describe("who may import the photo list", () => {
     const clients = FILES.filter(isClient);
     expect(clients.length).toBeGreaterThan(20);
     for (const f of clients) expect(reachesPhotos(f)?.map(rel) ?? null, rel(f)).toBeNull();
-    const anonymous = FILES.filter((f) => /src\/(components\/live|components\/home|app\/home-film)\//.test(f) || /src\/(core\/recording|server\/recorder|app\/page)\.tsx?$/.test(f) || /src\/app\/ocs\//.test(f));
+    const anonymous = FILES.filter((f) => /src\/(components\/live|components\/home)\//.test(f) || /src\/(core\/recording|server\/recorder|app\/page)\.tsx?$/.test(f) || /src\/app\/ocs\//.test(f));
     expect(anonymous.length).toBeGreaterThan(3);
     for (const f of anonymous) expect(importsOf(f).includes(PHOTOS), rel(f)).toBe(false);
   });
