@@ -41,21 +41,21 @@ export function HeroFilm(film: FilmProps) {
     <MotionConfig reducedMotion="user">
       <section className="hv2-full night relative isolate">
         <Film {...film} at={AT} className="hv2-film-dim hv2-film-back" />
-        <div className={cx(COLUMN, "hv2-full-column relative z-10 flex flex-col justify-end")}>
-          {/* Beside the picture the two halves share a top and a bottom. The left half is three groups (the words, the doors, the links) with the spare height split evenly between them. */}
-          <div className={cx(TWO, "items-stretch gap-y-10")}>
+        <div className={cx(COLUMN, "hv2-full-column relative z-10 flex flex-col justify-center")}>
+          {/* Beside the picture the two halves share a top and a bottom. The left half is three groups (the words, the doors, the links) with the spare height split evenly between them. The block sits in the middle of the film, as far from the bar as from the sheet below, and grows with the window so the groups have air between them (.hv2-full-two in home.css). */}
+          <div className={cx(TWO, "hv2-full-two items-stretch gap-y-10")}>
             <div className="flex flex-col lg:justify-between">
               <div>
                 <h1 className="hv2-headline hv2-full-in hv2-full-lift hv2-on-film text-balance font-serif text-paper">Get hired for the work you&apos;ve already done.</h1>
-                <p className="hv2-full-in hv2-on-film mt-5 max-w-[46ch] text-pretty text-heading font-normal leading-[1.65] text-paper/90 [--i:1] lg:max-w-[52ch]">
+                <p className="hv2-full-in hv2-on-film mt-6 max-w-[46ch] text-pretty text-heading font-normal leading-[1.65] text-paper/90 [--i:1] lg:max-w-[52ch]">
                   Patron matches Yale juniors and seniors with small startups. A founder sees evidence from your real work before they see your name, and you decide whether they ever get it.
                 </p>
               </div>
-              <div className="hv2-full-in mt-8 grid max-w-[560px] gap-3 [--i:2] sm:grid-cols-2 lg:max-w-none">
+              <div className="hv2-full-in mt-10 grid max-w-[560px] gap-3 [--i:2] sm:grid-cols-2 lg:max-w-none">
                 <Door href="/student" title="I'm a student" icon={IconPerson} line="Link your work once. Decide who gets to meet you." className="hv2-glass-door" />
                 <Door href="/startup" title="I'm hiring" icon={IconBuilding} line="Paste a job post. See up to three students whose work fits the role." className="hv2-glass-door" />
               </div>
-              <div className="hv2-full-in mt-7 flex min-h-7 flex-wrap items-center gap-x-6 gap-y-2 self-start [--i:3]">
+              <div className="hv2-full-in mt-9 flex min-h-7 flex-wrap items-center gap-x-6 gap-y-2 self-start [--i:3]">
                 <a href="#how" className="hv2-on-film inline-flex items-center gap-1 text-small font-medium text-paper underline decoration-paper/45 underline-offset-[3px] hover:decoration-paper">
                   See how it works, step by step
                   <IconArrowRight className="size-3.5 rotate-90" />
@@ -101,7 +101,7 @@ function Picture({ glass }: { glass?: boolean }) {
   const calm = useCalm();
   const step = useSequence(true, BEATS, calm);
   return (
-    <div className={cx("mx-auto w-full", glass ? "hv2-glass h-full p-2.5" : "max-w-[540px]")}>
+    <div className={cx("mx-auto w-full", glass ? "hv2-glass flex h-full flex-col p-2.5" : "max-w-[540px]")}>
       <div className={cx("border border-hairline bg-surface px-4 py-3.5", glass ? "rounded-[10px]" : "rounded-card")}>
         <div className="flex items-center gap-2">
           <IconDocument className="size-3.5 text-ink-3" />
@@ -117,7 +117,8 @@ function Picture({ glass }: { glass?: boolean }) {
         </p>
       </div>
 
-      <div className={cx("relative ml-8 flex items-center", glass ? "h-12" : "h-14")}>
+      {/* On glass the line between the two cards takes up whatever height the left half adds. */}
+      <div className={cx("relative ml-8 flex items-center", glass ? "min-h-12 flex-1" : "h-14")}>
         <motion.span className="absolute inset-y-0 left-0 w-px origin-top bg-ember" initial={false} animate={{ scaleY: step >= 2 ? 1 : 0 }} transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }} />
         <motion.span className={cx("pl-4 text-label", glass ? "text-ink-2" : "text-ink-3")} initial={false} animate={{ opacity: step >= 2 ? 1 : 0 }} transition={{ duration: 0.3, delay: step >= 2 ? 0.2 : 0 }}>
           Patron keeps the exact words and leaves the name off
