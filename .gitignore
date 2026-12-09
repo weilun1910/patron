@@ -1,0 +1,22 @@
+.env*
+!.env.example
+node_modules
+.next
+data/
+*.log
+.DS_Store
+fixtures/students/felix/private/
+FOUNDATION_READY
+/coverage
+/out/
+/build
+*.pem
+npm-debug.log*
+*.tsbuildinfo
+next-env.d.ts
+.vercel
+tmp/
+
+# build-time notes and marker files
+docs/status/
+fixtures/DONE-*

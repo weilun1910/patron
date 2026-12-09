@@ -1,0 +1,60 @@
+{
+  "name": "patron",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "next start -p 3000",
+    "lint": "eslint",
+    "db": "tsx scripts/db.ts",
+    "db:push": "tsx scripts/db-push.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "seed:students": "tsx scripts/seed-students.ts",
+    "seed:startups": "tsx scripts/seed-startups.ts",
+    "seed": "npm run seed:students && npm run seed:startups",
+    "eval": "tsx scripts/eval.ts",
+    "smoke:ai": "tsx scripts/smoke-ai.ts",
+    "spend": "tsx scripts/spend.ts"
+  },
+  "dependencies": {
+    "@google/genai": "^3.8.0",
+    "@mozilla/readability": "^0.6.0",
+    "d3-force": "^3.0.1",
+    "dotenv": "^18.0.10",
+    "drizzle-orm": "^0.45.4",
+    "embedded-postgres": "^19.0.0-beta.20",
+    "linkedom": "^0.18.15",
+    "lucide-react": "^1.89.0",
+    "motion": "^15.0.2",
+    "next": "16.5.1",
+    "postgres": "^4.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "^0.0.1",
+    "unpdf": "^3.0.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/d3-force": "^3.0.10",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "drizzle-kit": "^0.31.11",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.1",
+    "tailwindcss": "4.3.3",
+    "tsx": "^4.23.15",
+    "typescript": "^5",
+    "vitest": "^5.1.2"
+  },
+  "allowScripts": {
+    "@embedded-postgres/darwin-arm64@19.0.0-beta.20": true,
+    "esbuild@0.18.20": true,
+    "esbuild@0.25.12": true,
+    "esbuild@0.28.2": true,
+    "protobufjs@7.6.6": true
+  }
+}

@@ -1,0 +1,73 @@
+# Patron
+
+Patron matches Yale juniors and seniors to small startups from evidence of real work. A student links their work once, Patron reads it and builds a profile where every claim points at an exact quote, and a startup that posts a role gets back up to three people with reasons it can check. A student's name reaches a startup only after the student says yes. This repo is a proof of concept for a class project (ENAS 3110), with no login: you pick who you are from a menu.
+
+Read these before changing anything:
+- [docs/product-spec.md](docs/product-spec.md) - what the product promises each side, and the rules that follow from it.
+- [docs/architecture.md](docs/architecture.md) - the pipeline, the data model and the contracts between parts.
+- [docs/design.md](docs/design.md) - the design guide every screen follows: colours, type, motion and copy rules.
+- [docs/running.md](docs/running.md) - how to start it, seed it, and what the free-tier model limits mean.
+
+## Run it
+
+```bash
+npm run db          # starts the local Postgres (embedded, port 5433, data in data/pg). Safe to run twice.
+npm run db:push     # creates or updates the tables
+npm run seed        # builds the sample students and startups (uses the Gemini key, replays from cache after the first run)
+npm run dev         # http://localhost:3000
+```
+
+Checks: `npm run typecheck`, `npx eslint src`, `npm test`. `npm run spend` shows what the model calls have cost. `npm run eval` scores the matching against `fixtures/eval/expectations.json`.
+
+`.env.local` holds the Gemini key and is never committed. Copy `.env.example` to start.
+
+## Where things are
+
+- `src/app` - pages (server components), `server-actions.ts` (every write the UI can make) and `actions.ts` (what client components import: it calls the server action and restores its error message). A new action needs a line in both.
+- `src/components` - `ui.tsx` is the shared kit. `student/`, `startup/` and `ocs/` hold each portal's screens.
+- `src/server` - the functions pages and actions call: `students.ts`, `startups.ts`, `ocs.ts`, `events.ts`.
+- `src/ingest` - reads a source (GitHub repo, web page, PDF, typed description) into text.
+- `src/profile` - turns that text into evidence, work, and what the work shows.
+- `src/roles`, `src/match`, `src/intros` - parses a job post, runs a match, and handles intros and consent.
+- `src/ai/gemini.ts` - the only place that calls the model. It keeps a ledger, a cache, a spend stop and the rate limiter.
+- `src/db` - Drizzle schema and client. `scripts/` - seeds, eval and helpers. `fixtures/` - sample students, startups and eval expectations.
+
+## Rules that must hold
+
+- **Consent first.** Nothing a founder's browser receives may identify a student before that student approves the intro: no name, email, handle, link, exact project name or exact count. Check props, action results, API JSON and error text. After approval, only that startup sees them.
+- **Every claim has a quote.** A profile line with no evidence row behind it does not ship. Quotes are exact substrings of what was read.
+- **Anonymous text is written, never patched.** The model writes it without identifying words, a lint checks it, a failed check regenerates it, and the last resort is a plain sentence built from structured fields. No find-and-replace in prose.
+- **Matching is on work.** School prestige, GPA, culture fit and anything about who someone is get set aside and shown to the founder as left out.
+- **No padding.** If nobody clears the bar, the shortlist is empty and the screen says so.
+- **Never fabricate for a real person.** Only sample students (`isSample`) get made-up intros, approvals or outcomes. A real student only ever gets real results.
+- **Private terms.** Names in `PATRON_PRIVATE_TERMS` (set only in `.env.local`) must never be read, named or shown. Never write one into a tracked file. Only public repos a student listed are read.
+- **Sample data is labelled.** Anything made up for the demo carries the Sample tag in the UI.
+
+## Working here
+
+- Next.js 16: `params` are Promises, and the React Compiler lint rules apply (no ref writes during render, no synchronous `setState` in an effect).
+- Client components call server actions through `useAct()` and follow long jobs with `useRun(runId, { owner })`, which polls `/api/runs/[runId]`. `owner` is the student id or role id the run belongs to, and the route returns 404 without it.
+- There is no class merging. Add a variant to a kit component instead of overriding its box classes from outside.
+- Copy: plain hyphens only, no middle dots, sentence case, fit shown as words (Not shown, Some sign, Solid, Strong) and never as a percentage.
+- There is no login. The "Viewing as" picker stands in for one, and actions trust the id they are given. Read "Known limits" in docs/architecture.md before adding anything a real user would touch.
+- `/dev` replays a recorded search with no model calls. Use it for animation and layout work.
+- Commit feature by feature with a message that names the feature. Do not push or deploy unless asked.
+- The model key may be on a free tier with small daily limits. All calls go through the limiter in `src/ai/gemini.ts`; do not call the API any other way, and do not tune prompts against the live API when a cached result will do.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
