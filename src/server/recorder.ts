@@ -1,0 +1,639 @@
+/**
+ * Builds a recording (src/core/recording.ts) of a profile build, a re-check or a search from rows Patron already
+ * keeps: sources, artifacts, evidence, graph_nodes, graph_edges, profile_runs, match_runs, candidates and run_events.
+ * Nothing is stored. A recording is rebuilt on every request, so a run that is still going fills in as its rows land.
+ *
+ * Order and timing. A run's progress events give the real order and times. Profile builds made by the seed keep no
+ * events (seed:startups clears them), so their steps follow Patron's reading order instead: sources in the order the
+ * student added them, each source's artifacts in the order they were read, and quotes in the order they appear in the
+ * text. Nodes follow the order a build writes them: work first, then strengths, skills and interests, each edge after
+ * both its ends.
+ *
+ * What a run doesn't keep. A profile's rows are overwritten by the next build, so an older build replays the profile as
+ * it is now. A search writes who it judged, their levels and the evidence the judge cited only when it finishes, so a
+ * search still running shows its steps and counts from its events, and the evidence fills in at the end.
+ *
+ * Admin only: a search recording holds evidence for people who never made the shortlist. Only the admin page and the
+ * admin routes call this, plus `npm run record`. It has no "server-only" import so that script can use it.
+ */
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { db, ready } from "../db/client";
+import { isCopy } from "../core/sample-copies";
+import { artifacts, candidates, evidence, graphEdges, graphNodes, matchRuns, profileRuns, roles, runEvents, sources, startups, students, suggestions } from "../db/schema";
+import type { RequirementResult } from "../core/types";
+import { RECORDING_VERSION, isWorkNode, nameTerms, studentAlias, type RecArtifact, type RecCited, type RecNode, type RecPerson, type RecQuote, type RecSource, type Recording, type Step } from "../core/recording";
+import { assertNoPrivate, mergeIdentities, storedPrivateIdentity, type PrivateIdentity } from "../core/private-evidence";
+import { isBanned } from "../ingest/types";
+import { FILTER_REASONS } from "../match/eligibility";
+import { BAR, MUST_MIN_LEVEL } from "../match/score";
+import { githubHandlesFromSources, toNode } from "../profile/store";
+
+/** A run with no new event for this long has stopped (the same rule as the run route). */
+const STALL_MS = 5 * 60 * 1000;
+
+export type RunKind = "profile" | "recheck" | "search";
+
+export interface RunListItem {
+  runId: string;
+  kind: RunKind;
+  /** running, done or failed. A running run that has gone silent is reported as failed. */
+  status: "running" | "done" | "failed";
+  startedAt: string;
+  finishedAt: string | null;
+  /** The student (profile builds and re-checks) or the startup and role (searches). */
+  student: { id: string; name: string; alias: string; isSample: boolean } | null;
+  startup: { id: string; name: string; isSample: boolean; copy: boolean } | null;
+  role: { id: string; title: string } | null;
+}
+
+type EventRow = { seq: number; at: Date; type: string; data: Record<string, unknown> };
+
+/* ---------------- shared helpers ---------------- */
+
+/** Every student's alias: their place among all students, oldest first. Stable, so one student keeps one alias. */
+async function aliasMap(): Promise<Map<string, string>> {
+  const rows = await db.select({ id: students.id }).from(students).orderBy(asc(students.createdAt), asc(students.id));
+  return new Map(rows.map((r, i) => [r.id, studentAlias(i)]));
+}
+
+/** How a private repo shows in a recording: never its name, a file, a claim or a quote. The same words a founder sees. */
+export const PRIVATE_LABEL = "Private repo";
+
+/**
+ * What identifies these students' private repos, for the last guard on a recording. The same rules as a founder view
+ * (src/core/private-evidence.ts): owner and repo names, file paths and the private quotes themselves.
+ */
+async function privateIdentityOf(studentIds: string[]): Promise<PrivateIdentity> {
+  if (!studentIds.length) return { terms: [], quotes: [] };
+  const arts = await db.select({ id: artifacts.id, sourceId: artifacts.sourceId, title: artifacts.title, meta: artifacts.meta, isPrivate: artifacts.isPrivate }).from(artifacts).where(and(inArray(artifacts.studentId, studentIds), eq(artifacts.isPrivate, true)));
+  const privSources = await db.select({ id: sources.id, kind: sources.kind, locator: sources.locator, label: sources.label }).from(sources).where(and(inArray(sources.studentId, studentIds), eq(sources.access, "private")));
+  const srcIds = [...new Set([...arts.map((a) => a.sourceId), ...privSources.map((s) => s.id)])];
+  const srcs = srcIds.length ? await db.select({ id: sources.id, kind: sources.kind, locator: sources.locator }).from(sources).where(inArray(sources.id, srcIds)) : [];
+  const ev = arts.length ? await db.select({ artifactId: evidence.artifactId, quote: evidence.quote, locator: evidence.locator, isPrivate: evidence.isPrivate }).from(evidence).where(inArray(evidence.artifactId, arts.map((a) => a.id))) : [];
+  const fromRows = storedPrivateIdentity({ artifacts: arts.map((a) => ({ ...a, meta: a.meta ?? {} })), sources: srcs.map((x) => ({ ...x, locator: x.locator.replace(/^https?:\/\/(www\.)?github\.com\//, "") })), evidence: ev.map((e) => ({ ...e, isPrivate: true })) });
+  // A private source whose artifact isn't stored yet still names its repo.
+  const fromSources: PrivateIdentity = { terms: privSources.flatMap((x) => [x.label, x.locator.replace(/^https?:\/\/(www\.)?github\.com\//, "")]).filter((t) => t && t.length >= 4), quotes: [] };
+  return mergeIdentities([fromRows, fromSources]);
+}
+
+/**
+ * The last guard on every recording: anything that would still name a private repo is cleared, the same way a founder
+ * view is. The people's names and the words that name them are left alone, because they aren't about the repo.
+ */
+function guardPrivate(rec: Recording, id: PrivateIdentity): Recording {
+  if (!id.terms.length && !id.quotes.length) return rec;
+  const { view } = assertNoPrivate(rec, id, [], ["student", "people", "runId", "startedAt", "finishedAt", "status", "kind", "version"]);
+  // A work card whose name gave the repo away keeps a plain name.
+  for (const step of view.steps) if (step.kind === "node" && !step.node.label) step.node.label = "Work in a private repo";
+  for (const src of view.sources) if (!src.title) src.title = PRIVATE_LABEL;
+  return view;
+}
+
+/** Handles that name the student: GitHub owners in their sources, and "owner/repo (GitHub)" in sample labels. */
+function handlesOf(srcs: Array<{ kind: string; locator: string; label: string }>): string[] {
+  const out = new Set(githubHandlesFromSources(srcs));
+  for (const s of srcs) {
+    const m = /^([\w.-]+)\/[\w.-]+\s*\(GitHub\)$/i.exec(s.label.trim());
+    if (m) out.add(m[1]);
+  }
+  return [...out];
+}
+
+function person(stu: { id: string; name: string; email: string; isSample: boolean }, alias: string, srcs: Array<{ kind: string; locator: string; label: string }>): RecPerson {
+  return { studentId: stu.id, name: stu.name, alias, isSample: stu.isSample, terms: nameTerms({ name: stu.name, email: stu.email, handles: handlesOf(srcs) }) };
+}
+
+/** What to call a source on screen, the way the student's own page does: a repo by its name. */
+export function sourceTitle(s: { kind: string; label: string; locator: string }): string {
+  if (s.kind === "github_repo") {
+    const repo = s.locator.replace(/^https?:\/\/(www\.)?github\.com\//, "").replace(/\/+$/, "");
+    return repo.split("/").pop() || s.label;
+  }
+  const gh = /^[\w.-]+\/([\w.-]+)\s*\(GitHub\)$/i.exec(s.label.trim());
+  if (gh) return gh[1];
+  // "Workshop paper (PDF): Retrieved but Not Used" is the paper's title; "forearm-sled (GitHub)" is the repo.
+  const pdf = /\(PDF\):\s*(.+)$/i.exec(s.label.trim());
+  if (pdf) return pdf[1];
+  return s.label.replace(/\s*\((GitHub|PDF)\)\s*$/i, "").trim() || s.label;
+}
+
+/** What a source looks like: a sample pack is drawn as the repo, paper or page it stands for. */
+export function sourceLook(s: { kind: string; label: string }): RecSource["kind"] {
+  if (s.kind !== "sample_pack") return s.kind as RecSource["kind"];
+  if (/\(GitHub\)\s*$/i.test(s.label)) return "github_repo";
+  if (/\(PDF\)/i.test(s.label)) return "pdf";
+  return "url";
+}
+
+/** A locator cleaned for display: the readable half of "raw|heading", without Markdown marks. */
+export function cleanWhere(locator: string): string {
+  const part = locator.includes("|") ? locator.split("|").pop()! : locator;
+  const t = part.replace(/\*\*/g, "").replace(/^#+\s*/, "").replace(/\s+/g, " ").trim();
+  return t.length > 90 ? `${t.slice(0, 89).trimEnd()}...` : t;
+}
+
+const CODE_FILE = /\.(ts|tsx|js|jsx|mjs|py|rs|go|swift|java|kt|c|cc|cpp|cu|h|hpp|rb|sh|sql|ipynb|m|scala|php|cs|lua|r|jl|zig|toml|ya?ml|json)$/i;
+
+/** True when a quote comes from code (a source file in a repo), so the player sets it in the mono face. */
+export function fromCode(artifactKind: string, locator: string): boolean {
+  if (artifactKind !== "repo") return false;
+  const file = locator.split(/[|:#\s]/)[0];
+  return CODE_FILE.test(file);
+}
+
+const offset = (at: Date | null | undefined, start: Date) => (at ? Math.max(0, at.getTime() - start.getTime()) : null);
+
+/** The quote's place in the artifact text, for reading order. Quotes that can't be found go last, by id. */
+function positionIn(text: string, quote: string): number {
+  if (!quote) return Number.MAX_SAFE_INTEGER;
+  const i = text.indexOf(quote);
+  if (i >= 0) return i;
+  const j = text.toLowerCase().indexOf(quote.slice(0, 40).toLowerCase());
+  return j >= 0 ? j : Number.MAX_SAFE_INTEGER;
+}
+
+async function eventsOf(runId: string): Promise<EventRow[]> {
+  const rows = await db.select().from(runEvents).where(eq(runEvents.runId, runId)).orderBy(asc(runEvents.seq));
+  return rows.map((r) => ({ seq: r.seq, at: r.at, type: r.type, data: (r.data ?? {}) as Record<string, unknown> }));
+}
+
+/** running unless it has gone silent for STALL_MS, which the rest of Patron treats as stopped. */
+function liveStatus(status: string, lastAt: Date | null, startedAt: Date, now = Date.now()): "running" | "done" | "failed" {
+  if (status === "done" || status === "failed") return status;
+  return now - (lastAt ?? startedAt).getTime() > STALL_MS ? "failed" : "running";
+}
+
+/* ---------------- the run list ---------------- */
+
+/**
+ * Recent profile builds, re-checks and searches, running ones first and then newest first. Removed students and
+ * startups are left out, the same as every other list.
+ */
+export async function recentRuns(limit = 24): Promise<RunListItem[]> {
+  await ready();
+  const aliases = await aliasMap();
+  const prs = await db
+    .select({ id: profileRuns.id, kind: profileRuns.kind, status: profileRuns.status, startedAt: profileRuns.startedAt, finishedAt: profileRuns.finishedAt, studentId: students.id, name: students.name, isSample: students.isSample })
+    .from(profileRuns)
+    .innerJoin(students, eq(students.id, profileRuns.studentId))
+    .where(isNull(students.removedAt))
+    .orderBy(desc(profileRuns.startedAt))
+    .limit(limit);
+  const mrs = await db
+    .select({ id: matchRuns.id, status: matchRuns.status, startedAt: matchRuns.startedAt, finishedAt: matchRuns.finishedAt, roleId: roles.id, title: roles.title, startupId: startups.id, startupName: startups.name, isSample: startups.isSample, sampleOf: startups.sampleOf })
+    .from(matchRuns)
+    .innerJoin(roles, eq(roles.id, matchRuns.roleId))
+    .innerJoin(startups, eq(startups.id, roles.startupId))
+    .where(isNull(startups.removedAt))
+    .orderBy(desc(matchRuns.startedAt))
+    .limit(limit);
+  const running = [...prs, ...mrs].filter((r) => r.status === "running").map((r) => r.id);
+  const lastAt = new Map<string, Date>();
+  if (running.length) {
+    const rows = await db.select({ runId: runEvents.runId, at: sql<Date>`max(${runEvents.at})` }).from(runEvents).where(inArray(runEvents.runId, running)).groupBy(runEvents.runId);
+    for (const r of rows) lastAt.set(r.runId, new Date(r.at));
+  }
+  const items: RunListItem[] = [
+    ...prs.map((r) => ({
+      runId: r.id,
+      kind: (r.kind === "recheck" ? "recheck" : "profile") as RunKind,
+      status: liveStatus(r.status, lastAt.get(r.id) ?? null, r.startedAt),
+      startedAt: r.startedAt.toISOString(),
+      finishedAt: r.finishedAt?.toISOString() ?? null,
+      student: { id: r.studentId, name: r.name, alias: aliases.get(r.studentId) ?? studentAlias(0), isSample: r.isSample },
+      startup: null,
+      role: null,
+    })),
+    ...mrs.map((r) => ({
+      runId: r.id,
+      kind: "search" as RunKind,
+      status: liveStatus(r.status, lastAt.get(r.id) ?? null, r.startedAt),
+      startedAt: r.startedAt.toISOString(),
+      finishedAt: r.finishedAt?.toISOString() ?? null,
+      student: null,
+      startup: { id: r.startupId, name: r.startupName, isSample: r.isSample, copy: isCopy(r) },
+      role: { id: r.roleId, title: r.title },
+    })),
+  ];
+  items.sort((a, b) => (a.status === "running" ? 0 : 1) - (b.status === "running" ? 0 : 1) || b.startedAt.localeCompare(a.startedAt));
+  return items.slice(0, limit);
+}
+
+/**
+ * Which run a script or a link means: a run id as it is, a student's latest finished profile build, or a role's
+ * latest finished search. Null when there is none.
+ */
+export async function resolveRun(idOrRun: string): Promise<string | null> {
+  await ready();
+  const [stu] = await db.select({ id: students.id }).from(students).where(eq(students.id, idOrRun)).limit(1);
+  if (stu) {
+    // The latest finished build, or the latest of any when none has finished.
+    const [r] = await db.select({ id: profileRuns.id }).from(profileRuns).where(and(eq(profileRuns.studentId, idOrRun), eq(profileRuns.kind, "profile"))).orderBy(sql`${profileRuns.status} = 'done' desc`, desc(profileRuns.startedAt)).limit(1);
+    return r?.id ?? null;
+  }
+  const [role] = await db.select({ id: roles.id }).from(roles).where(eq(roles.id, idOrRun)).limit(1);
+  if (role) {
+    const [r] = await db.select({ id: matchRuns.id }).from(matchRuns).where(eq(matchRuns.roleId, idOrRun)).orderBy(sql`${matchRuns.status} = 'done' desc`, desc(matchRuns.startedAt)).limit(1);
+    return r?.id ?? null;
+  }
+  return idOrRun;
+}
+
+/* ---------------- recordings ---------------- */
+
+/** The recording of one run, or null when there is no such run. */
+export async function recordRun(runId: string): Promise<Recording | null> {
+  await ready();
+  const [pr] = await db.select().from(profileRuns).where(eq(profileRuns.id, runId)).limit(1);
+  if (pr) return recordProfile(pr);
+  const [mr] = await db.select().from(matchRuns).where(eq(matchRuns.id, runId)).limit(1);
+  if (mr) return recordSearch(mr);
+  return null;
+}
+
+type ProfileRunRow = typeof profileRuns.$inferSelect;
+type MatchRunRow = typeof matchRuns.$inferSelect;
+
+async function recordProfile(run: ProfileRunRow): Promise<Recording | null> {
+  const [stu] = await db.select().from(students).where(eq(students.id, run.studentId)).limit(1);
+  if (!stu) return null;
+  const events = await eventsOf(run.id);
+  const status = liveStatus(run.status, events.at(-1)?.at ?? null, run.startedAt);
+  const kind = run.kind === "recheck" ? "recheck" : "profile";
+  const aliases = await aliasMap();
+
+  const srcRows = (await db.select().from(sources).where(eq(sources.studentId, stu.id)).orderBy(asc(sources.createdAt), asc(sources.id))).filter((s) => !isBanned(s.label) && !isBanned(s.locator));
+  const artRows = await db.select({ id: artifacts.id, sourceId: artifacts.sourceId, kind: artifacts.kind, title: artifacts.title, trust: artifacts.trust, text: artifacts.text, createdAt: artifacts.createdAt, isPrivate: artifacts.isPrivate }).from(artifacts).where(eq(artifacts.studentId, stu.id)).orderBy(asc(artifacts.createdAt), asc(artifacts.id));
+  const evRows = await db.select().from(evidence).where(eq(evidence.studentId, stu.id)).orderBy(asc(evidence.createdAt), asc(evidence.id));
+  const nodeRows = await db.select().from(graphNodes).where(eq(graphNodes.studentId, stu.id));
+  const edgeRows = await db.select().from(graphEdges).where(eq(graphEdges.studentId, stu.id));
+
+  // Private: a source added as a private repo, or anything read from one.
+  const priv = new Set([...srcRows.filter((s) => s.access === "private").map((s) => s.id), ...artRows.filter((a) => a.isPrivate).map((a) => a.sourceId)]);
+  const srcById = new Map(srcRows.map((s) => [s.id, s]));
+  const artById = new Map(artRows.map((a) => [a.id, a]));
+  const recSources: RecSource[] = srcRows.filter((s) => s.readAllowed || events.some((e) => e.data.sourceId === s.id)).map((s) => ({ id: s.id, kind: sourceLook(s), title: priv.has(s.id) ? PRIVATE_LABEL : sourceTitle(s), private: priv.has(s.id) }));
+  const known = new Set(recSources.map((s) => s.id));
+
+  const recArtifact = (a: (typeof artRows)[number]): RecArtifact => ({ id: a.id, sourceId: a.sourceId, kind: a.kind, title: priv.has(a.sourceId) || a.isPrivate ? PRIVATE_LABEL : a.title, trust: a.trust as RecArtifact["trust"] });
+  const recQuote = (e: (typeof evRows)[number]): RecQuote | null => {
+    const a = artById.get(e.artifactId);
+    if (!a || !known.has(a.sourceId) || isBanned(e.quote) || isBanned(e.claim)) return null;
+    const hidden = priv.has(a.sourceId) || a.isPrivate || e.isPrivate;
+    return {
+      id: e.id,
+      artifactId: e.artifactId,
+      sourceId: a.sourceId,
+      claim: hidden ? "" : e.claim,
+      quote: hidden ? "" : e.quote,
+      where: hidden ? "" : cleanWhere(e.locator),
+      kind: e.kind as RecQuote["kind"],
+      trust: e.trust as RecQuote["trust"],
+      status: e.status,
+      actor: e.actor,
+      workId: e.workNodeId,
+      code: !hidden && fromCode(a.kind, e.locator),
+    };
+  };
+
+  // A node as the player needs it, and which quotes stand behind it: filed under it (work), or cited by its edges.
+  const removedIds = new Set(nodeRows.filter((n) => (n.meta as Record<string, unknown>)?.removed).map((n) => n.id));
+  const nodeEvidence = new Map<string, Set<string>>();
+  for (const e of evRows) if (e.workNodeId) (nodeEvidence.get(e.workNodeId) ?? nodeEvidence.set(e.workNodeId, new Set()).get(e.workNodeId)!).add(e.id);
+  for (const ed of edgeRows) {
+    const set = nodeEvidence.get(ed.toId) ?? nodeEvidence.set(ed.toId, new Set()).get(ed.toId)!;
+    for (const id of ed.evidenceIds ?? []) set.add(id);
+  }
+  const recNode = (n: (typeof nodeRows)[number]): RecNode => {
+    const g = toNode(n);
+    return { id: g.id, type: g.type, label: g.label, summary: g.summary, visible: g.visible, signalKey: g.signalKey ?? null };
+  };
+
+  const steps: Step[] = [];
+  const notes: string[] = [];
+  const at = (d: Date | null | undefined) => offset(d, run.startedAt);
+  const hasReadEvents = events.some((e) => e.type === "source.reading" || e.type === "evidence.found");
+
+  if (hasReadEvents || (status === "running" && events.length)) {
+    // Real order and times, from the run's own events.
+    const nodeById = new Map(nodeRows.map((n) => [n.id, n]));
+    const seenQuote = new Set<string>();
+    for (const e of events) {
+      const d = e.data;
+      switch (e.type) {
+        case "run.started":
+          steps.push({ kind: "start", at: at(e.at) });
+          break;
+        case "source.reading":
+          if (known.has(String(d.sourceId))) steps.push({ kind: "source", at: at(e.at), sourceId: String(d.sourceId) });
+          break;
+        case "artifact.read": {
+          const a = artById.get(String(d.artifactId));
+          if (a && known.has(a.sourceId)) steps.push({ kind: "artifact", at: at(e.at), artifact: recArtifact(a) });
+          break;
+        }
+        case "evidence.found": {
+          const row = evRows.find((x) => x.id === d.evidenceId);
+          const q = row ? recQuote(row) : null;
+          if (q && !seenQuote.has(q.id)) {
+            seenQuote.add(q.id);
+            steps.push({ kind: "quote", at: at(e.at), quote: q });
+          }
+          break;
+        }
+        case "source.done":
+        case "source.failed":
+          if (known.has(String(d.sourceId)))
+            steps.push({ kind: "source.done", at: at(e.at), sourceId: String(d.sourceId), quotes: Number(d.evidence ?? 0) || 0, unchanged: d.unchanged === true, failed: e.type === "source.failed" ? String(d.message ?? "Patron couldn't read this.") : null });
+          break;
+        case "graph.consolidating":
+          steps.push({ kind: "grouping", at: at(e.at), quotes: seenQuote.size || evRows.length });
+          break;
+        case "node.added": {
+          const id = String((d.node as { id?: string } | undefined)?.id ?? "");
+          const row = nodeById.get(id);
+          if (row && !removedIds.has(id)) steps.push({ kind: "node", at: at(e.at), node: recNode(row), evidenceIds: [...(nodeEvidence.get(id) ?? [])] });
+          break;
+        }
+        case "edge.added": {
+          const ed = d.edge as { from?: string; to?: string; strength?: number; evidenceIds?: string[] } | undefined;
+          if (ed?.from && ed.to) steps.push({ kind: "edge", at: at(e.at), from: ed.from, to: ed.to, strength: Number(ed.strength ?? 0.5), evidenceIds: ed.evidenceIds ?? [] });
+          break;
+        }
+        case "summary.ready":
+          steps.push({ kind: "summary", at: at(e.at) });
+          break;
+        case "run.finished":
+          steps.push({ kind: "end", at: at(e.at), ok: true, message: null });
+          break;
+        case "run.failed":
+          steps.push({ kind: "end", at: at(e.at), ok: false, message: String(d.message ?? "This stopped before it finished.") });
+          break;
+      }
+    }
+    if (kind === "recheck") {
+      const sugg = await db.select({ title: suggestions.title, createdAt: suggestions.createdAt }).from(suggestions).where(eq(suggestions.studentId, stu.id)).orderBy(asc(suggestions.createdAt));
+      const end = run.finishedAt ?? new Date();
+      const mine = sugg.filter((s) => s.createdAt >= run.startedAt && s.createdAt <= end && !isBanned(s.title));
+      const endAt = steps.findIndex((s) => s.kind === "end");
+      const items: Step[] = mine.map((s) => ({ kind: "suggestion", at: at(s.createdAt), title: s.title }));
+      steps.splice(endAt < 0 ? steps.length : endAt, 0, ...items);
+    }
+  } else {
+    // No events kept: Patron's reading order.
+    notes.push("This run kept no step-by-step timings, so the steps follow the order Patron reads in.");
+    steps.push({ kind: "start", at: 0 });
+    const quotesBySource = new Map<string, number>();
+    for (const s of recSources) {
+      const src = srcById.get(s.id)!;
+      if (!src.readAllowed) continue;
+      steps.push({ kind: "source", at: null, sourceId: s.id });
+      let found = 0;
+      for (const a of artRows.filter((x) => x.sourceId === s.id)) {
+        steps.push({ kind: "artifact", at: null, artifact: recArtifact(a) });
+        const qs = evRows
+          .filter((e) => e.artifactId === a.id)
+          .map((e) => ({ e, pos: positionIn(a.text, e.quote) }))
+          .sort((x, y) => x.pos - y.pos || x.e.id.localeCompare(y.e.id));
+        for (const { e } of qs) {
+          const q = recQuote(e);
+          if (!q) continue;
+          steps.push({ kind: "quote", at: null, quote: q });
+          found++;
+        }
+      }
+      quotesBySource.set(s.id, found);
+      steps.push({ kind: "source.done", at: null, sourceId: s.id, quotes: found, unchanged: false, failed: src.status === "error" ? src.error ?? "Patron couldn't read this." : null });
+    }
+    const total = [...quotesBySource.values()].reduce((a, b) => a + b, 0);
+    if (kind === "profile") {
+      steps.push({ kind: "grouping", at: null, quotes: total });
+      const live = nodeRows.filter((n) => !removedIds.has(n.id));
+      const weight = (id: string) => nodeEvidence.get(id)?.size ?? 0;
+      const strength = (id: string) => edgeRows.filter((e) => e.toId === id).reduce((n, e) => n + e.strength, 0);
+      const works = live.filter(isWorkNode).sort((a, b) => Number(b.visible) - Number(a.visible) || weight(b.id) - weight(a.id) || a.label.localeCompare(b.label));
+      const typeOrder = ["signal", "skill", "interest"];
+      const shows = live.filter((n) => !isWorkNode(n)).sort((a, b) => typeOrder.indexOf(a.type) - typeOrder.indexOf(b.type) || strength(b.id) - strength(a.id) || a.label.localeCompare(b.label));
+      const emitted = new Set<string>();
+      for (const n of [...works, ...shows]) {
+        steps.push({ kind: "node", at: null, node: recNode(n), evidenceIds: [...(nodeEvidence.get(n.id) ?? [])] });
+        emitted.add(n.id);
+        for (const e of edgeRows) if (e.toId === n.id && emitted.has(e.fromId)) steps.push({ kind: "edge", at: null, from: e.fromId, to: e.toId, strength: e.strength, evidenceIds: e.evidenceIds ?? [] });
+      }
+      if (status !== "running") steps.push({ kind: "summary", at: null });
+    }
+    if (status !== "running") steps.push({ kind: "end", at: at(run.finishedAt), ok: status === "done", message: status === "failed" ? run.error || "This stopped before it finished." : null });
+  }
+
+  // An older build replays the profile as it is now, because the next build rewrote its rows.
+  const [latest] = await db.select({ id: profileRuns.id }).from(profileRuns).where(and(eq(profileRuns.studentId, stu.id), eq(profileRuns.kind, "profile"))).orderBy(desc(profileRuns.startedAt)).limit(1);
+  if (kind === "profile" && latest && latest.id !== run.id) notes.push("A later build rewrote this profile, so the replay shows the quotes and work as they are now.");
+
+  const rec: Recording = {
+    version: RECORDING_VERSION,
+    kind,
+    runId: run.id,
+    status,
+    startedAt: run.startedAt.toISOString(),
+    finishedAt: run.finishedAt?.toISOString() ?? null,
+    ms: run.finishedAt ? run.finishedAt.getTime() - run.startedAt.getTime() : null,
+    student: person(stu, aliases.get(stu.id) ?? studentAlias(0), srcRows),
+    startup: null,
+    role: null,
+    people: [],
+    sources: recSources,
+    pool: 0,
+    steps,
+    notes,
+  };
+  return guardPrivate(rec, await privateIdentityOf([stu.id]));
+}
+
+/** Would these levels clear the bar? The same rule as src/match/score.ts. */
+function clearsBar(levels: Map<string, number>, reqs: Array<{ id: string; kind: string; weight: number }>): { clears: boolean; shortOn: string[] } {
+  const total = reqs.reduce((n, r) => n + r.weight, 0) || 1;
+  const fit = (100 * reqs.reduce((n, r) => n + r.weight * ((levels.get(r.id) ?? 0) / 3), 0)) / total;
+  const shortOn = reqs.filter((r) => r.kind === "must" && (levels.get(r.id) ?? 0) < MUST_MIN_LEVEL).map((r) => r.id);
+  return { clears: fit >= BAR && shortOn.length === 0, shortOn };
+}
+
+type SecondLook = { lift?: string[]; looks?: Array<{ requirementId: string; lifted: boolean; passage?: string; evidenceIds?: string[] }> };
+
+async function recordSearch(run: MatchRunRow): Promise<Recording | null> {
+  const [role] = await db.select().from(roles).where(eq(roles.id, run.roleId)).limit(1);
+  if (!role) return null;
+  const [su] = await db.select().from(startups).where(eq(startups.id, role.startupId)).limit(1);
+  const events = await eventsOf(run.id);
+  const status = liveStatus(run.status, events.at(-1)?.at ?? null, run.startedAt);
+  const at = (d: Date | null | undefined) => offset(d, run.startedAt);
+
+  const reqs = ((run.stats as { requirements?: Array<{ id: string; text: string; kind: "must" | "nice"; weight: number }> })?.requirements ?? role.spec.requirements ?? []).map((r) => ({ id: r.id, text: r.text, kind: r.kind, weight: r.weight }));
+  const cands = await db.select().from(candidates).where(eq(candidates.matchRunId, run.id)).orderBy(asc(candidates.rank), asc(candidates.id));
+  const judged = cands.filter((c) => c.alias);
+  const byAlias = new Map(judged.map((c) => [c.alias, c]));
+
+  // The people behind the aliases, and the words that would name them.
+  const ids = [...new Set(judged.map((c) => c.studentId))];
+  const stuRows = ids.length ? await db.select().from(students).where(inArray(students.id, ids)) : [];
+  const srcRows = ids.length ? await db.select({ studentId: sources.studentId, kind: sources.kind, locator: sources.locator, label: sources.label }).from(sources).where(inArray(sources.studentId, ids)) : [];
+  const people: RecPerson[] = [];
+  for (const c of judged) {
+    const s = stuRows.find((x) => x.id === c.studentId);
+    if (s) people.push(person(s, c.alias, srcRows.filter((x) => x.studentId === s.id)));
+  }
+
+  // The evidence the judge cited, and the words a second look found.
+  const citedIds = new Set<string>();
+  for (const c of judged) {
+    for (const r of (c.requirementResults ?? []) as RequirementResult[]) for (const id of r.evidenceIds) citedIds.add(id);
+    for (const l of ((c.debug as { secondLook?: SecondLook } | null)?.secondLook?.looks ?? [])) for (const id of l.evidenceIds ?? []) citedIds.add(id);
+  }
+  const evRows = citedIds.size ? await db.select({ id: evidence.id, artifactId: evidence.artifactId, quote: evidence.quote, claim: evidence.claim, locator: evidence.locator, trust: evidence.trust, isPrivate: evidence.isPrivate }).from(evidence).where(inArray(evidence.id, [...citedIds])) : [];
+  const artIds = [...new Set(evRows.map((e) => e.artifactId))];
+  const artRows = artIds.length ? await db.select({ id: artifacts.id, sourceId: artifacts.sourceId, kind: artifacts.kind, title: artifacts.title, isPrivate: artifacts.isPrivate }).from(artifacts).where(inArray(artifacts.id, artIds)) : [];
+  const srcIds = [...new Set(artRows.map((a) => a.sourceId))];
+  const priv = new Set(srcIds.length ? (await db.select({ id: sources.id }).from(sources).where(and(inArray(sources.id, srcIds), eq(sources.access, "private")))).map((r) => r.id) : []);
+  const cite = (id: string): RecCited | null => {
+    const e = evRows.find((x) => x.id === id);
+    const a = e ? artRows.find((x) => x.id === e.artifactId) : undefined;
+    if (!e || !a || isBanned(e.quote) || isBanned(e.claim) || isBanned(a.title)) return null;
+    const hidden = priv.has(a.sourceId) || a.isPrivate || e.isPrivate;
+    return { evidenceId: e.id, quote: hidden ? "" : e.quote, claim: hidden ? "" : e.claim, where: hidden ? "" : cleanWhere(e.locator), from: hidden ? PRIVATE_LABEL : a.title, trust: e.trust as RecCited["trust"], code: !hidden && fromCode(a.kind, e.locator) };
+  };
+  const cites = (list: string[]) => list.map(cite).filter((x): x is RecCited => !!x).slice(0, 3);
+
+  // A candidate's levels as the judge gave them, before any second look raised one.
+  const firstLevels = (c: (typeof judged)[number]) => {
+    const look = (c.debug as { secondLook?: SecondLook } | null)?.secondLook;
+    const raised = new Set((look?.looks ?? []).filter((l) => l.lifted).map((l) => l.requirementId));
+    const results = (c.requirementResults ?? []) as RequirementResult[];
+    return { results, raised, levels: new Map(results.map((r) => [r.requirementId, raised.has(r.requirementId) ? Math.min(r.level, 1) : r.level])) };
+  };
+
+  const steps: Step[] = [];
+  const notes: string[] = [];
+  const judgedSeen = new Set<string>();
+  const judgingSaid = new Set<string>();
+  const willBeJudged = new Set(events.filter((e) => e.type === "candidate.judged").map((e) => String(e.data.alias)));
+
+  const judgeSteps = (alias: string, when: number | null) => {
+    if (!judgingSaid.has(alias)) {
+      steps.push({ kind: "judging", at: when, alias });
+      judgingSaid.add(alias);
+    }
+    const c = byAlias.get(alias);
+    if (!c) {
+      steps.push({ kind: "judged", at: when, alias, clears: null, shortOn: [] });
+      return;
+    }
+    const { results, levels } = firstLevels(c);
+    for (const r of reqs) {
+      const res = results.find((x) => x.requirementId === r.id);
+      if (!res) continue;
+      steps.push({ kind: "level", at: when, alias, requirementId: r.id, level: (levels.get(r.id) ?? 0) as 0 | 1 | 2 | 3, note: res.note, cited: cites(res.evidenceIds) });
+    }
+    const bar = clearsBar(levels, reqs);
+    steps.push({ kind: "judged", at: when, alias, clears: bar.clears, shortOn: bar.shortOn });
+  };
+
+  const shortlistAliases = (candidateIds: string[]) =>
+    candidateIds
+      .map((id) => cands.find((c) => c.id === id))
+      .filter((c): c is (typeof cands)[number] => !!c && !!c.alias)
+      .sort((a, b) => a.rank - b.rank)
+      .map((c) => c.alias);
+
+  if (events.length) {
+    for (const e of events) {
+      const d = e.data;
+      switch (e.type) {
+        case "run.started":
+          steps.push({ kind: "role", at: at(e.at), requirements: reqs, pool: Number(d.pool ?? run.pool) || 0 });
+          break;
+        case "filter.applied": {
+          const by = (d.filteredBy ?? {}) as Record<string, number>;
+          const left = Object.entries(by).map(([k, n]) => ({ reason: (FILTER_REASONS as Record<string, string>)[k] ?? "Left out by a rule", count: Number(n) || 0 }));
+          steps.push({ kind: "filter", at: at(e.at), eligible: Number(d.eligible ?? run.eligible) || 0, left });
+          break;
+        }
+        case "retrieval.done":
+          steps.push({ kind: "retrieval", at: at(e.at), considered: Number(d.considered ?? 0) || 0, kept: Number(d.kept ?? 0) || 0 });
+          break;
+        case "candidate.judging": {
+          // Judging runs several at once. Each person is told as one sequence, at the moment their judge finished.
+          const alias = String(d.alias);
+          if (!willBeJudged.has(alias) && !judgingSaid.has(alias)) {
+            steps.push({ kind: "judging", at: at(e.at), alias });
+            judgingSaid.add(alias);
+          }
+          break;
+        }
+        case "candidate.judged": {
+          const alias = String(d.alias);
+          if (judgedSeen.has(alias)) break; // the numbers after a second look; the second_look step carries them
+          judgedSeen.add(alias);
+          judgeSteps(alias, at(e.at));
+          break;
+        }
+        case "candidate.second_look": {
+          const alias = String(d.alias);
+          const c = byAlias.get(alias);
+          const look = (c?.debug as { secondLook?: SecondLook } | null)?.secondLook;
+          const finalLevel = (rid: string) => ((c?.requirementResults ?? []) as RequirementResult[]).find((x) => x.requirementId === rid)?.level ?? 2;
+          const lifted = (look?.looks ?? []).filter((l) => l.lifted).map((l) => {
+            const cited = cites(l.evidenceIds ?? []);
+            // The words a second look found are a quote too: none from a private repo.
+            const isPrivate = (l.evidenceIds ?? []).some((id) => !cite(id) || cite(id)?.from === PRIVATE_LABEL);
+            return { requirementId: l.requirementId, level: finalLevel(l.requirementId), passage: isPrivate ? "" : (l.passage ?? ""), cited };
+          });
+          const clears = c ? c.verdict === "shortlisted" || c.verdict === "qualified_not_selected" : null;
+          steps.push({ kind: "second_look", at: at(e.at), alias, lifted, clears });
+          break;
+        }
+        case "explain.writing":
+          steps.push({ kind: "explain", at: at(e.at), alias: String(d.alias) });
+          break;
+        case "shortlist.ready":
+          steps.push({ kind: "shortlist", at: at(e.at), aliases: shortlistAliases((d.candidateIds as string[] | undefined) ?? []) });
+          break;
+        case "run.finished":
+          steps.push({ kind: "end", at: at(e.at), ok: true, message: run.note ?? null });
+          break;
+        case "run.failed":
+          steps.push({ kind: "end", at: at(e.at), ok: false, message: String(d.message ?? "This search stopped before it finished.") });
+          break;
+      }
+    }
+  } else {
+    notes.push("This search kept no step-by-step timings, so the steps follow its results in rank order.");
+    steps.push({ kind: "role", at: 0, requirements: reqs, pool: run.pool });
+    const left = Object.entries(run.filteredBy ?? {}).map(([k, n]) => ({ reason: (FILTER_REASONS as Record<string, string>)[k] ?? "Left out by a rule", count: Number(n) || 0 }));
+    steps.push({ kind: "filter", at: null, eligible: run.eligible, left });
+    steps.push({ kind: "retrieval", at: null, considered: run.eligible, kept: run.judged });
+    for (const c of judged) judgeSteps(c.alias, null);
+    if (status !== "running") {
+      steps.push({ kind: "shortlist", at: null, aliases: judged.filter((c) => c.verdict === "shortlisted").map((c) => c.alias) });
+      steps.push({ kind: "end", at: at(run.finishedAt), ok: status === "done", message: status === "failed" ? run.error ?? "This search stopped before it finished." : run.note ?? null });
+    }
+  }
+  if (status === "running") notes.push("A search saves the levels and the evidence its judge cited when it finishes, so those fill in at the end.");
+
+  const rec: Recording = {
+    version: RECORDING_VERSION,
+    kind: "search",
+    runId: run.id,
+    status,
+    startedAt: run.startedAt.toISOString(),
+    finishedAt: run.finishedAt?.toISOString() ?? null,
+    ms: run.finishedAt ? run.finishedAt.getTime() - run.startedAt.getTime() : null,
+    student: null,
+    startup: su ? { id: su.id, name: su.name, isSample: su.isSample, copy: isCopy(su) } : null,
+    role: { id: role.id, title: role.title },
+    people,
+    sources: [],
+    pool: run.pool,
+    steps,
+    notes,
+  };
+  return guardPrivate(rec, await privateIdentityOf(ids));
+}
