@@ -27,7 +27,7 @@ founder requests an intro -> student approves -> founder sees who it is (src/int
 
 A student adds sources: a GitHub repo, a URL, a PDF or a short text. `readSource` in `src/profile/build.ts` picks a reader from `src/ingest/` by the source's `kind`. Each reader returns plain text plus facts about it, and every result carries a **trust** level: `verified` (Patron read it at the source), `document` or `self_reported`. Trust decides how much a piece of evidence can count later.
 
-- `github.ts` reads public repos only. It collects the README, languages, file tree, manifests, up to 40 of the student's own commit messages and six telling source files. It also works out `commitShare`, the part of the commits the student wrote, so a team project credits only their part. `GITHUB_TOKEN` is used only to lift GitHub's rate limit.
+- `github.ts` reads public repos, and private repos a student picked through Patron's GitHub App (see Reading a private repo). For a public repo it collects the README, languages, file tree, manifests, up to 40 of the student's own commit messages and six telling source files. It also works out `commitShare`, the part of the commits the student wrote, so a team project credits only their part. `GITHUB_TOKEN` is used only to lift GitHub's rate limit.
 - `url.ts` pulls the readable text out of a page with Readability. When a page looks like a portfolio hub, it follows up to 8 links on the same site, one level deep. A page that needs a browser to render comes back nearly empty and is flagged with `THIN_PAGE_NOTE`.
 - `pdf.ts` extracts text with `unpdf`. A PDF that looks like a resume gets trust `self_reported`, and any other PDF gets `document`.
 - `text.ts` keeps up to 600 characters of the student's own description, always as `self_reported`.
@@ -36,6 +36,24 @@ A student adds sources: a GitHub repo, a URL, a PDF or a short text. `readSource
 Before any text reaches a model, `scrubContacts` in `src/ingest/scrub.ts` removes emails, phone numbers and street addresses. It also drops any line containing a term from `PATRON_PRIVATE_TERMS`, a list of private project names kept in `.env.local`. A source whose name is on that list is never read.
 
 PDFs arrive through `POST /api/upload`, which saves them to `data/uploads/<studentId>/`. `isOwnUploadLocator` in `src/ingest/paths.ts` makes sure a student can only add a PDF from their own folder.
+
+## Reading a private repo
+
+A student can add a private repo they pick on GitHub. Patron pulls out general skills and ways of working from it, the student checks every line, and a founder only ever sees a general claim with a "Private repo" label.
+
+**When it's on.** `privateReposState` in `src/ingest/github-app.ts` turns it on only when all four `PATRON_GITHUB_APP_*` vars are set (client ID, client secret, private key, slug), `PATRON_GEMINI_BILLED=1` says the Gemini key is on a paid project (Google doesn't train on paid-tier text), and, on Vercel, `PATRON_REQUIRE_OWNER=1` so only the student can connect their own GitHub. With any of them missing, no private-repo screen, route or prompt changes anything, and every page works as before.
+
+**Access goes through a GitHub App and nothing else.** Felix registers two apps by hand, one for local and one for the hosted site, each with read-only Contents and Metadata and nothing else. The student installs the app on their personal account with "Only select repositories". `/api/github/connect` sets a short signed cookie (signed with the client secret) and sends the student to GitHub. `/api/github/callback` (`finishConnect` in `src/profile/private-repos.ts`) swaps the code for a user token, checks the install is in that user's `/user/installations`, refuses an organization, an "All repositories" install, a pending request and a second GitHub account on a profile that already has private repos, revokes the user token, and stores one `github_connections` row with no token in it. Each read mints a one-hour installation token cut down to the one repo, with only Contents and Metadata read.
+
+**What the student can add.** The picker lists the repos the install can see. Forks, public repos and repos on another account can't be added, and a name on `PATRON_PRIVATE_TERMS` is never listed. Before anything is sent to a model, the file list (`private-file-list.tsx`, from `listPrivateRepoFiles`) shows which files Patron would read, with skipped ones greyed and the reason. The student can untick any, and unticked paths are stored in `sources.skip_paths`, so a re-check honours them. Patron asks GitHub at most every 10 minutes whether the install and the repo are still there. A repo it can no longer open is marked `no_access`, and its evidence leaves matching and founder views until it's back. A suspended install pauses every private repo the same way.
+
+**Reading with care.** `readPrivateRepo` in `src/ingest/github.ts` reads the README, up to 40 of the student's own commit messages (credited by the connected login), manifests and a few key files. `src/ingest/private-files.ts` skips keys, env files, data dumps, notebooks and anything over the size caps, and caps the tree at 120 entries. `scrub.ts` in private mode runs `src/ingest/secrets.ts` on top of the usual contact scrub, which takes out anything that still looks like a key, a token or a password, plus links, IP addresses and host names. The artifact has no URL, and the text is never stored: `storeArtifact` saves `text: ""` and keeps only the counts and words a card needs in `meta`.
+
+**General claims and one check.** `extract.ts` adds the private rules to the prompt for a private artifact: claims about skills and ways of working, never the project, the client, a product or a result that would name it. `src/profile/private-check.ts` then drops any claim that names the repo, the owner, a path segment, a file name or a private term in plain code, and asks one model call whether each remaining claim is backed by its quote and names nothing. Model answers about private text carry `cacheOwner`, which writes the source id to `llm_cache.source_id` so removing the source deletes them, and keeps error text out of `llm_calls` and out of thrown errors.
+
+**The student checks first.** Private evidence is stored with `review = "pending"`. The review drawer (`private-review.tsx`) shows each claim with its quote and file, and the student approves them or leaves any out. Only approved rows reach the graph, the summary, matching and founder views. A rebuild keeps the student's choices, and re-check suggestions for private sources never apply on their own.
+
+**What a founder sees.** Every founder-facing model call and view goes through `founderFace` in `src/core/private-evidence.ts`, which empties the quote, context, locator, title and URL of a private row and leaves the claim. Matching caps a private row at level 2, since its result can't be shown. `assertNoPrivate` serializes each finished founder view and blanks any field that holds a quote run, the repo name, the owner, a path or a file name. Removing the source or disconnecting GitHub deletes its artifacts, evidence, cached answers and open suggestions, and calls GitHub's uninstall when the student disconnects.
 
 ## Evidence and the profile
 
@@ -68,6 +86,8 @@ export const TRUST_WEIGHT: Record<Trust, number> = { verified: 1.0, document: 0.
 ```
 
 After the graph is saved, each evidence item gets an **embedding**: a list of 768 numbers that places a piece of text so that texts with similar meanings sit close together. Matching relies on these. A failed embedding is logged and the build carries on.
+
+Evidence from a private repo also carries `review` (pending, approved or hidden). Only approved rows are used, and anything sent toward a founder or a founder-facing model goes through `founderFace` first, so a private row reaches it as the claim alone (see Reading a private repo).
 
 Students can hide, rename or remove nodes. Those edits and every other student-side function live in `src/profile/service.ts`, which `src/server/students.ts` re-exports for the pages. A re-check (`src/profile/recheck.ts`) reads each source again, compares content hashes and turns what changed into suggestions the student accepts or rejects. A student has one live build and one live re-check at a time: starting a second returns the one already running, and a run that has been silent for 5 minutes is marked failed (`runIsStalled`) so the page can offer to start again.
 
@@ -177,6 +197,8 @@ export function studentAccess(
 - A student is **unavailable** when they unpublished, their preferences no longer fit, or they declined this startup on another role. Cards and pending intros lose their reasons and can't be requested. One case is left alone on purpose: a request already pending on one role keeps its reasons after the student declines the same startup on another role, because the student still has that request to answer. Approved intros keep the contact details the student agreed to share.
 - The **visible** set is the evidence under visible work from sources the student still allows. `visibleOnly` drops any line that cites anything outside it.
 
+Approved and closed cards and intros run through `dropRemovedPrivate` in `src/intros/intros.ts`. When a private source the card cited is removed, hidden or can no longer be opened, its lines leave the card, the headline falls back to class year and field, and the founder sees one plain line saying a source was removed (or can't be opened right now). After an intro, a private item still shows as "Private repo" with no title, link, quote or file, and `guardPrivate` runs `assertNoPrivate` on every founder view, approved ones and the full profile included.
+
 The founder only ever reads `NOT_AVAILABLE`, "This student is no longer available to your startup.", and never the reason. Founder views are assembled field by field in `src/match/views.ts`, with nothing spread from a database row, so a new column can't leak by accident. As a last step, `guardCard` and `guardIntro` serialize the finished view and blank any Patron-written field that contains an identifying string.
 
 ## Notes from founder feedback
@@ -258,15 +280,16 @@ The tables are defined in `src/db/schema/`. JSON columns hold structured fields 
 | File | Tables | What they hold |
 |---|---|---|
 | core.ts | llm_calls | the ledger |
-| core.ts | llm_cache | cached model answers |
+| core.ts | llm_cache | cached model answers, with `source_id` set for answers about a private repo |
 | core.ts | llm_slots, llm_model_state | the shared rate limiter |
 | core.ts | run_events | progress events, keyed by run and seq |
 | core.ts | owner_keys | the hash of each profile's or startup's owner key (online only) |
 | leases.ts | run_leases | which pass of a job holds each run, its last beat and how many passes it has had |
 | profile.ts | students | profile, preferences, published flag and the saved summary |
-| profile.ts | sources | what the student added, and whether Patron may read it |
+| profile.ts | sources | what the student added, and whether Patron may read it. A private repo has `access = private`, its `repo_id`, the `skip_paths` the student unticked, and status `no_access` when GitHub no longer lets Patron open it |
 | profile.ts | artifacts | the text read from each source, with a content hash |
-| profile.ts | evidence | claims, quotes, status, actor, claim key, work node and embedding |
+| profile.ts | evidence | claims, quotes, status, actor, claim key, work node and embedding, plus `review` for evidence from a private repo |
+| github.ts | github_connections | one row per student who connected GitHub: the install, their GitHub id and login, consent time, status and when Patron last checked. No token |
 | profile.ts | graph_nodes, graph_edges | the profile graph |
 | profile.ts | suggestions | changes found by a re-check |
 | profile.ts | profile_runs | each build or re-check, with its stats |
@@ -323,6 +346,7 @@ On the shared online copy, `PATRON_REQUIRE_OWNER=1` makes each profile and start
 - There are **no payments**.
 - Profile builds and searches run **inside the Next.js server process**, kept alive with `after()`. On Vercel that's up to 800 seconds on Pro and 300 on Hobby. A job that runs longer is cut off and started again by the page following it, which only happens while someone has that page open ("Picking up a job that was cut off" above). None of this has been tried on Vercel itself yet.
 - **Uploads go to a Vercel Blob store** when one is connected (`BLOB_STORE_ID` or `BLOB_READ_WRITE_TOKEN`), and to `data/uploads` on disk otherwise. Online they're capped at 4 MB, because Vercel takes at most 4.5 MB in one request.
+- **Private repos come from personal GitHub accounts only.** Patron notices a repo taken away on GitHub only when it next reads or checks it, since there are no webhooks. Google keeps the text it reads for up to 55 days for abuse checks.
 - The Gemini key is on the **free tier**, which caps calls per minute and per day. [running.md](running.md) explains what that means and how to lift it.
 
 ## The admin page

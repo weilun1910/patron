@@ -32,7 +32,7 @@ No payments are built. Show the pricing in copy only.
 
 ## Core flow
 
-1. **Student links work once**: coursework, projects, work experience, GitHub, Substack, design portfolio, papers. Patron opens each link and reads the individual pages. The student chooses which sources Patron may read (read permissions) and can turn individual projects on or off. If a long source comes back with almost nothing, Patron reads it once more.
+1. **Student links work once**: coursework, projects, work experience, GitHub, Substack, design portfolio, papers, and can add private repos they pick on GitHub. Patron opens each link and reads the individual pages. The student chooses which sources Patron may read (read permissions) and can turn individual projects on or off. If a long source comes back with almost nothing, Patron reads it once more.
 2. **Student states preferences (optional)**: kinds of startups and roles they want. They can limit which startups see even an anonymized summary (by stage or industry) and block specific companies.
 3. **Student previews the anonymized summary** founders will see.
 4. **Startup verifies** (email domain), **posts a role free** by pasting a job link or text, answers up to three "what great looks like" questions, and **sets shortlist size** (1 to 3, default 3).
@@ -80,6 +80,7 @@ Also built now because they are cheap and make the product whole: limit which st
 - One real student: Felix Lee (Wei Lun), with his real public work. All other students are invented and labeled as samples in the data (`isSample: true`).
 - Startups: real small startups with real public postings, labeled as samples (they have not joined Patron). Mix in a couple of well-known names.
 - Some of the owner's projects are private. Their names live in `PATRON_PRIVATE_TERMS` in `.env.local` (never in the repo). Patron skips anything with those names at ingestion and never surfaces, names or links it.
+- Students can add private repos they pick on GitHub (Felix, 9 Dec). Patron pulls out general skills and ways of working, the student checks every line before it's used, and founders never see the code, a quote, a file, the repo's name or a link, even after an intro. Personal-account repos only for now, and only on a paid Gemini key.
 - Calendar and Granola appear only as "planned" sources in the UI. Not built.
 - No login: a persona switcher (student / startup / OCS). No payments. No deploy tonight.
 - Anonymity vs evidence links: before approval the founder sees each piece of evidence described, with identifying names and the link locked. After approval the links open.
