@@ -158,9 +158,17 @@ export async function recheckConsent(rows: CandidateRow[], startup: Startup, pro
 
 /* ---------- identity guard on Patron-written text ---------- */
 
+/**
+ * `sourceType` on an evidence preview is one of Patron's own fixed labels ("GitHub repo", "Live site"), never the
+ * student's words, so it isn't checked. Without this, a student with a project called "a GitHub app" lost every
+ * line that cited a GitHub repo.
+ */
+const withoutSourceType = (value: unknown): unknown =>
+  value === undefined ? value : JSON.parse(JSON.stringify(value, (k, x) => (k === "sourceType" ? undefined : x)));
+
 function leaks(value: unknown, terms: GuardTerms): boolean {
   try {
-    assertNoIdentity(value, terms);
+    assertNoIdentity(withoutSourceType(value), terms);
     return false;
   } catch {
     return true;

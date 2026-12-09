@@ -271,4 +271,23 @@ describe("7: one stall rule", () => {
     expect(gi.candidate.headline).toBe("");
     expect(gi.founderNote).toBe("Would love a quick rundown of your Ledger work");
   });
+
+  it("doesn't drop a line because Patron's own source label matches an identifying word", () => {
+    const b = bundle();
+    const terms = guardTermsFor(b);
+    // "Ledger" identifies this student. Patron's fixed label for where evidence came from isn't the student's words.
+    const labelled = card({
+      why: [{ text: "Built the sync for a bookkeeping app.", evidenceIds: ["ev_shown"] }],
+      previews: { ev_shown: { kind: "built", trust: "verified", description: "A repo for a bookkeeping app", sourceType: "Ledger repo" } },
+    });
+    const view = cardViewFor(labelled, studentAccess(b, startup, role, new Set()), b, null, null)!;
+    expect(guardCard(view, terms).why.map((w) => w.text)).toEqual(["Built the sync for a bookkeeping app."]);
+    // The same word in the description, which a model wrote from the student's work, still drops the line.
+    const described = card({
+      why: [{ text: "Built the sync for a bookkeeping app.", evidenceIds: ["ev_shown"] }],
+      previews: { ev_shown: { kind: "built", trust: "verified", description: "A repo for the Ledger app", sourceType: "GitHub repo" } },
+    });
+    const view2 = cardViewFor(described, studentAccess(b, startup, role, new Set()), b, null, null)!;
+    expect(guardCard(view2, terms).why).toEqual([]);
+  });
 });
