@@ -15,3 +15,4 @@ function unwrap<A extends unknown[], T>(action: (...args: A) => Promise<T | Fail
 
 export const removeAction = unwrap(server.removeAction);
 export const putBackAction = unwrap(server.putBackAction);
+export const deleteForGoodAction = unwrap(server.deleteForGoodAction);

@@ -4,7 +4,9 @@ import { Pill, Title, roleTypeWord, stageWord } from "@/components/ui";
 import { AdminHistory, BackLink, Counts, Facts, Lines, RemovedNote, Section, Status } from "@/components/admin/detail";
 import { KindTag, day } from "@/components/admin/rows";
 import { PutBackButton, RemoveButton } from "@/components/admin/subject-buttons";
-import { adminStartup } from "@/server/admin";
+import { adminStartup, deletePreview } from "@/server/admin";
+import { DeleteForGood } from "@/components/admin/delete-for-good";
+import { deleteWords } from "@/components/admin/delete-words";
 import { adminPage } from "@/server/admin-access";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +18,8 @@ export default async function AdminStartup({ params }: { params: Promise<{ id: s
   const { id } = await params;
   const s = await adminStartup(id);
   if (!s) notFound();
+  // Delete for good is offered only once the row is removed.
+  const words = s.removedAt ? deleteWords(await deletePreview("startup", s.id)) : null;
 
   return (
     <>
@@ -80,6 +84,11 @@ export default async function AdminStartup({ params }: { params: Promise<{ id: s
           />
         </Section>
         <AdminHistory actions={s.actions} />
+        {words ? (
+          <div className="lg:col-span-2">
+            <DeleteForGood id={s.id} name={s.name} goes={words.goes} stays={words.stays} reseed={words.reseed} />
+          </div>
+        ) : null}
       </div>
     </>
   );

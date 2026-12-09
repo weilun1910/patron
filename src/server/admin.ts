@@ -10,10 +10,15 @@
  * returns those cards to the shortlist.
  */
 import "server-only";
-import { and, count, desc, eq, gte, inArray, isNotNull, isNull } from "drizzle-orm";
+import fs from "node:fs/promises";
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { and, count, desc, eq, gte, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { db, ready } from "@/db/client";
 import { adminActions, candidates, evidence, graphNodes, intros, matchRuns, profileRuns, roles, sources, startups, students } from "@/db/schema";
 import { id as newId } from "@/core/ids";
+import { blobConfigured, deleteUpload, uploadPathname } from "@/ingest/upload-store";
+import { FIXTURES_DIR, UPLOADS_DIR } from "@/ingest/paths";
 
 export type SubjectKind = "student" | "startup";
 export type AdminAction = "remove" | "put_back" | "delete" | "open_workspace";
@@ -269,8 +274,10 @@ export async function adminActionsFor(subjectId: string): Promise<AdminActionRow
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-async function logAction(tx: Tx | typeof db, a: { action: AdminAction; kind: SubjectKind; id: string; name: string; isSample: boolean; detail?: Record<string, unknown> }) {
-  await tx.insert(adminActions).values({ id: newId("adm"), action: a.action, subjectKind: a.kind, subjectId: a.id, subjectName: a.name, isSample: a.isSample, detail: a.detail ?? {} });
+async function logAction(tx: Tx | typeof db, a: { action: AdminAction; kind: SubjectKind; id: string; name: string; isSample: boolean; detail?: Record<string, unknown> }): Promise<string> {
+  const logId = newId("adm");
+  await tx.insert(adminActions).values({ id: logId, action: a.action, subjectKind: a.kind, subjectId: a.id, subjectName: a.name, isSample: a.isSample, detail: a.detail ?? {} });
+  return logId;
 }
 
 export function subjectKindOf(id: string): SubjectKind {
@@ -322,4 +329,156 @@ export async function putBackSubject(kind: SubjectKind, id: string): Promise<{ c
     if (done.length) await logAction(tx, { action: "put_back", kind, id, name: s.name, isSample: s.isSample, detail: kind === "student" ? { cardsBack } : {} });
     return { cardsBack };
   });
+}
+
+/* ---------------- delete for good ---------------- */
+
+/**
+ * Every row that belongs to one student or startup, found by column so a table added later is covered too: any
+ * table with a student_id (or, for a startup, a startup_id, role_id, match_run_id, candidate_id or intro_id) that
+ * points at it. Plus the progress events of its runs, its owner key and the row itself. Never touched: the admin's
+ * own log (admin_actions keeps the name), and the model ledger and cache (llm_calls, llm_cache), which aren't filed
+ * by person or startup.
+ */
+const NEVER = new Set(["admin_actions", "llm_calls", "llm_cache", "llm_slots", "llm_model_state"]);
+type Target = { table: string; column: string; values: string[] };
+
+async function deletionTargets(q: Tx | typeof db, kind: SubjectKind, id: string): Promise<Target[]> {
+  const cols = (await q.execute(
+    sql`select table_name, column_name from information_schema.columns where table_schema = current_schema() and column_name in ('student_id', 'startup_id', 'role_id', 'match_run_id', 'candidate_id', 'intro_id')`,
+  )) as unknown as Array<{ table_name: string; column_name: string }>;
+  const tablesWith = (column: string) => cols.filter((c) => c.column_name === column && !NEVER.has(c.table_name)).map((c) => c.table_name);
+  const ids = async (query: SQL) => ((await q.execute(query)) as unknown as Array<{ id: string }>).map((r) => r.id);
+  const by = (column: string, values: string[]) => tablesWith(column).map((table) => ({ table, column, values }));
+
+  if (kind === "student") {
+    const [introIds, cardIds, runIds] = await Promise.all([
+      ids(sql`select id from intros where student_id = ${id}`),
+      ids(sql`select id from candidates where student_id = ${id}`),
+      ids(sql`select id from profile_runs where student_id = ${id}`),
+    ]);
+    return [
+      ...by("intro_id", introIds),
+      ...by("candidate_id", cardIds),
+      ...by("student_id", [id]),
+      { table: "run_events", column: "run_id", values: runIds },
+      { table: "owner_keys", column: "subject_id", values: [id] },
+      { table: "students", column: "id", values: [id] },
+    ];
+  }
+  const roleIds = await ids(sql`select id from roles where startup_id = ${id}`);
+  const inRoles = roleIds.length ? sql`role_id in (${sql.join(roleIds.map((r) => sql`${r}`), sql`, `)})` : sql`false`;
+  const [introIds, cardIds, runIds] = await Promise.all([
+    ids(sql`select id from intros where startup_id = ${id} or ${inRoles}`),
+    ids(sql`select id from candidates where ${inRoles}`),
+    ids(sql`select id from match_runs where ${inRoles}`),
+  ]);
+  return [
+    ...by("intro_id", introIds),
+    ...by("candidate_id", cardIds),
+    ...by("match_run_id", runIds),
+    ...by("role_id", roleIds),
+    ...by("startup_id", [id]),
+    { table: "run_events", column: "run_id", values: runIds },
+    { table: "owner_keys", column: "subject_id", values: [id] },
+    { table: "startups", column: "id", values: [id] },
+  ];
+}
+
+/** One WHERE per table, so a row reached two ways is counted and deleted once. */
+function byTable(targets: Target[]): Map<string, SQL> {
+  const out = new Map<string, SQL[]>();
+  for (const t of targets) {
+    if (!t.values.length) continue;
+    const cond = sql`${sql.identifier(t.column)} in (${sql.join(t.values.map((v) => sql`${v}`), sql`, `)})`;
+    out.set(t.table, [...(out.get(t.table) ?? []), cond]);
+  }
+  return new Map([...out].map(([table, conds]) => [table, sql.join(conds, sql` or `)]));
+}
+
+/** The uploaded PDFs of a student: their own folder, or the older flat folder for sources made before it. */
+async function uploadsOf(studentId: string): Promise<string[]> {
+  const rows = await db.select({ locator: sources.locator }).from(sources).where(and(eq(sources.studentId, studentId), eq(sources.kind, "pdf")));
+  return rows.map((r) => r.locator.trim()).filter((l) => !!uploadPathname(l));
+}
+
+export interface DeletePreview {
+  kind: SubjectKind;
+  id: string;
+  name: string;
+  isSample: boolean;
+  removed: boolean;
+  /** Rows per table that Delete for good would remove. */
+  rows: Record<string, number>;
+  files: number;
+  /** A sample that comes from the seed files, so the next seed makes it again. */
+  fromSeed: boolean;
+}
+
+export async function deletePreview(kind: SubjectKind, id: string): Promise<DeletePreview> {
+  const s = await subject(kind, id);
+  const rows: Record<string, number> = {};
+  for (const [table, where] of byTable(await deletionTargets(db, kind, id))) {
+    const [r] = (await db.execute(sql`select count(*)::int as n from ${sql.identifier(table)} where ${where}`)) as unknown as Array<{ n: number }>;
+    if (r.n) rows[table] = r.n;
+  }
+  return { kind, id, name: s.name, isSample: s.isSample, removed: !!s.removedAt, rows, files: kind === "student" ? (await uploadsOf(id)).length : 0, fromSeed: await fromSeed(kind, id) };
+}
+
+async function fromSeed(kind: SubjectKind, id: string): Promise<boolean> {
+  if (kind === "startup") return !!(await db.select({ key: startups.fixtureKey }).from(startups).where(eq(startups.id, id)))[0]?.key;
+  return id.startsWith("stu_") && existsSync(path.resolve(process.cwd(), FIXTURES_DIR, id.slice(4), "student.json"));
+}
+
+/** Deletes one uploaded PDF: from Blob when it is connected, otherwise from data/uploads on this machine. */
+async function deleteFile(locator: string): Promise<void> {
+  if (blobConfigured()) return deleteUpload(locator);
+  const root = path.resolve(process.cwd(), UPLOADS_DIR);
+  const abs = path.resolve(process.cwd(), locator);
+  if (!abs.startsWith(root + path.sep)) return;
+  await fs.rm(abs, { force: true });
+  // The student's own folder goes too once it is empty.
+  const dir = path.dirname(abs);
+  if (dir !== root) await fs.rmdir(dir).catch(() => {});
+}
+
+export interface DeleteReport {
+  rows: Record<string, number>;
+  files: number;
+  filesFailed: number;
+}
+
+/**
+ * Deletes a removed student or startup and everything that hangs off it, then their uploaded files. Only a removed
+ * row can be deleted, and only when the name typed matches. It can't be undone.
+ */
+export async function deleteForGood(kind: SubjectKind, id: string, typedName: string): Promise<DeleteReport> {
+  const s = await subject(kind, id);
+  if (!s.removedAt) throw new Error("Remove it first. Only a removed profile or startup can be deleted for good.");
+  const typed = String(typedName ?? "").trim().replace(/\s+/g, " ");
+  if (typed !== s.name.trim().replace(/\s+/g, " ")) throw new Error("Type the name exactly as it's shown to delete it.");
+  const files = kind === "student" ? await uploadsOf(id) : [];
+
+  const { rows, logId, detail } = await db.transaction(async (tx) => {
+    const out: Record<string, number> = {};
+    for (const [table, where] of byTable(await deletionTargets(tx, kind, id))) {
+      const [r] = (await tx.execute(sql`with gone as (delete from ${sql.identifier(table)} where ${where} returning 1) select count(*)::int as n from gone`)) as unknown as Array<{ n: number }>;
+      if (r.n) out[table] = r.n;
+    }
+    const detail = { rows: Object.values(out).reduce((a, b) => a + b, 0), files: files.length };
+    return { rows: out, detail, logId: await logAction(tx, { action: "delete", kind, id, name: s.name, isSample: s.isSample, detail }) };
+  });
+
+  // Files go after the rows are gone, so a failure here leaves no profile pointing at a missing file.
+  let filesFailed = 0;
+  for (const f of files) {
+    try {
+      await deleteFile(f);
+    } catch (e) {
+      filesFailed++;
+      console.error(`[admin] could not delete an uploaded file of ${id}:`, e instanceof Error ? e.message : e);
+    }
+  }
+  if (filesFailed) await db.update(adminActions).set({ detail: { ...detail, filesFailed } }).where(eq(adminActions.id, logId));
+  return { rows, files: files.length - filesFailed, filesFailed };
 }

@@ -81,3 +81,5 @@ Also built now because they are cheap and make the product whole: limit which st
 Felix runs Patron, so he needs a way to take someone off it. `/admin` lists every student and every startup, newest first, with how much each has added. A row opens to the fuller picture: a student's sources, profile builds, shortlists and intros, or a startup's roles, searches and intros.
 
 Removing is the everyday action, and it can be undone. A removed student or startup leaves every list, picker, search and shortlist, and the career office numbers stop counting it. Put back returns it as it was.
+
+Deleting is separate and only possible after removing. It wipes the profile or startup with its sources, uploaded files, evidence, shortlist cards and intros, and Felix has to type the name first, because it can't be undone.

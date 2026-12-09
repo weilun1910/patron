@@ -7,7 +7,7 @@
  */
 import { type Failed, publicMessage } from "@/lib/action-result";
 import { requireAdmin } from "@/server/admin-access";
-import { putBackSubject, removeSubject, subjectKindOf } from "@/server/admin";
+import { deleteForGood, putBackSubject, removeSubject, subjectKindOf } from "@/server/admin";
 import { sitePassed } from "@/server/site-pass";
 
 async function admin<T>(fn: () => Promise<T>): Promise<T | Failed> {
@@ -41,5 +41,13 @@ export async function putBackAction(id: string) {
   return admin(async () => {
     const sid = subjectId(id);
     return putBackSubject(subjectKindOf(sid), sid);
+  });
+}
+
+/** Only on a removed row, and only when the typed name matches (src/server/admin.ts). */
+export async function deleteForGoodAction(id: string, typedName: string) {
+  return admin(async () => {
+    const sid = subjectId(id);
+    return deleteForGood(subjectKindOf(sid), sid, String(typedName ?? ""));
   });
 }
