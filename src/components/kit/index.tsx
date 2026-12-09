@@ -299,6 +299,14 @@ export function Well({ children, as: As = "div", className }: { children: React.
   return <As className={cx("rounded-control bg-sunken shadow-well", className)}>{children}</As>;
 }
 
+/**
+ * The foot of a raised card: a strip a step below the card, across its bottom edge, for the few facts kept with it
+ * (a stage, a date, a count). It is the last thing in the card, so the card itself takes no bottom padding.
+ */
+export function CardFoot({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <div className={cx("rounded-b-card bg-floor shadow-floor", className)}>{children}</div>;
+}
+
 /** A panel on the night ground: a faint lift of the dark with a hairline of light around it. Only inside night. */
 export function Smoked({ children, as: As = "div", className }: { children: React.ReactNode; as?: "div" | "section" | "li"; className?: string }) {
   return <As className={cx("rounded-card border border-hairline bg-surface", className)}>{children}</As>;

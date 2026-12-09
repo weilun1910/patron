@@ -45,6 +45,7 @@ From the lowest to the highest:
 - **Paper** (`<Section>`): where you read.
 - **Raised** (`<Raised>`, `<RaisedLink>`): white, with a soft shadow in place of a border. For something you can act on or open: a card in a chooser, a candidate, a role, a source you can switch off, a form. A card that is itself a link rises a little under the pointer (`lift`).
 - **Well** (`<Well>`): cut into the card it is in. For something kept and read, not acted on: a quote from someone's work, a file path, a record.
+- **Card foot** (`<CardFoot>`): a strip a step below the card, across its bottom edge, for the few facts kept with it, like a stage or a date. It is the last thing in the card.
 - **Smoked** (`<Smoked>`): a panel on night. Raised cards don't go on night.
 - **Flat card** (`<Card>`, hairline border, no shadow): a note you only read, like "What happens next" or an empty state.
 - **Floating** (drawer, popover): `shadow-float`, and always lit, also when opened from the dark.
@@ -63,7 +64,7 @@ Choosing between them: if you can act on it or open it, it is raised. If it is q
 
 Use these before writing anything new. Do not edit them from a page; add a new component next to your page instead.
 
-- `src/components/kit` (works in server and client components) is the frame of an inner page: `Opening`, `Section`, `SectionHeading`, `Statement`, `Lead`, `Raised`, `RaisedLink`, `raisedClass`, `Well`, `Smoked`, `Numeral`, `Count`, the entrances `Arrive`, `Rule`, `Mark` and `Seen`, and `barTone`. "Building a page" below says when to reach for each.
+- `src/components/kit` (works in server and client components) is the frame of an inner page: `Opening`, `Section`, `SectionHeading`, `Statement`, `Lead`, `Raised`, `RaisedLink`, `raisedClass`, `CardFoot`, `Well`, `Smoked`, `Numeral`, `Count`, the entrances `Arrive`, `Rule`, `Mark` and `Seen`, and `barTone`. "Building a page" below says when to reach for each.
 - `src/components/ui.tsx` (works in server and client components): `Page`, `Card`, `Title`, `Heading`, `Eyebrow`, `Hint`, `Button`, `LinkButton`, `Pill`, `TrustChip`, `TrustDot`, `Redacted`, `LevelBar`, `Field`, `TextInput`, `TextArea`, `SampleTag`, `EmptyState`, `Divider`, `Stat`, and the helpers `cx`, `plural`, `timeAgo`, `stageWord`, `roleTypeWord`.
 - `src/components/ui-client.tsx` (client only): `useAct` (run a server action, refresh, expose pending and error), `ErrorNote`, `Toggle`, `Segmented`, `SubNav`, `Drawer`, `Popover`, `Reveal` (a redaction bar that lifts), `TagInput`, `Working`, and the motion presets `settle`, `arrive`, `fade`, `stagger`, `rise`.
 - `src/components/faces.tsx` (server and client): `StartupLogo` and `Avatar`, the small mark beside a startup's or a student's name. Use one of the fixed sizes: 20 in a dense line, 28 in a list row, 40 in a card header, 64 in a page's opening. A student's photo is only passed where their name is already shown. `RevealFace` in `src/components/face-reveal.tsx` is the photo behind a dark disc that lifts with the redaction bars.
@@ -72,10 +73,10 @@ Use these before writing anything new. Do not edit them from a page; add a new c
 
 ## Building a page
 
-A page is an opening and then a short stack of sections. Nothing else sits at the top level, and there is no `<Page>` wrapper around them.
+A page is an opening and then a short stack of sections inside one `<main>`. Nothing else sits at the top level, and there is no `<Page>` wrapper around them.
 
 ```tsx
-<>
+<main>
   <Opening eyebrow="Roles at Phinity Labs" title={role.title} lead="..." aside={<Count value={2} label="Sent to you" accent />}>
     {/* a few facts as chips */}
   </Opening>
@@ -87,7 +88,7 @@ A page is an opening and then a short stack of sections. Nothing else sits at th
     <SectionHeading>Two people worth meeting</SectionHeading>
     <Raised className="mt-8 p-6">...</Raised>
   </Section>
-</>
+</main>
 ```
 
 **How the page opens**
@@ -104,7 +105,7 @@ A page is an opening and then a short stack of sections. Nothing else sits at th
 **Sections**
 
 - The first section is paper. After that, two neighbours never share a ground: paper, then floor, then paper. Use the floor for the section that holds the page's set of raised cards.
-- Every section starts with a `<SectionHeading>`, and its `lead` is one plain line saying what the section is for. Its `aside` is the section's one action.
+- Every section starts with a `<SectionHeading>`, and its `lead` is one plain line saying what the section is for. Its `aside` is the section's one action. The one exception is a page that is a single list its opening already names, like a chooser: the list starts the section.
 - `tight` is for the first section under a layout's opening and for a short section. `narrow` is a 760 column for a form or for reading.
 - Once a page uses the kit, everything in it is inside a `<Section>`. The layout's page column steps aside for a kit page, so loose content would run edge to edge. A page that hasn't moved yet keeps working in the column as it is.
 
