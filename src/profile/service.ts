@@ -2,7 +2,7 @@
  * Student-side service functions. src/server/students.ts re-exports these for the UI (with "server-only");
  * scripts and the matching code may import this file directly.
  */
-import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, ne } from "drizzle-orm";
 import { db, ready } from "../db/client";
 import { artifacts, evidence, graphEdges, graphNodes, profileRuns, sources, students, suggestions } from "../db/schema";
 import { id } from "../core/ids";
@@ -12,6 +12,7 @@ import { applySuggestion, recheckSources } from "./recheck";
 import { quoteContext } from "./ground";
 import { headlinePrefix, plainDashes } from "./lint";
 import { isOwnUploadLocator } from "../ingest/paths";
+import { deleteUpload, uploadPathname } from "../ingest/upload-store";
 import { runIsStalled } from "../match/activity";
 import { TEXT_CAP } from "../ingest/text";
 import { isBanned } from "../ingest/types";
@@ -179,6 +180,12 @@ export async function removeSource(sourceId: string): Promise<void> {
   await ready();
   const s = (await db.select().from(sources).where(eq(sources.id, sourceId)).limit(1))[0];
   if (!s) return;
+  // An uploaded PDF leaves the Blob store with its source. The file goes first, so a failed delete keeps the source
+  // and the student can try again. A locator two sources share (copied by hand) stays until the last one goes.
+  if (s.kind === "pdf" && uploadPathname(s.locator)) {
+    const sharing = await db.select({ id: sources.id }).from(sources).where(and(eq(sources.locator, s.locator), ne(sources.id, sourceId))).limit(1);
+    if (!sharing.length) await deleteUpload(s.locator);
+  }
   const arts = await db.select({ id: artifacts.id }).from(artifacts).where(eq(artifacts.sourceId, sourceId));
   if (arts.length) await db.delete(evidence).where(inArray(evidence.artifactId, arts.map((a) => a.id)));
   await db.delete(artifacts).where(eq(artifacts.sourceId, sourceId));

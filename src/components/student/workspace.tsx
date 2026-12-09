@@ -500,6 +500,8 @@ function SourceComposer({ studentId, empty }: { studentId: string; empty: boolea
         form.set("file", file);
         form.set("studentId", studentId);
         const res = await fetch("/api/upload", { method: "POST", body: form });
+        // A host refuses a body over its limit before Patron sees it, and the answer is not JSON.
+        if (res.status === 413) return setLocalError("That PDF is too big to upload here. Try one under 4 MB.");
         const body = (await res.json()) as { locator?: string; label?: string; error?: string };
         if (!res.ok || !body.locator) return setLocalError(body.error ?? "The upload didn't go through.");
         act(() => addSourceAction(studentId, { kind, label: name.trim() || body.label || file.name, locator: body.locator! }), reset);
