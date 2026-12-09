@@ -26,7 +26,7 @@ export function After() {
           <div className="grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
             <div>
               <p className="text-small font-semibold text-ink">From shortlist to hire</p>
-              <p className="text-label text-ink-3">Every step after the shortlist needs the student&apos;s yes first.</p>
+              <p className="text-label text-ink-3">A founder can ask for an intro. Every step after that needs the student&apos;s yes.</p>
               <div className="mt-4 min-h-[238px]">{seen ? <FunnelBars rows={OUTCOMES} /> : null}</div>
             </div>
             <div>
@@ -40,7 +40,7 @@ export function After() {
                   </>
                 ) : null}
               </div>
-              <p className="mt-4 text-label text-ink-3">It&apos;s the clearest sign a match was right for both sides.</p>
+              <p className="mt-4 text-label text-ink-3">Each side answers on its own. These answers are how Patron checks that its matches work for both sides.</p>
             </div>
           </div>
         </Panel>
@@ -98,7 +98,7 @@ export function Closing() {
           <Door href="/ocs" title="I'm at the career office" icon={IconLandmark} line="See startups, roles and intros in counts, with no student named." className="sm:col-span-2" />
         </div>
       </div>
-      <p className="mt-14 border-t border-hairline pt-5 text-label text-ink-3">Patron is a proof of concept. Maya, Fernway, the job post and every number on this page are made up to show how it works.</p>
+      <p className="mt-14 border-t border-hairline pt-5 text-label text-ink-3">Patron is a proof of concept. Maya, Fernway, the job post and the career office&apos;s numbers are made up to show how it works. The two recordings are real runs of Patron, on made-up students and a made-up startup.</p>
     </section>
   );
 }
