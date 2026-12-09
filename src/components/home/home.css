@@ -238,12 +238,6 @@
   /* The block sits at the foot of the film. The first band covers the last 28px. */
   padding-bottom: 72px;
 }
-/* Beside the picture the block is taller on a taller window, and the spare height goes between its groups. */
-@media (min-width: 1024px) {
-  .hv2-full-two {
-    min-height: clamp(30rem, 100svh - 360px, 35rem);
-  }
-}
 /*
  * On a phone the picture is not in the hero, it opens the first band. So the hero is only as tall as its words,
  * and the top of the picture is on the first screen.
