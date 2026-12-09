@@ -36,3 +36,26 @@ One live search checked both on the small models: Eragon's product design role, 
 
 The other 14 searched roles still hold cards written before these fixes. `npm run seed` rewrites them.
 
+
+## With billing on (11:20)
+The key moved to a paid tier on the morning of 9 Dec, so the same 94 labelled lines were replayed on the stronger models. Each row is one run, with the cache off.
+
+| Model and prompt | Overstated lines caught (of 26) | Accurate lines flagged (of 64) |
+|---|---|---|
+| Lite models, old prompt (overnight) | 7 at best | 9 |
+| Gemini 3.8 Flash, old prompt | 18 | 24 |
+| Gemini 3.6 Flash, strict prompt | 16 | 13 |
+| **Gemini 3.8 Flash, strict prompt** | **19, 18 and 19 in three runs** | **5, 6 and 6** |
+| Gemini 4 Hydrogen, strict prompt, low thinking | 19 | 17 |
+| Gemini 4 Hydrogen, strict prompt, medium thinking | 23 | 30 |
+| Gemini 4 Neon, strict prompt | 22 | 29 |
+
+The strict prompt is the "v1" from the overnight test: it names the eight kinds of overstatement the grader found and makes the model quote the words that overreach.
+
+What the table says:
+- The strict prompt on Gemini 3.8 Flash is the one to use. It catches about three in four of the overstated lines and rarely flags a good one. The old prompt on the same model flags four times as many good lines.
+- The seven lines it misses are all on the real student's cards, where the cited evidence is a short portfolio extract. Five of those are the lines that turned out to be supported by the fuller source (see "Labels" above).
+- Its five or six "wrong" flags are mostly fair. One example: a line said a test rubric was "derived from property management handbooks", and no source mentions handbooks.
+- Hydrogen and Neon catch a few more, but they flag nearly half of the good lines, mostly for small things: "design files" when the source has one file, "language models" when the source says which model. Each flag sends a line back to be rewritten, so that much strictness would strip the cards.
+
+So the pipeline now uses the strict prompt (`SUPPORT_SYSTEM` in `src/match/prompts.ts`), and Gemini 3.8 Flash is first in the fast chain. One check of a whole card costs about half a cent.

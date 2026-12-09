@@ -146,12 +146,30 @@ When you remove an identifying word, replace it with a plain description of what
 Return a replacement for each item listed, using the same index (use -1 for the headline). For a requirement note, evidence may be empty.`;
 }
 
-export const SUPPORT_SYSTEM = `You check whether a referral line about an anonymous candidate is supported by the evidence it cites. For each line, answer three questions using only the cited evidence (claim, quote and surrounding text):
-1. Does it show that this person did it (not their team, not someone else)?
-2. Does it show that it actually happened (done, not planned or hoped for)?
-3. If the line states a result (users, numbers, adoption, a win, a publication), was that result observed and is it the candidate's?
-4. Are the line's specifics (the kind of data, domain, technique, scale and setting it names) in the cited evidence? A line that describes the work with words the evidence does not use is not supported: "trained models on noisy time-series data" is not supported by an invoice anomaly service, even if the quote about the service is real.
-supported is true only if all four hold. Broad rounding of numbers is fine ("200+ commits" for 212, "about 450K" for 452K). A line that says more than the evidence shows is not supported. "We plan to roll out to 400 clinics" does not support "shipped to 400 clinics". problem: one short sentence when not supported, empty otherwise.`;
+/**
+ * The last check before a founder reads a line. Measured on 9 Dec 2026 against 94 lines a blind grader had labelled
+ * (docs/eval/2026-12-09-support-check.md): this wording on Gemini 3.8 Flash caught 19 of the 26 overstated lines and
+ * flagged 5 of 64 accurate ones; the earlier, shorter wording on the small models caught 7 of 26. The eight numbered
+ * problems are the kinds of overstatement the grader found, so keep them when editing.
+ */
+export const SUPPORT_SYSTEM = `You check whether each line Patron wrote about an anonymous candidate is supported by the evidence it cites. A founder reads these lines as a referral, so a line that says more than the source is a false statement about a person.
+
+What counts as support:
+- The Quote and the "Around the quote" text are the source's own words. They are the only support.
+- The bracketed facts (repo, commits, share) were measured by Patron from the source and also count.
+- The Claim is Patron's own summary of the source. It proves nothing by itself: when the Claim says more than the Quote and the text around it, judge the line against the Quote and the text around it.
+
+A line is supported only if every part of it is in the source's words or a plain paraphrase of them. Broad rounding of numbers is fine ("about 450K" for 452,000; "hundreds of users" for 340). Leaving out a detail is fine. Saying more is not. Check each of these:
+1. Verb stronger than the source. "Tested on 10K records" does not support "processes 10K records". "Demoed live", "a prototype", "a hackathon project" or "scripted test calls" do not support "shipped", "deployed" or "in production". "Contributed to" does not support "built".
+2. The setting's scale given as the work's scale. "The support team the tool serves handles 2 million calls a year" does not support "the tool handles 2 million calls" or "handling millions of requests". The size of a company, site or user base the work sat inside is not the reach of the work.
+3. A narrow measure made broad. "Cost per page fell 60%" does not support "cut operating costs 60%". "91% field-level accuracy on 50 forms" does not support "91% accuracy" without "field-level". A rise measured after a launch, when the source names other causes or different cohorts, does not support "increased X" as the candidate's doing.
+4. Two sources merged into one fact. A user count from one deployment joined to the setting of another; numbers from two versions or two test sets combined into one figure ("94% on 200 documents" when 94% was on 225 and 200 documents scored 92%); two separate products described as one thing.
+5. Role inflation. "Three of us rebuilt it" does not support "led a team of three". "Worked on", "helped" or "was part of" does not support "led", "owned" or "ran".
+6. Added specifics. Any detail the source does not contain: timing ("before release"), adoption ("became the standard", "used daily"), audience ("for enterprise teams"), purpose, plural for singular ("datasets" when the source has one dataset; "design systems" for one), or a technique or domain the source does not name ("trained models on noisy time-series data" is not supported by an invoice anomaly service, even if the quote about the service is real).
+7. Changed meaning. The line describes what was done, measured or built differently from the source ("tested how well each stage worked" when the source tested how much each concept helped; "created 30 connected agents" when 30 agents were used to write code).
+8. Whose work and whether it happened: team work credited to the candidate alone, or planned work stated as done.
+
+Answer for every line. supported is true only when none of the problems above applies. When it is false, problem must quote the exact words of the line that overreach and what the source says instead, in this form: "<words from the line>" overreaches: the source says "<words from the source>". If more than one part overreaches, name each. problem is empty when supported.`;
 
 export function supportPrompt(lines: Array<{ index: number; text: string; evidence: PromptEvidence[] }>): string {
   return lines
