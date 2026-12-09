@@ -49,6 +49,7 @@ Checks: `npm run typecheck`, `npx eslint src`, `npm test`. `npm run spend` shows
 - Client components call server actions through `useAct()` and follow long jobs with `useRun(runId, { owner })`, which polls `/api/runs/[runId]`. `owner` is the student id or role id the run belongs to, and the route returns 404 without it.
 - There is no class merging. Add a variant to a kit component instead of overriding its box classes from outside.
 - Copy: plain hyphens only, no middle dots, sentence case, fit shown as words (Not shown, Some sign, Solid, Strong) and never as a percentage.
+- Words a person reads (screens, the homepage, the README, anything shown to the team or the class) are written in Felix's voice. On his machine the guide is `~/.claude/voice/README.md`, with samples next to it. Read it before writing or changing that text, and tell any agent you brief to do the same. The copy rules in [docs/design.md](docs/design.md) still apply on top.
 - There is no login. The "Viewing as" picker stands in for one, and actions trust the id they are given. Read "Known limits" in docs/architecture.md before adding anything a real user would touch.
 - `/dev` replays a recorded search with no model calls. Use it for animation and layout work.
 - Commit feature by feature with a message that names the feature. Do not push or deploy unless asked.
