@@ -1,0 +1,101 @@
+"use client";
+
+/**
+ * The first screen a new student fills in. Creates the student, then sends them to Your work,
+ * which opens the source composer by itself while there are no sources.
+ */
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { createStudentAction } from "@/app/actions";
+import { Button, Card, Field, TextInput, cx } from "../ui";
+import { ErrorNote, Segmented, useAct } from "../ui-client";
+
+type Year = "2027" | "2028";
+type Problem = Partial<Record<"name" | "email" | "major", string>>;
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+function check(v: { name: string; email: string; major: string }): Problem {
+  const out: Problem = {};
+  if (!v.name.trim()) out.name = "Add your name. Startups only see it after you approve an intro.";
+  if (!EMAIL.test(v.email.trim())) out.email = "That doesn't look like an email address.";
+  if (!v.major.trim()) out.major = "Add your major, or what you're planning to major in.";
+  return out;
+}
+
+export function OnboardingForm() {
+  const router = useRouter();
+  const [act, pending, error] = useAct();
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [year, setYear] = useState<Year>("2027");
+  const [major, setMajor] = useState("");
+  const [tried, setTried] = useState(false);
+
+  const problems = tried ? check({ name, email, major }) : {};
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setTried(true);
+    if (Object.keys(check({ name, email, major })).length) return;
+    act(
+      () => createStudentAction({ name: name.trim(), email: email.trim().toLowerCase(), classYear: Number(year), major: major.trim() }),
+      (student) => router.push(`/student/${student.id}`),
+    );
+  };
+
+  return (
+    <Card className="p-6">
+      <form onSubmit={submit} noValidate className="space-y-5">
+        <Field label="Full name">
+          <TextInput value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" autoFocus aria-invalid={!!problems.name} className={cx(problems.name && "border-rust")} />
+          <FieldProblem>{problems.name}</FieldProblem>
+        </Field>
+
+        <Field label="Yale email" hint="Shared only with startups you approve">
+          <TextInput
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="email"
+            placeholder="first.last@yale.edu"
+            aria-invalid={!!problems.email}
+            className={cx(problems.email && "border-rust")}
+          />
+          <FieldProblem>{problems.email}</FieldProblem>
+        </Field>
+
+        <div>
+          <p className="text-small font-medium text-ink">Class year</p>
+          <div className="mt-1.5">
+            <Segmented
+              value={year}
+              onChange={setYear}
+              options={[
+                { value: "2027", label: "2027" },
+                { value: "2028", label: "2028" },
+              ]}
+            />
+          </div>
+        </div>
+
+        <Field label="Major">
+          <TextInput value={major} onChange={(e) => setMajor(e.target.value)} placeholder="Computer Science, Economics, History of Art" aria-invalid={!!problems.major} className={cx(problems.major && "border-rust")} />
+          <FieldProblem>{problems.major}</FieldProblem>
+        </Field>
+
+        <div className="pt-1">
+          <Button type="submit" variant="primary" size="lg" disabled={pending}>
+            {pending ? "Setting up your profile" : "Continue to linking your work"}
+          </Button>
+          <ErrorNote>{error}</ErrorNote>
+        </div>
+      </form>
+    </Card>
+  );
+}
+
+function FieldProblem({ children }: { children?: string }) {
+  if (!children) return null;
+  return <span className="mt-1.5 block text-label text-rust">{children}</span>;
+}

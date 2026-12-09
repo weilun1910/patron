@@ -1,0 +1,79 @@
+import { notFound } from "next/navigation";
+import type { EvidencePreview } from "@/core/types";
+import { EmptyState, LinkButton, Title } from "@/components/ui";
+import { PreviewCard, type PreviewLink, type PreviewWork } from "@/components/student/preview-card";
+import { HiddenUntilApproved, PreviewViewers, type ViewerGroup } from "@/components/student/preview-viewers";
+import { getViewLog } from "@/server/startups";
+import { getAnonymizedPreview, getProfile } from "@/server/students";
+
+const WORK_TYPES = new Set(["project", "experience", "writing", "course"]);
+
+export default async function PreviewPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const graph = await getProfile(id).catch(() => null);
+  if (!graph) notFound();
+  const [preview, log] = await Promise.all([getAnonymizedPreview(id).catch(() => null), getViewLog(id)]);
+
+  const { student } = graph;
+  // An unbuilt profile still returns a placeholder headline, so "built" comes from the stored one.
+  const built = !!student.anonymizedHeadline && !!preview?.headline;
+
+  // Where each piece of evidence leads once a founder may open it.
+  const evidenceById = new Map(graph.evidence.map((e) => [e.id, e]));
+  const artifactById = new Map(graph.artifacts.map((a) => [a.id, a]));
+  const evidence: EvidencePreview[] = preview?.evidence ?? [];
+  const links: PreviewLink[] = evidence.map((p) => {
+    if (p.revealed) return { title: p.revealed.title, url: p.revealed.url };
+    const ev = evidenceById.get(p.evidenceId);
+    const art = ev ? artifactById.get(ev.artifactId) : undefined;
+    return art ? { title: art.title, url: art.url } : null;
+  });
+
+  const work: PreviewWork[] = graph.nodes
+    .filter((n) => WORK_TYPES.has(n.type) && n.visible)
+    .map((n) => ({ id: n.id, type: n.type, label: n.label, url: typeof n.meta?.url === "string" && /^https?:\/\//.test(n.meta.url) ? n.meta.url : null }));
+
+  // One group per startup, newest first. Repeat reads of the same thing collapse to the latest.
+  const blocked = new Set((student.preferences?.blockedCompanies ?? []).map((b) => b.trim().toLowerCase()));
+  const groups: ViewerGroup[] = [];
+  for (const v of log) {
+    let g = groups.find((x) => x.startupId === v.startupId);
+    if (!g) {
+      g = { startupId: v.startupId, startupName: v.startupName, withdrawn: blocked.has(v.startupName.trim().toLowerCase()), views: [] };
+      groups.push(g);
+    }
+    if (!g.views.some((x) => x.roleId === v.roleId && x.what === v.what)) g.views.push({ roleId: v.roleId, roleTitle: v.roleTitle, what: v.what, at: v.at });
+  }
+
+  return (
+    <div>
+      <Title>What a startup sees before you say yes</Title>
+      <p className="mt-1.5 max-w-[640px] text-ink-2">Founders read a card like this in a shortlist, with reasons written for their role, and decide from it alone whether to ask for an intro. Your name, email and links stay hidden until you approve.</p>
+
+      <div className="mt-9 grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div>
+          {preview && built ? (
+            <PreviewCard
+              name={student.name}
+              email={student.email}
+              headline={preview.headline}
+              bullets={preview.bullets ?? []}
+              evidence={evidence}
+              links={links}
+              work={work}
+            />
+          ) : (
+            <EmptyState title="Your summary isn't written yet" action={<LinkButton href={`/student/${id}`}>Go to Your work</LinkButton>}>
+              Patron writes it after it reads your work. Add a source on Your work and press Read my work, then come back to see the card founders get.
+            </EmptyState>
+          )}
+        </div>
+
+        <div className="space-y-4">
+          <HiddenUntilApproved />
+          <PreviewViewers studentId={id} published={student.published} groups={groups} />
+        </div>
+      </div>
+    </div>
+  );
+}

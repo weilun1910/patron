@@ -1,0 +1,587 @@
+"use client";
+
+/**
+ * The student's home: their profile as Patron reads it, with the controls to change it.
+ * While Patron is reading, this page plays the run back as it happens.
+ */
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { Check, Lightbulb, Minus, Plus, RefreshCw, Upload } from "lucide-react";
+import type { GraphEdge, GraphNode, ProfileGraph, RunEvent, Suggestion } from "@/core/types";
+import {
+  addSourceAction,
+  removeNodeAction,
+  removeSourceAction,
+  resolveSuggestionAction,
+  setNodeVisibleAction,
+  setPublishedAction,
+  setSourceReadAllowedAction,
+  startProfileBuildAction,
+  startRecheckAction,
+  updateNodeAction,
+} from "@/app/actions";
+import { Button, Card, Pill, TextArea, TextInput, Title, cx, plural } from "../ui";
+import { ErrorNote, Segmented, Working, arrive, useAct } from "../ui-client";
+import { useRun } from "../use-run";
+import { EvidenceDrawer } from "./evidence-drawer";
+import { type FlowTarget, type LiveSource, ProfileFlow } from "./profile-flow";
+import { type ArtifactLite, type EvidenceLite, buildModel } from "./profile-model";
+
+interface Tip {
+  nodeId: string;
+  label: string;
+  reason: string;
+  ask: string;
+}
+
+type RunKind = "build" | "recheck";
+
+/** What a finished "check for updates" says: what changed, and whether it is already in the profile. */
+function recheckLine(stats: { suggestions?: number; autoApplied?: boolean; failedSources?: number } | null): string {
+  const n = stats?.suggestions;
+  if (typeof n !== "number") return "Done.";
+  const failed = stats?.failedSources ?? 0;
+  // Say what Patron couldn't read, so "nothing new" is never taken to cover a source it never reached.
+  const unread = failed ? ` Patron couldn't re-read ${failed === 1 ? "one source" : `${failed} sources`}, so ${failed === 1 ? "it wasn't" : "those weren't"} checked.` : "";
+  if (n === 0) return `Done. Nothing new to suggest from what Patron re-read.${unread}`;
+  const what = n === 1 ? "one change" : `${n} changes`;
+  return (stats?.autoApplied ? `Done. Patron found ${what} and applied ${n === 1 ? "it" : "them"} to your profile.` : `Done. Patron found ${what}, listed below for you to accept or dismiss.`) + unread;
+}
+
+function without<K, V>(map: Map<K, V>, key: K): Map<K, V> {
+  const next = new Map(map);
+  next.delete(key);
+  return next;
+}
+
+const PACE: Record<string, number> = {
+  "run.started": 250,
+  "source.reading": 380,
+  "artifact.read": 200,
+  "evidence.found": 110,
+  "source.done": 260,
+  "source.failed": 260,
+  "graph.consolidating": 900,
+  "node.added": 120,
+  "edge.added": 30,
+  "summary.ready": 700,
+};
+
+/** Replays a run's events into the state the page draws. */
+function reduceRun(events: RunEvent[]) {
+  const sources = new Map<string, LiveSource>();
+  const artifacts: ArtifactLite[] = [];
+  const artifactSource = new Map<string, string>();
+  const evidence: EvidenceLite[] = [];
+  const nodes: GraphNode[] = [];
+  const edges: GraphEdge[] = [];
+  let phase: "starting" | "reading" | "consolidating" | "summary" | "finished" | "failed" = "starting";
+  let reading: string | null = null;
+  type Stats = { nodes?: number; evidence?: number; groundingRate?: number; suggestions?: number; autoApplied?: boolean };
+  let stats = null as Stats | null;
+  let message: string | null = null;
+  const src = (id: string) => sources.get(id) ?? sources.set(id, { state: "waiting", artifacts: 0, evidence: 0, lines: [] }).get(id)!;
+
+  for (const e of events) {
+    const d = e.data as Record<string, unknown>;
+    switch (e.type) {
+      case "run.started":
+        for (const s of (d.sources as Array<{ id: string }> | undefined) ?? []) src(s.id);
+        break;
+      case "source.reading":
+        phase = "reading";
+        reading = String(d.label ?? "");
+        src(String(d.sourceId)).state = "reading";
+        break;
+      case "artifact.read": {
+        const a = { id: String(d.artifactId), sourceId: String(d.sourceId), title: String(d.title ?? ""), kind: String(d.kind ?? "") };
+        artifacts.push(a);
+        artifactSource.set(a.id, a.sourceId);
+        src(a.sourceId).artifacts += 1;
+        break;
+      }
+      case "evidence.found": {
+        const ev = { id: String(d.evidenceId), artifactId: String(d.artifactId), claim: String(d.claim ?? ""), kind: d.kind as EvidenceLite["kind"], trust: d.trust as EvidenceLite["trust"] };
+        evidence.push(ev);
+        const s = artifactSource.get(ev.artifactId);
+        if (s) {
+          const row = src(s);
+          row.evidence += 1;
+          row.lines = [...row.lines, { id: ev.id, text: ev.claim }].slice(-2);
+        }
+        break;
+      }
+      case "source.done":
+        src(String(d.sourceId)).state = "done";
+        break;
+      case "source.failed": {
+        const row = src(String(d.sourceId));
+        row.state = "failed";
+        row.message = String(d.message ?? "Couldn't read this");
+        break;
+      }
+      case "graph.consolidating":
+        phase = "consolidating";
+        break;
+      case "node.added":
+        if (d.node) nodes.push(d.node as GraphNode);
+        break;
+      case "edge.added":
+        if (d.edge) edges.push(d.edge as GraphEdge);
+        break;
+      case "summary.ready":
+        phase = "summary";
+        break;
+      case "run.finished":
+        phase = "finished";
+        stats = d as Stats;
+        break;
+      case "run.failed":
+        phase = "failed";
+        message = String(d.message ?? "Something went wrong while reading.");
+        break;
+    }
+  }
+  return { sources, artifacts, evidence, nodes, edges, phase, reading, stats, message };
+}
+
+export function StudentWorkspace({ graph, suggestions, tips }: { graph: ProfileGraph; suggestions: Suggestion[]; tips: Tip[] }) {
+  const router = useRouter();
+  const studentId = graph.student.id;
+  const [act, busy, error] = useAct();
+  const [target, setTarget] = useState<FlowTarget | null>(null);
+
+  // Optimistic copies, so a toggle moves the moment it is pressed.
+  const [workOverride, setWorkOverride] = useState<Map<string, boolean>>(new Map());
+  const [sourceOverride, setSourceOverride] = useState<Map<string, boolean>>(new Map());
+  // When the page's data comes back, a switch lets go of its own copy only once the data agrees with it.
+  // Clearing them all would flip back a second switch that is still saving. A save that fails removes its own.
+  const [seen, setSeen] = useState(graph);
+  if (seen !== graph) {
+    setSeen(graph);
+    const works = new Map(graph.nodes.map((n) => [n.id, n.visible]));
+    const reads = new Map(graph.sources.map((x) => [x.id, x.readAllowed]));
+    if (workOverride.size) setWorkOverride(new Map([...workOverride].filter(([id, v]) => works.has(id) && works.get(id) !== v)));
+    if (sourceOverride.size) setSourceOverride(new Map([...sourceOverride].filter(([id, v]) => reads.has(id) && reads.get(id) !== v)));
+  }
+
+  // Each press of a switch gets a number, and only the latest press for that switch may take its copy
+  // away. An earlier save that fails, or settles late, can't undo a newer choice.
+  const presses = useRef(new Map<string, number>());
+  const toggle = (id: string, value: boolean, set: typeof setWorkOverride, save: () => Promise<unknown>) => {
+    const n = (presses.current.get(id) ?? 0) + 1;
+    presses.current.set(id, n);
+    const latest = () => presses.current.get(id) === n;
+    set((m) => new Map(m).set(id, value));
+    act(async () => {
+      try {
+        await save();
+        // Saved. The copy normally goes when the page's data agrees with it. If it never does (another
+        // tab changed the same switch since), let go anyway so the page shows what is really stored.
+        setTimeout(() => {
+          if (latest()) set((m) => without(m, id));
+        }, 5000);
+      } catch (e) {
+        // The switch must never show a privacy choice the server didn't take.
+        if (latest()) set((m) => without(m, id));
+        throw e;
+      }
+    });
+  };
+
+  /* ----- the run ----- */
+  const [run, setRun] = useState<{ id: string; kind: RunKind; restored?: boolean } | null>(null);
+  const storeKey = `patron.run.${studentId}`;
+  // A build keeps going on the server if the page is reloaded, so pick it back up.
+  useEffect(() => {
+    let saved: string | null = null;
+    try {
+      saved = window.sessionStorage.getItem(storeKey);
+    } catch {}
+    if (!saved) return;
+    const t = setTimeout(() => {
+      try {
+        setRun({ ...JSON.parse(saved), restored: true });
+      } catch {}
+    }, 0);
+    return () => clearTimeout(t);
+  }, [storeKey]);
+  const clearTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const { events } = useRun(run?.id ?? null, {
+    owner: studentId,
+    pace: (e) => PACE[e.type] ?? 120,
+    onDone: (failed, gone) => {
+      window.sessionStorage.removeItem(storeKey);
+      router.refresh();
+      // A run picked up from an earlier visit that no longer exists is dropped without a banner.
+      // One that really failed keeps its banner, so the student sees why.
+      if (failed && gone && run?.restored) setRun(null);
+      else if (!failed) clearTimer.current = setTimeout(() => setRun(null), 2600);
+    },
+  });
+  useEffect(() => () => clearTimeout(clearTimer.current), []);
+  const live = useMemo(() => (run ? reduceRun(events) : null), [run, events]);
+  const building = !!run && run.kind === "build" && live?.phase !== "failed";
+
+  const begin = (kind: RunKind) => {
+    setTarget(null);
+    act(
+      () => (kind === "build" ? startProfileBuildAction(studentId) : startRecheckAction(studentId)),
+      ({ runId }) => {
+        const next = { id: runId, kind };
+        window.sessionStorage.setItem(storeKey, JSON.stringify(next));
+        setRun(next);
+      },
+    );
+  };
+
+  /* ----- the model the columns draw ----- */
+  const sources = useMemo(() => graph.sources.map((s) => (sourceOverride.has(s.id) ? { ...s, readAllowed: sourceOverride.get(s.id)! } : s)), [graph.sources, sourceOverride]);
+  const model = useMemo(() => {
+    if (building && live) return buildModel({ sources, nodes: live.nodes, edges: live.edges, evidence: live.evidence, artifacts: live.artifacts });
+    return buildModel({ sources, nodes: graph.nodes, edges: graph.edges, evidence: graph.evidence, artifacts: graph.artifacts });
+  }, [building, live, sources, graph]);
+  const hidden = useMemo(() => {
+    const out = new Set<string>();
+    for (const n of model.work) if (!(workOverride.has(n.id) ? workOverride.get(n.id)! : n.visible)) out.add(n.id);
+    return out;
+  }, [model.work, workOverride]);
+
+  const hasWork = graph.nodes.some((n) => ["project", "experience", "writing", "course"].includes(n.type));
+  const readable = sources.filter((s) => s.readAllowed).length;
+  const published = graph.student.published;
+  const shownWork = model.work.length - hidden.size;
+
+  return (
+    <div>
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+        <div className="max-w-[640px]">
+          <Title>{hasWork || building ? "What your work shows" : "Link your work once"}</Title>
+          <p className="mt-1.5 text-ink-2">
+            {hasWork && !building
+              ? `Patron read ${plural(graph.sources.filter((s) => s.status === "read").length, "source")} and found ${plural(model.work.length, "piece", "pieces")} of work, backed by ${plural(model.evidenceCount, "quote")}. Patron matches you on the work you leave visible.`
+              : "Add the places your work lives. Patron reads them, pulls out what you did, and keeps the exact words it found so every claim can be checked."}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {run ? null : hasWork ? (
+            <>
+              <Pill tone={published ? "moss" : "neutral"} dot>
+                {published ? "Matching anonymously" : "Not matching yet"}
+              </Pill>
+              <Button variant="quiet" disabled={busy || !readable} onClick={() => begin("recheck")} title="Look at each source again and suggest what changed">
+                <RefreshCw className="size-3.5" />
+                Check for updates
+              </Button>
+              {published ? (
+                <Button variant="quiet" disabled={busy} onClick={() => act(() => setPublishedAction(studentId, false))}>
+                  Unpublish
+                </Button>
+              ) : (
+                <Button variant="primary" disabled={busy || shownWork === 0} onClick={() => act(() => setPublishedAction(studentId, true))}>
+                  Publish to startups
+                </Button>
+              )}
+            </>
+          ) : (
+            <Button variant="primary" size="lg" disabled={busy || !readable} onClick={() => begin("build")}>
+              Read my work
+            </Button>
+          )}
+        </div>
+      </div>
+      <ErrorNote>{error}</ErrorNote>
+
+      <AnimatePresence>{run && live ? <RunBanner key="run" kind={run.kind} live={live} onDismiss={() => setRun(null)} /> : null}</AnimatePresence>
+
+      <AnimatePresence initial={false}>
+        {!run && suggestions.length ? (
+          <motion.section key="suggestions" className="mt-6" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={arrive}>
+            <p className="mb-2 text-small font-semibold text-ink">
+              Patron noticed {plural(suggestions.length, "change")} in your sources
+              {graph.student.autoApplyUpdates ? "" : ". Nothing changes until you say so."}
+            </p>
+            <div className="grid gap-2.5 md:grid-cols-2">
+              <AnimatePresence initial={false}>
+                {suggestions.map((s) => (
+                  <motion.div key={s.id} layout exit={{ opacity: 0, scale: 0.98 }} transition={arrive}>
+                    <Card className="flex h-full items-start gap-3 p-3.5">
+                      <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-ember-soft text-ember-ink">
+                        {s.kind === "stale_work" ? <Minus className="size-3.5" /> : <Plus className="size-3.5" />}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-small font-medium text-ink">{s.title}</p>
+                        <p className="mt-0.5 text-small text-ink-2">{s.detail}</p>
+                        <div className="mt-2.5 flex gap-1.5">
+                          <Button size="sm" variant="secondary" disabled={busy} onClick={() => act(() => resolveSuggestionAction(s.id, true))}>
+                            <Check className="size-3.5" />
+                            {/* Accepting a "no longer found" suggestion takes that work and its quotes off the profile. */}
+                            {s.kind === "stale_work" ? "Remove it" : s.kind === "changed_work" ? "Update it" : "Add it"}
+                          </Button>
+                          <Button size="sm" variant="quiet" disabled={busy} onClick={() => act(() => resolveSuggestionAction(s.id, false))}>
+                            Dismiss
+                          </Button>
+                        </div>
+                      </div>
+                    </Card>
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+            </div>
+          </motion.section>
+        ) : null}
+      </AnimatePresence>
+
+      <div className="no-scrollbar -mx-6 mt-8 overflow-x-auto px-6 lg:mx-0 lg:overflow-visible lg:px-0">
+        <ProfileFlow
+          model={model}
+          hidden={hidden}
+          live={run ? live?.sources : null}
+          building={building}
+          onOpen={setTarget}
+          onToggleWork={(id, visible) => toggle(id, visible, setWorkOverride, () => setNodeVisibleAction(id, visible))}
+          onToggleSource={(id, allowed) => toggle(id, allowed, setSourceOverride, () => setSourceReadAllowedAction(id, allowed))}
+          sourcesFooter={
+            run ? null : (
+              <>
+                <SourceComposer studentId={studentId} empty={sources.length === 0} />
+                {hasWork ? (
+                  <button type="button" disabled={busy || !readable} onClick={() => begin("build")} className="mt-2.5 px-1 text-label font-medium text-ink-3 underline decoration-line underline-offset-2 transition-colors hover:text-ink disabled:opacity-40">
+                    Read everything again from scratch
+                  </button>
+                ) : null}
+              </>
+            )
+          }
+          emptyWork={
+            <div className="rounded-card border border-dashed border-line px-5 py-8">
+              <p className="font-medium text-ink">Nothing read yet</p>
+              <p className="mt-1 text-small text-ink-2">{sources.length ? "Press Read my work. It takes about a minute, and you can watch it happen." : "Add a repo, a portfolio link or a paper on the left to start."}</p>
+            </div>
+          }
+        />
+      </div>
+
+      {!run && tips.length ? (
+        <section className="mt-12">
+          <p className="flex items-center gap-1.5 text-small font-semibold text-ink">
+            <Lightbulb className="size-4 text-ember" />
+            Worth backing up
+          </p>
+          <p className="text-label text-ink-3">These rest on your own description for now. One thing Patron can open would make each count for more.</p>
+          <div className="mt-3 grid gap-2.5 md:grid-cols-2 lg:grid-cols-3">
+            {tips.slice(0, 6).map((t) => (
+              <Card key={t.nodeId} className="p-3.5">
+                <p className="text-small font-medium text-ink">{t.label}</p>
+                <p className="mt-0.5 text-small text-ink-2">{t.reason}</p>
+                <p className="mt-2 border-l-2 border-ember pl-2.5 text-small text-ink">{t.ask}</p>
+              </Card>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      <EvidenceDrawer
+        target={target}
+        model={model}
+        hidden={hidden}
+        busy={busy}
+        error={target ? error : null}
+        onClose={() => setTarget(null)}
+        onUpdateNode={(id, patch) => act(() => updateNodeAction(id, patch))}
+        onRemoveNode={(id) => {
+          setTarget(null);
+          act(() => removeNodeAction(id));
+        }}
+        onRemoveSource={(id) => {
+          setTarget(null);
+          act(() => removeSourceAction(id));
+        }}
+      />
+    </div>
+  );
+}
+
+function RunBanner({ kind, live, onDismiss }: { kind: RunKind; live: ReturnType<typeof reduceRun>; onDismiss: () => void }) {
+  const done = live.phase === "finished";
+  const failed = live.phase === "failed";
+  const total = live.sources.size;
+  const read = [...live.sources.values()].filter((s) => s.state === "done" || s.state === "failed").length;
+  const rate = live.stats?.groundingRate;
+  let line: React.ReactNode;
+  if (failed) line = live.message;
+  else if (done)
+    line =
+      kind === "build"
+        ? `Done. ${plural(live.nodes.filter((n) => ["project", "experience", "writing", "course"].includes(n.type)).length, "piece", "pieces")} of work from ${plural(live.evidence.length, "quote")}${typeof rate === "number" ? `, and ${Math.round(rate * 100)}% of the quotes matched the source word for word` : ""}.`
+        : recheckLine(live.stats);
+  else if (live.phase === "consolidating") line = "Putting it together. The same project seen in two places becomes one.";
+  else if (live.phase === "summary") line = "Writing the summary a startup will see, with your name left out.";
+  else if (live.phase === "reading") line = `Reading ${live.reading}`;
+  else line = "Getting started";
+
+  return (
+    <motion.div initial={{ opacity: 0, y: -6, height: 0 }} animate={{ opacity: 1, y: 0, height: "auto" }} exit={{ opacity: 0, height: 0 }} transition={arrive} className="overflow-hidden">
+      <div className={cx("mt-6 flex items-center gap-4 rounded-card border px-4 py-3", failed ? "border-rust/30 bg-rust-soft" : done ? "border-moss/30 bg-moss-soft" : "border-hairline bg-surface")}>
+        {done ? (
+          <span className="grid size-5 shrink-0 place-items-center rounded-full bg-moss text-white">
+            <Check className="size-3" strokeWidth={3} />
+          </span>
+        ) : failed ? null : (
+          <Working>{null}</Working>
+        )}
+        {/* The next line fades in as the last one fades out, so the row is never blank between updates. */}
+        <div className="relative min-w-0 flex-1">
+          <AnimatePresence mode="popLayout" initial={false}>
+            <motion.p key={String(line)} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={{ duration: 0.2 }} className={cx("w-full truncate text-small font-medium", failed ? "text-rust" : done ? "text-moss-ink" : "text-ink")}>
+              {line}
+            </motion.p>
+          </AnimatePresence>
+        </div>
+        {!done && !failed && total ? (
+          <span className="shrink-0 text-label tabular-nums text-ink-3">
+            {read} of {total} sources, {plural(live.evidence.length, "quote")} so far
+          </span>
+        ) : null}
+        {failed ? (
+          <Button size="sm" variant="quiet" onClick={onDismiss}>
+            Close
+          </Button>
+        ) : null}
+      </div>
+    </motion.div>
+  );
+}
+
+/* ---------- adding a source ---------- */
+
+type Kind = "github_repo" | "url" | "pdf" | "text";
+
+function SourceComposer({ studentId, empty }: { studentId: string; empty: boolean }) {
+  const [open, setOpen] = useState(empty);
+  const [kind, setKind] = useState<Kind>("github_repo");
+  const [value, setValue] = useState("");
+  const [name, setName] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [localError, setLocalError] = useState<string | null>(null);
+  const [act, busy, error] = useAct();
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const reset = () => {
+    setValue("");
+    setName("");
+    setFile(null);
+    setLocalError(null);
+  };
+
+  const submit = async () => {
+    setLocalError(null);
+    if (kind === "github_repo") {
+      const repo = value.trim().replace(/^https?:\/\/(www\.)?github\.com\//i, "").replace(/\.git$/, "").replace(/\/+$/, "");
+      if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) return setLocalError("Write it as owner/repo, or paste the GitHub link.");
+      act(() => addSourceAction(studentId, { kind, label: `github.com/${repo}`, locator: repo }), reset);
+    } else if (kind === "url") {
+      let url = value.trim();
+      if (url && !/^https?:\/\//i.test(url)) url = `https://${url}`;
+      try {
+        const u = new URL(url);
+        act(() => addSourceAction(studentId, { kind, label: name.trim() || `${u.host.replace(/^www\./, "")}${u.pathname === "/" ? "" : u.pathname}`, locator: url }), reset);
+      } catch {
+        setLocalError("That doesn't look like a link.");
+      }
+    } else if (kind === "pdf") {
+      if (!file) return setLocalError("Choose a PDF first.");
+      setUploading(true);
+      try {
+        const form = new FormData();
+        form.set("file", file);
+        form.set("studentId", studentId);
+        const res = await fetch("/api/upload", { method: "POST", body: form });
+        const body = (await res.json()) as { locator?: string; label?: string; error?: string };
+        if (!res.ok || !body.locator) return setLocalError(body.error ?? "The upload didn't go through.");
+        act(() => addSourceAction(studentId, { kind, label: name.trim() || body.label || file.name, locator: body.locator! }), reset);
+      } catch {
+        setLocalError("The upload didn't go through.");
+      } finally {
+        setUploading(false);
+      }
+    } else {
+      const text = value.trim();
+      if (text.length < 40) return setLocalError("Say a little more: what you did, for whom, and what came of it.");
+      act(() => addSourceAction(studentId, { kind, label: name.trim() || "In my words", locator: text.slice(0, 600) }), reset);
+    }
+  };
+
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="flex h-11 w-full items-center gap-2 rounded-card border border-dashed border-line px-3 text-small font-medium text-ink-2 transition-colors hover:border-ink-3 hover:text-ink">
+        <Plus className="size-4" />
+        Add a source
+      </button>
+    );
+  }
+
+  return (
+    <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={arrive} className="rounded-card border border-line bg-raised p-3">
+      <Segmented
+        size="sm"
+        value={kind}
+        onChange={(k) => {
+          setKind(k);
+          reset();
+        }}
+        options={[
+          { value: "github_repo", label: "Repo" },
+          { value: "url", label: "Link" },
+          { value: "pdf", label: "PDF" },
+          { value: "text", label: "Describe" },
+        ]}
+      />
+      <div className="mt-2.5 space-y-2">
+        {kind === "github_repo" ? <TextInput autoFocus value={value} onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()} placeholder="owner/repo" className="font-mono text-small" /> : null}
+        {kind === "url" ? (
+          <>
+            <TextInput autoFocus value={value} onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()} placeholder="A portfolio, a live product, a post" />
+            <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="What is it? (optional)" />
+          </>
+        ) : null}
+        {kind === "pdf" ? (
+          <>
+            <input ref={fileInput} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+            <button type="button" onClick={() => fileInput.current?.click()} className="flex h-10 w-full items-center gap-2 rounded-control border border-dashed border-line px-3 text-small text-ink-2 hover:border-ink-3 hover:text-ink">
+              <Upload className="size-3.5" />
+              <span className="truncate">{file ? file.name : "Choose a paper, a deck or a resume"}</span>
+            </button>
+          </>
+        ) : null}
+        {kind === "text" ? (
+          <>
+            <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="Name it, like Summer at a fintech startup" />
+            <TextArea autoFocus value={value} maxLength={600} onChange={(e) => setValue(e.target.value)} placeholder="For work you can't link. What you did, for whom, and what came of it." className="min-h-28 text-small" />
+            <p className="text-label text-ink-3">Patron has nothing to open here, so this is marked self-described and counts for less. {value.length}/600</p>
+          </>
+        ) : null}
+      </div>
+      <ErrorNote>{localError ?? error}</ErrorNote>
+      <div className="mt-2.5 flex items-center gap-1.5">
+        <Button variant="primary" size="sm" disabled={busy || uploading} onClick={submit}>
+          {uploading ? "Uploading" : busy ? "Adding" : "Add"}
+        </Button>
+        {!empty ? (
+          <Button variant="quiet" size="sm" onClick={() => setOpen(false)}>
+            Close
+          </Button>
+        ) : null}
+      </div>
+      <div className="mt-3 border-t border-hairline pt-2.5">
+        <p className="text-label text-ink-3">Coming later, so new work is picked up without you adding it</p>
+        <div className="mt-1.5 flex gap-1.5">
+          <Pill>Google Calendar</Pill>
+          <Pill>Granola</Pill>
+        </div>
+      </div>
+    </motion.div>
+  );
+}

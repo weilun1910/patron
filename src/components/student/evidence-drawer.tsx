@@ -1,0 +1,327 @@
+"use client";
+
+/**
+ * The receipts. Opens from anything in the profile view and shows the exact quotes behind it:
+ * what was claimed, the words Patron found, and where they are.
+ */
+import { useState } from "react";
+import { stripMarkup, tidyQuote } from "@/lib/quote";
+import { ArrowUpRight, Trash2 } from "lucide-react";
+import { getEvidenceDetailAction } from "@/app/actions";
+import { Button, Pill, TrustChip, cx, plural } from "../ui";
+import { Drawer, ErrorNote } from "../ui-client";
+import type { FlowTarget } from "./profile-flow";
+import { type EvidenceLite, type FlowModel, SIGNAL_WORD, WORK_WORD } from "./profile-model";
+
+const SOURCE_KIND_WORD: Record<string, string> = { github_repo: "GitHub repo", url: "Link", pdf: "PDF", text: "In your words", sample_pack: "Sample documents" };
+
+export function EvidenceDrawer({
+  target,
+  model,
+  hidden,
+  readOnly,
+  busy,
+  error,
+  onClose,
+  onRemoveNode,
+  onUpdateNode,
+  onRemoveSource,
+}: {
+  target: FlowTarget | null;
+  model: FlowModel;
+  hidden: Set<string>;
+  readOnly?: boolean;
+  busy?: boolean;
+  error?: string | null;
+  onClose: () => void;
+  onRemoveNode?: (id: string) => void;
+  onUpdateNode?: (id: string, patch: { label?: string; summary?: string }) => void;
+  onRemoveSource?: (id: string) => void;
+}) {
+  const node = target && target.kind !== "source" ? model.nodes.get(target.id) : undefined;
+  const source = target?.kind === "source" ? model.sources.find((s) => s.id === target.id) : undefined;
+  const open = !!(node || source);
+
+  let eyebrow = "";
+  let title = "";
+  if (node) {
+    eyebrow = target!.kind === "work" ? WORK_WORD[node.type] ?? "Work" : node.type === "signal" ? "Signal" : node.type === "interest" ? "Keeps coming back to" : "Skill";
+    title = (node.signalKey && SIGNAL_WORD[node.signalKey]) || node.label;
+  } else if (source) {
+    eyebrow = SOURCE_KIND_WORD[source.kind] ?? "Source";
+    title = source.label;
+  }
+
+  return (
+    <Drawer open={open} onClose={onClose} eyebrow={eyebrow} title={title}>
+      {node && target!.kind === "work" ? <WorkBody key={node.id} model={model} id={node.id} hidden={hidden.has(node.id)} readOnly={readOnly} busy={busy} onRemove={onRemoveNode} onUpdate={onUpdateNode} /> : null}
+      {node && target!.kind === "shows" ? <ShowsBody model={model} id={node.id} hidden={hidden} readOnly={readOnly} /> : null}
+      {source ? <SourceBody model={model} id={source.id} readOnly={readOnly} busy={busy} onRemove={onRemoveSource} /> : null}
+      <ErrorNote>{error}</ErrorNote>
+    </Drawer>
+  );
+}
+
+function WorkBody({ model, id, hidden, readOnly, busy, onRemove, onUpdate }: { model: FlowModel; id: string; hidden: boolean; readOnly?: boolean; busy?: boolean; onRemove?: (id: string) => void; onUpdate?: (id: string, patch: { label?: string; summary?: string }) => void }) {
+  const node = model.nodes.get(id)!;
+  const [editing, setEditing] = useState(false);
+  const [label, setLabel] = useState(node.label);
+  const [summary, setSummary] = useState(node.summary);
+  const [confirm, setConfirm] = useState(false);
+  const meta = node.meta as { timeframe?: string; role?: string; url?: string; teamSize?: number };
+
+  // One card per quote, with everything that quote supports listed on it.
+  const byEvidence = new Map<string, string[]>();
+  for (const edge of model.outOf.get(id) ?? []) {
+    const to = model.nodes.get(edge.to);
+    if (!to) continue;
+    const name = (to.signalKey && SIGNAL_WORD[to.signalKey]) || to.label;
+    for (const ev of edge.evidenceIds) byEvidence.set(ev, [...(byEvidence.get(ev) ?? []), name]);
+  }
+
+  return (
+    <div>
+      {editing ? (
+        <div className="space-y-2">
+          <input value={label} onChange={(e) => setLabel(e.target.value)} className="h-10 w-full rounded-control border border-line bg-raised px-3 font-medium focus:border-ink focus:outline-none" />
+          <textarea value={summary} onChange={(e) => setSummary(e.target.value)} className="min-h-24 w-full rounded-control border border-line bg-raised px-3 py-2 text-small leading-relaxed focus:border-ink focus:outline-none" />
+          <div className="flex gap-2">
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={busy || !label.trim()}
+              onClick={() => {
+                onUpdate?.(id, { label: label.trim(), summary: summary.trim() });
+                setEditing(false);
+              }}
+            >
+              Save
+            </Button>
+            <Button variant="quiet" size="sm" onClick={() => setEditing(false)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <>
+          {node.summary ? <p className="text-ink-2">{node.summary}</p> : null}
+          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+            {hidden ? <Pill>Hidden from matching</Pill> : null}
+            {meta.role ? <Pill>{meta.role}</Pill> : null}
+            {meta.timeframe ? <Pill>{meta.timeframe}</Pill> : null}
+            {meta.teamSize && meta.teamSize > 1 ? <Pill>Team of {meta.teamSize}</Pill> : null}
+          </div>
+          {!readOnly ? (
+            <div className="mt-3 flex items-center gap-1">
+              <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
+                Edit the wording
+              </Button>
+              {confirm ? (
+                <>
+                  <Button variant="danger" size="sm" disabled={busy} onClick={() => onRemove?.(id)}>
+                    Yes, remove it
+                  </Button>
+                  <Button variant="quiet" size="sm" onClick={() => setConfirm(false)}>
+                    Keep it
+                  </Button>
+                </>
+              ) : (
+                <Button variant="quiet" size="sm" onClick={() => setConfirm(true)}>
+                  <Trash2 className="size-3.5" />
+                  Remove
+                </Button>
+              )}
+            </div>
+          ) : null}
+        </>
+      )}
+
+      <SectionLabel>{plural(byEvidence.size, "quote")} behind this work</SectionLabel>
+      <div className="space-y-2.5">
+        {[...byEvidence.entries()].map(([evId, shows]) => {
+          const ev = model.evidence.get(evId);
+          return ev ? <EvidenceCard key={evId} ev={ev} model={model} shows={shows} readOnly={readOnly} /> : null;
+        })}
+        {byEvidence.size === 0 ? <p className="text-small text-ink-3">The quotes load once Patron has finished reading.</p> : null}
+      </div>
+    </div>
+  );
+}
+
+function ShowsBody({ model, id, hidden, readOnly }: { model: FlowModel; id: string; hidden: Set<string>; readOnly?: boolean }) {
+  const node = model.nodes.get(id)!;
+  const edges = model.into.get(id) ?? [];
+  const visibleEdges = edges.filter((e) => !hidden.has(e.from));
+  return (
+    <div>
+      {node.summary ? <p className="text-ink-2">{node.summary}</p> : null}
+      {edges.length > 0 && visibleEdges.length === 0 ? (
+        <p className="mt-3 rounded-control bg-sunken px-3 py-2 text-small text-ink-2">Only hidden work shows this, so startups won&apos;t see it or be matched on it.</p>
+      ) : null}
+      {edges.map((edge) => {
+        const work = model.nodes.get(edge.from);
+        if (!work) return null;
+        const off = hidden.has(edge.from);
+        return (
+          <div key={edge.id} className={cx(off && "opacity-55")}>
+            <SectionLabel>
+              Shown by {work.label}
+              {off ? " (hidden)" : ""}
+            </SectionLabel>
+            <div className="space-y-2.5">
+              {edge.evidenceIds.map((evId) => {
+                const ev = model.evidence.get(evId);
+                return ev ? <EvidenceCard key={evId} ev={ev} model={model} readOnly={readOnly} /> : null;
+              })}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function SourceBody({ model, id, readOnly, busy, onRemove }: { model: FlowModel; id: string; readOnly?: boolean; busy?: boolean; onRemove?: (id: string) => void }) {
+  const source = model.sources.find((s) => s.id === id)!;
+  const [confirm, setConfirm] = useState(false);
+  const artifacts = [...model.artifacts.values()].filter((a) => a.sourceId === id);
+  const work = [...(model.sourceWork.get(id) ?? [])].map((w) => model.nodes.get(w)).filter(Boolean);
+  const isLink = /^https?:\/\//.test(source.locator);
+  return (
+    <div>
+      {source.kind === "text" ? (
+        <blockquote className="border-l-2 border-line pl-3 text-small text-ink-2">{source.locator}</blockquote>
+      ) : (
+        <p className="break-all font-mono text-label text-ink-3">{source.kind === "github_repo" ? `github.com/${source.locator.replace(/^https?:\/\/github\.com\//, "")}` : source.locator}</p>
+      )}
+      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+        <Pill tone={source.readAllowed ? "moss" : "neutral"}>{source.readAllowed ? "Patron may read this" : "Patron won't read this"}</Pill>
+        {source.status === "error" ? <Pill tone="rust">Couldn&apos;t read it</Pill> : null}
+      </div>
+      {source.status === "error" && source.error ? <p className="mt-2 text-small text-rust">{source.error}</p> : null}
+      <div className="mt-3 flex items-center gap-1">
+        {isLink || source.kind === "github_repo" ? (
+          <a href={isLink ? source.locator : `https://github.com/${source.locator}`} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1 rounded-full border border-line bg-raised px-3 text-small font-medium hover:border-ink-3">
+            Open it
+            <ArrowUpRight className="size-3.5" />
+          </a>
+        ) : null}
+        {!readOnly ? (
+          confirm ? (
+            <>
+              <Button variant="danger" size="sm" disabled={busy} onClick={() => onRemove?.(id)}>
+                Yes, remove it
+              </Button>
+              <Button variant="quiet" size="sm" onClick={() => setConfirm(false)}>
+                Keep it
+              </Button>
+            </>
+          ) : (
+            <Button variant="quiet" size="sm" onClick={() => setConfirm(true)}>
+              <Trash2 className="size-3.5" />
+              Remove this source
+            </Button>
+          )
+        ) : null}
+      </div>
+      {confirm ? <p className="mt-2 text-small text-ink-3">Removing a source also removes the work and quotes that only came from it.</p> : null}
+
+      <SectionLabel>What Patron read here</SectionLabel>
+      {artifacts.length ? (
+        <ul className="divide-y divide-hairline rounded-card border border-hairline">
+          {artifacts.map((a) => (
+            <li key={a.id} className="flex items-center gap-2 px-3 py-2">
+              <span className="min-w-0 flex-1 truncate text-small text-ink">{a.title ?? "Untitled"}</span>
+              {a.trust ? <TrustChip trust={a.trust} short /> : null}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-small text-ink-3">{source.status === "read" ? "Nothing readable was found here." : "Not read yet."}</p>
+      )}
+
+      {work.length ? (
+        <>
+          <SectionLabel>Work it led to</SectionLabel>
+          <div className="flex flex-wrap gap-1.5">
+            {work.map((w) => (
+              <Pill key={w!.id}>{w!.label}</Pill>
+            ))}
+          </div>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+function SectionLabel({ children }: { children: React.ReactNode }) {
+  return <p className="mb-2 mt-6 text-label font-medium text-ink-3">{children}</p>;
+}
+
+function EvidenceCard({ ev, model, shows, readOnly }: { ev: EvidenceLite; model: FlowModel; shows?: string[]; readOnly?: boolean }) {
+  const artifact = model.artifacts.get(ev.artifactId);
+  const [context, setContext] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const quote = ev.quote ?? "";
+  const loadContext = async () => {
+    setLoading(true);
+    try {
+      const detail = await getEvidenceDetailAction(ev.id);
+      setContext(detail.context);
+    } catch {
+      setContext("");
+    } finally {
+      setLoading(false);
+    }
+  };
+  const at = context && quote ? context.indexOf(quote) : -1;
+
+  return (
+    <article className="rounded-card border border-hairline bg-surface p-3.5">
+      <p className="text-small font-medium leading-snug text-ink">{ev.claim}</p>
+      {context ? (
+        <p className="mt-2 border-l-2 border-ember pl-3 text-small leading-relaxed text-ink-3">
+          {at >= 0 ? (
+            <>
+              {stripMarkup(context.slice(0, at))}
+              <mark className="rounded-[3px] bg-ember-soft px-0.5 text-ink">{stripMarkup(quote)}</mark>
+              {stripMarkup(context.slice(at + quote.length))}
+            </>
+          ) : (
+            stripMarkup(context)
+          )}
+        </p>
+      ) : quote ? (
+        <blockquote className="mt-2 border-l-2 border-ember pl-3 text-small leading-relaxed text-ink-2">{tidyQuote(quote)}</blockquote>
+      ) : null}
+      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+        <TrustChip trust={ev.trust} />
+        {ev.status && ev.status !== "done" ? <Pill>{ev.status === "planned" ? "Planned, not done yet" : "Unclear if it happened"}</Pill> : null}
+        {ev.actor === "team" ? <Pill>Team work</Pill> : null}
+        {(shows ?? []).slice(0, 4).map((s) => (
+          <Pill key={s} tone="neutral">
+            {s}
+          </Pill>
+        ))}
+      </div>
+      <div className="mt-2 flex items-center gap-3 text-label text-ink-3">
+        <span className="min-w-0 truncate font-mono text-[11px]">
+          {artifact?.title ?? "Source"}
+          {ev.locator ? `, ${ev.locator}` : ""}
+        </span>
+        <span className="flex-1" />
+        {!readOnly && quote && context === null ? (
+          <button type="button" onClick={loadContext} disabled={loading} className="shrink-0 font-medium text-ink-2 underline decoration-line underline-offset-2 hover:text-ink">
+            {loading ? "Loading" : "Show around it"}
+          </button>
+        ) : null}
+        {artifact?.url ? (
+          <a href={artifact.url} target="_blank" rel="noreferrer" className="inline-flex shrink-0 items-center gap-0.5 font-medium text-ink-2 underline decoration-line underline-offset-2 hover:text-ink">
+            Open
+            <ArrowUpRight className="size-3" />
+          </a>
+        ) : null}
+      </div>
+    </article>
+  );
+}
