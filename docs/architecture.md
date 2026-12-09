@@ -214,7 +214,7 @@ Profile builds and searches take a minute or more, so the page shows them as the
 
 The page polls `GET /api/runs/[runId]?after=<seq>&owner=<id>` every 600 ms through `useRun` in `src/components/use-run.ts`. `owner` must be the student id for a profile build or the role id for a search, or the route answers 404. `useRun` plays the events back at a readable pace, and stops when the route reports the run finished, failed, missing, or silent for 5 minutes. `reduceMatch` in `src/components/startup/match-funnel.tsx` turns match events into the funnel animation. A profile build always ends with `run.finished` or `run.failed` from `finishRun`, and a search ends with the same pair from `src/match/run.ts`.
 
-Both kinds of job run inside the Next.js server process, and their promises are kept on `globalThis` so they survive hot reloads. Searches also register with Next's `after()`, which keeps the request alive until the search finishes.
+Both kinds of job run inside the Next.js server process, and their promises are kept on `globalThis` so they survive hot reloads. Both also register with Next's `after()` (profile jobs through `keepAlive` in `src/core/keep-alive.ts`), which keeps the request alive until the job finishes. Without it, a host like Vercel could freeze the function as soon as the page had its answer. The pages whose buttons start jobs set `maxDuration = 800`, the most Vercel Pro allows.
 
 ## The data model
 
@@ -226,6 +226,7 @@ The tables are defined in `src/db/schema/`. JSON columns hold structured fields 
 | core.ts | llm_cache | cached model answers |
 | core.ts | llm_slots, llm_model_state | the shared rate limiter |
 | core.ts | run_events | progress events, keyed by run and seq |
+| core.ts | owner_keys | the hash of each profile's or startup's owner key (online only) |
 | profile.ts | students | profile, preferences, published flag and the saved summary |
 | profile.ts | sources | what the student added, and whether Patron may read it |
 | profile.ts | artifacts | the text read from each source, with a content hash |
@@ -246,6 +247,10 @@ The tables are defined in `src/db/schema/`. JSON columns hold structured fields 
 Pages live in `src/app/`. The student side is under `/student`, the founder side under `/startup` and the career office at `/ocs`. `/dev` replays recorded runs with no model calls, for work on the animations, and is switched off in production. Pages are server components, which means they run on the server and call `src/server/*.ts` directly.
 
 Every write goes through a **server action**, a function marked `"use server"` that the browser calls like an ordinary function. They all sit in `src/app/server-actions.ts`. Each returns a problem as a value instead of throwing it, because a production build hides the message of a thrown error. Client components import the wrappers in `src/app/actions.ts`, which turn that value back into an error the UI can show. A new action needs a line in both files. `publicMessage` in `src/lib/action-result.ts` keeps database and stack details off the page.
+
+On the shared online copy, `PATRON_REQUIRE_OWNER=1` makes each profile and startup belong to the browser that made it. Creating one makes a random key, stores only its SHA-256 hash in `owner_keys`, and puts the key in an httpOnly cookie named for that one profile or startup. `src/server/ownership.ts` holds the checks. Every action that changes a student, startup, role, candidate or intro calls one first, and so does the upload route. The run route answers 404 for a run the visitor can't watch. Every page under `/student/[id]` and `/startup/[id]` calls `studentPage` or `startupPage` itself, since a check in a layout alone doesn't protect the page under it. Someone else's profile sends the visitor to its anonymous preview, and someone else's startup back to the list. The edit link, `/claim/<id>#<key>`, carries the key after the `#`, which browsers never send to the server. With the setting off, every check returns at once and reads no cookie.
+
+`PATRON_SITE_PASSCODE` is a second, separate gate for the free Hobby plan, where Vercel's own login can't let a whole team in. `src/proxy.ts` sends anyone without the passcode cookie to `/enter`, and `guard` checks it again in every action.
 
 ## Fixtures, seeds and the eval
 
@@ -273,8 +278,9 @@ Every write goes through a **server action**, a function marked `"use server"` t
 
 ## Known limits
 
-- There is **no login**. A "Viewing as" picker in the top bar stands in for one, and actions trust whatever id they're given. Before real users touch it, students need Yale sign-in, founders need work-email sign-in, and every action needs a check that the signed-in person owns the id. Two things already stop the demo leaking across personas: the run route's `owner` check, and the student list being served only to the student side by `GET /api/directory`.
+- There is **no real login**. On a laptop, the "Viewing as" picker stands in for one and every action trusts the id it's given. Online, owner keys and the optional team passcode keep teammates apart and strangers out, but a key lives in one browser and is lost with its cookies unless the owner kept the edit link. Before real users touch it, students need Yale sign-in, founders need work-email sign-in, and the owner keys should become accounts.
+- **Sample startups are open to everyone online**, so teammates can run searches from them. That means a student who approves an intro from a sample startup shows their full profile to anyone who opens that startup.
 - There are **no payments**.
-- Profile builds and searches run **inside the Next.js server process**. A deploy needs a longer function time limit or a separate worker.
-- **Uploads go to local disk** in `data/uploads`, which a serverless host throws away.
+- Profile builds and searches run **inside the Next.js server process**, kept alive with `after()`. On Vercel that's up to 800 seconds on Pro and 300 on Hobby. A longer build fails, and pressing the button again reuses every model answer already saved.
+- **Uploads go to a Vercel Blob store** when one is connected (`BLOB_STORE_ID` or `BLOB_READ_WRITE_TOKEN`), and to `data/uploads` on disk otherwise. Online they're capped at 4 MB, because Vercel takes at most 4.5 MB in one request.
 - The Gemini key is on the **free tier**, which caps calls per minute and per day. [running.md](running.md) explains what that means and how to lift it.

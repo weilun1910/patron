@@ -45,7 +45,7 @@ Running it again searches every sample role from scratch. Each sample role ends 
 
 ## Who am I?
 
-There is no login. Pick a side in the top bar (Student, Startup, Yale OCS), then pick who you are in "Viewing as". The app remembers your choice in the browser.
+There is no login. Pick a side in the top bar (Student, Startup, Yale OCS), then pick who you are in "Viewing as". The app remembers your choice in the browser. The online copy works a little differently, and "What changes online" below explains how.
 
 ## The model key and its limits
 
@@ -90,12 +90,63 @@ npm run eval
 
 http://localhost:3000/dev replays a recorded search and a recorded profile build with no model calls. Use it to change the funnel, the shortlist or the reveal without waiting on a real run.
 
-## Putting it online (not done yet)
+## Putting it online
 
-`npm run build` passes, and the pages that read data are rendered on each request. Three things only work on this laptop and need replacing before a deploy:
+The team's copy runs on **Vercel**, a service that runs Next.js apps. Next to the app, it uses two Vercel storage add-ons. **Neon** is a hosted Postgres, the same kind of database `npm run db` runs on a laptop. A **Blob store** holds the PDFs people upload. If you only use the site, all you need is the link. The rest of this section is for whoever sets it up.
 
-- **The database.** `npm run db` starts a Postgres that lives in `data/pg`. A host like Vercel needs a hosted Postgres (Neon or Supabase both work). Set `DATABASE_URL` to it, then run `npm run db:push` and `npm run seed` against it.
-- **Uploaded PDFs.** They are saved under `data/uploads`, a local folder. A serverless host throws that folder away, so uploads need file storage (Vercel Blob or S3) before students can add PDFs online.
-- **Long jobs.** Reading a student's work and running a search happen in the web server's own process and can take a minute or more on the free model tier. On a serverless host that needs a longer function timeout, or a paid model tier so the job finishes in seconds.
+### What changes online
 
-There is also no login yet (see "Known limits" in [architecture.md](architecture.md)), so anyone with the link can act as any student or startup. Keep a deployed copy to sample data.
+The online copy is shared, so it keeps people's things apart. On a laptop none of this happens, because the settings below are left unset.
+
+- **Your profile is yours.** When you make a profile or a startup, Patron gives it a secret key and keeps the key in a cookie in your browser. Everyone else gets the anonymous preview of your profile, which is what a startup sees before you say yes. Nobody else can open your startup.
+- **Your edit link is the way back in.** A box at the top of your profile offers it. Open the link in another browser, or after clearing your cookies, and the profile is yours there too. Anyone with the link can change your profile, so keep it to yourself.
+- **Samples are shared.** Everyone can read the sample students, and nobody can change them. The sample startups stay open, so anyone can run a search from one.
+- **"Viewing as" lists the samples and what you made,** since nothing else would open for you.
+- **PDFs can be up to 4 MB,** because Vercel takes at most 4.5 MB in one request. On a laptop the limit stays at 15 MB.
+- **A profile build or a search can run for up to 800 seconds** on Vercel Pro, and 300 on the free Hobby plan.
+
+### Setting it up
+
+This is done once, in the Vercel dashboard.
+
+1. Import the GitHub repo as a new Vercel project.
+2. Keep strangers out. On Pro, go to Settings, then Deployment Protection, and set Vercel Authentication to cover all deployments. Each teammate then needs a free Vercel account and a free Viewer seat on the team. On Hobby, see the next part.
+3. In the project's Storage tab, create a Neon database in US East and connect it to Production. That adds `DATABASE_URL`, which goes through Neon's connection pooler, and `DATABASE_URL_UNPOOLED`, which is a direct connection.
+4. In the same tab, create a Blob store with private access and connect it to the project. That adds `BLOB_STORE_ID`, and Patron then saves uploads there instead of on disk.
+5. In Settings, then Environment Variables, add the rest. Mark the keys Sensitive.
+   - `GEMINI_API_KEY`, `GEMINI_SPEND_CAP_USD`, and the paid-tier lines from `.env.example`.
+   - `GITHUB_TOKEN`, so reading GitHub repos isn't cut off at 60 calls an hour. A fine-grained token with read-only access to public repos is enough.
+   - `PATRON_PRIVATE_TERMS`, the same value as on the laptop.
+   - `PATRON_REQUIRE_OWNER` set to `1`. This turns on the owner keys described above.
+6. Create the tables from a laptop. Copy `DATABASE_URL_UNPOOLED` from the Neon page and run the command below. It needs the direct connection, because the push holds a lock that doesn't work through the pooler.
+
+```bash
+DATABASE_URL="<the unpooled Neon URL>" npm run db:push
+```
+
+7. Redeploy from the Deployments tab, so the new settings take effect.
+
+### On the free Hobby plan
+
+Two things change.
+
+- **Vercel's login can't let the whole team in.** On Hobby it lets in the account owner and only one other person. Set `PATRON_SITE_PASSCODE` to a long passcode instead, like four random words, and send it with the link. Anyone without it lands on a page that asks for it, and their browser remembers it for 90 days. Changing the passcode signs everyone out.
+- **Functions can run for 300 seconds at most.** Change `maxDuration` from 800 to 300 in `src/app/student/[id]/page.tsx` and `src/app/startup/[id]/roles/[roleId]/page.tsx`. Those are the pages whose buttons start builds and searches. A build as big as Felix's (15 sources) can run past 300 seconds and fail. Pressing the button again is faster and cheaper, because Patron reuses every model answer it already has.
+
+### A profile made before the keys
+
+A profile copied from a laptop has no key yet, so it belongs to nobody, and even its maker only sees the preview. This makes a key for it and prints its edit link once.
+
+```bash
+DATABASE_URL="<the unpooled Neon URL>" npm run owner-link -- stu_xxxx --url https://<your-site>.vercel.app
+```
+
+It also works for someone who lost their link and cleared their cookies. The old link stops working.
+
+### What it has spent
+
+The online copy keeps its own count of model spend, and stops at its own `GEMINI_SPEND_CAP_USD`.
+
+```bash
+DATABASE_URL="<the pooled Neon URL>" npm run spend
+```
