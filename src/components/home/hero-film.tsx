@@ -6,13 +6,13 @@
  *
  * The film runs edge to edge behind the whole hero and up under the top bar, dark and out of focus. It is there for
  * atmosphere: the headline, the two doors and the picture are what the eye should land on. The words are white on
- * it, and the top bar, the doors, the picture and the pause button are one family of smoked glass.
+ * it, and the top bar, the doors and the picture are one family of smoked glass.
  *
  * Four earlier layouts (beside, wide, card, melt) are in this file's history.
  */
 import Link from "next/link";
 import { motion, MotionConfig } from "motion/react";
-import { IconArrowRight, IconCheck, IconDocument } from "../icons";
+import { IconArrowRight, IconBuilding, IconCheck, IconDocument, IconPerson } from "../icons";
 import { cx, Pill, Redacted, SampleTag, TrustChip } from "../ui";
 import { arrive } from "../ui-client";
 import { Film } from "./film";
@@ -31,7 +31,7 @@ interface FilmProps {
 const BEATS = [500, 800, 500, 450] as const;
 /** The page's own column. */
 const COLUMN = "mx-auto w-full max-w-[1200px] px-6";
-const TWO = "grid grid-cols-[minmax(0,1fr)] gap-x-16 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]";
+const TWO = "grid grid-cols-[minmax(0,1fr)] gap-x-16 lg:grid-cols-2";
 /** Where a shot's focus point is held in the panel, across and down. */
 const AT = [0.5, 0.24] as const;
 
@@ -41,25 +41,26 @@ export function HeroFilm(film: FilmProps) {
     <MotionConfig reducedMotion="user">
       <section className="hv2-full night relative isolate">
         <Film {...film} at={AT} className="hv2-film-dim hv2-film-back" />
-        {/* The column lets presses through where it is empty, so the pause button can be reached. */}
-        <div className={cx(COLUMN, "hv2-full-column pointer-events-none relative z-10 flex flex-col justify-end")}>
-          <div className={cx(TWO, "items-end gap-y-10")}>
-            <div className="pointer-events-auto">
-              <h1 className="hv2-headline hv2-full-in hv2-full-lift hv2-on-film text-balance font-serif text-paper">Get hired for the work you&apos;ve already done.</h1>
-              <p className="hv2-full-in hv2-on-film mt-5 max-w-[46ch] text-heading font-normal leading-[1.65] text-paper/90 [--i:1]">
-                Patron matches Yale juniors and seniors with small startups. A founder sees evidence from your real work before they see your name, and you decide whether they ever get it.
-              </p>
-              <div className="hv2-full-in mt-8 grid max-w-[560px] gap-3 [--i:2] sm:grid-cols-2">
-                <Door href="/student" title="I'm a student" line="Link your work once. Decide who gets to meet you." className="hv2-glass-door" />
-                <Door href="/startup" title="I'm hiring" line="Paste a job post. See up to three students whose work fits the role." className="hv2-glass-door" />
+        <div className={cx(COLUMN, "hv2-full-column relative z-10 flex flex-col justify-end")}>
+          {/* Beside the picture the two halves share a top and a bottom: the words start where it starts and the doors end where it ends. */}
+          <div className={cx(TWO, "items-stretch gap-y-10")}>
+            <div className="flex flex-col lg:justify-between">
+              <div>
+                <h1 className="hv2-headline hv2-full-in hv2-full-lift hv2-on-film text-balance font-serif text-paper">Get hired for the work you&apos;ve already done.</h1>
+                <p className="hv2-full-in hv2-on-film mt-5 max-w-[46ch] text-pretty text-heading font-normal leading-[1.65] text-paper/90 [--i:1] lg:max-w-[52ch]">
+                  Patron matches Yale juniors and seniors with small startups. A founder sees evidence from your real work before they see your name, and you decide whether they ever get it.
+                </p>
+              </div>
+              <div className="hv2-full-in mt-8 grid max-w-[560px] gap-3 [--i:2] sm:grid-cols-2 lg:max-w-none">
+                <Door href="/student" title="I'm a student" icon={IconPerson} line="Link your work once. Decide who gets to meet you." className="hv2-glass-door" />
+                <Door href="/startup" title="I'm hiring" icon={IconBuilding} line="Paste a job post. See up to three students whose work fits the role." className="hv2-glass-door" />
               </div>
             </div>
-            <div className="hv2-full-in pointer-events-auto hidden [--i:2] lg:block">
+            <div className="hv2-full-in hidden [--i:2] lg:block">
               <Picture glass />
             </div>
           </div>
-          {/* The pause button sits at the right end of this row: home.css puts it there. */}
-          <div className="hv2-full-in pointer-events-auto mt-7 flex min-h-7 flex-wrap items-center gap-x-6 gap-y-2 self-start pr-12 [--i:3]">
+          <div className="hv2-full-in mt-7 flex min-h-7 flex-wrap items-center gap-x-6 gap-y-2 self-start [--i:3]">
             <a href="#how" className="hv2-on-film inline-flex items-center gap-1 text-small font-medium text-paper underline decoration-paper/45 underline-offset-[3px] hover:decoration-paper">
               See how it works, step by step
               <IconArrowRight className="size-3.5 rotate-90" />
@@ -95,7 +96,7 @@ function Picture({ glass }: { glass?: boolean }) {
   const calm = useCalm();
   const step = useSequence(true, BEATS, calm);
   return (
-    <div className={cx("mx-auto w-full max-w-[540px]", glass && "hv2-glass p-2.5")}>
+    <div className={cx("mx-auto w-full", glass ? "hv2-glass h-full p-2.5" : "max-w-[540px]")}>
       <div className={cx("border border-hairline bg-surface px-4 py-3.5", glass ? "rounded-[10px]" : "rounded-card")}>
         <div className="flex items-center gap-2">
           <IconDocument className="size-3.5 text-ink-3" />

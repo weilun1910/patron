@@ -14,7 +14,7 @@
  * as one long take.
  */
 import Image from "next/image";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { useInView } from "motion/react";
 import { cx } from "../ui";
 import type { Film as FilmList, FilmShot } from "./film-manifest";
@@ -133,8 +133,9 @@ export function Film({
   const still = useRef<HTMLImageElement>(null);
   const videos = useRef(new Map<string, HTMLVideoElement>());
   const near = useInView(root, { margin: "120px 0px" });
-  // The visitor's own choice wins. Until they make one, the film plays unless they asked for less motion.
-  const [choice, setChoice] = useState<boolean | null>(paused ? false : null);
+  // The film plays unless the visitor asked for less motion. There is no pause button: it is a quiet backdrop, and
+  // it stops by itself when it is off screen or the tab is hidden. `paused` holds it on the still.
+  const choice: boolean | null = paused ? false : null;
   const playing = choice ?? !calm;
   const running = playing && near && visible;
   const shots = useMemo(() => (phone ? film.shots.slice(0, 1).map((shot) => ({ ...shot, length: 3600 })) : film.shots), [film, phone]);
@@ -334,34 +335,6 @@ export function Film({
       <span aria-hidden className="hv2-film-veil" />
       <span aria-hidden className="hv2-film-grain" />
       {children ? <div className="relative z-[5] h-full">{children}</div> : null}
-      {film.shots.length > 0 ? (
-        <button
-          type="button"
-          onClick={() => setChoice(!playing)}
-          aria-label={playing ? "Pause the film" : "Play the film"}
-          title={playing ? "Pause the film" : "Play the film"}
-          className="hv2-film-control"
-        >
-          {playing ? <PauseMark /> : <PlayMark />}
-        </button>
-      ) : null}
     </div>
-  );
-}
-
-/* Two marks in the weight of Patron's icon set (24 grid, round ends). They live here because nothing else uses them. */
-function PauseMark() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" className="size-3" aria-hidden>
-      <path d="M9 6.5v11M15 6.5v11" />
-    </svg>
-  );
-}
-
-function PlayMark() {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth={1.6} strokeLinejoin="round" className="size-3" aria-hidden>
-      <path d="M9 6.8v10.4l8.4-5.2L9 6.8Z" />
-    </svg>
   );
 }
