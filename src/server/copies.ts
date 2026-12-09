@@ -2,7 +2,7 @@
  * Making and removing a visitor's copy of a sample startup (rules in src/core/sample-copies.ts). Plain database
  * work, no cookies: src/server/ownership.ts decides whose copy it is and sets the cookie.
  */
-import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { id as newId } from "../core/ids";
 import { copyOfRole, copyOfStartup } from "../core/sample-copies";
 import { db, ready } from "../db/client";
@@ -11,12 +11,24 @@ import { matchRuns, roles, startups } from "../db/schema/matching";
 import { deleteRowsOf } from "./rows-of";
 
 /**
- * Copies a sample startup and its roles (no searches) and stores the owner key's hash for the copy, in one
- * transaction. Returns the copy's id. Throws when `sampleId` is not a sample.
+ * Copies a sample startup and its roles (no searches, no notes, no feedback) and stores the owner key's hash for the
+ * copy, in one transaction. Returns the copy's id. Throws when `sampleId` is not a sample.
+ *
+ * Two opens of the same sample at the same instant with the same key make one copy: a lock held until the end of the
+ * transaction, on the key and the sample, makes the second wait, and it then finds and returns the first one's copy.
  */
 export async function copySample(sampleId: string, keyHash: string): Promise<string> {
   await ready();
   return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`copy:${keyHash}:${sampleId}`}, 0))`);
+    const [had] = await tx
+      .select({ id: startups.id })
+      .from(startups)
+      .innerJoin(ownerKeys, eq(ownerKeys.subjectId, startups.id))
+      .where(and(eq(startups.sampleOf, sampleId), eq(ownerKeys.keyHash, keyHash)))
+      .orderBy(desc(startups.createdAt))
+      .limit(1);
+    if (had) return had.id;
     const [s] = await tx.select().from(startups).where(eq(startups.id, sampleId)).limit(1);
     if (!s || !s.isSample) throw new Error("Only a sample startup can be copied.");
     const copyId = newId("su");

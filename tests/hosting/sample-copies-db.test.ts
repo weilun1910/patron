@@ -315,6 +315,29 @@ describe.skipIf(!ok)("copies of sample startups (test database)", () => {
     expect(await db.select().from(s.roles).where(orm.eq(s.roles.startupId, sample.id))).toHaveLength(2);
   });
 
+  it("two opens of the same sample at the same instant make one copy", async () => {
+    const sample = await makeSample("Mesa");
+    const other = await makeSample("Orbit");
+    const a = newBrowser();
+    a.use();
+    // A browser that already holds a key, from a copy of another sample, opening this one in two tabs at once.
+    copyOf(await m.owner.openStartup(other.id));
+    // Open enough connections first that the opens below really run side by side, not one after another.
+    const warm = () => Promise.all(Array.from({ length: 8 }, () => m.db.execute(m.orm.sql`select pg_sleep(0.05)`)));
+    await warm();
+    const paths = await Promise.all([m.owner.openStartup(sample.id), m.owner.openStartup(sample.id), m.owner.openStartup(sample.id, sample.roles[1])]);
+    const made = await m.db.select().from(m.schema.startups).where(m.orm.eq(m.schema.startups.sampleOf, sample.id));
+    expect(made).toHaveLength(1);
+    expect(new Set(paths.map(copyOf))).toEqual(new Set([made[0].id]));
+    // The same straight at the database: many at once with one key, one copy.
+    const hash = m.keys.hashOwnerKey(m.keys.newOwnerKey());
+    await warm();
+    const ids = await Promise.all(Array.from({ length: 6 }, () => m.copies.copySample(other.id, hash)));
+    expect(new Set(ids).size).toBe(1);
+    // Another key still gets its own.
+    expect(await m.copies.copySample(other.id, m.keys.hashOwnerKey(m.keys.newOwnerKey()))).not.toBe(ids[0]);
+  });
+
   it("a request to a sample student shows only to the visitor whose copy sent it, who may answer it as the student", async () => {
     const sample = await makeSample("Magic");
     const kai = await makeStudent(true);

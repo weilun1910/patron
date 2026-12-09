@@ -164,7 +164,10 @@ async function sandboxKey(mine: Map<string, string>): Promise<string> {
   return newOwnerKey();
 }
 
-/** Makes a copy of a sample for this browser and puts its key in the browser. Only in a route or a server action. */
+/**
+ * Makes a copy of a sample for this browser and puts its key in the browser. Only in a route or a server action. When
+ * another request with the same key made one a moment ago, that one comes back instead (copySample).
+ */
 async function makeCopy(sampleId: string, key: string): Promise<string> {
   const copyId = await copySample(sampleId, hashOwnerKey(key));
   (await jar()).set(ownerCookieName(copyId), key, cookieOptions());
