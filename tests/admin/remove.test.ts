@@ -244,6 +244,10 @@ describe.skipIf(!ok)("remove and put back (test database)", () => {
     vi.stubEnv("VERCEL", "1");
     await expect(m.actions.removeAction(sid)).rejects.toThrow("NOT_FOUND");
     await expect(m.actions.putBackAction(sid)).rejects.toThrow("NOT_FOUND");
+    // With a key set online, an action without the admin cookie is refused the same way.
+    vi.stubEnv("PATRON_ADMIN_KEY", "made-up-test-key");
+    await expect(m.actions.removeAction(sid)).rejects.toThrow("NOT_FOUND");
+    await expect(m.actions.deleteForGoodAction(sid, "x")).rejects.toThrow("NOT_FOUND");
     vi.unstubAllEnvs();
     expect((await m.admin.adminStudents("live")).some((s) => s.id === sid)).toBe(true);
 
