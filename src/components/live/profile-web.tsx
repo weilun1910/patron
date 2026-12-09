@@ -10,6 +10,12 @@
  * shows) with the sentence readable beside its dot, and every other path drops to a hairline. On the admin page,
  * hovering or focusing a piece of work or a thing it shows puts its own path in ink instead.
  *
+ * On a brief stage (the homepage band) that path is known from the start. Its sentence is read where it will rest and
+ * never leaves, its piece of work is the one card, a few things that work shows are named, and the rest of the
+ * record is quiet rows and a count.
+ *
+ * Words meant to be read are never faded: lines and dots step back at rest, text keeps a solid colour.
+ *
  * Everything is placed by layout.ts and drawn from the frame alone, so the same playhead always gives the same picture.
  */
 import { useId, useMemo } from "react";
@@ -17,7 +23,7 @@ import { isWorkNode, maskPlain, type RecQuote, type Recording } from "@/core/rec
 import { cx } from "../ui";
 import { IconDocument, IconGlobe, IconLock, IconPen, IconRepo, type IconComponent } from "../icons";
 import { type Frame, Masked, fresh, part, plain, prog, seen } from "./frame";
-import { HIDDEN_BUCKET, NOTE_LINE, NOTE_TEXT, curve, profileCast, textWidth, type ProfileCast, type ProfileLayout, type Proof } from "./layout";
+import { HIDDEN_BUCKET, LEAD_MAX_LINES, curve, describeProfile, keptProof, profileCast, shortTitle, textWidth, type ProfileCast, type ProfileLayout, type Proof } from "./layout";
 import type { Script } from "./script";
 
 const SOURCE_ICON: Record<string, IconComponent> = { github_repo: IconRepo, url: IconGlobe, pdf: IconDocument, text: IconPen, sample_pack: IconDocument };
@@ -70,15 +76,26 @@ export function ProfileWeb({
 
   const grouping = S.groupingAt >= 0 && seen(f, S.groupingAt);
   const nodes = new Map([...cast.works, ...cast.shows].map((n) => [n.id, n]));
+  const brief = !!L.lead;
+  // The path in ink: the one at rest or under the pointer, and on a brief stage the lead from the first frame.
+  const kept = proof ?? L.lead;
   const fade = proof ? proofP : 0;
-  const pq = proof?.quote.id ?? null;
-  const pWork = proof ? L.workOf.get(proof.work.id) : null;
-  const pShow = proof?.show?.id ?? null;
-  const pEdge = proof?.show ? `${proof.work.id}>${proof.show.id}` : null;
+  const pq = kept?.quote.id ?? null;
+  const pWork = kept ? L.workOf.get(kept.work.id) : null;
+  const pShow = kept?.show?.id ?? null;
+  const pEdge = kept?.show ? `${kept.work.id}>${kept.show.id}` : null;
+  // On a brief stage the lead's sentence shows from the step that finds it. While that step plays it is being read.
+  const leadAt = brief && pq ? S.quoteAt.get(pq) : undefined;
+  const leadSeen = brief && seen(f, leadAt);
+  const leadIn = brief ? part(prog(f, leadAt), 0.25) : 0;
+  const leadNow = leadSeen && !proof && fresh(f, leadAt, 250);
+  // What a screen reader gets in place of the lines: the same path in sentences, whatever the playhead is doing.
+  const said = useMemo(() => describeProfile(rec, L.lead ?? keptProof(rec), (t) => (hideNames ? maskPlain(t, terms, "a name") : t)), [rec, L, hideNames, terms]);
 
   // The quotes whose words are on screen: the last three spoken ones, until Patron starts sorting them into work.
+  // A brief stage reads one sentence, the lead, in the place it keeps.
   const reading: Array<{ q: RecQuote; age: number; step: number }> = [];
-  if (!grouping) {
+  if (!grouping && !brief) {
     for (let i = Math.min(f.cur, rec.steps.length - 1); i >= 0 && reading.length < 3; i--) {
       const s = rec.steps[i];
       if (s.kind === "quote" && spoken.has(i) && s.quote.quote) reading.push({ q: s.quote, age: reading.length, step: i });
@@ -93,16 +110,19 @@ export function ProfileWeb({
   const bucketNodes = cast.works.filter((n) => L.workOf.get(n.id) === HIDDEN_BUCKET);
   const bucketSeen = bucketNodes.filter((n) => seen(f, S.nodeAt.get(n.id)));
 
-  const note = proof && !tall ? L.note(proof.quote.id) : null;
-  const noteDot = proof ? L.dots.get(proof.quote.id) : null;
+  const note = kept && !tall && (proof || leadSeen) ? L.note(kept.quote.id) : null;
+  const noteDot = kept && (proof || leadSeen) ? L.dots.get(kept.quote.id) : null;
   // A sentence above its dot hangs from its bottom edge, so the line to the dot meets the sentence, not the words.
   const above = !!note && !!noteDot && note.y + note.h <= noteDot.y;
   const noteEnd = note ? (above ? { x: note.x + 1, y: note.y + note.h - 2 } : { x: note.x + 1, y: note.y + 3 }) : null;
-  const proofThread = proof ? threads.find((t) => t.q.id === proof.quote.id) : null;
+  const proofThread = kept ? threads.find((t) => t.q.id === kept.quote.id) : null;
   const proofEdge = pEdge ? edges.find(({ e }) => `${e.from}>${e.to}` === pEdge) : null;
-  const pSource = proof ? rec.sources.find((x) => x.id === proof.quote.sourceId) : null;
+  const pSource = kept ? rec.sources.find((x) => x.id === kept.quote.sourceId) : null;
   const plainText = (t: string) => (hideNames ? maskPlain(t, terms, "a name") : t);
-  const tallyOn = tall && [...L.tally.keys()].some((k) => seen(f, S.nodeAt.get(k)));
+  const tallySeen = [...L.tally.keys()].filter((k) => seen(f, S.nodeAt.get(k))).length;
+  const tallyOn = (tall || brief) && tallySeen > 0;
+  // The selected path is a 2px line on a brief stage, where it is the point of the picture.
+  const inkW = brief ? 1.8 : 1.3;
 
   const hover = (focus: NodeFocus) =>
     onFocusNode
@@ -116,6 +136,13 @@ export function ProfileWeb({
 
   return (
     <div className="absolute left-0 top-0" style={{ width: L.stage.w, height: L.stage.h }}>
+      {said.length ? (
+        <ul className="sr-only">
+          {said.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      ) : null}
       <svg width={L.stage.w} height={L.stage.h} className="absolute inset-0 overflow-visible" aria-hidden>
         {/* source to its quotes; a source with nothing to quote has no stub */}
         <g fill="none" strokeLinecap="round">
@@ -144,7 +171,11 @@ export function ProfileWeb({
             if (!seen(f, at)) return null;
             const p = part(prog(f, at), 0.9);
             const hot = (fresh(f, at, 300) || fresh(f, S.nodeAt.get(e.to), 300)) && !proof;
-            return <path key={`${e.from}>${e.to}`} d={d} pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - p} stroke={hot ? "var(--color-ember)" : "var(--color-ink-4)"} strokeWidth={0.6 + 0.8 * e.strength} opacity={hot ? 0.9 : mix(0.3 + 0.45 * e.strength, 0.16, fade)} />;
+            // On a brief stage the lead's other lines are 1px context, and every other piece of work's are hairlines.
+            const mine = brief && L.workOf.get(e.from) === pWork;
+            const w = brief ? (mine ? 1 : 0.7) : 0.6 + 0.8 * e.strength;
+            const rest = brief ? (mine ? mix(0.9, 0.8, fade) : mix(0.6, 0.4, fade)) : mix(0.3 + 0.45 * e.strength, 0.16, fade);
+            return <path key={`${e.from}>${e.to}`} d={d} pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - p} stroke={hot ? "var(--color-ember)" : "var(--color-ink-4)"} strokeWidth={w} opacity={hot ? 0.9 : rest} />;
           })}
         </g>
         {/* the newest quote's words, tied to its dot */}
@@ -180,28 +211,44 @@ export function ProfileWeb({
         <g>
           {[...L.shows].map(([id, b]) => {
             const at = S.nodeAt.get(id);
-            if (!seen(f, at) || id === pShow) return null;
+            if (!seen(f, at) || (id === pShow && proof)) return null;
             const hot = fresh(f, at, 500) && !proof;
-            return <circle key={id} cx={b.dot.x} cy={b.dot.y} r={(hot ? 3.4 : 2.8) * part(prog(f, at), 0.3)} fill={hot ? "var(--color-ember)" : "var(--color-ink-2)"} opacity={mix(1, 0.45, fade)} />;
+            return <circle key={id} cx={b.dot.x} cy={b.dot.y} r={(hot ? 3.4 : 2.8) * part(prog(f, at), 0.3)} fill={hot ? "var(--color-ember)" : "var(--color-ink-2)"} opacity={mix(1, brief ? 0.7 : 0.45, fade)} />;
           })}
         </g>
-        {/* a phone counts what the work shows as a row of small dots, filled in as each is named */}
+        {/* a phone and a brief stage count what the work shows as a row of small dots, filled in as each is named */}
         {tallyOn ? (
           <g>
             {[...L.tally].map(([id, pt]) => {
               const at = S.nodeAt.get(id);
               const on = seen(f, at);
               const hot = on && fresh(f, at, 400) && !proof;
-              return <circle key={id} cx={pt.x} cy={pt.y} r={2.3} fill={on ? (hot ? "var(--color-ember)" : "var(--color-ink-3)") : "var(--color-paper)"} stroke={on ? "none" : "var(--color-line)"} strokeWidth={0.8} />;
+              return <circle key={id} cx={pt.x} cy={pt.y} r={2.3} fill={on ? (hot ? "var(--color-ember)" : "var(--color-ink-3)") : "var(--color-paper)"} stroke={on ? "none" : "var(--color-line)"} strokeWidth={0.8} opacity={brief ? mix(1, 0.6, fade) : 1} />;
             })}
           </g>
         ) : null}
 
         {/* the kept path, on top of everything, in ink */}
-        {proof && proofThread ? <path d={proofThread.d} fill="none" stroke="var(--color-ink)" strokeWidth={1.3} strokeLinecap="round" opacity={fade} /> : null}
-        {proof && proofEdge ? <path d={proofEdge.d} fill="none" stroke="var(--color-ink)" strokeWidth={1.3} strokeLinecap="round" opacity={fade} /> : null}
-        {noteEnd && noteDot ? <path d={curve(noteDot, noteEnd, true)} fill="none" stroke="var(--color-ink)" strokeWidth={0.9} strokeLinecap="round" opacity={0.7 * fade} /> : null}
-        {proof && noteDot ? <circle cx={noteDot.x} cy={noteDot.y} r={noteDot.r * mix(1, 1.6, fade)} fill={fade > 0.5 ? "var(--color-ink)" : "var(--color-ink-3)"} stroke="var(--color-paper)" strokeWidth={1.5} /> : null}
+        {proof && proofThread ? <path d={proofThread.d} fill="none" stroke="var(--color-ink)" strokeWidth={inkW} strokeLinecap="round" opacity={fade} /> : null}
+        {proof && proofEdge ? <path d={proofEdge.d} fill="none" stroke="var(--color-ink)" strokeWidth={inkW} strokeLinecap="round" opacity={fade} /> : null}
+        {noteEnd && noteDot ? (
+          brief ? (
+            // The line from the sentence to its dot is there for as long as the sentence is.
+            <path d={curve(noteDot, noteEnd, true)} fill="none" stroke={leadNow ? "var(--color-ember)" : "var(--color-ink)"} strokeWidth={0.9} strokeLinecap="round" pathLength={1} strokeDasharray="1 1" strokeDashoffset={proof ? 0 : 1 - part(prog(f, leadAt), 0.35)} opacity={leadNow ? 0.8 : mix(0.45, 0.75, fade)} />
+          ) : (
+            <path d={curve(noteDot, noteEnd, true)} fill="none" stroke="var(--color-ink)" strokeWidth={0.9} strokeLinecap="round" opacity={0.7 * fade} />
+          )
+        ) : null}
+        {noteDot ? (
+          <circle
+            cx={noteDot.x}
+            cy={noteDot.y}
+            r={noteDot.r * (brief && !proof ? part(prog(f, leadAt), 0.3) : 1) * (leadNow ? 1.3 : mix(1, 1.6, fade))}
+            fill={leadNow ? "var(--color-ember)" : fade > 0.5 ? "var(--color-ink)" : brief ? "var(--color-ink-2)" : "var(--color-ink-3)"}
+            stroke="var(--color-paper)"
+            strokeWidth={brief && !leadNow ? 1.5 * fade : 1.5}
+          />
+        ) : null}
         {proof && pShow && L.shows.get(pShow) ? <circle cx={L.shows.get(pShow)!.dot.x} cy={L.shows.get(pShow)!.dot.y} r={mix(2.8, 3.6, fade)} fill="var(--color-ink)" /> : null}
       </svg>
 
@@ -222,7 +269,9 @@ export function ProfileWeb({
         const mono = monoTitle(s.kind, s.title);
         const px = mono ? 11.5 : 12.5;
         const room = tall ? b.w - 8 : b.w - (b.compact ? 46 : 40);
-        const clipped = !s.private && textWidth(s.title, px) > room;
+        // A title too long for its card drops a trailing aside in brackets before it is cut. The whole title is one hover or focus away.
+        const shown = !s.private && textWidth(s.title, px) > room ? shortTitle(s.title) : s.title;
+        const clipped = !s.private && (shown !== s.title || textWidth(shown, px) > room);
         const inProof = pSource?.id === s.id;
         return (
           <div
@@ -232,7 +281,6 @@ export function ProfileWeb({
             className={cx(
               "group absolute rounded-[8px] border outline-none transition-[border-color,background-color,opacity] duration-300 focus-visible:z-20",
               isReading ? "reading border-ember/50 bg-surface" : isDone ? (inProof && fade > 0.5 ? "border-ink-4 bg-surface" : "border-hairline bg-surface") : "border-dashed border-line bg-transparent",
-              !isReading && !isDone && "opacity-70",
               clipped && "hover:z-20",
             )}
             style={{ left: b.x, top: b.y, width: b.w, height: b.h }}
@@ -240,13 +288,14 @@ export function ProfileWeb({
             <div className={cx("flex h-full items-center gap-2 overflow-hidden rounded-[8px]", tall ? "flex-col justify-center gap-0.5 px-1 text-center" : "px-2.5")}>
               {!b.compact && !tall ? <Icon className={cx("size-3.5 shrink-0", isReading ? "text-ember" : "text-ink-3")} /> : null}
               <div className={cx("min-w-0", tall ? "w-full" : "flex-1", b.compact && !tall && "flex items-baseline gap-2")}>
-                <p className={cx("truncate leading-tight", mono ? "font-mono text-[11.5px]" : "text-[12.5px] font-medium", isDone || isReading ? "text-ink" : "text-ink-3", b.compact && !tall && "min-w-0 flex-1")}>
-                  <Masked text={s.title} terms={terms} hide={hideNames} />
+                <p className={cx("truncate leading-tight", mono ? "font-mono text-[11.5px]" : "text-[12.5px] font-medium", isDone || isReading ? "text-ink" : "text-ink-2", b.compact && !tall && "min-w-0 flex-1")}>
+                  <Masked text={shown} terms={terms} hide={hideNames} />
                 </p>
                 {b.compact ? (
                   <p className={cx("shrink-0 text-[10.5px] tabular-nums leading-tight", isReading ? "text-ember-ink" : "text-ink-3")}>{isDone || isReading ? quotes : ""}</p>
                 ) : (
-                  <p className={cx("truncate text-[11px] leading-tight", isReading ? "text-ember-ink" : failed ? "text-ink-2" : "text-ink-3")}>{sub}</p>
+                  // A card not yet read has no fill, so its second line sits on the panel and takes the darker grey.
+                  <p className={cx("truncate text-[11px] leading-tight", isReading ? "text-ember-ink" : failed || !isDone ? "text-ink-2" : "text-ink-3")}>{sub}</p>
                 )}
               </div>
             </div>
@@ -277,12 +326,19 @@ export function ProfileWeb({
         : null}
 
       {/* the kept sentence, beside its own dot */}
-      {proof && note ? (
-        <div id={`${noteId}-proof`} className={cx("absolute", note.backed && "rounded-[8px] border border-hairline bg-paper/95 py-1.5 pr-2")} style={{ left: note.x, ...(above ? { bottom: L.stage.h - (note.y + note.h) } : { top: note.y }), width: note.w, opacity: fade, transform: `translateY(${(1 - fade) * 6}px)` }}>
-          <blockquote className={cx("line-clamp-4 border-l-2 border-ink pl-3 text-ink", proof.quote.code && "font-mono")} style={{ fontSize: proof.quote.code ? NOTE_TEXT - 1 : NOTE_TEXT, lineHeight: `${NOTE_LINE}px` }}>
-            <Masked text={proof.quote.code ? proof.quote.quote : plain(proof.quote.quote)} terms={terms} hide={hideNames} />
+      {kept && note ? (
+        <div
+          id={`${noteId}-proof`}
+          className={cx("absolute", note.backed && "rounded-[8px] border border-hairline bg-paper/95 py-1.5 pr-2")}
+          style={{ left: note.x, ...(above ? { bottom: L.stage.h - (note.y + note.h) } : { top: note.y }), width: note.w, opacity: brief ? Math.max(leadIn, fade) : fade, transform: `translateY(${(1 - (brief ? Math.max(leadIn, fade) : fade)) * 6}px)` }}
+        >
+          <blockquote
+            className={cx("border-l-2 pl-3 text-ink transition-[border-color] duration-300", brief ? (leadNow ? "border-ember" : fade > 0.5 ? "border-ink" : "border-ink-4") : "line-clamp-4 border-ink", kept.quote.code && "font-mono")}
+            style={{ fontSize: kept.quote.code ? L.noteText - 1 : L.noteText, lineHeight: `${L.noteLine}px`, ...(brief ? { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: LEAD_MAX_LINES, overflow: "hidden" } : {}) }}
+          >
+            <Masked text={kept.quote.code ? kept.quote.quote : plain(kept.quote.quote)} terms={terms} hide={hideNames} />
           </blockquote>
-          <Credit source={pSource ?? undefined} where={proof.quote.where} code={proof.quote.code} terms={terms} hide={hideNames} className="mt-1 pl-3.5" />
+          <Credit source={pSource ?? undefined} where={kept.quote.where} code={kept.quote.code} terms={terms} hide={hideNames} stacked={brief} className={brief ? "mt-2 pl-3.5" : "mt-1 pl-3.5"} />
         </div>
       ) : null}
 
@@ -292,8 +348,8 @@ export function ProfileWeb({
           if (!bucketSeen.length) return null;
           const last = Math.max(...bucketSeen.map((n) => S.nodeAt.get(n.id) ?? -1));
           return (
-            <div key={id} className={cx("absolute flex items-center rounded-[10px] border border-dashed px-3 transition-[border-color] duration-300", fresh(f, last, 400) && !proof ? "border-ember/60" : "border-line")} style={{ left: b.x, top: b.y, width: b.w, height: b.h, opacity: part(prog(f, S.nodeAt.get(bucketNodes[0].id)), 0.3) * mix(1, 0.6, fade) }}>
-              <p className={cx("truncate text-ink-3", tall ? "text-[11.5px]" : "text-[12.5px]")}>{bucketSeen.length} more, hidden from matching</p>
+            <div key={id} className={cx("absolute flex items-center rounded-[10px] border border-dashed px-3 transition-[border-color] duration-300", fresh(f, last, 400) && !proof ? "border-ember/60" : "border-line")} style={{ left: b.x, top: b.y, width: b.w, height: b.h, opacity: part(prog(f, S.nodeAt.get(bucketNodes[0].id)), 0.3) }}>
+              <p className={cx("truncate text-ink-2", tall ? "text-[11.5px]" : "text-[12.5px]")}>{bucketSeen.length} more, hidden from matching</p>
             </div>
           );
         }
@@ -302,8 +358,9 @@ export function ProfileWeb({
         if (!n || !seen(f, at)) return null;
         const p = part(prog(f, at), 0.3);
         const hot = fresh(f, at, 400) && !proof;
-        const kept = pWork === id;
+        const isKept = pWork === id;
         const quotes = cast.quotes.filter((q) => q.workId === id).length;
+        if (brief && !isKept) return <WorkRow key={id} box={b} label={n.label} quotes={quotes} p={p} hot={hot} terms={terms} hide={hideNames} say={plainText} />;
         const roomy = !tall && b.h >= 38;
         const px = tall ? 11.5 : 13;
         const lines = (roomy && b.h >= 54) || tall ? 2 : 1;
@@ -315,13 +372,14 @@ export function ProfileWeb({
             {...hover({ work: id })}
             tabIndex={focusable ? 0 : undefined}
             aria-label={focusable ? `${plainText(n.label)}, ${quotes} ${quotes === 1 ? "quote" : "quotes"}` : undefined}
-            aria-describedby={kept && note ? `${noteId}-proof` : undefined}
+            aria-describedby={isKept && note ? `${noteId}-proof` : undefined}
             className={cx(
               "group absolute rounded-[10px] border bg-surface outline-none transition-[border-color,box-shadow] duration-300 focus-visible:z-20 focus-visible:ring-2 focus-visible:ring-ink/15",
-              hot ? "border-ember/60" : kept && fade > 0.3 ? "border-ink/40" : "border-hairline",
+              // The one card on a brief stage is outlined in ink at rest; anywhere else the kept card gets a quieter edge.
+              hot ? "border-ember/60" : isKept && fade > 0.3 ? (brief ? "border-ink" : "border-ink/40") : brief ? "border-line" : "border-hairline",
               focusable && "hover:z-20",
             )}
-            style={{ left: b.x, top: b.y, width: b.w, height: b.h, opacity: p * (proof && !kept ? mix(1, 0.72, fade) : 1), transform: `translateX(${tall ? 0 : (1 - p) * 10}px)` }}
+            style={{ left: b.x, top: b.y, width: b.w, height: b.h, opacity: p, transform: `translateX(${tall ? 0 : (1 - p) * 10}px)` }}
           >
             <div className={cx("h-full overflow-hidden rounded-[10px]", tall ? "flex items-center px-2.5" : "px-3", roomy ? "py-1.5" : "flex items-center")}>
               {roomy ? (
@@ -330,7 +388,7 @@ export function ProfileWeb({
                     <span>{WORK_WORD[n.type] ?? "Work"}</span>
                     <span className="tabular-nums">{quotes ? `${quotes} ${quotes === 1 ? "quote" : "quotes"}` : ""}</span>
                   </p>
-                  <p className={cx("mt-0.5 font-medium leading-tight text-ink", b.h >= 54 ? "line-clamp-2 text-[13px]" : "truncate text-[13px]")}>
+                  <p className={cx("font-medium text-ink", brief ? "mt-1 line-clamp-2 text-[14px] leading-[1.25]" : "mt-0.5 leading-tight", !brief && (b.h >= 54 ? "line-clamp-2 text-[13px]" : "truncate text-[13px]"))}>
                     <Masked text={n.label} terms={terms} hide={hideNames} />
                   </p>
                 </>
@@ -354,10 +412,11 @@ export function ProfileWeb({
 
       {/* group titles and what the work shows */}
       {L.groups.map((g) => {
-        const first = [...L.shows.keys()].find((id) => nodes.get(id)?.type === groupType(g.title));
+        // A brief stage has one title over its short list. The room has one for each kind of thing.
+        const first = brief ? [...L.shows.keys()].find((id) => seen(f, S.nodeAt.get(id))) : [...L.shows.keys()].find((id) => nodes.get(id)?.type === groupType(g.title));
         if (!first || !seen(f, S.nodeAt.get(first))) return null;
         return (
-          <p key={g.title} className="absolute text-[11px] font-medium leading-none text-ink-3" style={{ left: g.x, top: g.y + 2, opacity: mix(1, 0.7, fade) }}>
+          <p key={g.title} className={cx("absolute text-[11px] font-medium leading-none", brief ? "text-ink-2" : "text-ink-3")} style={{ left: g.x, top: g.y + 2 }}>
             {g.title}
           </p>
         );
@@ -367,10 +426,12 @@ export function ProfileWeb({
         const at = S.nodeAt.get(id);
         if (!n || !seen(f, at) || isWorkNode(n)) return null;
         const hot = fresh(f, at, 500) && !proof;
-        const kept = pShow === id;
+        const isKept = pShow === id;
         const p = part(prog(f, at), 0.3);
         const w = b.w - 12;
-        const clipped = textWidth(n.label, L.showText) > w;
+        // On a brief stage the kept one is the largest label in the column.
+        const px = brief && isKept ? LEAD_SHOW_TEXT : L.showText;
+        const clipped = textWidth(n.label, px) > w;
         const focusable = !!onFocusNode || clipped;
         return (
           <p
@@ -378,9 +439,9 @@ export function ProfileWeb({
             {...hover({ show: id })}
             tabIndex={focusable ? 0 : undefined}
             aria-label={focusable ? plainText(n.label) : undefined}
-            aria-describedby={kept && note ? `${noteId}-proof` : undefined}
-            className={cx("group absolute leading-none outline-none focus-visible:z-20 focus-visible:underline focus-visible:decoration-line focus-visible:underline-offset-4", hot || kept ? "text-ink" : proof ? "text-ink-3" : "text-ink-2", kept && "font-medium", focusable && "hover:z-20")}
-            style={{ left: b.x + 10, top: b.y + b.h / 2 - L.showText / 2 - 1, width: w, fontSize: L.showText, opacity: p * (proof && !kept ? mix(1, 0.8, fade) : 1) }}
+            aria-describedby={isKept && note ? `${noteId}-proof` : undefined}
+            className={cx("group absolute leading-none outline-none focus-visible:z-20 focus-visible:underline focus-visible:decoration-line focus-visible:underline-offset-4", hot || isKept ? "text-ink" : "text-ink-2", isKept && "font-medium", focusable && "hover:z-20")}
+            style={{ left: b.x + 10, top: b.y + b.h / 2 - px / 2 - 1, width: w, fontSize: px, opacity: p }}
           >
             <span className="block truncate">
               <Masked text={n.label} terms={terms} hide={hideNames} />
@@ -394,8 +455,18 @@ export function ProfileWeb({
         );
       })}
 
-      {/* a phone counts what the work shows */}
-      {tallyOn ? <TallyLabel cast={cast} frame={f} layout={L} script={S} /> : null}
+      {/* a phone counts what the work shows, and a brief stage counts what it doesn't name */}
+      {tallyOn && L.tallyLabel ? (
+        brief ? (
+          <p className="absolute whitespace-nowrap text-[12px] leading-none tabular-nums text-ink-2" style={{ left: L.tallyLabel.x, top: L.tallyLabel.y }}>
+            and {tallySeen} more
+          </p>
+        ) : (
+          <p className="absolute -translate-x-1/2 whitespace-nowrap text-[10.5px] leading-none text-ink-2" style={{ left: L.tallyLabel.x, top: L.tallyLabel.y }}>
+            {tallySeen} {tallySeen === 1 ? "thing" : "things"} the work shows
+          </p>
+        )
+      ) : null}
 
       {/* re-checks suggest changes instead of rebuilding */}
       <Suggestions rec={rec} frame={f} layout={L} terms={terms} hide={hideNames} />
@@ -463,8 +534,28 @@ export function ProfileEnding({ rec, proof, terms, hideNames }: { rec: Recording
   );
 }
 
-/** Where a sentence came from: the source's title and the place in it, quieter than the words themselves. */
-export function Credit({ source, where, code, terms, hide, className }: { source?: { kind: string; title: string }; where: string; code: boolean; terms: string[]; hide: boolean; className?: string }) {
+/**
+ * Where a sentence came from: the source's title and the place in it, quieter than the words themselves. `stacked`
+ * gives each its own line, for a sentence that sits straight on the panel: both lines keep the darker grey there.
+ */
+export function Credit({ source, where, code, terms, hide, stacked, className }: { source?: { kind: string; title: string }; where: string; code: boolean; terms: string[]; hide: boolean; stacked?: boolean; className?: string }) {
+  const place = where && where !== source?.title ? where : "";
+  if (stacked) {
+    return (
+      <p className={cx("min-w-0 text-[12px] leading-[1.35] text-ink-2", className)}>
+        {source ? (
+          <span className={cx("block truncate font-medium", monoTitle(source.kind, source.title) && "font-mono text-[11.5px]")}>
+            <Masked text={source.title} terms={terms} hide={hide} />
+          </span>
+        ) : null}
+        {place ? (
+          <span className={cx("block truncate", code && "font-mono text-[11.5px]")}>
+            <Masked text={place} terms={terms} hide={hide} />
+          </span>
+        ) : null}
+      </p>
+    );
+  }
   return (
     <p className={cx("flex min-w-0 gap-2 text-[11px] leading-tight text-ink-3", className)}>
       {source ? (
@@ -472,12 +563,51 @@ export function Credit({ source, where, code, terms, hide, className }: { source
           <Masked text={source.title} terms={terms} hide={hide} />
         </span>
       ) : null}
-      {where && where !== source?.title ? (
+      {place ? (
         <span className={cx("min-w-0 truncate", code && "font-mono text-[10.5px]")}>
-          <Masked text={where} terms={terms} hide={hide} />
+          <Masked text={place} terms={terms} hide={hide} />
         </span>
       ) : null}
     </p>
+  );
+}
+
+/** The kept thing a piece of work shows, on a brief stage: the largest label in its column. */
+const LEAD_SHOW_TEXT = 16.5;
+
+/**
+ * A piece of work that is not the lead, on a brief stage: one quiet row, with a small dot where its quotes arrive and
+ * how many there are. Its words sit straight on the panel, so they keep the darker grey.
+ */
+function WorkRow({ box: b, label, quotes, p, hot, terms, hide, say }: { box: { x: number; y: number; w: number; h: number }; label: string; quotes: number; p: number; hot: boolean; terms: string[]; hide: boolean; say: (t: string) => string }) {
+  const small = b.h < 24;
+  const px = small ? 11.5 : 13;
+  const clipped = textWidth(label, px) > b.w - 14 - (quotes ? 22 : 0) - 8;
+  // "syllabot, syllabus-to-calendar web app": the name before the comma carries the weight, so a cut lands on the rest.
+  const cut = label.indexOf(", ");
+  const name = cut > 1 ? label.slice(0, cut) : label;
+  const what = cut > 1 ? label.slice(cut + 2) : "";
+  return (
+    <div
+      tabIndex={clipped ? 0 : undefined}
+      aria-label={clipped ? `${say(label)}, ${quotes} ${quotes === 1 ? "quote" : "quotes"}` : undefined}
+      className={cx("group absolute flex items-center gap-2 outline-none focus-visible:z-20", clipped && "hover:z-20")}
+      style={{ left: b.x, top: b.y, width: b.w, height: b.h, opacity: p, transform: `translateX(${(1 - p) * 10}px)` }}
+    >
+      <span aria-hidden className={cx("size-[5px] shrink-0 -translate-x-1/2 rounded-full transition-colors duration-300", hot ? "bg-ember" : "bg-ink-3")} />
+      <span className={cx("min-w-0 flex-1 truncate leading-[1.3] text-ink-2", hot && "text-ink")} style={{ fontSize: px }}>
+        <span className="font-medium">
+          <Masked text={name} terms={terms} hide={hide} />
+        </span>
+        {what ? <Masked text={`, ${what}`} terms={terms} hide={hide} /> : null}
+      </span>
+      {quotes ? (
+        <span className="shrink-0 pr-2 text-[11px] tabular-nums leading-none text-ink-2" aria-label={clipped ? undefined : `${quotes} ${quotes === 1 ? "quote" : "quotes"}`}>
+          {quotes}
+        </span>
+      ) : null}
+      {clipped ? <Flyout px={px} text={label} terms={terms} hide={hide} weight="medium" radius={8} /> : null}
+    </div>
   );
 }
 
@@ -491,16 +621,6 @@ function Flyout({ text, terms, hide, px, mono, weight, radius }: { text: string;
     >
       <Masked text={text} terms={terms} hide={hide} />
     </span>
-  );
-}
-
-function TallyLabel({ cast, frame: f, layout: L, script: S }: { cast: ProfileCast; frame: Frame; layout: ProfileLayout; script: Script }) {
-  const n = cast.shows.filter((s) => L.tally.has(s.id) && seen(f, S.nodeAt.get(s.id))).length;
-  if (!n || !L.tallyLabel) return null;
-  return (
-    <p className="absolute -translate-x-1/2 whitespace-nowrap text-[10.5px] leading-none text-ink-3" style={{ left: L.tallyLabel.x, top: L.tallyLabel.y }}>
-      {n} {n === 1 ? "thing" : "things"} the work shows
-    </p>
   );
 }
 

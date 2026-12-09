@@ -5,7 +5,7 @@
  * database.
  */
 import { describe, expect, it } from "vitest";
-import { BAND, PHONE, ROOM, keptProof, layoutProfile, layoutSearch, type Box, type Stage } from "../../src/components/live/layout";
+import { BAND, LEAD_SHOWS, PHONE, ROOM, describeProfile, keptProof, layoutProfile, layoutSearch, leadShows, profileCast, shortTitle, spreadSized, type Box, type Stage } from "../../src/components/live/layout";
 import { Recording as RecordingSchema, isWorkNode, pace, type RecNode, type RecQuote, type Recording, type Step } from "../../src/core/recording";
 import saved from "../../src/components/home/replay/sample-build.json";
 
@@ -88,6 +88,13 @@ describe("the player's layout", () => {
         expect(a.tally.size).toBe(SHOWS);
         for (const p of a.tally.values()) expect(p.x >= 0 && p.x <= S.w && p.y >= 0 && p.y <= S.h).toBe(true);
         expect(a.tallyLabel && a.tallyLabel.y < S.h).toBeTruthy();
+      } else if (stage.brief) {
+        // The band names the first few things the kept work shows and counts the rest as dots.
+        expect(a.shows.size).toBeGreaterThan(0);
+        expect(a.shows.size).toBeLessThanOrEqual(LEAD_SHOWS);
+        expect(a.shows.size + a.tally.size).toBe(SHOWS);
+        for (const p of a.tally.values()) expect(p.x >= 0 && p.x <= S.w && p.y >= 0 && p.y <= S.h).toBe(true);
+        expect(a.tallyLabel && a.tallyLabel.y < S.h - 10).toBeTruthy();
       } else {
         expect(a.shows.size).toBe(SHOWS);
       }
@@ -108,6 +115,105 @@ describe("the player's layout", () => {
       if (!note.backed) for (const box of [...a.sources.values(), ...a.works.values()]) expect(overlap(note, box)).toBe(false);
     });
   }
+
+  it("draws everything in the room and leads with one path on the band", () => {
+    const rec = busyProfile();
+    expect(layoutProfile(rec, ROOM).lead).toBeNull();
+    expect(layoutProfile(rec, PHONE).lead).toBeNull();
+    expect(layoutProfile(rec, BAND).lead).toEqual(keptProof(rec));
+    // A profile with no path to lead with is drawn whole on the band too.
+    rec.sources[0].private = true;
+    const whole = layoutProfile(rec, BAND);
+    expect(whole.lead).toBeNull();
+    expect(whole.shows.size).toBe(SHOWS);
+  });
+
+  for (const [name, make] of [["a busy profile", busyProfile], ["the sample build", () => RecordingSchema.parse(saved)]] as const) {
+    it(`reads the band's sentence where it rests, with room of its own, for ${name}`, () => {
+      const rec = make();
+      const a = layoutProfile(rec, BAND);
+      const proof = keptProof(rec)!;
+      const note = a.note(proof.quote.id);
+      expect(a.words(proof.quote.id)).toEqual(note);
+      expect(note.backed).toBe(false);
+      expect(inside(note, BAND)).toBe(true);
+      // Nothing is under the sentence: no source, no piece of work, no dot.
+      for (const box of [...a.sources.values(), ...a.works.values()]) expect(overlap(note, box)).toBe(false);
+      for (const d of a.dots.values()) expect(d.x + d.r > note.x && d.x - d.r < note.x + note.w && d.y + d.r > note.y && d.y - d.r < note.y + note.h).toBe(false);
+      // It sits under its own source, above the next one.
+      const order = rec.sources.map((s) => a.sources.get(s.id)!);
+      const row = rec.sources.findIndex((s) => s.id === proof.quote.sourceId);
+      expect(note.y).toBeGreaterThan(order[row].y + order[row].h);
+      if (order[row + 1]) expect(note.y + note.h).toBeLessThanOrEqual(order[row + 1].y);
+    });
+
+    it(`gives the band's kept work the one card, level with its sentence's dot, for ${name}`, () => {
+      const rec = make();
+      const a = layoutProfile(rec, BAND);
+      const proof = keptProof(rec)!;
+      const card = a.works.get(proof.work.id)!;
+      for (const [id, b] of a.works) if (id !== proof.work.id) expect(b.h).toBeLessThan(card.h / 2);
+      const dot = a.dots.get(proof.quote.id)!;
+      // Level, unless the dot is so near an edge that a level card would leave the stage.
+      expect(Math.abs(card.in.y - Math.max(22 + card.h / 2, Math.min(BAND.h - 22 - card.h / 2, dot.y)))).toBeLessThan(0.5);
+      expect(a.threadEnd(proof.quote.id)).toEqual(card.in);
+      // The kept thing it shows is the first label, level with the card when there is room under it.
+      const first = [...a.shows.entries()][0];
+      expect(first[0]).toBe(proof.show!.id);
+      expect(first[1].dot.y).toBeGreaterThanOrEqual(card.in.y - 0.5);
+    });
+  }
+
+  it("names the kept thing first on the band, then the strongest others from the same work, never the same words twice", () => {
+    const rec = RecordingSchema.parse(saved);
+    const proof = keptProof(rec)!;
+    const cast = profileCast(rec);
+    const named = leadShows(cast, proof);
+    expect(named[0].id).toBe(proof.show!.id);
+    expect(named.length).toBe(LEAD_SHOWS);
+    expect(new Set(named.map((n) => n.label)).size).toBe(named.length);
+    for (const n of named) expect(cast.edges.some((e) => e.from === proof.work.id && e.to === n.id)).toBe(true);
+    // Strengths and skills come before the things someone keeps coming back to.
+    expect(named.slice(1).every((n) => n.type !== "interest")).toBe(true);
+    expect(layoutProfile(rec, BAND).shows.size).toBe(LEAD_SHOWS);
+  });
+
+  it("spreads items of different sizes without overlap, in order, between the edges", () => {
+    const sizes = [66, 28, 28, 28, 28, 28];
+    const pos = spreadSized([45, 300, 310, 320, 500, 505], sizes, 9, 22, 498);
+    for (let i = 0; i < pos.length; i++) {
+      expect(pos[i] - sizes[i] / 2).toBeGreaterThanOrEqual(22 - 0.01);
+      expect(pos[i] + sizes[i] / 2).toBeLessThanOrEqual(498 + 0.01);
+      if (i) expect(pos[i] - sizes[i] / 2).toBeGreaterThanOrEqual(pos[i - 1] + sizes[i - 1] / 2 + 9 - 0.01);
+    }
+    // An item with room stays where it wants to be.
+    expect(pos[0]).toBe(55);
+    expect(pos[1]).toBe(300);
+    // Results come back in the order they were asked for.
+    expect(spreadSized([300, 45], [28, 66], 9, 22, 498)).toEqual([300, 55]);
+  });
+
+  it("says the profile's picture in sentences for a screen reader", () => {
+    const rec = RecordingSchema.parse(saved);
+    const proof = keptProof(rec)!;
+    const said = describeProfile(rec, proof);
+    expect(said[0]).toMatch(/^This profile has 6 pieces of work, backed by 42 quotes from 3 sources\.$/);
+    expect(said[1]).toContain(proof.work.label);
+    expect(said[1]).toContain(`which shows ${proof.show!.label}`);
+    expect(said[1]).toContain("On our 40 scripted test calls");
+    expect(said[2]).toMatch(/^It also shows .+ and .+\. The profile names 22 more things like these\.$/);
+    expect(said[3]).toContain("syllabot, syllabus-to-calendar web app; ");
+    // A page that hides names passes its own mask, and every sentence goes through it.
+    expect(describeProfile(rec, proof, (t) => t.replace(/Wrench/g, "a name")).join(" ")).not.toContain("Wrench");
+    expect(describeProfile({ ...rec, steps: [] }, null)).toEqual([]);
+  });
+
+  it("shortens a source's title by its trailing aside, and only that", () => {
+    expect(shortTitle("Devpost: Wrench (Elm City AI Buildathon)")).toBe("Devpost: Wrench");
+    expect(shortTitle("syllabot")).toBe("syllabot");
+    expect(shortTitle("Notes (draft) on agents")).toBe("Notes (draft) on agents");
+    expect(shortTitle("(untitled)")).toBe("(untitled)");
+  });
 
   it("rests on a path made of a real edge and a sentence that edge cites", () => {
     const rec = busyProfile();
