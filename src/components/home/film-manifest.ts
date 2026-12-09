@@ -5,12 +5,12 @@
  *   {
  *     "dissolve": 200,
  *     "scenes": {
- *       "student": { "file": "student-bright.mp4", "still": "student-bright.jpg" },
+ *       "campus": { "file": "campus.mp4", "still": "campus.jpg" },
  *       "coffee-wide": { "file": null }
  *     },
  *     "shots": [
- *       { "scene": "student", "start": 0.2, "length": 3.2, "focus": [0.3, 0.24] },
- *       { "scene": "student", "start": 3.5, "length": 2.5, "focus": [0.62, 0.6], "zoom": 1.3 },
+ *       { "scene": "campus", "start": 0.3, "length": 3, "focus": [0.5, 0.45] },
+ *       { "scene": "campus", "start": 4.2, "length": 3.2, "focus": [0.36, 0.4], "zoom": 1.2 },
  *       { "scene": "coffee-wide", "start": 0.3, "length": 3, "focus": [0.5, 0.35] },
  *       { "scene": "table", "start": 3.1, "length": 2.4, "focus": [0.6, 0.4], "until": "coffee-wide" }
  *     ]

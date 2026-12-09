@@ -8,6 +8,6 @@ Every clip here was generated for Patron in Felix's Gemini account. None of it i
 | `notebook.mp4` | Generated in Gemini (source `02-notebook.mp4`, first 5.9 s) | Generated for Patron, no attribution needed | 1.2 MB |
 | `table.mp4` | Generated in Gemini (source `04-table.mp4`, first 8.1 s) | Generated for Patron, no attribution needed | 2.2 MB |
 | `campus.mp4` | Generated in Gemini (source `06-campus.mp4`, first 7.5 s) | Generated for Patron, no attribution needed | 3.6 MB |
-| `student-bright.jpg` | A frame of `student-bright.mp4` at 0.2 s, the film's still | Same as its clip | 82 KB |
+| `campus.jpg` | A frame of `campus.mp4` at 0.3 s, the film's still | Same as its clip | 139 KB |
 
-The film weighs about 9.2 MB in all. A visitor's browser fetches the first clip (2.1 MB) when the film starts and the other three one at a time once the page is idle. On a phone only the first clip is fetched.
+The film opens on the campus clip. It weighs about 9.3 MB in all. A visitor's browser fetches the still, then the first clip (3.6 MB) when the film starts, and the other three one at a time once the page is idle. On a phone only the first clip is fetched.
