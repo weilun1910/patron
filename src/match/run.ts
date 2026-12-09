@@ -7,7 +7,8 @@ import type { Ai } from "../ai/gemini";
 import { id as newId } from "../core/ids";
 import type { MatchRun, Requirement, RoleSpec } from "../core/types";
 import { db, ready } from "../db/client";
-import { candidates, founderFeedback, matchRuns, roles, startups, viewLogs } from "../db/schema/matching";
+import { candidates, matchRuns, roles, startups, viewLogs } from "../db/schema/matching";
+import { searchInputs } from "../learning/notes";
 import { strictMatchEmitter } from "./events";
 import { runPipeline, type MatchOutcome } from "./pipeline";
 import { runIsStalled } from "./activity";
@@ -134,10 +135,8 @@ async function execute(runId: string, role: typeof roles.$inferSelect, startup: 
   const emit = strictMatchEmitter(runId, deps.emit);
   const t0 = Date.now();
   try {
-    const fb = await db
-      .select()
-      .from(founderFeedback)
-      .where(and(eq(founderFeedback.roleId, role.id), eq(founderFeedback.verdict, "not_a_fit"), eq(founderFeedback.usedInMatching, true)));
+    // The founder's feedback for this role and the company's notes (src/learning/notes.ts). Never another company's.
+    const inputs = await searchInputs({ id: role.id, startupId: startup.id, spec: role.spec as RoleSpec });
     const pool = await loadPool(role.id);
     const { result, costUsd } = await deps.trackCost(() =>
       runPipeline(
@@ -146,15 +145,13 @@ async function execute(runId: string, role: typeof roles.$inferSelect, startup: 
           role: { id: role.id, title: role.title, type: role.type as "internship" | "full_time", spec: role.spec as RoleSpec, shortlistSize: role.shortlistSize },
           startup: { id: startup.id, name: startup.name, domain: startup.domain, website: startup.website, stage: startup.stage as never, industry: startup.industry, oneLiner: startup.oneLiner },
           pool,
-          feedback: fb
-            .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1))
-            .map((f) => ({ requirementId: f.requirementId, reason: (f.workCriterion || f.reason).trim() }))
-            .filter((f) => f.reason),
+          feedback: inputs.feedback,
+          companyNotes: inputs.companyNotes,
         },
         { ai: deps.ai, emit, judgeTier: deps.judgeTier, judgeConcurrency: Number(process.env.PATRON_JUDGE_CONCURRENCY || 6) },
       ),
     );
-    const saved = await persist(runId, role, startup.id, result, costUsd, Date.now() - t0);
+    const saved = await persist(runId, role, startup.id, result, costUsd, Date.now() - t0, inputs.noteIds);
     if (saved) await emit("run.finished", { shortlisted: result.shortlisted, judged: result.judged, costUsd: Math.round(costUsd * 10000) / 10000, ms: Date.now() - t0 });
     else console.warn(`[match] run ${runId} was closed while it worked (replaced or superseded); its results were not saved`);
     await deps.flush(runId);
@@ -188,7 +185,7 @@ function publicMessage(m: string): string {
  * was replaced (or whose list was superseded) finds its run closed and writes nothing. Returns false then. So does a
  * pass whose run a newer pass took over (src/server/run-lease.ts).
  */
-async function persist(runId: string, role: typeof roles.$inferSelect, startupId: string, r: MatchOutcome, costUsd: number, ms: number): Promise<boolean> {
+async function persist(runId: string, role: typeof roles.$inferSelect, startupId: string, r: MatchOutcome, costUsd: number, ms: number, noteIds: string[] = []): Promise<boolean> {
   return db.transaction(async (db) => {
     const [live] = await db.select({ status: matchRuns.status }).from(matchRuns).where(and(eq(matchRuns.id, runId), leaseHeld(runId))).for("update");
     if (live?.status !== "running") return false;
@@ -255,6 +252,8 @@ async function persist(runId: string, role: typeof roles.$inferSelect, startupId
           secondLookFailures: r.secondLook.failed,
           secondLookLifts: r.secondLook.lifted,
           secondLookQualified: r.secondLook.qualified,
+          // The notes from founder feedback this search read (src/learning/notes.ts).
+          notes: { ids: noteIds },
         },
       })
       .where(and(eq(matchRuns.id, runId), eq(matchRuns.status, "running")));

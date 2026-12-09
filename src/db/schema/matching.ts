@@ -212,3 +212,37 @@ export const outcomeReasons = pgTable(
   },
   (t) => [uniqueIndex("outcome_reasons_intro_kind_uq").on(t.introId, t.kind)],
 );
+
+/**
+ * What Patron learned from one company's reasons about people's work: one sentence each, which the founder can read,
+ * edit, switch off or delete. A note belongs to the company, never to a student, so there is no student column, on
+ * purpose (AGENTS.md "A verdict stays with the company that gave it"). src/learning/notes.ts reads them.
+ */
+export const learningNotes = pgTable(
+  "learning_notes",
+  {
+    id: text("id").primaryKey(),
+    startupId: text("startup_id").notNull(),
+    /** The role the reason was about. null once that role is deleted. */
+    roleId: text("role_id"),
+    /** The requirement in that role it's about, and its text when the note was made. */
+    requirementId: text("requirement_id"),
+    requirementText: text("requirement_text"),
+    kind: text("kind").notNull(), // reading | missing | emphasis
+    direction: text("direction").notNull(), // stricter | broader
+    /** The sentence the judge reads and the founder sees. */
+    text: text("text").notNull(),
+    /** A few words naming the kind of work, like "shipping software to real users". */
+    appliesTo: text("applies_to").notNull().default(""),
+    /** missing: { action: "add", text }. emphasis: { action: "must" | "weight", text: null }. */
+    suggestion: jsonb("suggestion").$type<{ action: "add" | "must" | "weight"; text: string | null } | null>(),
+    /** reading: on | off. missing and emphasis: open | applied | dismissed. */
+    status: text("status").notNull(),
+    /** Where it came from: [{ kind: feedback | ended | hired | converted | seed, id }]. A seed source marks sample data. */
+    sources: jsonb("sources").$type<Array<{ kind: string; id: string }>>().notNull().default([]),
+    edited: boolean("edited").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("learning_notes_startup_idx").on(t.startupId)],
+);

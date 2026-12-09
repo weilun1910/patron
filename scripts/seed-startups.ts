@@ -31,7 +31,7 @@ import { spendSoFar } from "../src/ai/gemini";
 import { llmCalls } from "../src/db/schema";
 import { runEvents } from "../src/db/schema/core";
 import { closeDb, db, ready } from "../src/db/client";
-import { candidates, checkIns, founderFeedback, intros, matchRuns, outcomeReasons, outcomes, roles, startups, viewLogs, withdrawals } from "../src/db/schema/matching";
+import { candidates, checkIns, founderFeedback, intros, learningNotes, matchRuns, outcomeReasons, outcomes, roles, startups, viewLogs, withdrawals } from "../src/db/schema/matching";
 import { students } from "../src/db/schema/profile";
 import { mapLimit } from "../src/match/pipeline";
 import { runMatch } from "../src/match/run";
@@ -135,6 +135,7 @@ async function resetFixtureStartups() {
     await db.delete(roles).where(inArray(roles.id, rIds));
   }
   await db.delete(withdrawals).where(inArray(withdrawals.startupId, sIds));
+  await db.delete(learningNotes).where(inArray(learningNotes.startupId, sIds));
   await db.delete(startups).where(inArray(startups.id, sIds));
   console.log(`Reset ${sIds.length} fixture startups and ${rIds.length} roles.`);
 }

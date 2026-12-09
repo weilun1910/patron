@@ -44,6 +44,9 @@ Level 2, near miss. Same requirement. Evidence: verified repo, actor team, commi
 Level 3, passes. Requirement: "Has shipped a product real people used". Evidence: verified page, actor student, status done: "Launched the app on the App Store; about 1,200 people installed it in the first month." -> 3. Done, theirs, with an observed result.
 Level 3, near miss. Same requirement. Evidence: verified document, actor student, status planned: "We plan to roll out to 400 clinics next quarter." -> 1. Planned, not observed. (If it had said "deployed the app" with no usage at all, the level would be 2.)`;
 
+/** The line above a company's notes, in the judge and the second look. */
+export const COMPANY_NOTES_LEAD = "How this founder reads work, from reasons they gave about people for their other roles. Use a note only for a requirement about the same activity, and never to lower a level on a requirement the note doesn't cover:";
+
 export function judgePrompt(o: {
   roleTitle: string;
   spec: RoleSpec;
@@ -54,6 +57,11 @@ export function judgePrompt(o: {
   brief?: PromptEvidence[]; // the rest of the profile past the row limit, shown as one line each
   feedback: Array<{ requirementId: string | null; reason: string }>;
   avoid?: string[];
+  /**
+   * Notes from the reasons this founder gave about people for their other roles (src/learning/notes.ts). Empty adds
+   * nothing, so a company with no notes sends exactly the prompt it always did (tests/learning/pins.test.ts).
+   */
+  companyNotes?: string[];
 }): string {
   const general = o.feedback.filter((f) => !f.requirementId || !o.requirements.some((r) => r.id === f.requirementId));
   const reqLines = o.requirements
@@ -66,12 +74,13 @@ export function judgePrompt(o: {
     .join("\n");
   const ev = o.evidence.map(renderEvidence).join("\n\n");
   const fb = general.length ? `\nFounder feedback on earlier candidates for this role (use it to calibrate, not to reject anyone outright):\n${general.map((f) => `- ${f.reason}`).join("\n")}\n` : "";
+  const notes = o.companyNotes?.length ? `\n${COMPANY_NOTES_LEAD}\n${o.companyNotes.map((n) => `- ${n}`).join("\n")}\n` : "";
   return `Role: ${o.roleTitle}
 What the role is: ${o.spec.summary}
 ${o.spec.greatLooksLike.length ? `What great looks like, in the founder's words:\n${o.spec.greatLooksLike.map((g) => `- ${g.question} ${g.answer}`).join("\n")}\n` : ""}
 Requirements:
 ${reqLines}
-${o.more?.length ? `\nMore of the candidate's work, not matched to one requirement. Read it for every requirement: ${o.more.join(", ")}\n` : ""}${fb}
+${o.more?.length ? `\nMore of the candidate's work, not matched to one requirement. Read it for every requirement: ${o.more.join(", ")}\n` : ""}${fb}${notes}
 Candidate's evidence (anonymous):
 ${ev || "(none)"}
 ${
@@ -235,6 +244,8 @@ export function secondLookPrompt(o: {
    * so a role with no feedback sends exactly the prompt it always did (tests/learning/pins.test.ts).
    */
   feedback?: Array<{ requirementId: string | null; reason: string }>;
+  /** The company's notes the judge read. Empty adds nothing. */
+  companyNotes?: string[];
 }): string {
   const feedback = o.feedback ?? [];
   const reqLines = o.requirements
@@ -248,8 +259,9 @@ export function secondLookPrompt(o: {
   // passes lines for a requirement the role no longer has with requirementId null, as the judge reads them.
   const general = feedback.filter((f) => !f.requirementId);
   const block = general.length ? `\n\nFounder feedback on earlier candidates for this role. A requirement only counts as shown if it is shown the way this feedback reads it:\n${general.map((f) => `- ${f.reason}`).join("\n")}` : "";
+  const notes = o.companyNotes?.length ? `\n\n${COMPANY_NOTES_LEAD}\n${o.companyNotes.map((n) => `- ${n}`).join("\n")}` : "";
   return `Requirements to read again:
-${reqLines}${block}
+${reqLines}${block}${notes}
 
 Candidate's evidence (anonymous):
 ${o.evidence.map(renderEvidence).join("\n\n") || "(none)"}

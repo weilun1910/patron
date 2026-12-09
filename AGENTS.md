@@ -39,7 +39,8 @@ Checks: `npm run typecheck`, `npx eslint src`, `npm test`. `npm run spend` shows
 - **Anonymous text is written, never patched.** The model writes it without identifying words, a lint checks it, a failed check regenerates it, and the last resort is a plain sentence built from structured fields. No find-and-replace in prose.
 - **Matching is on work.** School prestige, GPA, culture fit and anything about who someone is get set aside and shown to the founder as left out.
 - **No padding.** If nobody clears the bar, the shortlist is empty and the screen says so.
-- **Never fabricate for a real person.** Only sample students (`isSample`) get made-up intros, approvals or outcomes. A real student only ever gets real results.
+- **A verdict stays with the company that gave it.** What a founder says about a student, and how an intro ended, only ever changes that company's own searches. It never changes how Patron reads that student for any other company, and no student has a score that follows them. Patron learns from the reasons a founder gives about work, as notes that founder can read, edit or switch off. A note describes a kind of work, never one person's. Counts of interviews, offers and hires teach nothing.
+- **Never fabricate for a real person.** Only sample students (`isSample`) get made-up intros, approvals, outcomes or reasons. A real student only ever gets real results, so notes the seed makes up are only read when judging sample students.
 - **Private terms.** Names in `PATRON_PRIVATE_TERMS` (set only in `.env.local`) must never be read, named or shown. Never write one into a tracked file. Only public repos a student listed are read.
 - **Sample data is labelled.** Anything made up for the demo carries the Sample tag in the UI.
 

@@ -69,6 +69,8 @@ export interface PoolStudent {
   withdrawnStartupIds: string[];
   founderPassedOnRole: boolean;
   introducedForRole: boolean;
+  /** A made-up sample student. Only they are judged with notes the seed made up (`sample` below). */
+  isSample?: boolean;
 }
 
 export interface MatchContext {
@@ -76,8 +78,23 @@ export interface MatchContext {
   role: { id: string; title: string; type: RoleType; spec: RoleSpec; shortlistSize: number };
   startup: EligibilityStartup;
   pool: PoolStudent[];
-  feedback: Array<{ requirementId: string | null; reason: string }>;
+  /**
+   * The founder's feedback for this role: their earlier "not a fit" reasons and this role's notes. `sample` marks a
+   * line the seed made up, which is only read when judging a sample student, so a real student's results never depend
+   * on something made up (AGENTS.md "Never fabricate for a real person").
+   */
+  feedback: Array<{ requirementId: string | null; reason: string; sample?: boolean }>;
+  /** Notes from the reasons this founder gave about people for their other roles (src/learning/notes.ts). */
+  companyNotes?: Array<{ text: string; sample: boolean }>;
   now?: Date;
+}
+
+/** What one student is judged with: sample lines only for sample students, in the order given. */
+export function feedbackFor(ctx: Pick<MatchContext, "feedback" | "companyNotes">, s: Pick<PoolStudent, "isSample">) {
+  return {
+    feedback: ctx.feedback.filter((f) => s.isSample || !f.sample).map((f) => ({ requirementId: f.requirementId, reason: f.reason })),
+    companyNotes: (ctx.companyNotes ?? []).filter((n) => s.isSample || !n.sample).map((n) => n.text),
+  };
 }
 
 export type MatchEventSink = (type: string, data: Record<string, unknown>) => Promise<void>;
@@ -624,10 +641,11 @@ const RESULT_KINDS = new Set<string>(["measured_result", "shipped", "customer_wo
  * top four per requirement, the deciding row ranked 9th to 17th in 5 of 14 cases a blind grader checked
  * (docs/eval/2026-12-09-judge-models.md), so no model could see it.
  */
-export function buildJudgeInput(ctx: Pick<MatchContext, "role" | "feedback">, s: PoolStudent, r: StudentRetrieval) {
+export function buildJudgeInput(ctx: Pick<MatchContext, "role" | "feedback" | "companyNotes">, s: PoolStudent, r: StudentRetrieval) {
   const reqs = ctx.role.spec.requirements;
   const { ordered, brief, refOf, retrieved, more, promptEvidence, promptBrief, refs } = judgeEvidence(ctx, s, r);
-  const prompt = judgePrompt({ roleTitle: ctx.role.title, spec: ctx.role.spec, requirements: reqs, retrieved, more, evidence: promptEvidence, brief: promptBrief, feedback: ctx.feedback, avoid: avoidTerms(s) });
+  const { feedback, companyNotes } = feedbackFor(ctx, s);
+  const prompt = judgePrompt({ roleTitle: ctx.role.title, spec: ctx.role.spec, requirements: reqs, retrieved, more, evidence: promptEvidence, brief: promptBrief, feedback, avoid: avoidTerms(s), companyNotes });
   return { prompt, refs, ordered, brief, refOf, retrieved, more };
 }
 
@@ -758,7 +776,8 @@ async function secondLookOne(
     avoid: avoidTerms(s),
     // The judge read this feedback, so the second look reads it too (lines for a requirement the role no longer has
     // count as general, the way judgePrompt treats them).
-    feedback: ctx.feedback.map((f) => (f.requirementId && reqs.some((q) => q.id === f.requirementId) ? f : { ...f, requirementId: null })),
+    feedback: feedbackFor(ctx, s).feedback.map((f) => (f.requirementId && reqs.some((q) => q.id === f.requirementId) ? f : { ...f, requirementId: null })),
+    companyNotes: feedbackFor(ctx, s).companyNotes,
   });
   let out: z.infer<typeof SecondLookOut>;
   try {

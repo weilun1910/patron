@@ -238,3 +238,45 @@ export const lookCtx = (thePool: PoolStudent[], extra: Record<string, unknown> =
   ...extra,
 });
 
+
+/* ---------- the judge pin fixture, from tests/matching/pipeline.test.ts ---------- */
+
+export const pinReqs = [
+  { id: "r1", kind: "must" as const, weight: 3, text: "Has built an inference server", evidenceHint: "a server with benchmarks" },
+  { id: "r2", kind: "must" as const, weight: 2, text: "Has contributed to a codebase to implement design changes", evidenceHint: "" },
+  { id: "r3", kind: "nice" as const, weight: 1, text: "Has written about technical work", evidenceHint: "an essay or blog" },
+];
+export const pinSpec = { summary: "Builds inference systems for small labs.", outcomes: [], requirements: pinReqs, greatLooksLike: [{ question: "What would they ship first?", answer: "A faster batching layer." }], notUsed: [] } as unknown as RoleSpec;
+export const pinCtx = {
+  role: { id: "role_pin", title: "Research engineer", type: "internship" as const, shortlistSize: 3, spec: pinSpec },
+  feedback: [
+    { requirementId: "r1", reason: "Wanted measured throughput, not a toy server" },
+    { requirementId: null, reason: "Prefer people who wrote the code themselves" },
+  ],
+};
+export const pinStudent = () => {
+  const ev = (id: string, p: Partial<PoolEvidence> & { claim: string }) => ({ ...evidence(p), id });
+  const rows: PoolEvidence[] = [
+    ev("pin_1", { claim: "Built a batching inference server in Rust", quote: "Pat Lowe built the batching server in Rust", context: "README: Pat Lowe built the batching server in Rust. Contact pat@example.edu", artifactId: "art_1", claimKey: "server" }),
+    ev("pin_2", { claim: "Benchmarked it at 78% of a reference server's throughput", artifactId: "art_1", kind: "measured_result" }),
+    ev("pin_3", { claim: "Wrote the colour and spacing tokens as a config file", quote: "I wrote the tokens file the engineers dropped into the app", artifactId: "art_2", trust: "document", kind: "designed" }),
+    ev("pin_4", { claim: "Says they know Kubernetes", artifactId: "art_2", trust: "self_reported", kind: "other" }),
+    ev("pin_5", { claim: "Plans to publish the benchmark write-up", artifactId: "art_2", status: "planned", kind: "wrote" }),
+    ev("pin_6", { claim: "The team shipped the lab's dashboard", artifactId: "art_1", actor: "team", kind: "shipped" }),
+    ...Array.from({ length: 32 }, (_, i) => ev(`pin_x${i}`, { claim: `Did separate thing number ${i}`, artifactId: i % 2 ? "art_1" : "art_2", kind: i % 5 === 0 ? "measured_result" : "built" })),
+  ];
+  const s = student("stu_pin", "Pat Lowe", rows);
+  s.artifacts.art_1.meta = { commitShare: 0.82, studentCommits: 140, totalCommits: 171, languages: { Rust: 9000, Python: 1200, Shell: 40 } };
+  s.artifacts.art_2 = { id: "art_2", kind: "document", title: "Design notes", url: null, trust: "document", meta: {}, words: 1400 };
+  return s;
+};
+export const pinRetrieval = (s: PoolStudent) => ({
+  key: s.id,
+  perRequirement: {
+    r1: [{ evidenceId: "pin_1", similarity: 0.91 }, { evidenceId: "pin_6", similarity: 0.7 }],
+    r2: [{ evidenceId: "pin_3", similarity: 0.88 }, { evidenceId: "pin_1", similarity: 0.5 }],
+    r3: [],
+  },
+  best: { r1: 0.91, r2: 0.88, r3: 0 },
+  coarse: 4.5,
+});

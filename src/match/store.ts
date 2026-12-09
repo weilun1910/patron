@@ -188,6 +188,7 @@ export function bundleToPool(
     identity: id.terms,
     nameTerms: id.nameTerms,
     profileHeadline: b.student.anonymizedHeadline ?? null,
+    isSample: b.student.isSample,
     ...state,
   };
 }

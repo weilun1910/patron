@@ -24,8 +24,8 @@ const ok = await reachable();
 if (ok) process.env.DATABASE_URL = TEST_URL; // before the db client opens its pool
 
 const P = "tst_l_";
-/** Tables this feature adds (outcome_reasons, and learning_notes from the next step). */
-const NEW_TABLES = 1;
+/** Tables this feature adds: outcome_reasons and learning_notes. */
+const NEW_TABLES = 2;
 const spec = {
   summary: "Builds bookkeeping software.",
   outcomes: [],
@@ -43,6 +43,7 @@ describe.skipIf(!ok)("learning from founders (test database)", () => {
     s: typeof import("../../src/db/schema/matching");
     p: typeof import("../../src/db/schema/profile");
     intros: typeof import("../../src/intros/intros");
+    notes: typeof import("../../src/learning/notes");
     eq: typeof import("drizzle-orm")["eq"];
     like: typeof import("drizzle-orm")["like"];
     inArray: typeof import("drizzle-orm")["inArray"];
@@ -57,6 +58,7 @@ describe.skipIf(!ok)("learning from founders (test database)", () => {
       await db.delete(s.outcomeReasons).where(inArray(s.outcomeReasons.introId, introIds));
     }
     await db.delete(s.intros).where(like(s.intros.roleId, `${P}%`));
+    await db.delete(s.learningNotes).where(like(s.learningNotes.startupId, `${P}%`));
     await db.delete(s.founderFeedback).where(like(s.founderFeedback.roleId, `${P}%`));
     await db.delete(s.candidates).where(like(s.candidates.roleId, `${P}%`));
     await db.delete(s.matchRuns).where(like(s.matchRuns.roleId, `${P}%`));
@@ -79,6 +81,7 @@ describe.skipIf(!ok)("learning from founders (test database)", () => {
       s: await import("../../src/db/schema/matching"),
       p: await import("../../src/db/schema/profile"),
       intros: await import("../../src/intros/intros"),
+      notes: await import("../../src/learning/notes"),
       eq: orm.eq,
       like: orm.like,
       inArray: orm.inArray,
@@ -209,5 +212,38 @@ describe.skipIf(!ok)("learning from founders (test database)", () => {
     await m.intros.undoEnding(active[1]);
     const [back] = await m.db.select().from(m.s.intros).where(m.eq(m.s.intros.id, active[1]));
     expect(back).toMatchObject({ status: "approved", closedReason: null });
+  });
+
+  async function addNote(startupId: string, p: Record<string, unknown>) {
+    const id = `${P}note_${Math.random().toString(36).slice(2, 10)}`;
+    await m.db.insert(m.s.learningNotes).values({ id, startupId, kind: "reading", direction: "stricter", status: "on", text: "This founder reads work this way.", sources: [{ kind: "feedback", id: "x" }], ...p } as never);
+    return id;
+  }
+
+  it("a search reads its own company's notes and never another company's", async () => {
+    const a = await seedStartup("notesa", 2);
+    const b = await seedStartup("notesb", 1);
+    const stu = await seedStudent("notes");
+    const r1 = spec.requirements[0].text;
+    await addNote(a.startupId, { roleId: a.roleIds[0], requirementId: "r1", requirementText: r1, text: "This founder doesn't count a one-off script as a scheduled pipeline." });
+    await addNote(a.startupId, { roleId: a.roleIds[1], text: "This founder doesn't count a class project as shipped unless people outside the class used it." });
+    await addNote(a.startupId, { roleId: a.roleIds[1], status: "off", text: "This founder note is switched off." });
+    await addNote(a.startupId, { roleId: a.roleIds[0], kind: "missing", status: "open", text: "This founder wants something the role doesn't list." });
+    // This role's earlier "not a fit" reason still comes first, as it always has.
+    const runId = `${a.roleIds[0]}_fb_run`;
+    await m.db.insert(m.s.matchRuns).values({ id: runId, roleId: a.roleIds[0], status: "done", finishedAt: new Date() });
+    await m.db.insert(m.s.founderFeedback).values({ id: `${P}fb_1`, candidateId: `${runId}_cand`, roleId: a.roleIds[0], studentId: stu, verdict: "not_a_fit", reason: "Only ran scripts by hand", usedInMatching: true, workCriterion: "Ran pipelines by hand only" });
+
+    const roleA = { id: a.roleIds[0], startupId: a.startupId, spec: spec as never };
+    const inA = await m.notes.searchInputs(roleA);
+    expect(inA.feedback).toEqual([
+      { requirementId: null, reason: "Ran pipelines by hand only" },
+      { requirementId: "r1", reason: "This founder doesn't count a one-off script as a scheduled pipeline.", sample: false },
+    ]);
+    expect(inA.companyNotes).toEqual([{ text: "This founder doesn't count a class project as shipped unless people outside the class used it.", sample: false }]);
+    expect(inA.noteIds).toHaveLength(2);
+
+    const inB = await m.notes.searchInputs({ id: b.roleIds[0], startupId: b.startupId, spec: spec as never });
+    expect(inB).toEqual({ feedback: [], companyNotes: [], noteIds: [] });
   });
 });
