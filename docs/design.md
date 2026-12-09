@@ -95,7 +95,9 @@ A page is an opening and then a short stack of sections. Nothing else sits at th
 - A page of its own (a chooser, the career office dashboard, admin, a form): `<Opening title lead>` on night. Add `tall` when it is a page someone lands on from the top bar.
 - A page under `/startup/[id]`: the layout already draws the startup's tabs on night. The page brings its own `<Opening>` with its own title, and the night carries on from the tabs into it. Use `eyebrow` for where the page sits ("Roles at Phinity Labs") and `mark` for the startup's logo at 64 on the startup's own page.
 - A page under `/student/[id]`: the layout's opening already shows the student's photo, name and tabs, so the page brings none. It starts on the sheet with `<Section tight>` and `<SectionHeading as="h1">` as its title.
-- `tone="paper"` puts the title on the sheet instead. Keep it for a page with almost nothing on it, like "That page isn't here". A form still opens on night, with the form in a raised card on the sheet.
+- `tone="paper"` puts the title on the sheet instead. Keep it for a page with almost nothing to announce. A form still opens on night, with the form in a raised card on the sheet.
+- A page that is only one short statement ("That page isn't here", an error, the database notice, an edit link opening) is a `<PlainPage>` from `src/components/kit/plain.tsx`. It has no opening: the statement stands on the sheet a third of the way down, with one line under it and its buttons, and no box.
+- A passcode page is a `<PasscodePage>` from `src/components/kit/gate.tsx`: the prompt on night and the one field in a raised card on the sheet.
 - The opening holds the title, one `lead` line, a few chips as children, and a count or two in `aside`. Actions go on the sheet, in the first section's `SectionHeading aside`.
 - A layout's own notices (the view-only line, the owner's edit link) go in the opening's `notes` slot.
 
