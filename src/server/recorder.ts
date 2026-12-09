@@ -789,7 +789,8 @@ async function recordSearch(run: MatchRunRow): Promise<Recording | null> {
     role: { id: role.id, title: role.title },
     people,
     sources: [],
-    pool: run.pool,
+    // A search saves its pool size when it finishes; until then its start event has it.
+    pool: run.pool || Number(events.find((e) => e.type === "run.started")?.data.pool ?? 0) || 0,
     steps,
     notes,
   };

@@ -3,7 +3,8 @@
 /**
  * The admin page's Live section. It plays the run that is going now, or else replays the latest one that finished,
  * and lists recent runs to pick from. A run going now is followed as it goes: its recording is rebuilt from its rows
- * every second and a half. Full screen hides everything but the run, for projecting.
+ * every second and a half, and when it finishes it replays from the start. Full screen hides everything but the run,
+ * for projecting.
  *
  * "Hide names" is on by default, so a student shows as "Student A" or "Candidate A". Startups keep their names.
  */
@@ -14,6 +15,7 @@ import { RunPlayer } from "../live/run-player";
 import { buttonClass, cx, EmptyState } from "../ui";
 import { Toggle } from "../ui-client";
 import { IconExpand, IconShrink } from "../icons";
+import { playerKey, runToOpen } from "./live-follow";
 
 const KIND_WORD: Record<RunListItem["kind"], string> = { profile: "Profile build", recheck: "Re-check", search: "Search" };
 
@@ -47,6 +49,7 @@ export function LiveRoom({ initialRuns, initialRecording, pinned: startPinned = 
   const full = native || fallback;
   const pinnedRef = useRef(startPinned);
   const recRef = useRef(initialRecording);
+  const runsRef = useRef(initialRuns);
   useEffect(() => {
     pinnedRef.current = pinned;
     recRef.current = rec;
@@ -60,21 +63,24 @@ export function LiveRoom({ initialRuns, initialRecording, pinned: startPinned = 
     setPlayKey((k) => k + 1);
   }
 
-  // The list, every few seconds. A run that starts is played at once, unless the admin picked one by hand.
+  // The list, every few seconds. A run that starts is played at once, and one that finished between two looks is
+  // replayed, unless the admin picked one by hand (live-follow.ts).
   useEffect(() => {
     const id = setInterval(async () => {
       const r = await fetch("/api/admin/live", { cache: "no-store" }).catch(() => null);
       if (!r?.ok) return;
       const next = ((await r.json()) as { runs: RunListItem[] }).runs;
+      const cur = recRef.current;
+      const pick = runToOpen(runsRef.current, next, cur ? { runId: cur.runId, running: cur.status === "running" } : null, pinnedRef.current);
+      runsRef.current = next;
       setRuns(next);
-      const running = next.find((x) => x.status === "running");
-      if (running && !pinnedRef.current && recRef.current?.runId !== running.runId) void open(running.runId, false);
+      if (pick) void open(pick, false);
     }, 4000);
     return () => clearInterval(id);
   }, []);
 
-  // A run going now: rebuild its recording as it goes. When a search finishes, play it again from the start, because
-  // the levels and the evidence its judge cited only arrive at the end.
+  // A run going now: rebuild its recording as it goes. When it finishes, the player's key changes (playerKey), so a
+  // fresh player replays the finished run from the start, with the levels and cited evidence a search only saves then.
   const followId = rec?.status === "running" ? rec.runId : null;
   useEffect(() => {
     if (!followId) return;
@@ -82,9 +88,7 @@ export function LiveRoom({ initialRuns, initialRecording, pinned: startPinned = 
     const id = setInterval(async () => {
       const r = await fetch(`/api/admin/live/${encodeURIComponent(followId)}`, { cache: "no-store" }).catch(() => null);
       if (!r?.ok || stopped) return;
-      const next = (await r.json()) as Recording;
-      setRec(next);
-      if (next.status !== "running" && next.kind === "search") setTimeout(() => !stopped && setPlayKey((k) => k + 1), 1500);
+      setRec((await r.json()) as Recording);
     }, 1500);
     return () => {
       stopped = true;
@@ -153,7 +157,7 @@ export function LiveRoom({ initialRuns, initialRecording, pinned: startPinned = 
         </div>
         <div className={cx("mt-5", full ? "min-h-0 flex-1" : "h-[clamp(440px,calc(100dvh-370px),640px)]")}>
           {rec ? (
-            <RunPlayer key={`${rec.runId}:${playKey}`} recording={rec} hideNames={hideNames} autoplay />
+            <RunPlayer key={playerKey(rec, playKey)} recording={rec} hideNames={hideNames} autoplay />
           ) : (
             <EmptyState title="Nothing to play yet">When a student builds a profile or a startup runs a search, it shows here as it happens.</EmptyState>
           )}

@@ -360,6 +360,19 @@ describe.skipIf(!ok)("recorder (test database)", () => {
     expect(JSON.stringify(r)).not.toContain("no row behind it");
   });
 
+  it("gives a search still going the pool size from its start event", async () => {
+    const started = new Date(Date.now() - 3000);
+    // A search saves its pool size only when it finishes, so the row still says 0.
+    await db.insert(S.matchRuns).values({ id: `${P}livesearch`, roleId: `${P}role`, status: "running", pool: 0, eligible: 0, judged: 0, shortlisted: 0, filteredBy: {}, stats: {}, startedAt: started } as never);
+    await db.insert(S.runEvents).values({ runId: `${P}livesearch`, seq: 1, at: new Date(started.getTime() + 50), type: "run.started", data: { kind: "match", roleId: `${P}role`, pool: 7 } } as never);
+    const r = (await rec.recordRun(`${P}livesearch`))!;
+    expect(r.status).toBe("running");
+    expect(r.pool).toBe(7);
+    const role = r.steps[0];
+    expect(role.kind === "role" && role.pool).toBe(7);
+    await db.update(S.matchRuns).set({ status: "failed" }).where(orm.eq(S.matchRuns.id, `${P}livesearch`));
+  });
+
   it("rebuilds a search with the levels and the evidence the judge cited", async () => {
     const r = (await rec.recordRun(`${P}search`))!;
     expect(r.kind).toBe("search");
