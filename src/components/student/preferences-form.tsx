@@ -5,7 +5,7 @@
  */
 import { useId, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, Plus } from "lucide-react";
+import { IconCheck, IconEyeOff, IconPlus } from "../icons";
 import type { RoleType, Stage, StudentPreferences } from "@/core/types";
 import { updatePreferencesAction } from "@/app/actions";
 import { Button, Card, TextArea, cx, stageWord } from "../ui";
@@ -95,7 +95,7 @@ export function PreferencesForm({ studentId, initial }: { studentId: string; ini
           <TagInput value={prefs.domains} onChange={(domains) => update({ domains })} suggestions={DOMAIN_SUGGESTIONS} placeholder="Fintech, developer tools, healthcare" />
         </Group>
 
-        <Group label="Never show me to" hint="These startups never see even your anonymized summary">
+        <Group label="Never show me to" icon={<IconEyeOff className="size-3.5" />} hint="These startups never see even your anonymized summary">
           <TagInput value={prefs.blockedCompanies} onChange={(blockedCompanies) => update({ blockedCompanies })} placeholder="A startup's name or website" />
         </Group>
 
@@ -122,7 +122,7 @@ export function PreferencesForm({ studentId, initial }: { studentId: string; ini
         <AnimatePresence mode="wait" initial={false}>
           {pending ? null : saved && !dirty ? (
             <motion.span key="saved" initial={{ opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={fade} className="inline-flex items-center gap-1 text-small text-ink-3">
-              <Check className="size-3.5" />
+              <IconCheck className="size-3.5" />
               Saved
             </motion.span>
           ) : dirty ? (
@@ -137,11 +137,12 @@ export function PreferencesForm({ studentId, initial }: { studentId: string; ini
   );
 }
 
-function Group({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+function Group({ label, hint, icon, children }: { label: string; hint?: string; icon?: React.ReactNode; children: React.ReactNode }) {
   const id = useId();
   return (
     <div role="group" aria-labelledby={id}>
       <p id={id} className="text-small font-medium text-ink">
+        {icon ? <span className="mr-1.5 inline-flex align-[-2px] text-ink-3">{icon}</span> : null}
         {label}
         {hint ? <span className="ml-2 text-label font-normal text-ink-3">{hint}</span> : null}
       </p>
@@ -162,7 +163,7 @@ function ChoicePill({ checked, onToggle, children }: { checked: boolean; onToggl
         checked ? "border-ink bg-raised text-ink" : "border-line text-ink-3 hover:border-ink-3 hover:text-ink-2",
       )}
     >
-      {checked ? <Check className="size-3.5" strokeWidth={2.5} /> : <Plus className="size-3.5" />}
+      {checked ? <IconCheck className="size-3.5" strokeWidth={2} /> : <IconPlus className="size-3.5" />}
       {children}
     </button>
   );

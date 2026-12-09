@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { motion } from "motion/react";
-import { Check, ChevronsUpDown, Plus } from "lucide-react";
+import { IconCheck, IconChevronsUpDown, IconPlus } from "./icons";
 import type { DirectoryEntry } from "@/lib/directory";
 import { Popover, settle } from "./ui-client";
 import { LogoMark } from "./logo-mark";
@@ -130,7 +130,7 @@ export function TopBar({ startups }: { startups: DirectoryEntry[] }) {
                 ) : (
                   <span className="max-w-[56px] truncate font-medium text-ink sm:max-w-[180px]">{current?.name ?? (persona === "student" ? "Choose a student" : "Choose a startup")}</span>
                 )}
-                <ChevronsUpDown className="size-3.5 text-ink-3" />
+                <IconChevronsUpDown className="size-3.5 text-ink-3" />
               </button>
             )}
           >
@@ -146,12 +146,12 @@ export function TopBar({ startups }: { startups: DirectoryEntry[] }) {
                       </span>
                       <span className="block truncate text-label text-ink-3">{e.detail}</span>
                     </span>
-                    {e.id === currentId ? <Check className="size-4 text-ink" /> : null}
+                    {e.id === currentId ? <IconCheck className="size-4 text-ink" /> : null}
                   </Link>
                 ))}
                 <div className="my-1.5 h-px bg-hairline" />
                 <Link href={persona === "student" ? "/student/new" : "/startup/new"} onClick={close} className="flex items-center gap-2 rounded-control px-2.5 py-2 text-small font-medium text-ink hover:bg-sunken">
-                  <Plus className="size-4" />
+                  <IconPlus className="size-4" />
                   {persona === "student" ? "Start a new student profile" : "Add a startup"}
                 </Link>
               </div>

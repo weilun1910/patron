@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { IconArrowLeft } from "@/components/icons";
 import { Card, EmptyState, LinkButton, Title } from "@/components/ui";
 import { NewRoleForm } from "@/components/startup/new-role-form";
 import { getStartup } from "@/server/startups";
@@ -19,7 +19,7 @@ export default async function PostRole({ params }: { params: Promise<{ id: strin
   return (
     <div>
       <Link href={`/startup/${id}`} className="inline-flex items-center gap-1 text-small text-ink-3 hover:text-ink">
-        <ArrowLeft className="size-3.5" />
+        <IconArrowLeft className="size-3.5" />
         Roles
       </Link>
       <Title className="mt-3">Paste the job post</Title>

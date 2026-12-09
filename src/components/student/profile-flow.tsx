@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { BookOpen, Briefcase, ChevronRight, CircleAlert, FileText, FolderGit2, Globe, Hammer, Layers, PenLine } from "lucide-react";
+import { type IconComponent, IconAlert, IconBook, IconBriefcase, IconChevronRight, IconDocument, IconFolder, IconGlobe, IconLayers, IconPen, IconRepo } from "../icons";
 import type { GraphNode, Source } from "@/core/types";
 import { TrustDot, cx, timeAgo } from "../ui";
 import { Toggle, arrive } from "../ui-client";
@@ -41,8 +41,16 @@ function offsetWithin(el: HTMLElement, root: HTMLElement): Box {
   return { x, y, w: el.offsetWidth, h: el.offsetHeight };
 }
 
-const SOURCE_ICON = { github_repo: FolderGit2, url: Globe, pdf: FileText, text: PenLine, sample_pack: Layers } as const;
-const WORK_ICON = { project: Hammer, experience: Briefcase, writing: PenLine, course: BookOpen } as const;
+const SOURCE_ICON = { github_repo: IconRepo, url: IconGlobe, pdf: IconDocument, text: IconPen, sample_pack: IconLayers } as const;
+const ARTIFACT_ICON: Record<string, IconComponent> = { repo: IconRepo, page: IconGlobe, document: IconDocument, writing: IconPen, note: IconPen };
+
+/** A sample pack stands in for a real repo, page or paper, so it shows the icon of what it stands for. */
+function sourceIcon(source: Source, model: FlowModel): IconComponent {
+  if (source.kind !== "sample_pack") return SOURCE_ICON[source.kind] ?? IconGlobe;
+  for (const a of model.artifacts.values()) if (a.sourceId === source.id && a.kind && ARTIFACT_ICON[a.kind]) return ARTIFACT_ICON[a.kind];
+  return IconLayers;
+}
+const WORK_ICON = { project: IconFolder, experience: IconBriefcase, writing: IconPen, course: IconBook } as const;
 const SKILL_LIMIT = 14;
 
 export function ProfileFlow({
@@ -241,6 +249,7 @@ export function ProfileFlow({
             <SourceRow
               key={s.id}
               source={s}
+              icon={sourceIcon(s, model)}
               live={live?.get(s.id)}
               dim={dim(s.id)}
               readOnly={readOnly}
@@ -261,7 +270,7 @@ export function ProfileFlow({
         <div className="space-y-2.5">
           {work.map((n) => {
             const isHidden = hidden.has(n.id);
-            const Icon = WORK_ICON[n.type as keyof typeof WORK_ICON] ?? Hammer;
+            const Icon = WORK_ICON[n.type as keyof typeof WORK_ICON] ?? IconFolder;
             const meta = n.meta as { timeframe?: string; role?: string; overflow?: boolean };
             const count = evidenceCount(n);
             const trust = model.bestTrust.get(n.id);
@@ -303,7 +312,7 @@ export function ProfileFlow({
                         <span className="underline decoration-line underline-offset-2 transition-colors group-hover:text-ink group-hover:decoration-ink-3">
                           {count ? `See the ${count === 1 ? "quote" : `${count} quotes`} behind it` : "See what Patron read"}
                         </span>
-                        <ChevronRight className="-ml-1 size-3 transition-transform group-hover:translate-x-0.5" />
+                        <IconChevronRight className="-ml-1 size-3 transition-transform group-hover:translate-x-0.5" />
                       </>
                     )}
                   </p>
@@ -381,6 +390,7 @@ function ColumnHead({ title, hint }: { title: string; hint: string }) {
 
 function SourceRow({
   source,
+  icon: Icon,
   live,
   dim,
   readOnly,
@@ -391,6 +401,7 @@ function SourceRow({
   works,
 }: {
   source: Source;
+  icon: IconComponent;
   live?: LiveSource;
   dim: boolean;
   readOnly?: boolean;
@@ -400,7 +411,6 @@ function SourceRow({
   onToggle: (allowed: boolean) => void;
   works: number;
 }) {
-  const Icon = SOURCE_ICON[source.kind] ?? Globe;
   const reading = live?.state === "reading";
   const failed = live?.state === "failed" || (!live && source.status === "error");
   let status: React.ReactNode;
@@ -434,7 +444,7 @@ function SourceRow({
           <div className={cx("min-w-0 flex-1", !source.readAllowed && "opacity-50")}>
             <p className="truncate text-small font-medium text-ink">{title}</p>
             <p className={cx("flex items-center gap-1 truncate text-label", failed && source.readAllowed ? "text-rust" : "text-ink-3")} suppressHydrationWarning>
-              {failed && source.readAllowed ? <CircleAlert className="size-3 shrink-0" /> : null}
+              {failed && source.readAllowed ? <IconAlert className="size-3 shrink-0" /> : null}
               <span className="truncate">{status}</span>
             </p>
           </div>

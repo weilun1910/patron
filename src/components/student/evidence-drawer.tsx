@@ -6,7 +6,7 @@
  */
 import { useState } from "react";
 import { stripMarkup, tidyQuote } from "@/lib/quote";
-import { ArrowUpRight, Trash2 } from "lucide-react";
+import { IconArrowUpRight, IconTrash } from "../icons";
 import { getEvidenceDetailAction } from "@/app/actions";
 import { Button, Pill, TrustChip, cx, plural } from "../ui";
 import { Drawer, ErrorNote } from "../ui-client";
@@ -127,7 +127,7 @@ function WorkBody({ model, id, hidden, readOnly, busy, onRemove, onUpdate }: { m
                 </>
               ) : (
                 <Button variant="quiet" size="sm" onClick={() => setConfirm(true)}>
-                  <Trash2 className="size-3.5" />
+                  <IconTrash className="size-3.5" />
                   Remove
                 </Button>
               )}
@@ -203,7 +203,7 @@ function SourceBody({ model, id, readOnly, busy, onRemove }: { model: FlowModel;
         {isLink || source.kind === "github_repo" ? (
           <a href={isLink ? source.locator : `https://github.com/${source.locator}`} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1 rounded-full border border-line bg-raised px-3 text-small font-medium hover:border-ink-3">
             Open it
-            <ArrowUpRight className="size-3.5" />
+            <IconArrowUpRight className="size-3.5" />
           </a>
         ) : null}
         {!readOnly ? (
@@ -218,7 +218,7 @@ function SourceBody({ model, id, readOnly, busy, onRemove }: { model: FlowModel;
             </>
           ) : (
             <Button variant="quiet" size="sm" onClick={() => setConfirm(true)}>
-              <Trash2 className="size-3.5" />
+              <IconTrash className="size-3.5" />
               Remove this source
             </Button>
           )
@@ -318,7 +318,7 @@ function EvidenceCard({ ev, model, shows, readOnly }: { ev: EvidenceLite; model:
         {artifact?.url ? (
           <a href={artifact.url} target="_blank" rel="noreferrer" className="inline-flex shrink-0 items-center gap-0.5 font-medium text-ink-2 underline decoration-line underline-offset-2 hover:text-ink">
             Open
-            <ArrowUpRight className="size-3" />
+            <IconArrowUpRight className="size-3" />
           </a>
         ) : null}
       </div>

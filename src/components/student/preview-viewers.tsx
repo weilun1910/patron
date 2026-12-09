@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Building2, Link2, Lock, Mail, UserRound } from "lucide-react";
+import { IconBuilding, IconLink, IconLock, IconMail, IconPerson } from "../icons";
 import { withdrawFromStartupAction } from "@/app/actions";
 import { Button, Card, Pill, timeAgo } from "../ui";
 import { ErrorNote, arrive, fade, useAct } from "../ui-client";
@@ -21,17 +21,17 @@ export interface ViewerGroup {
 }
 
 const HIDDEN = [
-  { icon: UserRound, text: "Your name" },
-  { icon: Mail, text: "Your Yale email" },
-  { icon: Building2, text: "Project and company names" },
-  { icon: Link2, text: "Every link to your work" },
+  { icon: IconPerson, text: "Your name" },
+  { icon: IconMail, text: "Your Yale email" },
+  { icon: IconBuilding, text: "Project and company names" },
+  { icon: IconLink, text: "Every link to your work" },
 ];
 
 export function HiddenUntilApproved() {
   return (
     <Card className="p-5">
       <p className="flex items-center gap-1.5 text-small font-semibold text-ink">
-        <Lock className="size-3.5 text-ink-3" />
+        <IconLock className="size-3.5 text-ink-3" />
         What stays hidden until you approve
       </p>
       <ul className="mt-3 space-y-2">

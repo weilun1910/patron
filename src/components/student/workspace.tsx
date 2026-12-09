@@ -7,7 +7,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, Lightbulb, Minus, Plus, RefreshCw, Upload } from "lucide-react";
+import { IconAlert, IconCheck, IconLightbulb, IconMinus, IconPlus, IconRefresh, IconUpload } from "../icons";
 import type { GraphEdge, GraphNode, ProfileGraph, RunEvent, Suggestion } from "@/core/types";
 import {
   addSourceAction,
@@ -271,7 +271,7 @@ export function StudentWorkspace({ graph, suggestions, tips }: { graph: ProfileG
                 {published ? "Matching anonymously" : "Not matching yet"}
               </Pill>
               <Button variant="quiet" disabled={busy || !readable} onClick={() => begin("recheck")} title="Look at each source again and suggest what changed">
-                <RefreshCw className="size-3.5" />
+                <IconRefresh className="size-3.5" />
                 Check for updates
               </Button>
               {published ? (
@@ -308,14 +308,13 @@ export function StudentWorkspace({ graph, suggestions, tips }: { graph: ProfileG
                   <motion.div key={s.id} layout exit={{ opacity: 0, scale: 0.98 }} transition={arrive}>
                     <Card className="flex h-full items-start gap-3 p-3.5">
                       <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-ember-soft text-ember-ink">
-                        {s.kind === "stale_work" ? <Minus className="size-3.5" /> : <Plus className="size-3.5" />}
+                        {s.kind === "stale_work" ? <IconMinus className="size-3.5" /> : s.kind === "changed_work" ? <IconRefresh className="size-3.5" /> : <IconPlus className="size-3.5" />}
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="text-small font-medium text-ink">{s.title}</p>
                         <p className="mt-0.5 text-small text-ink-2">{s.detail}</p>
                         <div className="mt-2.5 flex gap-1.5">
                           <Button size="sm" variant="secondary" disabled={busy} onClick={() => act(() => resolveSuggestionAction(s.id, true))}>
-                            <Check className="size-3.5" />
                             {/* Accepting a "no longer found" suggestion takes that work and its quotes off the profile. */}
                             {s.kind === "stale_work" ? "Remove it" : s.kind === "changed_work" ? "Update it" : "Add it"}
                           </Button>
@@ -366,7 +365,7 @@ export function StudentWorkspace({ graph, suggestions, tips }: { graph: ProfileG
       {!run && tips.length ? (
         <section className="mt-12">
           <p className="flex items-center gap-1.5 text-small font-semibold text-ink">
-            <Lightbulb className="size-4 text-ember" />
+            <IconLightbulb className="size-4 text-ember" />
             Worth backing up
           </p>
           <p className="text-label text-ink-3">For now these only come from your own description. Adding one link or file that Patron can open would make each one count for more.</p>
@@ -426,9 +425,11 @@ function RunBanner({ kind, live, onDismiss }: { kind: RunKind; live: ReturnType<
       <div className={cx("mt-6 flex items-center gap-4 rounded-card border px-4 py-3", failed ? "border-rust/30 bg-rust-soft" : done ? "border-moss/30 bg-moss-soft" : "border-hairline bg-surface")}>
         {done ? (
           <span className="grid size-5 shrink-0 place-items-center rounded-full bg-moss text-white">
-            <Check className="size-3" strokeWidth={3} />
+            <IconCheck className="size-3" strokeWidth={2.6} />
           </span>
-        ) : failed ? null : (
+        ) : failed ? (
+          <IconAlert className="size-5 shrink-0 text-rust" />
+        ) : (
           <Working>{null}</Working>
         )}
         {/* The next line fades in as the last one fades out, so the row is never blank between updates. */}
@@ -517,7 +518,7 @@ function SourceComposer({ studentId, empty }: { studentId: string; empty: boolea
   if (!open) {
     return (
       <button type="button" onClick={() => setOpen(true)} className="flex h-11 w-full items-center gap-2 rounded-card border border-dashed border-line px-3 text-small font-medium text-ink-2 transition-colors hover:border-ink-3 hover:text-ink">
-        <Plus className="size-4" />
+        <IconPlus className="size-4" />
         Add a source
       </button>
     );
@@ -551,7 +552,7 @@ function SourceComposer({ studentId, empty }: { studentId: string; empty: boolea
           <>
             <input ref={fileInput} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
             <button type="button" onClick={() => fileInput.current?.click()} className="flex h-10 w-full items-center gap-2 rounded-control border border-dashed border-line px-3 text-small text-ink-2 hover:border-ink-3 hover:text-ink">
-              <Upload className="size-3.5" />
+              <IconUpload className="size-3.5" />
               <span className="truncate">{file ? file.name : "Choose a paper, a deck or a resume"}</span>
             </button>
           </>

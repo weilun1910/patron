@@ -6,7 +6,7 @@
  */
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUpRight, Check, MapPin, X } from "lucide-react";
+import { IconArrowUpRight, IconCheck, IconClose, IconMapPin } from "../icons";
 import type { StudentIntro } from "@/match/views";
 import { respondToIntroAction, submitCheckInAction } from "@/app/actions";
 import { Button, Card, EmptyState, Eyebrow, LinkButton, Pill, SampleTag, TextArea, Title, cx, plural, roleTypeWord, stageWord, timeAgo } from "../ui";
@@ -169,7 +169,7 @@ function WaitingCard({ intro }: { intro: StudentIntro }) {
         {site ? (
           <a href={site.href} target="_blank" rel="noreferrer" className="ml-1 inline-flex items-center gap-0.5 text-small font-medium text-ink-2 underline decoration-line underline-offset-2 hover:text-ink hover:decoration-ink">
             {site.host}
-            <ArrowUpRight className="size-3" />
+            <IconArrowUpRight className="size-3" />
           </a>
         ) : null}
       </div>
@@ -182,7 +182,7 @@ function WaitingCard({ intro }: { intro: StudentIntro }) {
             {roleTypeWord(role.type)}
             {role.location ? (
               <>
-                <MapPin className="ml-1 size-3" />
+                <IconMapPin className="ml-1 size-3" />
                 {role.location}
               </>
             ) : null}
@@ -226,7 +226,7 @@ function WaitingCard({ intro }: { intro: StudentIntro }) {
                             {e.url ? (
                               <a href={e.url} target="_blank" rel="noreferrer" className="ml-auto inline-flex shrink-0 items-center gap-0.5 font-medium text-ink-2 underline decoration-line underline-offset-2 hover:text-ink">
                                 Open
-                                <ArrowUpRight className="size-3" />
+                                <IconArrowUpRight className="size-3" />
                               </a>
                             ) : null}
                           </div>
@@ -246,7 +246,7 @@ function WaitingCard({ intro }: { intro: StudentIntro }) {
       <div className="mt-6 border-t border-hairline pt-4">
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="approve" disabled={pending || !intro.canApprove} onClick={() => respond(true)}>
-            <Check className="size-3.5" strokeWidth={2.5} />
+            <IconCheck className="size-3.5" strokeWidth={2} />
             {pending && choice === "approve" ? "Approving" : "Approve intro"}
           </Button>
           <Button variant="quiet" disabled={pending} onClick={() => respond(false)}>
@@ -288,7 +288,7 @@ function IntroducedCard({ intro }: { intro: StudentIntro }) {
       </div>
 
       <p className="mt-4 flex items-start gap-2 rounded-control bg-moss-soft px-3 py-2 text-small font-medium text-moss-ink">
-        <Check className="mt-0.5 size-3.5 shrink-0" strokeWidth={2.5} />
+        <IconCheck className="mt-0.5 size-3.5 shrink-0" strokeWidth={2} />
         You&apos;re introduced. {startup.name} now has your name and Yale email.
       </p>
       <div className="mt-2 flex items-center gap-3 text-label text-ink-3">
@@ -296,7 +296,7 @@ function IntroducedCard({ intro }: { intro: StudentIntro }) {
         {site ? (
           <a href={site.href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 font-medium text-ink-2 underline decoration-line underline-offset-2 hover:text-ink">
             {site.host}
-            <ArrowUpRight className="size-3" />
+            <IconArrowUpRight className="size-3" />
           </a>
         ) : null}
       </div>
@@ -322,7 +322,7 @@ function CheckIn({ intro }: { intro: StudentIntro }) {
     return (
       <div className="flex items-start gap-2.5">
         <span className={cx("mt-0.5 grid size-5 shrink-0 place-items-center rounded-full", mine.worthContinuing ? "bg-moss text-white" : "bg-sunken text-ink-3")}>
-          {mine.worthContinuing ? <Check className="size-3" strokeWidth={3} /> : <X className="size-3" strokeWidth={2.5} />}
+          {mine.worthContinuing ? <IconCheck className="size-3" strokeWidth={2.6} /> : <IconClose className="size-3" strokeWidth={2} />}
         </span>
         <div className="min-w-0">
           <p className="text-small text-ink">You said it {mine.worthContinuing ? "was" : "wasn't"} worth continuing.</p>
@@ -380,7 +380,7 @@ function Choice({ active, onClick, children }: { active: boolean; onClick: () =>
         active ? "border-ink bg-raised text-ink" : "border-line bg-raised text-ink-2 hover:border-ink-3 hover:text-ink",
       )}
     >
-      {active ? <Check className="size-3.5" strokeWidth={2.5} /> : null}
+      {active ? <IconCheck className="size-3.5" strokeWidth={2} /> : null}
       {children}
     </button>
   );

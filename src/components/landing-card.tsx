@@ -5,7 +5,7 @@
  * The switch plays the moment a student says yes.
  */
 import { useState } from "react";
-import { Check } from "lucide-react";
+import { IconCheck, IconLock } from "./icons";
 import { LevelBar, Pill, SampleTag, TrustChip } from "./ui";
 import { Reveal, Segmented } from "./ui-client";
 
@@ -46,7 +46,7 @@ export function LandingCard() {
         <p className="mt-4 font-medium text-ink">Built a scheduling tool that student clinics now run on, and kept it running for a year.</p>
         <div className="mt-4 flex gap-2.5">
           <span className="mt-[3px] grid size-4 shrink-0 place-items-center rounded-full bg-moss-soft text-moss-ink">
-            <Check className="size-2.5" strokeWidth={3} />
+            <IconCheck className="size-2.5" strokeWidth={2.6} />
           </span>
           <p className="text-small text-ink">Has shipped something real people depend on, and fixed it when it broke.</p>
         </div>
@@ -68,7 +68,17 @@ export function LandingCard() {
             <LevelBar level={3} />
             <span className="text-label font-medium text-moss-ink">Strong on your top requirement</span>
           </span>
-          {locked ? <Pill>Name hidden</Pill> : <Pill tone="moss" dot>They said yes</Pill>}
+          {locked ? (
+            <Pill>
+              <IconLock className="-ml-0.5 size-3.5" />
+              Name hidden
+            </Pill>
+          ) : (
+            <Pill tone="moss">
+              <IconCheck className="-ml-0.5 size-3.5" />
+              They said yes
+            </Pill>
+          )}
         </div>
       </div>
     </div>

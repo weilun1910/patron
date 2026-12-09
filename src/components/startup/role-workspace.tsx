@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { ArrowLeft } from "lucide-react";
+import { IconArrowLeft, IconMapPin } from "../icons";
 import type { Requirement, Role } from "@/core/types";
 import type { FounderCandidate } from "@/match/views";
 import type { MatchRunView } from "@/server/startups";
@@ -234,7 +234,7 @@ export function RoleWorkspace({
     <MotionConfig reducedMotion="user">
       <div>
         <Link href={`/startup/${startup.id}`} className="inline-flex items-center gap-1 text-small font-medium text-ink-3 hover:text-ink">
-          <ArrowLeft className="size-3.5" />
+          <IconArrowLeft className="size-3.5" />
           Roles at {startup.name}
         </Link>
         <div className="mt-3 flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
@@ -242,7 +242,12 @@ export function RoleWorkspace({
             <Title>{role.title}</Title>
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               <Pill>{roleTypeWord(role.type)}</Pill>
-              {role.location ? <Pill>{role.location}</Pill> : null}
+              {role.location ? (
+                <Pill>
+                  <IconMapPin className="-ml-0.5 size-3.5" />
+                  {role.location}
+                </Pill>
+              ) : null}
               {view === "match" && !searching ? <Pill>{plural(requirements.length, "requirement")}</Pill> : null}
               {startup.isSample ? <SampleTag /> : null}
             </div>

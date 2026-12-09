@@ -8,7 +8,7 @@ import Link from "next/link";
 import { tidyQuote } from "@/lib/quote";
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUpRight, Check, CircleDashed, Mail } from "lucide-react";
+import { IconArrowUpRight, IconCheck, IconClock, IconDashedCircle, IconMail } from "../icons";
 import type { EvidencePreview, FitLevel, Requirement } from "@/core/types";
 import type { FounderCandidate } from "@/match/views";
 import { requestIntroAction, submitFeedbackAction } from "@/app/actions";
@@ -70,13 +70,15 @@ function IntroPill({ c }: { c: FounderCandidate }) {
   const status = c.intro?.status;
   if (status === "approved")
     return (
-      <Pill tone="moss" dot>
+      <Pill tone="moss">
+        <IconCheck className="-ml-0.5 size-3.5" />
         Said yes
       </Pill>
     );
   if (status === "requested")
     return (
-      <Pill tone="ember" dot>
+      <Pill tone="ember">
+        <IconClock className="-ml-0.5 size-3.5" />
         Waiting for reply
       </Pill>
     );
@@ -128,7 +130,7 @@ function CandidateDetail({ c, requirements, startupId }: { c: FounderCandidate; 
             <li key={i}>
               <p className="flex gap-2.5 text-ink">
                 <span className="mt-[3px] grid size-4 shrink-0 place-items-center rounded-full bg-moss-soft text-moss-ink">
-                  <Check className="size-2.5" strokeWidth={3} />
+                  <IconCheck className="size-2.5" strokeWidth={2.6} />
                 </span>
                 <span className="max-w-[64ch]">{line.text}</span>
               </p>
@@ -172,7 +174,7 @@ function CandidateDetail({ c, requirements, startupId }: { c: FounderCandidate; 
           <ul className="space-y-1.5">
             {c.gaps.map((g, i) => (
               <li key={i} className="flex gap-2.5 text-small text-ink-2">
-                <CircleDashed className="mt-[3px] size-3.5 shrink-0 text-ink-4" />
+                <IconDashedCircle className="mt-[3px] size-3.5 shrink-0 text-ink-4" />
                 <span>{g}</span>
               </li>
             ))}
@@ -225,7 +227,7 @@ function EvidenceRow({ ev, delay, count = 1 }: { ev: EvidencePreview; delay: num
               r.url ? (
                 <a href={r.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 font-medium text-ink-2 underline decoration-line underline-offset-2 hover:text-ink">
                   {r.title || "Open"}
-                  <ArrowUpRight className="size-3" />
+                  <IconArrowUpRight className="size-3" />
                 </a>
               ) : (
                 <span className="font-mono text-[11px] text-ink-2">{r.title}</span>
@@ -255,7 +257,8 @@ function IntroPanel({ c, first, startupId }: { c: FounderCandidate; first: strin
   if (status === "approved" && c.revealed) {
     return (
       <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ ...arrive, delay: 0.25 }} className="flex flex-col items-end gap-2">
-        <Pill tone="moss" dot>
+        <Pill tone="moss">
+          <IconCheck className="-ml-0.5 size-3.5" />
           {STAGE_NOTE[c.intro?.stage ?? ""] ?? `${first} said yes to your intro`}
         </Pill>
         <div className="flex items-center gap-2">
@@ -263,7 +266,7 @@ function IntroPanel({ c, first, startupId }: { c: FounderCandidate; first: strin
             See full profile
           </Link>
           <a href={`mailto:${c.revealed.email}`} className={buttonClass("primary", "md")}>
-            <Mail className="size-3.5" />
+            <IconMail className="size-3.5" />
             Email {first}
           </a>
         </div>
@@ -273,7 +276,8 @@ function IntroPanel({ c, first, startupId }: { c: FounderCandidate; first: strin
   if (status === "requested") {
     return (
       <div className="max-w-[260px] text-right">
-        <Pill tone="ember" dot>
+        <Pill tone="ember">
+          <IconClock className="-ml-0.5 size-3.5" />
           Waiting for their reply
         </Pill>
         <p className="mt-1.5 text-label text-ink-3">They can see your company, the role and what caught your eye. Their name appears here if they say yes.</p>

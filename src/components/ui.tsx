@@ -3,7 +3,7 @@
  * Anything that moves or holds state lives in ui-client.tsx.
  */
 import Link from "next/link";
-import { Check, FileText, Lock, PenLine } from "lucide-react";
+import { IconCheck, IconDocument, IconLock, IconPen } from "./icons";
 import type { FitLevel, Trust } from "@/core/types";
 
 export function cx(...parts: Array<string | false | null | undefined>): string {
@@ -153,7 +153,7 @@ export function TrustChip({ trust, className, short }: { trust: Trust; className
         className,
       )}
     >
-      {trust === "verified" ? <Check className="size-3" strokeWidth={2.5} /> : trust === "document" ? <FileText className="size-3" /> : <PenLine className="size-3" />}
+      {trust === "verified" ? <IconCheck className="size-3" strokeWidth={2} /> : trust === "document" ? <IconDocument className="size-3" /> : <IconPen className="size-3" />}
       {label}
     </span>
   );
@@ -182,7 +182,7 @@ export function Redacted({ width = 96, className, label }: { width?: number; cla
   return (
     <span className={cx("inline-flex items-center gap-1.5 align-middle", className)} title={label ?? "Hidden until the student approves"}>
       <span className="inline-block h-[0.95em] rounded-[3px] bg-ink" style={{ width }} />
-      <Lock className="size-3 text-ink-3" />
+      <IconLock className="size-3 text-ink-3" />
     </span>
   );
 }
@@ -249,9 +249,10 @@ export function SampleTag({ className }: { className?: string }) {
   );
 }
 
-export function EmptyState({ title, children, action, className }: { title: string; children?: React.ReactNode; action?: React.ReactNode; className?: string }) {
+export function EmptyState({ title, children, action, icon, className }: { title: string; children?: React.ReactNode; action?: React.ReactNode; icon?: React.ReactNode; className?: string }) {
   return (
     <div className={cx("rounded-card border border-dashed border-line px-6 py-10 text-center", className)}>
+      {icon ? <div className="mb-3 flex justify-center text-ink-3">{icon}</div> : null}
       <p className="text-heading font-medium text-ink">{title}</p>
       {children ? <div className="mx-auto mt-1 max-w-[440px] text-ink-2">{children}</div> : null}
       {action ? <div className="mt-5 flex justify-center">{action}</div> : null}

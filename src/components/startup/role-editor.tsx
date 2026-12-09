@@ -6,7 +6,7 @@
  */
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUpRight, EyeOff, FileSearch, Plus, Scale, ShieldCheck, Trash2 } from "lucide-react";
+import { IconArrowUpRight, IconBothSides, IconEyeOff, IconLock, IconPlus, IconQuote, IconTrash } from "../icons";
 import type { Requirement, Role, RoleSpec } from "@/core/types";
 import { Button, Card, Heading, Hint, TextArea, TextInput, cx, roleTypeWord } from "../ui";
 import { ErrorNote, Segmented, arrive } from "../ui-client";
@@ -156,7 +156,7 @@ export function RoleEditor({
             {role.sourceUrl ? (
               <a href={role.sourceUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-small font-medium text-ink-2 underline decoration-line underline-offset-2 hover:text-ink">
                 Open the posting
-                <ArrowUpRight className="size-3.5" />
+                <IconArrowUpRight className="size-3.5" />
               </a>
             ) : null}
           </div>
@@ -193,7 +193,7 @@ export function RoleEditor({
                       <Weight value={r.weight} onChange={(weight) => setReq(r.id, { weight })} />
                       <span className="flex-1" />
                       <button type="button" aria-label="Remove this requirement" onClick={() => setSpec({ requirements: reqs.filter((x) => x.id !== r.id) })} className="grid size-7 place-items-center rounded-full text-ink-3 transition-colors hover:bg-sunken hover:text-rust">
-                        <Trash2 className="size-3.5" />
+                        <IconTrash className="size-3.5" />
                       </button>
                     </div>
                   </Card>
@@ -202,7 +202,7 @@ export function RoleEditor({
             </AnimatePresence>
             {reqs.length < 8 ? (
               <button type="button" onClick={addReq} className="flex h-11 w-full items-center gap-2 rounded-card border border-dashed border-line px-3.5 text-small font-medium text-ink-2 transition-colors hover:border-ink-3 hover:text-ink">
-                <Plus className="size-4" />
+                <IconPlus className="size-4" />
                 Add a requirement
               </button>
             ) : null}
@@ -277,7 +277,7 @@ export function RoleEditor({
             <motion.div key="not-used" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={arrive}>
               <Card className="p-4">
                 <p className="flex items-center gap-1.5 text-small font-semibold text-ink">
-                  <EyeOff className="size-3.5 text-ink-3" />
+                  <IconEyeOff className="size-3.5 text-ink-3" />
                   Left out of matching
                 </p>
                 <p className="mt-1 text-label text-ink-3">Patron only matches on work a person has done, so it set these lines from the posting aside. Each one says why.</p>
@@ -295,13 +295,13 @@ export function RoleEditor({
         </AnimatePresence>
 
         <div className="space-y-3 px-1 pt-1">
-          <How icon={<Scale className="size-3.5" />} title="Both sides are checked first">
+          <How icon={<IconBothSides className="size-3.5" />} title="Both sides are checked first">
             A student who isn&apos;t open to this kind of role, or to a company like yours, is never shown.
           </How>
-          <How icon={<FileSearch className="size-3.5" />} title="Patron checks claims against real work">
+          <How icon={<IconQuote className="size-3.5" />} title="Patron checks claims against real work">
             Patron checks each requirement against repos, live products, papers and the exact words in them. A line on a resume can&apos;t clear a must have on its own.
           </How>
-          <How icon={<ShieldCheck className="size-3.5" />} title="Names come after a yes">
+          <How icon={<IconLock className="size-3.5" />} title="Names come after a yes">
             You see the reasons and the evidence first. A student&apos;s name appears only when they approve your intro.
           </How>
         </div>

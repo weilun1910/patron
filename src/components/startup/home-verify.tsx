@@ -2,7 +2,7 @@
 
 /** Checks that the founder works at the startup: their email domain has to match the startup's. */
 import { useState } from "react";
-import { ShieldCheck } from "lucide-react";
+import { IconMail } from "../icons";
 import { verifyStartupAction } from "@/app/actions";
 import { Button, Card, TextInput } from "../ui";
 import { ErrorNote, useAct } from "../ui-client";
@@ -29,7 +29,7 @@ export function VerifyCard({ startupId, name, domain }: { startupId: string; nam
     <Card as="section" className="mt-8 flex flex-col gap-5 p-5 md:flex-row md:items-start md:justify-between">
       <div className="flex max-w-[460px] gap-3">
         <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-ember-soft text-ember-ink">
-          <ShieldCheck className="size-4" />
+          <IconMail className="size-4" />
         </span>
         <div>
           <p className="text-heading font-semibold text-ink">Check that you work at {name}</p>

@@ -6,7 +6,7 @@
  */
 import { useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ArrowUpRight, Briefcase, FolderGit2, GraduationCap, Lock, Mail, PenLine } from "lucide-react";
+import { IconArrowUpRight, IconBook, IconBriefcase, IconCheck, IconFolder, IconLock, IconMail, IconPen } from "../icons";
 import type { EvidencePreview } from "@/core/types";
 import { Card, Divider, Pill, TRUST_LABEL, TrustChip } from "../ui";
 import { Reveal, Segmented, arrive, fade, rise, settle } from "../ui-client";
@@ -25,10 +25,10 @@ const STEP = 0.06; // seconds between one bar lifting and the next
 const MAX_STEPS = 10;
 
 const WORK_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
-  project: FolderGit2,
-  experience: Briefcase,
-  writing: PenLine,
-  course: GraduationCap,
+  project: IconFolder,
+  experience: IconBriefcase,
+  writing: IconPen,
+  course: IconBook,
 };
 const WORK_WORD: Record<string, string> = { project: "Project", experience: "Experience", writing: "Writing", course: "Coursework" };
 
@@ -87,7 +87,7 @@ export function PreviewCard({
               <span className="text-small text-ink-3">Candidate A</span>
             </div>
             <div className="mt-1.5 flex items-center gap-2 text-small text-ink-2">
-              <Mail className="size-3.5 shrink-0 text-ink-3" />
+              <IconMail className="size-3.5 shrink-0 text-ink-3" />
               <Reveal locked={before} width={clamp(email.length * 7, 90, 280)} delay={STEP}>
                 {email}
               </Reveal>
@@ -97,13 +97,14 @@ export function PreviewCard({
             {before ? (
               <motion.span key="anon" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }} transition={fade}>
                 <Pill>
-                  <Lock className="size-3" />
+                  <IconLock className="-ml-0.5 size-3.5" />
                   Anonymous
                 </Pill>
               </motion.span>
             ) : (
               <motion.span key="approved" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }} transition={fade}>
-                <Pill tone="moss" dot>
+                <Pill tone="moss">
+                  <IconCheck className="-ml-0.5 size-3.5" />
                   Intro approved
                 </Pill>
               </motion.span>
@@ -163,13 +164,13 @@ export function PreviewCard({
                 variants={{ hidden: {}, show: { transition: { staggerChildren: 0.04, delayChildren: workDelay } } }}
               >
                 {work.map((w) => {
-                  const Icon = WORK_ICON[w.type] ?? FolderGit2;
+                  const Icon = WORK_ICON[w.type] ?? IconFolder;
                   const body = (
                     <>
                       <Icon className="size-3.5 shrink-0 text-ink-3" />
                       <span className="min-w-0 flex-1 truncate text-small text-ink">{w.label}</span>
                       <span className="shrink-0 text-label text-ink-3">{WORK_WORD[w.type] ?? "Work"}</span>
-                      {w.url ? <ArrowUpRight className="size-3 shrink-0 text-ink-3" /> : null}
+                      {w.url ? <IconArrowUpRight className="size-3 shrink-0 text-ink-3" /> : null}
                     </>
                   );
                   return (
@@ -200,7 +201,7 @@ function LinkSlot({ locked, link, selfDescribed, delay }: { locked: boolean; lin
     opened = (
       <a href={link.url} target="_blank" rel="noreferrer" className="inline-flex max-w-[360px] items-center gap-1 font-medium text-ink underline decoration-line underline-offset-2 transition-colors hover:decoration-ink">
         <span className="truncate">{link.title || "Open the work"}</span>
-        <ArrowUpRight className="size-3 shrink-0" />
+        <IconArrowUpRight className="size-3 shrink-0" />
       </a>
     );
   } else if (selfDescribed) {

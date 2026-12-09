@@ -1,4 +1,5 @@
 import type { OcsStats, Startup } from "@/core/types";
+import { type IconComponent, IconBriefcase, IconBuilding, IconPeople } from "@/components/icons";
 import { Card, EmptyState, Heading, Page, SampleTag, Stat, Title, cx, plural, timeAgo } from "@/components/ui";
 import { FunnelBars, SplitBar } from "@/components/ocs/bars";
 import { getOcsStats } from "@/server/ocs";
@@ -52,16 +53,16 @@ function Dashboard({ stats, samples }: { stats: OcsStats; samples: Set<string> }
   return (
     <>
       <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[3fr_2fr_2fr]">
-        <StatGroup title="Students">
+        <StatGroup title="Students" icon={IconPeople}>
           <Stat value={stats.students.signedUp} label="signed up" />
           <Stat value={stats.students.connectedWork} label="linked their work" />
           <Stat value={stats.students.published} label="open to matching" />
         </StatGroup>
-        <StatGroup title="Startups">
+        <StatGroup title="Startups" icon={IconBuilding}>
           <Stat value={stats.startups.active} label="with a live role" />
           <Stat value={stats.startups.verified} label="verified" />
         </StatGroup>
-        <StatGroup title="Roles">
+        <StatGroup title="Roles" icon={IconBriefcase}>
           {/* "open" is a role nobody has searched yet and "matched" is one that has been, so together they are every live role. */}
           <Stat value={stats.roles.open + stats.roles.matched} label="open" />
           <Stat value={stats.roles.matched} label="searched" />
@@ -172,10 +173,13 @@ function Dashboard({ stats, samples }: { stats: OcsStats; samples: Set<string> }
   );
 }
 
-function StatGroup({ title, children }: { title: string; children: React.ReactNode }) {
+function StatGroup({ title, icon: Icon, children }: { title: string; icon: IconComponent; children: React.ReactNode }) {
   return (
     <Card as="section" className="p-5">
-      <p className="text-small font-semibold text-ink">{title}</p>
+      <p className="flex items-center gap-2 text-small font-semibold text-ink">
+        <Icon className="size-4 text-ink-3" />
+        {title}
+      </p>
       <div className="mt-3 flex flex-wrap gap-x-10 gap-y-4">{children}</div>
     </Card>
   );

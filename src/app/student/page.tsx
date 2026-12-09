@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Plus } from "lucide-react";
+import { IconArrowRight, IconPlus } from "@/components/icons";
 import type { Student } from "@/core/types";
 import { EmptyState, Hint, Page, Pill, SampleTag, Title } from "@/components/ui";
 import { listStudents } from "@/server/students";
@@ -40,7 +40,7 @@ export default async function ChooseStudent() {
                       {s.major}, class of {s.classYear}
                     </Hint>
                   </div>
-                  <ArrowRight className="mt-1 size-4 shrink-0 text-ink-4 transition-[color,transform] duration-150 group-hover:translate-x-0.5 group-hover:text-ink" />
+                  <IconArrowRight className="mt-1 size-4 shrink-0 text-ink-4 transition-[color,transform] duration-150 group-hover:translate-x-0.5 group-hover:text-ink" />
                 </div>
                 <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-5">
                   {s.published ? (
@@ -61,7 +61,7 @@ export default async function ChooseStudent() {
               className="group flex h-full min-h-[132px] flex-col justify-center rounded-card border border-dashed border-line p-5 text-ink-2 transition-colors duration-150 hover:border-ink-3 hover:text-ink"
             >
               <span className="flex items-center gap-2 font-medium">
-                <Plus className="size-4" />
+                <IconPlus className="size-4" />
                 Start a new profile
               </span>
               <span className="mt-1 text-small text-ink-3">Link your work and see what Patron finds. Nothing is shown to startups until you publish.</span>

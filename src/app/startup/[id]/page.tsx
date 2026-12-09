@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowUpRight, ChevronRight, Plus } from "lucide-react";
+import { IconArrowUpRight, IconChevronRight, IconPlus, IconVerified } from "@/components/icons";
 import type { Role } from "@/core/types";
 import { Button, EmptyState, Heading, LinkButton, Pill, SampleTag, Title, plural, roleTypeWord, stageWord, timeAgo } from "@/components/ui";
 import { Working } from "@/components/ui-client";
@@ -48,7 +48,8 @@ export default async function StartupHome({ params }: { params: Promise<{ id: st
           {startup.headcount ? <Pill>{`${startup.headcount.toLocaleString("en-US")} ${startup.headcount === 1 ? "person" : "people"}`}</Pill> : null}
           {startup.industry ? <Pill>{startup.industry}</Pill> : null}
           {startup.verified ? (
-            <Pill tone="moss" dot>
+            <Pill tone="moss">
+              <IconVerified className="-ml-0.5 size-3.5" />
               Verified
             </Pill>
           ) : (
@@ -57,7 +58,7 @@ export default async function StartupHome({ params }: { params: Promise<{ id: st
           {website ? (
             <a href={startup.website!} target="_blank" rel="noreferrer" className="ml-1 inline-flex items-center gap-0.5 text-small text-ink-3 underline decoration-line underline-offset-2 hover:text-ink">
               {website}
-              <ArrowUpRight className="size-3" />
+              <IconArrowUpRight className="size-3" />
             </a>
           ) : null}
         </div>
@@ -73,14 +74,14 @@ export default async function StartupHome({ params }: { params: Promise<{ id: st
           </div>
           {startup.verified ? (
             <LinkButton href={`/startup/${startup.id}/roles/new`} variant="primary">
-              <Plus className="size-4" />
+              <IconPlus className="size-4" />
               Post a role
             </LinkButton>
           ) : (
             <div className="flex items-center gap-3">
               <span className="text-label text-ink-3">Verify first. Students only see requests from verified startups.</span>
               <Button variant="secondary" disabled>
-                <Plus className="size-4" />
+                <IconPlus className="size-4" />
                 Post a role
               </Button>
             </div>
@@ -149,7 +150,7 @@ function RoleRowCard({ startupId, row }: { startupId: string; row: RoleRow }) {
       </div>
       {detail ? <span className="hidden shrink-0 text-small text-ink-2 sm:inline">{detail}</span> : null}
       <span className="shrink-0">{status}</span>
-      <ChevronRight className="size-4 shrink-0 text-ink-4 transition-[color,transform] duration-150 group-hover:translate-x-0.5 group-hover:text-ink" />
+      <IconChevronRight className="size-4 shrink-0 text-ink-4 transition-[color,transform] duration-150 group-hover:translate-x-0.5 group-hover:text-ink" />
     </Link>
   );
 }

@@ -9,7 +9,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, useTransition } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Lock, X } from "lucide-react";
+import { IconAlert, IconClose, IconLock } from "./icons";
 import { cx } from "./ui";
 
 export const settle = { type: "spring", stiffness: 320, damping: 32 } as const;
@@ -54,7 +54,12 @@ export function useAct() {
 
 export function ErrorNote({ children }: { children: React.ReactNode }) {
   if (!children) return null;
-  return <p className="mt-2 rounded-control bg-rust-soft px-3 py-2 text-small text-rust">{children}</p>;
+  return (
+    <p className="mt-2 flex items-start gap-2 rounded-control bg-rust-soft px-3 py-2 text-small text-rust">
+      <IconAlert className="mt-[3px] size-3.5" />
+      <span className="min-w-0">{children}</span>
+    </p>
+  );
 }
 
 /* ---------- toggle ---------- */
@@ -168,7 +173,7 @@ export function Drawer({ open, onClose, title, eyebrow, children, width = 460 }:
                 <h2 className="text-heading font-semibold text-ink">{title}</h2>
               </div>
               <button type="button" onClick={onClose} aria-label="Close" className="-mr-1 grid size-8 shrink-0 place-items-center rounded-full text-ink-3 hover:bg-sunken hover:text-ink">
-                <X className="size-4" />
+                <IconClose className="size-4" />
               </button>
             </header>
             <div className="quiet-scroll min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
@@ -232,7 +237,7 @@ export function Reveal({ locked, children, width = 120, delay = 0, className }: 
         {locked ? (
           <motion.span key="bar" className="inline-flex items-center gap-1.5" exit={reduce ? { opacity: 0 } : { opacity: 0, y: -6, scaleY: 0.4 }} transition={{ ...settle, delay }}>
             <span className="inline-block h-[0.95em] rounded-[3px] bg-ink" style={{ width }} />
-            <Lock className="size-3 text-ink-3" />
+            <IconLock className="size-3 text-ink-3" />
           </motion.span>
         ) : (
           <motion.span key="text" initial={reduce ? { opacity: 0 } : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ ...arrive, delay }}>
@@ -262,7 +267,7 @@ export function TagInput({ value, onChange, placeholder, suggestions }: { value:
           <span key={v} className="inline-flex h-6 items-center gap-1 rounded-full bg-sunken pl-2.5 pr-1 text-small text-ink">
             {v}
             <button type="button" aria-label={`Remove ${v}`} onClick={() => onChange(value.filter((x) => x !== v))} className="grid size-4 place-items-center rounded-full text-ink-3 hover:bg-line hover:text-ink">
-              <X className="size-3" />
+              <IconClose className="size-3" />
             </button>
           </span>
         ))}

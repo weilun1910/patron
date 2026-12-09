@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Plus } from "lucide-react";
+import { IconArrowRight, IconPlus, IconVerified } from "@/components/icons";
 import type { Startup } from "@/core/types";
 import { EmptyState, Page, Pill, SampleTag, Title, stageWord } from "@/components/ui";
 import { listStartups } from "@/server/startups";
@@ -40,7 +40,7 @@ export default async function ChooseStartup() {
                     <span className="truncate text-heading font-semibold text-ink">{s.name}</span>
                     {s.isSample ? <SampleTag /> : null}
                   </span>
-                  <ArrowRight className="mt-1 size-4 shrink-0 text-ink-4 transition-[color,transform] duration-150 group-hover:translate-x-0.5 group-hover:text-ink" />
+                  <IconArrowRight className="mt-1 size-4 shrink-0 text-ink-4 transition-[color,transform] duration-150 group-hover:translate-x-0.5 group-hover:text-ink" />
                 </div>
                 <p className="mt-1 line-clamp-2 text-small text-ink-2">{s.oneLiner}</p>
                 {s.industry ? <p className="mt-1.5 truncate text-label text-ink-3">{s.industry}</p> : null}
@@ -48,7 +48,8 @@ export default async function ChooseStartup() {
                   <Pill>{stageWord(s.stage)}</Pill>
                   {s.headcount ? <Pill>{people(s.headcount)}</Pill> : null}
                   {s.verified ? (
-                    <Pill tone="moss" dot>
+                    <Pill tone="moss">
+                      <IconVerified className="-ml-0.5 size-3.5" />
                       Verified
                     </Pill>
                   ) : null}
@@ -62,7 +63,7 @@ export default async function ChooseStartup() {
               className="flex h-full min-h-[148px] flex-col items-center justify-center gap-2 rounded-card border border-dashed border-line p-4 text-center transition-colors hover:border-ink-3"
             >
               <span className="grid size-8 place-items-center rounded-full bg-sunken text-ink-2">
-                <Plus className="size-4" />
+                <IconPlus className="size-4" />
               </span>
               <span className="text-small font-medium text-ink">Add your startup</span>
               <span className="text-label text-ink-3">Posting a role is free</span>

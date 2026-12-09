@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, FileSearch, HandCoins, Link2, ListChecks, ShieldCheck, Users } from "lucide-react";
+import { IconArrowRight, IconChecklist, IconCoin, IconLink, IconLock, IconPeople, IconQuote } from "@/components/icons";
 import { LandingCard } from "@/components/landing-card";
 import { Page } from "@/components/ui";
 
@@ -18,7 +18,7 @@ export default function Home() {
           </div>
           <Link href="/ocs" className="mt-5 inline-flex items-center gap-1 text-small font-medium text-ink-3 underline decoration-line underline-offset-2 hover:text-ink">
             Yale career office dashboard
-            <ArrowRight className="size-3.5" />
+            <IconArrowRight className="size-3.5" />
           </Link>
         </div>
         <LandingCard />
@@ -29,13 +29,13 @@ export default function Home() {
           <h2 className="text-heading font-semibold text-ink">For students</h2>
           <p className="mt-1 max-w-[46ch] text-ink-2">You don&apos;t tailor a resume or apply to anything. Founders see what you&apos;ve built and come to you.</p>
           <div className="mt-6 space-y-5">
-            <Point icon={<Link2 className="size-4" />} title="Link where your work lives">
+            <Point icon={<IconLink className="size-4" />} title="Link where your work lives">
               That can be a repo, a portfolio, a paper or a product people use. You choose what Patron may read.
             </Point>
-            <Point icon={<FileSearch className="size-4" />} title="See exactly what it found">
+            <Point icon={<IconQuote className="size-4" />} title="See exactly what it found">
               Every skill traces back to a quote from your own work. Hide a project and it stops counting.
             </Point>
-            <Point icon={<ShieldCheck className="size-4" />} title="You say yes before anyone knows it's you">
+            <Point icon={<IconLock className="size-4" />} title="You say yes before anyone knows it's you">
               A startup sees an anonymous summary. Your name is shared only when you approve their intro.
             </Point>
           </div>
@@ -44,13 +44,13 @@ export default function Home() {
           <h2 className="text-heading font-semibold text-ink">For startups</h2>
           <p className="mt-1 max-w-[46ch] text-ink-2">You get a few people who have already done the work you need, with the evidence attached.</p>
           <div className="mt-6 space-y-5">
-            <Point icon={<ListChecks className="size-4" />} title="Say what the person should have done">
+            <Point icon={<IconChecklist className="size-4" />} title="Say what the person should have done">
               Patron turns your job post into requirements you can edit. Each one is something a person&apos;s work can show.
             </Point>
-            <Point icon={<Users className="size-4" />} title="Get up to three people, with reasons">
+            <Point icon={<IconPeople className="size-4" />} title="Get up to three people, with reasons">
               Each reason points at work Patron read, and if nobody clears the bar, it doesn&apos;t send anyone.
             </Point>
-            <Point icon={<HandCoins className="size-4" />} title="Pay when you hire">
+            <Point icon={<IconCoin className="size-4" />} title="Pay when you hire">
               Posting and intros are free. Patron charges $1,000 only when someone you met through it joins.
             </Point>
           </div>
@@ -67,7 +67,7 @@ function Door({ href, title, line }: { href: string; title: string; line: string
     <Link href={href} className="group rounded-card border border-line bg-raised p-4 transition-colors hover:border-ink">
       <span className="flex items-center justify-between gap-2">
         <span className="font-semibold text-ink">{title}</span>
-        <ArrowRight className="size-4 text-ink-3 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-ink" />
+        <IconArrowRight className="size-4 text-ink-3 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-ink" />
       </span>
       <span className="mt-1 block text-small text-ink-2">{line}</span>
     </Link>

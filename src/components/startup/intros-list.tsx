@@ -7,7 +7,7 @@
  */
 import { useEffect, useState } from "react";
 import { motion } from "motion/react";
-import { Check, Mail, UserRound } from "lucide-react";
+import { IconCheck, IconClock, IconMail, IconPerson } from "../icons";
 import type { FounderIntro } from "@/match/views";
 import { recordOutcomeAction, submitCheckInAction, undoOutcomeAction } from "@/app/actions";
 import { Button, Card, LinkButton, Pill, Redacted, TextArea, buttonClass, cx, timeAgo } from "../ui";
@@ -88,7 +88,10 @@ function WaitingCard({ intro }: { intro: FounderIntro }) {
           </div>
           <div className="flex items-center gap-2">
             <span className="text-label text-ink-3" suppressHydrationWarning>Asked {timeAgo(intro.requestedAt)}</span>
-            <Pill>Waiting for them</Pill>
+            <Pill>
+              <IconClock className="-ml-0.5 size-3.5" />
+              Waiting for them
+            </Pill>
           </div>
         </div>
         <p className="mt-3 text-ink-2">{intro.candidate.headline}</p>
@@ -198,7 +201,8 @@ function IntroducedCard({ intro, startupId, primary, order }: { intro: FounderIn
                 </p>
               ) : null}
             </div>
-            <Pill tone="moss" dot>
+            <Pill tone="moss">
+              <IconCheck className="-ml-0.5 size-3.5" />
               <span suppressHydrationWarning>Said yes {timeAgo(intro.respondedAt)}</span>
             </Pill>
           </div>
@@ -209,13 +213,13 @@ function IntroducedCard({ intro, startupId, primary, order }: { intro: FounderIn
           <div className="mt-5 flex flex-wrap items-center gap-2">
             {who ? (
               <a href={`mailto:${who.email}`} className={buttonClass(primary ? "primary" : "secondary")}>
-                <Mail className="size-3.5" />
+                <IconMail className="size-3.5" />
                 Email {firstName}
               </a>
             ) : null}
             {intro.canViewProfile ? (
               <LinkButton href={`/startup/${startupId}/intros/${intro.id}`} variant={primary ? "secondary" : "quiet"}>
-                <UserRound className="size-3.5" />
+                <IconPerson className="size-3.5" />
                 See full profile
               </LinkButton>
             ) : null}
@@ -247,7 +251,7 @@ function CheckIn({ intro }: { intro: FounderIntro }) {
         <p className="text-small font-semibold text-ink">After the first conversation</p>
         <p className="mt-2 flex items-center gap-2 text-small text-ink">
           <span className={cx("grid size-4 place-items-center rounded-full", mine.worthContinuing ? "bg-moss text-white" : "bg-sunken text-ink-3")}>
-            <Check className="size-2.5" strokeWidth={3} />
+            <IconCheck className="size-2.5" strokeWidth={2.6} />
           </span>
           You said it was {mine.worthContinuing ? "worth continuing" : "not worth continuing"}.
         </p>
@@ -275,7 +279,7 @@ function CheckIn({ intro }: { intro: FounderIntro }) {
       />
       <div className="mt-2.5 flex flex-wrap items-center gap-2">
         <Button size="sm" variant="secondary" disabled={busy} onClick={() => act(() => submitCheckInAction(intro.id, "startup", true, note))}>
-          <Check className="size-3.5" />
+          <IconCheck className="size-3.5" />
           Yes
         </Button>
         <Button size="sm" variant="quiet" disabled={busy} onClick={() => act(() => submitCheckInAction(intro.id, "startup", false, note))}>
@@ -331,7 +335,7 @@ function Track({ intro }: { intro: FounderIntro }) {
                   "disabled:cursor-default",
                 )}
               >
-                <Check className="size-3" strokeWidth={3} />
+                <IconCheck className="size-3" strokeWidth={2.6} />
               </button>
               <span className={cx("mt-2 px-1 text-label", done ? "font-medium text-moss-ink" : "text-ink-3")}>{s.label}</span>
             </li>
@@ -413,7 +417,8 @@ function EarlierRow({ intro }: { intro: FounderIntro }) {
         <ErrorNote>{error}</ErrorNote>
       </div>
       {intro.stage === "hired" ? (
-        <Pill tone="moss" dot>
+        <Pill tone="moss">
+          <IconCheck className="-ml-0.5 size-3.5" />
           Hired
         </Pill>
       ) : intro.status === "declined" ? (

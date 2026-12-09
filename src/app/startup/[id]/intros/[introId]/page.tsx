@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, ArrowUpRight, Mail } from "lucide-react";
+import { IconArrowLeft, IconArrowUpRight, IconCheck, IconLock, IconMail } from "@/components/icons";
 import type { ProfileGraph } from "@/core/types";
 import type { FounderIntro } from "@/match/views";
 import { Card, EmptyState, Heading, LinkButton, Pill, Title, TrustChip, buttonClass } from "@/components/ui";
@@ -21,7 +21,7 @@ export default async function RevealedProfilePage({ params }: { params: Promise<
 
   const back = (
     <Link href={`/startup/${id}/intros`} className="inline-flex items-center gap-1 text-small text-ink-3 hover:text-ink">
-      <ArrowLeft className="size-3.5" />
+      <IconArrowLeft className="size-3.5" />
       Intros
     </Link>
   );
@@ -33,6 +33,7 @@ export default async function RevealedProfilePage({ params }: { params: Promise<
         {back}
         <EmptyState
           className="mt-6"
+          icon={intro?.unavailable || ended ? undefined : <IconLock className="size-5" />}
           title={intro?.unavailable ? "This profile is no longer open to you" : ended ? "This intro has ended" : "This profile opens when they approve the intro"}
           action={<LinkButton href={`/startup/${id}/intros`}>Back to intros</LinkButton>}
         >
@@ -66,11 +67,12 @@ export default async function RevealedProfilePage({ params }: { params: Promise<
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Pill tone="moss" dot>
+          <Pill tone="moss">
+            <IconCheck className="-ml-0.5 size-3.5" />
             Said yes
           </Pill>
           <a href={`mailto:${s.email}`} className={buttonClass("primary")}>
-            <Mail className="size-3.5" />
+            <IconMail className="size-3.5" />
             Email {firstName}
           </a>
         </div>
@@ -94,7 +96,7 @@ export default async function RevealedProfilePage({ params }: { params: Promise<
                           {ev.revealed.url ? (
                             <a href={ev.revealed.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-ink-3 underline decoration-line underline-offset-2 hover:text-ink">
                               Open
-                              <ArrowUpRight className="size-3" />
+                              <IconArrowUpRight className="size-3" />
                             </a>
                           ) : null}
                           {ev.revealed.quote ? <span className="basis-full border-l-2 border-ember pl-3 text-ink-2">{ev.revealed.quote}</span> : null}
