@@ -25,7 +25,7 @@ import { validateMatchEvent } from "../src/match/events";
 import { ungroundedNumbers } from "../src/match/ground";
 import { evidenceCeiling } from "../src/match/levels";
 import { buildIdentityTerms, lintFounderText } from "../src/match/lint";
-import { runPipeline, type MatchOutcome, type PoolEvidence, type PoolStudent } from "../src/match/pipeline";
+import { artifactFacts, runPipeline, type MatchOutcome, type PoolEvidence, type PoolStudent } from "../src/match/pipeline";
 import { keywordOverlap } from "../src/match/retrieval";
 import { BAR } from "../src/match/score";
 import { loadPool } from "../src/match/store";
@@ -393,9 +393,10 @@ async function main() {
       if (t.ids) {
         const bad = !t.ids.length || t.ids.some((id) => !ev.has(id));
         const src = t.ids.flatMap((id) => (ev.get(id) ? [ev.get(id)!.claim, ev.get(id)!.quote, ev.get(id)!.context] : []));
+        // The same verified facts line the model was shown (commit share, counts, length), plus the raw metadata.
         const art = t.ids.flatMap((id) => {
           const a = ev.get(id) ? s.artifacts[ev.get(id)!.artifactId] : undefined;
-          return a ? [JSON.stringify(a.meta ?? {})] : [];
+          return a ? [artifactFacts(a), JSON.stringify(a.meta ?? {})] : [];
         });
         const ung = ungroundedNumbers(t.text, [...src, ...art]);
         if (bad || ung.length) {
