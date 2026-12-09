@@ -4,6 +4,10 @@
  * role was made, profile builds and searches, intros and what came of them, founder feedback, owner keys, and the
  * admin's own actions.
  *
+ * A line about a visitor's copy of a sample startup (src/core/sample-copies.ts) says so: the page names it "a visitor's
+ * copy of Letta". Making a copy is one line, "A visitor opened Letta and got their own copy", without a line for its
+ * edit key or for each role it copied from the sample.
+ *
  * What it never shows: source text, evidence quotes, uploaded files, model prompts or answers, founder notes,
  * feedback reasons or check-in notes. A private source is "a private repo" with no name. Errors are trimmed to the
  * short sentence a person may see (publicMessage).
@@ -25,6 +29,8 @@ export interface FeedSubject {
   removed: boolean;
   /** False once it was deleted for good: only the admin's own log still has its name. */
   exists: boolean;
+  /** A visitor's copy of a sample startup, named "a visitor's copy of ..." on the page. */
+  copy: boolean;
 }
 
 export interface FeedItem {
@@ -125,7 +131,7 @@ export async function activityFeed(opts: { kind?: FeedKind | null; who?: string 
   const hasAccess = want("sources") ? ((await db.execute(sql`select 1 from information_schema.columns where table_schema = current_schema() and table_name = 'sources' and column_name = 'access'`)) as unknown as unknown[]).length > 0 : false;
 
   const stu = sql`st.id as stu_id, st.name as stu_name, st.is_sample as stu_sample, st.removed_at is not null as stu_removed`;
-  const su = sql`su.id as su_id, su.name as su_name, su.is_sample as su_sample, su.removed_at is not null as su_removed`;
+  const su = sql`su.id as su_id, su.name as su_name, su.is_sample as su_sample, su.removed_at is not null as su_removed, su.sample_of is not null as su_copy`;
   const queries: Array<Promise<Row[]>> = [];
 
   if (want("profiles")) {
@@ -152,7 +158,10 @@ export async function activityFeed(opts: { kind?: FeedKind | null; who?: string 
   }
   if (want("startups")) {
     queries.push(source("d-startup", sql`su.created_at`, sql`su.id`, sql`${su}, su.stage, su.industry`, sql`startups su`, about(sql`su.id`), cursor, n));
-    queries.push(source("e-role", sql`ro.created_at`, sql`ro.id`, sql`${su}, ro.title, ro.type as role_type, ro.status`, sql`roles ro join startups su on su.id = ro.startup_id`, about(sql`ro.startup_id`), cursor, n));
+    // A copy's roles keep the sample's dates, so the roles it was made with are older than the copy and left out here.
+    queries.push(
+      source("e-role", sql`ro.created_at`, sql`ro.id`, sql`${su}, ro.title, ro.type as role_type, ro.status`, sql`roles ro join startups su on su.id = ro.startup_id`, [sql`(su.sample_of is null or ro.created_at >= su.created_at)`, ...about(sql`ro.startup_id`)], cursor, n),
+    );
   }
   if (want("searches")) {
     queries.push(
@@ -222,7 +231,8 @@ export async function activityFeed(opts: { kind?: FeedKind | null; who?: string 
         sql`k.subject_id`,
         sql`k.kind as key_kind, coalesce(st.id, su.id) as subj_id, coalesce(st.name, su.name) as subj_name, coalesce(st.is_sample, su.is_sample) as subj_sample, coalesce(st.removed_at, su.removed_at) is not null as subj_removed`,
         sql`owner_keys k left join students st on st.id = k.subject_id left join startups su on su.id = k.subject_id`,
-        [sql`(st.id is not null or su.id is not null)`, ...about(sql`k.subject_id`)],
+        // A copy's key comes with the copy, which has its own line.
+        [sql`(st.id is not null or (su.id is not null and su.sample_of is null))`, ...about(sql`k.subject_id`)],
         cursor,
         n,
       ),
@@ -234,7 +244,7 @@ export async function activityFeed(opts: { kind?: FeedKind | null; who?: string 
         "n-admin",
         sql`a.at`,
         sql`a.id`,
-        sql`a.action, a.subject_kind, a.subject_id, a.subject_name, a.is_sample, a.detail, coalesce(xs.removed_at, xu.removed_at) is not null as subj_removed, (xs.id is not null or xu.id is not null) as subj_exists`,
+        sql`a.action, a.subject_kind, a.subject_id, a.subject_name, a.is_sample, a.detail, coalesce(xs.removed_at, xu.removed_at) is not null as subj_removed, (xs.id is not null or xu.id is not null) as subj_exists, (xu.sample_of is not null or (a.detail->>'copyOf') is not null) as subj_copy`,
         sql`admin_actions a left join students xs on a.subject_kind = 'student' and xs.id = a.subject_id left join startups xu on a.subject_kind = 'startup' and xu.id = a.subject_id`,
         about(sql`a.subject_id`),
         cursor,
@@ -259,6 +269,7 @@ function subjectFrom(r: Record<string, unknown>, p: "stu" | "su" | "subj", kind?
     isSample: r[`${p}_sample`] === true,
     removed: r[`${p}_removed`] === true,
     exists: r[`${p}_exists`] !== false,
+    copy: r[`${p}_copy`] === true,
   };
 }
 
@@ -291,8 +302,12 @@ export function feedItem(r: Row & { at_ms: number }): FeedItem | null {
       const said = parts.filter(Boolean).join(", ");
       return { ...base, kind: "builds", tone: "good", subjects: [s()], text: recheck ? "Patron re-checked {0}'s sources." : "Patron built {0}'s profile.", detail: said ? said.charAt(0).toUpperCase() + said.slice(1) + "." : null };
     }
-    case "d-startup":
-      return { ...base, kind: "startups", subjects: [u()], text: "{0} joined Patron." };
+    case "d-startup": {
+      const x = u();
+      // The link still goes to the copy, named by the sample's name, which the sentence already says it's a copy of.
+      if (x.copy) return { ...base, kind: "startups", subjects: [{ ...x, copy: false, isSample: true }], text: "A visitor opened {0} and got their own copy." };
+      return { ...base, kind: "startups", subjects: [x], text: "{0} joined Patron." };
+    }
     case "e-role":
       return { ...base, kind: "startups", subjects: [u()], text: `{0} posted ${r.role_type === "internship" ? "an internship" : "a full-time role"}, ${str(r.title)}.` };
     case "f-search": {
@@ -325,7 +340,7 @@ export function feedItem(r: Row & { at_ms: number }): FeedItem | null {
     }
     case "n-admin": {
       const kind = r.subject_kind === "startup" ? "startup" : "student";
-      const subject: FeedSubject = { id: str(r.subject_id), name: str(r.subject_name), kind, isSample: r.is_sample === true, removed: r.subj_removed === true, exists: r.subj_exists === true };
+      const subject: FeedSubject = { id: str(r.subject_id), name: str(r.subject_name), kind, isSample: r.is_sample === true, removed: r.subj_removed === true, exists: r.subj_exists === true, copy: r.subj_copy === true };
       const d = (r.detail ?? {}) as Record<string, unknown>;
       const num = (k: string) => (typeof d[k] === "number" ? (d[k] as number) : 0);
       switch (r.action) {
@@ -354,11 +369,14 @@ export function feedItem(r: Row & { at_ms: number }): FeedItem | null {
   }
 }
 
-/** Everyone the feed can be narrowed to, removed ones included, for the "about" filter. */
+/**
+ * Everyone the feed can be narrowed to, removed ones included, for the "about" filter. Visitors' copies of sample
+ * startups are left out: there can be one per visitor, all with the sample's name.
+ */
 export async function feedSubjects(): Promise<Array<{ id: string; name: string; kind: "student" | "startup"; removed: boolean }>> {
   await ready();
   const rows = (await db.execute(
-    sql`select id, name, 'student' as kind, removed_at is not null as removed from students union all select id, name, 'startup' as kind, removed_at is not null as removed from startups order by kind desc, name`,
+    sql`select id, name, 'student' as kind, removed_at is not null as removed from students union all select id, name, 'startup' as kind, removed_at is not null as removed from startups where sample_of is null order by kind desc, name`,
   )) as unknown as Array<{ id: string; name: string; kind: "student" | "startup"; removed: boolean }>;
   return rows.map((r) => ({ id: r.id, name: r.name, kind: r.kind, removed: r.removed === true }));
 }

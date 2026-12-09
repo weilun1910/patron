@@ -57,6 +57,10 @@ export interface AdminStartupRow {
   roles: number;
   searches: number;
   intros: number;
+  /** For a visitor's copy of a sample startup (src/core/sample-copies.ts), the sample it was made from. */
+  sampleOf: string | null;
+  /** For a sample, how many visitors' copies of it are on Patron. */
+  copies: number;
 }
 
 export interface AdminActionRow {
@@ -106,20 +110,32 @@ export async function adminStudents(which: "live" | "removed" | { id: string } =
   }));
 }
 
-/** Startups newest first: those still on Patron, those removed, or one by id whichever it is. */
-export async function adminStartups(which: "live" | "removed" | { id: string } = "live"): Promise<AdminStartupRow[]> {
+/**
+ * Startups newest first: those still on Patron, those removed, one by id whichever it is, or the copies visitors made
+ * of one sample. The live list leaves visitors' copies out: each sample shows once, with how many copies it has.
+ */
+export async function adminStartups(which: "live" | "removed" | { id: string } | { copiesOf: string } = "live"): Promise<AdminStartupRow[]> {
   await ready();
   const rows = await db
     .select()
     .from(startups)
-    .where(which === "removed" ? isNotNull(startups.removedAt) : which === "live" ? isNull(startups.removedAt) : eq(startups.id, which.id))
+    .where(
+      which === "removed"
+        ? isNotNull(startups.removedAt)
+        : which === "live"
+          ? and(isNull(startups.removedAt), isNull(startups.sampleOf))
+          : "id" in which
+            ? eq(startups.id, which.id)
+            : and(eq(startups.sampleOf, which.copiesOf), isNull(startups.removedAt)),
+    )
     .orderBy(desc(startups.createdAt));
   if (!rows.length) return [];
   const ids = rows.map((r) => r.id);
-  const [ro, runs, ins] = await Promise.all([
+  const [ro, runs, ins, copies] = await Promise.all([
     countBy(db.select({ key: roles.startupId, n: count() }).from(roles).where(inArray(roles.startupId, ids)).groupBy(roles.startupId)),
     countBy(db.select({ key: roles.startupId, n: count() }).from(matchRuns).innerJoin(roles, eq(roles.id, matchRuns.roleId)).where(inArray(roles.startupId, ids)).groupBy(roles.startupId)),
     countBy(db.select({ key: intros.startupId, n: count() }).from(intros).where(inArray(intros.startupId, ids)).groupBy(intros.startupId)),
+    countBy(db.select({ key: startups.sampleOf, n: count() }).from(startups).where(and(inArray(startups.sampleOf, ids), isNull(startups.removedAt))).groupBy(startups.sampleOf)),
   ]);
   return rows.map((s) => ({
     kind: "startup",
@@ -133,6 +149,8 @@ export async function adminStartups(which: "live" | "removed" | { id: string } =
     roles: ro.get(s.id) ?? 0,
     searches: runs.get(s.id) ?? 0,
     intros: ins.get(s.id) ?? 0,
+    sampleOf: s.sampleOf,
+    copies: copies.get(s.id) ?? 0,
   }));
 }
 
@@ -159,6 +177,8 @@ export interface AdminStartupDetail extends AdminStartupRow {
   headcount: number | null;
   roleList: Array<{ id: string; title: string; type: string; status: string; createdAt: string; searches: number; lastSearchAt: string | null; lastShortlisted: number | null }>;
   introList: Array<{ id: string; roleTitle: string; studentName: string; studentId: string; status: string; at: string }>;
+  /** For a sample, the copies visitors made of it, newest first. */
+  copyList: AdminStartupRow[];
   actions: AdminActionRow[];
 }
 
@@ -173,6 +193,12 @@ export function wantsOf(prefs: { roleKinds?: string[]; openTo?: string[] } | nul
   return (prefs?.openTo ?? []).map((t) => (t === "internship" ? "internships" : "full-time roles"));
 }
 
+/** A startup's name as the admin page shows it, saying when it's a visitor's copy of a sample. */
+export function startupLabel(s: { startupName: string; sampleOf: string | null }, start = false): string {
+  if (!s.sampleOf) return s.startupName;
+  return `${start ? "A" : "a"} visitor's copy of ${s.startupName}`;
+}
+
 export async function adminStudent(studentId: string): Promise<AdminStudentDetail | null> {
   const [row] = await adminStudents({ id: studentId });
   if (!row) return null;
@@ -182,14 +208,14 @@ export async function adminStudent(studentId: string): Promise<AdminStudentDetai
     db.select({ n: count() }).from(graphNodes).where(and(eq(graphNodes.studentId, studentId), inArray(graphNodes.type, WORK_TYPES), eq(graphNodes.visible, true))),
     db.select().from(profileRuns).where(eq(profileRuns.studentId, studentId)).orderBy(desc(profileRuns.startedAt)).limit(8),
     db
-      .select({ c: candidates, run: { startedAt: matchRuns.startedAt, status: matchRuns.status }, roleTitle: roles.title, roleId: roles.id, startupName: startups.name })
+      .select({ c: candidates, run: { startedAt: matchRuns.startedAt, status: matchRuns.status }, roleTitle: roles.title, roleId: roles.id, startupName: startups.name, sampleOf: startups.sampleOf })
       .from(candidates)
       .innerJoin(matchRuns, eq(matchRuns.id, candidates.matchRunId))
       .innerJoin(roles, eq(roles.id, candidates.roleId))
       .innerJoin(startups, eq(startups.id, roles.startupId))
       .where(and(eq(candidates.studentId, studentId), inArray(candidates.verdict, ["shortlisted", "withdrawn"]))),
     db
-      .select({ i: intros, roleTitle: roles.title, startupName: startups.name })
+      .select({ i: intros, roleTitle: roles.title, startupName: startups.name, sampleOf: startups.sampleOf })
       .from(intros)
       .innerJoin(roles, eq(roles.id, intros.roleId))
       .innerJoin(startups, eq(startups.id, intros.startupId))
@@ -225,8 +251,8 @@ export async function adminStudent(studentId: string): Promise<AdminStudentDetai
     }),
     cards: [...latest.values()]
       .sort((a, b) => +b.run.startedAt - +a.run.startedAt)
-      .map((c) => ({ id: c.c.id, roleTitle: c.roleTitle, startupName: c.startupName, verdict: c.c.verdict, at: (c.c.withdrawnAt ?? c.run.startedAt).toISOString() })),
-    intros: ins.map((r) => ({ id: r.i.id, roleTitle: r.roleTitle, startupName: r.startupName, status: r.i.status, at: r.i.requestedAt.toISOString() })),
+      .map((c) => ({ id: c.c.id, roleTitle: c.roleTitle, startupName: startupLabel(c), verdict: c.c.verdict, at: (c.c.withdrawnAt ?? c.run.startedAt).toISOString() })),
+    intros: ins.map((r) => ({ id: r.i.id, roleTitle: r.roleTitle, startupName: startupLabel(r), status: r.i.status, at: r.i.requestedAt.toISOString() })),
     actions: acts,
   };
 }
@@ -237,7 +263,7 @@ export async function adminStartup(startupId: string): Promise<AdminStartupDetai
   const [su] = await db.select().from(startups).where(eq(startups.id, startupId));
   const roleRows = await db.select().from(roles).where(eq(roles.startupId, startupId)).orderBy(desc(roles.createdAt));
   const roleIds = roleRows.map((r) => r.id);
-  const [runs, ins, acts] = await Promise.all([
+  const [runs, ins, acts, copyList] = await Promise.all([
     roleIds.length ? db.select().from(matchRuns).where(inArray(matchRuns.roleId, roleIds)).orderBy(desc(matchRuns.startedAt)) : Promise.resolve([]),
     db
       .select({ i: intros, roleTitle: roles.title, studentName: students.name })
@@ -247,6 +273,7 @@ export async function adminStartup(startupId: string): Promise<AdminStartupDetai
       .where(eq(intros.startupId, startupId))
       .orderBy(desc(intros.requestedAt)),
     adminActionsFor(startupId),
+    su.isSample ? adminStartups({ copiesOf: startupId }) : Promise.resolve([]),
   ]);
   return {
     ...row,
@@ -261,6 +288,7 @@ export async function adminStartup(startupId: string): Promise<AdminStartupDetai
       return { id: r.id, title: r.title, type: r.type, status: r.status, createdAt: r.createdAt.toISOString(), searches: mine.length, lastSearchAt: iso(mine[0]?.startedAt), lastShortlisted: done ? done.shortlisted : null };
     }),
     introList: ins.map((r) => ({ id: r.i.id, roleTitle: r.roleTitle, studentName: r.studentName, studentId: r.i.studentId, status: r.i.status, at: r.i.requestedAt.toISOString() })),
+    copyList,
     actions: acts,
   };
 }
@@ -278,9 +306,11 @@ export async function adminActionsFor(subjectId: string): Promise<AdminActionRow
 }
 
 
-async function logAction(tx: Tx | typeof db, a: { action: AdminAction; kind: SubjectKind; id: string; name: string; isSample: boolean; detail?: Record<string, unknown> }): Promise<string> {
+/** `copyOf`: for a visitor's copy of a sample startup, the sample, kept in the detail so the feed can say so after a delete. */
+async function logAction(tx: Tx | typeof db, a: { action: AdminAction; kind: SubjectKind; id: string; name: string; isSample: boolean; copyOf?: string | null; detail?: Record<string, unknown> }): Promise<string> {
   const logId = newId("adm");
-  await tx.insert(adminActions).values({ id: logId, action: a.action, subjectKind: a.kind, subjectId: a.id, subjectName: a.name, isSample: a.isSample, detail: a.detail ?? {} });
+  const detail = { ...(a.detail ?? {}), ...(a.copyOf ? { copyOf: a.copyOf } : {}) };
+  await tx.insert(adminActions).values({ id: logId, action: a.action, subjectKind: a.kind, subjectId: a.id, subjectName: a.name, isSample: a.isSample, detail });
   return logId;
 }
 
@@ -288,12 +318,14 @@ export function subjectKindOf(id: string): SubjectKind {
   return id.startsWith("su_") ? "startup" : "student";
 }
 
-async function subject(kind: SubjectKind, id: string): Promise<{ name: string; isSample: boolean; removedAt: Date | null }> {
+async function subject(kind: SubjectKind, id: string): Promise<{ name: string; isSample: boolean; removedAt: Date | null; sampleOf: string | null }> {
   await ready();
-  const table = kind === "student" ? students : startups;
-  const [row] = await db.select({ name: table.name, isSample: table.isSample, removedAt: table.removedAt }).from(table).where(eq(table.id, id));
+  const [row] =
+    kind === "student"
+      ? await db.select({ name: students.name, isSample: students.isSample, removedAt: students.removedAt }).from(students).where(eq(students.id, id))
+      : await db.select({ name: startups.name, isSample: startups.isSample, removedAt: startups.removedAt, sampleOf: startups.sampleOf }).from(startups).where(eq(startups.id, id));
   if (!row) throw new Error(kind === "student" ? "Patron couldn't find that profile. It may already be gone." : "Patron couldn't find that startup. It may already be gone.");
-  return row;
+  return { sampleOf: null, ...row };
 }
 
 /* ---------------- remove and put back ---------------- */
@@ -305,7 +337,7 @@ export async function removeSubject(kind: SubjectKind, id: string): Promise<void
   await db.transaction(async (tx) => {
     const table = kind === "student" ? students : startups;
     const done = await tx.update(table).set({ removedAt: new Date() }).where(and(eq(table.id, id), isNull(table.removedAt))).returning({ id: table.id });
-    if (done.length) await logAction(tx, { action: "remove", kind, id, name: s.name, isSample: s.isSample });
+    if (done.length) await logAction(tx, { action: "remove", kind, id, name: s.name, isSample: s.isSample, copyOf: s.sampleOf });
   });
 }
 
@@ -330,7 +362,7 @@ export async function putBackSubject(kind: SubjectKind, id: string): Promise<{ c
     }
     const table = kind === "student" ? students : startups;
     const done = await tx.update(table).set({ removedAt: null }).where(and(eq(table.id, id), isNotNull(table.removedAt))).returning({ id: table.id });
-    if (done.length) await logAction(tx, { action: "put_back", kind, id, name: s.name, isSample: s.isSample, detail: kind === "student" ? { cardsBack } : {} });
+    if (done.length) await logAction(tx, { action: "put_back", kind, id, name: s.name, isSample: s.isSample, copyOf: s.sampleOf, detail: kind === "student" ? { cardsBack } : {} });
     return { cardsBack };
   });
 }
@@ -403,7 +435,7 @@ export async function deleteForGood(kind: SubjectKind, id: string, typedName: st
   const { rows, logId, detail } = await db.transaction(async (tx) => {
     const out = await deleteRowsOf(tx, kind, id);
     const detail = { rows: Object.values(out).reduce((a, b) => a + b, 0), files: files.length };
-    return { rows: out, detail, logId: await logAction(tx, { action: "delete", kind, id, name: s.name, isSample: s.isSample, detail }) };
+    return { rows: out, detail, logId: await logAction(tx, { action: "delete", kind, id, name: s.name, isSample: s.isSample, copyOf: s.sampleOf, detail }) };
   });
 
   // Files go after the rows are gone, so a failure here leaves no profile pointing at a missing file.
@@ -435,6 +467,6 @@ export async function openWorkspace(kind: SubjectKind, id: string): Promise<{ pa
   const path = kind === "student" ? `/student/${id}` : `/startup/${id}`;
   if (s.isSample || !canGrantOpen()) return { path, granted: false };
   await grantOpen(id);
-  await logAction(db, { action: "open_workspace", kind, id, name: s.name, isSample: s.isSample });
+  await logAction(db, { action: "open_workspace", kind, id, name: s.name, isSample: s.isSample, copyOf: s.sampleOf });
   return { path, granted: true };
 }

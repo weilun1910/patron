@@ -70,6 +70,7 @@ describe.skipIf(!ok)("copies of sample startups (test database)", () => {
     rowsOf: typeof import("../../src/server/rows-of");
     notes: typeof import("../../src/learning/notes");
     admin: typeof import("../../src/server/admin");
+    feed: typeof import("../../src/server/admin-feed");
     sandbox: typeof import("../../src/intros/sandbox");
     intros: typeof import("../../src/intros/intros");
     store: typeof import("../../src/match/store");
@@ -104,6 +105,7 @@ describe.skipIf(!ok)("copies of sample startups (test database)", () => {
       rowsOf: await import("../../src/server/rows-of"),
       notes: await import("../../src/learning/notes"),
       admin: await import("../../src/server/admin"),
+      feed: await import("../../src/server/admin-feed"),
       sandbox: await import("../../src/intros/sandbox"),
       intros: await import("../../src/intros/intros"),
       store: await import("../../src/match/store"),
@@ -428,6 +430,43 @@ describe.skipIf(!ok)("copies of sample startups (test database)", () => {
     const fresh = copyOf(await m.owner.openStartup(sample.id));
     expect(fresh).not.toBe(copyA);
     expect(await fails(m.owner.startupPage(copyA))).toBe("NOT_FOUND");
+  });
+
+  it("the admin page lists each sample once with a count of visitors' copies, and the feed says when a line is in a copy", async () => {
+    const sample = await makeSample("Letta");
+    const kai = await makeStudent(true);
+    const a = newBrowser();
+    a.use();
+    const copyA = copyOf(await m.owner.openStartup(sample.id));
+    const b = newBrowser();
+    b.use();
+    const copyB = copyOf(await m.owner.openStartup(sample.id));
+    const i = await intro(copyB, kai, "requested");
+
+    const all = await m.admin.adminStartups("live");
+    expect(all.filter((r) => r.sampleOf)).toEqual([]);
+    expect(all.filter((r) => [sample.id, copyA, copyB].includes(r.id))).toEqual([expect.objectContaining({ id: sample.id, copies: 2, sampleOf: null })]);
+    const detail = (await m.admin.adminStartup(sample.id))!;
+    expect(detail.copyList.map((c) => c.id).sort()).toEqual([copyA, copyB].sort());
+    expect(detail.copyList.find((c) => c.id === copyB)).toMatchObject({ sampleOf: sample.id, intros: 1, roles: 3 });
+    expect((await m.admin.adminStartup(copyA))!).toMatchObject({ sampleOf: sample.id, copyList: [] });
+    expect((await m.admin.adminStudent(kai))!.intros.map((x) => x.startupName)).toEqual([`a visitor's copy of ${P}Letta`]);
+
+    const lines = (await m.feed.activityFeed({ who: copyB, limit: 100 })).items;
+    const made = lines.find((x) => x.key === `d-startup:${copyB}`)!;
+    expect(made.text).toBe("A visitor opened {0} and got their own copy.");
+    expect(made.subjects[0]).toMatchObject({ id: copyB, copy: false, isSample: true });
+    expect(lines.find((x) => x.key === `g-asked:${i}`)?.subjects[0]).toMatchObject({ id: copyB, copy: true });
+    // No line for the copy's edit key, or for each role it was made with; a role added later gets one.
+    expect(lines.filter((x) => x.kind === "keys")).toEqual([]);
+    expect(lines.filter((x) => x.key.startsWith("e-role:")).map((x) => x.text)).toEqual([expect.stringMatching(/^\{0\} posted a full-time role, Role role_/)]);
+    expect((await m.feed.feedSubjects()).map((x) => x.id)).not.toContain(copyA);
+
+    await m.admin.removeSubject("startup", copyA);
+    const removed = (await m.feed.activityFeed({ who: copyA, kind: "admin" })).items[0];
+    expect(removed).toMatchObject({ text: "You removed {0}.", subjects: [expect.objectContaining({ copy: true })] });
+    expect((await m.admin.adminStartups("removed")).find((r) => r.id === copyA)).toMatchObject({ sampleOf: sample.id });
+    expect((await m.admin.adminStartups("live")).find((r) => r.id === sample.id)?.copies).toBe(1);
   });
 
   it("a request to a sample student shows only to the visitor whose copy sent it, who may answer it as the student", async () => {

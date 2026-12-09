@@ -39,7 +39,7 @@ function iconFor(item: FeedItem): IconComponent {
   return IconMinus;
 }
 
-function Name({ s, mark }: { s: FeedSubject; mark: boolean }) {
+function Name({ s, mark, atStart }: { s: FeedSubject; mark: boolean; atStart: boolean }) {
   const name = s.exists ? (
     <Link href={`/admin/${s.kind === "student" ? "students" : "startups"}/${s.id}`} className="font-medium text-ink hover:underline hover:decoration-ink-4 hover:underline-offset-4">
       {s.name}
@@ -49,6 +49,7 @@ function Name({ s, mark }: { s: FeedSubject; mark: boolean }) {
   );
   return (
     <>
+      {s.copy ? `${atStart ? "A" : "a"} visitor's copy of ` : null}
       {name}
       {mark && s.removed ? <span className="ml-1 text-label text-rust">(removed)</span> : null}
     </>
@@ -64,7 +65,7 @@ function Sentence({ item }: { item: FeedItem }) {
         const m = p.match(/^\{(\d)\}$/);
         const s = m ? item.subjects[Number(m[1])] : null;
         // Your own lines already say what you did, so they skip the removed mark.
-        return s ? <Name key={i} s={s} mark={item.kind !== "admin"} /> : <span key={i}>{p}</span>;
+        return s ? <Name key={i} s={s} mark={item.kind !== "admin"} atStart={parts.slice(0, i).every((x) => !x)} /> : <span key={i}>{p}</span>;
       })}
     </>
   );
@@ -89,7 +90,7 @@ export function FeedList({ items }: { items: FeedItem[] }) {
               <div className="min-w-0 flex-1">
                 <p className="text-small text-ink-2">
                   <Sentence item={item} />
-                  {item.subjects.some((s) => s.isSample) ? <SampleTag className="ml-1.5 align-[1px]" /> : null}
+                  {item.subjects.some((s) => s.isSample || s.copy) ? <SampleTag className="ml-1.5 align-[1px]" /> : null}
                 </p>
                 {item.detail ? <p className="mt-0.5 text-label text-ink-3">{item.detail}</p> : null}
                 {/* On a phone the time sits under the line, so the sentence keeps the width. */}

@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Pill, Title, roleTypeWord, stageWord } from "@/components/ui";
+import { Pill, Title, plural, roleTypeWord, stageWord } from "@/components/ui";
 import { AdminHistory, BackLink, Counts, Facts, Lines, RemovedNote, Section, Status } from "@/components/admin/detail";
-import { KindTag, day } from "@/components/admin/rows";
+import { KindTag, day, startupName } from "@/components/admin/rows";
 import { OpenWorkspaceButton, PutBackButton, RemoveButton } from "@/components/admin/subject-buttons";
 import { adminStartup, deletePreview } from "@/server/admin";
 import { DeleteForGood } from "@/components/admin/delete-for-good";
@@ -27,20 +27,30 @@ export default async function AdminStartup({ params }: { params: Promise<{ id: s
       <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
-            <Title className="min-w-0 break-words">{s.name}</Title>
-            <KindTag isSample={s.isSample} />
-            {s.removedAt ? <Pill tone="rust">Removed</Pill> : s.verified ? <Pill tone="moss" dot>Verified</Pill> : <Pill>Not verified</Pill>}
+            <Title className="min-w-0 break-words">{startupName(s)}</Title>
+            <KindTag isSample={s.isSample || !!s.sampleOf} />
+            {s.removedAt ? <Pill tone="rust">Removed</Pill> : s.sampleOf ? null : s.verified ? <Pill tone="moss" dot>Verified</Pill> : <Pill>Not verified</Pill>}
           </div>
-          <Facts items={[s.domain, stageWord(s.stage), s.industry, s.headcount ? `${s.headcount} people` : null, `Added ${day(s.createdAt)}`]} />
-          {s.oneLiner ? <p className="mt-1 max-w-[680px] text-small text-ink-3">{s.oneLiner}</p> : null}
+          <Facts items={[s.domain, stageWord(s.stage), s.industry, s.headcount ? `${s.headcount} people` : null, `${s.sampleOf ? "Made" : "Added"} ${day(s.createdAt)}`]} />
+          {s.sampleOf ? (
+            <p className="mt-1 max-w-[680px] text-small text-ink-2">
+              A visitor opened the sample{" "}
+              <Link href={`/admin/startups/${s.sampleOf}`} className="font-medium text-ink hover:underline hover:decoration-ink-4 hover:underline-offset-4">
+                {s.name}
+              </Link>{" "}
+              and got this copy to try Patron in. Only their browser can open it. Nothing done in it reaches the sample, other visitors, or the career office numbers anyone else sees.
+            </p>
+          ) : s.oneLiner ? (
+            <p className="mt-1 max-w-[680px] text-small text-ink-3">{s.oneLiner}</p>
+          ) : null}
         </div>
         <div className="flex flex-wrap items-start gap-2">
           {s.removedAt ? (
-            <PutBackButton id={s.id} name={s.name} size="md" />
+            <PutBackButton id={s.id} name={startupName(s, false)} size="md" />
           ) : (
             <>
               <OpenWorkspaceButton id={s.id} label="Open the workspace" />
-              <RemoveButton id={s.id} name={s.name} size="md" />
+              <RemoveButton id={s.id} name={startupName(s, false)} size="md" />
             </>
           )}
         </div>
@@ -92,6 +102,23 @@ export default async function AdminStartup({ params }: { params: Promise<{ id: s
             }))}
           />
         </Section>
+        {s.isSample ? (
+          <Section title="Visitors' copies" hint="Each visitor who opens this sample works in their own copy of it.">
+            <Lines
+              empty="No visitor has opened this sample yet."
+              items={s.copyList.map((c) => ({
+                key: c.id,
+                main: (
+                  <Link href={`/admin/startups/${c.id}`} className="font-medium hover:underline hover:decoration-ink-4 hover:underline-offset-4">
+                    {startupName(c)}
+                  </Link>
+                ),
+                side: `Made ${day(c.createdAt)}`,
+                sub: `${plural(c.roles, "role")}, ${plural(c.searches, "search", "searches")}, ${plural(c.intros, "intro")}`,
+              }))}
+            />
+          </Section>
+        ) : null}
         <AdminHistory actions={s.actions} />
         {words ? (
           <div className="lg:col-span-2">

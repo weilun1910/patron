@@ -75,6 +75,11 @@ export function StudentList({ rows, empty }: { rows: AdminStudentRow[]; empty: s
   );
 }
 
+/** A startup's name on the admin page. A visitor's copy of a sample (src/core/sample-copies.ts) says so. */
+export function startupName(s: Pick<AdminStartupRow, "name" | "sampleOf">, start = true): string {
+  return s.sampleOf ? `${start ? "A" : "a"} visitor's copy of ${s.name}` : s.name;
+}
+
 export function StartupList({ rows, empty }: { rows: AdminStartupRow[]; empty: string }) {
   if (!rows.length) return <p className="rounded-card border border-dashed border-line px-5 py-6 text-center text-small text-ink-2">{empty}</p>;
   return (
@@ -84,16 +89,23 @@ export function StartupList({ rows, empty }: { rows: AdminStartupRow[]; empty: s
           <Row
             key={s.id}
             href={`/admin/startups/${s.id}`}
-            name={s.name}
+            name={startupName(s)}
             tags={
               <>
-                <KindTag isSample={s.isSample} />
-                {s.removedAt ? null : s.verified ? <Pill tone="moss" dot>Verified</Pill> : <Pill>Not verified</Pill>}
+                {/* A visitor's copy is sample data too. */}
+                <KindTag isSample={s.isSample || !!s.sampleOf} />
+                {s.removedAt || s.sampleOf ? null : s.verified ? <Pill tone="moss" dot>Verified</Pill> : <Pill>Not verified</Pill>}
               </>
             }
             line={s.domain}
-            meta={[plural(s.roles, "role"), plural(s.searches, "search", "searches"), plural(s.intros, "intro"), s.removedAt ? `Removed ${day(s.removedAt)}` : `Added ${day(s.createdAt)}`]}
-            action={s.removedAt ? <PutBackButton id={s.id} name={s.name} /> : <RemoveButton id={s.id} name={s.name} />}
+            meta={[
+              plural(s.roles, "role"),
+              plural(s.searches, "search", "searches"),
+              plural(s.intros, "intro"),
+              ...(s.copies ? [plural(s.copies, "visitor's copy", "visitors' copies")] : []),
+              s.removedAt ? `Removed ${day(s.removedAt)}` : s.sampleOf ? `Made ${day(s.createdAt)}` : `Added ${day(s.createdAt)}`,
+            ]}
+            action={s.removedAt ? <PutBackButton id={s.id} name={startupName(s, false)} /> : <RemoveButton id={s.id} name={startupName(s, false)} />}
           />
         ))}
       </ul>
