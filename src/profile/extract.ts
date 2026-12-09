@@ -129,6 +129,8 @@ export interface ArtifactForExtract {
   studentName?: string;
   /** GitHub handles the student linked; a credits list often names people by handle. */
   studentHandles?: string[];
+  /** A private repo's source id: its cached answers carry it, so removing the source deletes them too. */
+  cacheOwner?: string;
 }
 
 export function artifactFacts(a: ArtifactForExtract): string {
@@ -286,6 +288,7 @@ export async function extractArtifact(ai: Ai, a: ArtifactForExtract): Promise<Ex
       schema: ExtractOutputSent,
       cacheSchema: ExtractOutput,
       temperature: 0.2,
+      ...(a.cacheOwner ? { cacheOwner: a.cacheOwner } : {}),
     });
   const reasks: Reask[] = [];
   const answers = await Promise.all(

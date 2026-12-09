@@ -29,6 +29,20 @@ export function githubAppConfig(env: Record<string, string | undefined> = proces
   return { clientId, clientSecret, privateKey: rawKey.replace(/\\n/g, "\n"), slug, appId: env.PATRON_GITHUB_APP_ID?.trim() || null };
 }
 
+export type PrivateReposOff = "no_app" | "not_billed" | "no_owner_check";
+
+/**
+ * Private repos are on only when the GitHub App is set up, someone has said the Gemini key is billed, and, on a
+ * hosted copy, the owner check is on (without it anyone could act as any student).
+ */
+export function privateReposState(env: Record<string, string | undefined> = process.env): { on: true; cfg: GithubAppConfig } | { on: false; off: PrivateReposOff } {
+  const cfg = githubAppConfig(env);
+  if (!cfg) return { on: false, off: "no_app" };
+  if (env.PATRON_GEMINI_BILLED !== "1") return { on: false, off: "not_billed" };
+  if (env.VERCEL && env.PATRON_REQUIRE_OWNER !== "1") return { on: false, off: "no_owner_check" };
+  return { on: true, cfg };
+}
+
 /** A GitHub answer Patron didn't expect. `status` lets callers treat 403 and 404 as lost access. */
 export class GithubAppError extends Error {
   constructor(

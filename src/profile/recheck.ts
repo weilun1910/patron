@@ -9,13 +9,14 @@ import { db, ready } from "../db/client";
 import { artifacts, evidence, graphNodes, profileRuns, sources, students, suggestions } from "../db/schema";
 import { emit } from "../server/events";
 import { id as newId } from "../core/ids";
-import { scrubContacts, tidyText } from "../ingest/scrub";
 import { normUrl } from "../ingest/url";
-import { FixtureSourceError, type FetchedArtifact, type ReadContext } from "../ingest/types";
+import { FixtureSourceError, SkipSourceError, type FetchedArtifact, type ReadContext } from "../ingest/types";
+import { NoAccessError } from "../ingest/github";
+import { PRIVATE_SOURCE_PHRASE } from "../core/private-evidence";
 import { allSourcesFailedMessage, plainError, PlainError } from "./errors";
 import { extractArtifact, type GroundedItem } from "./extract";
 import { normalizeForMatch } from "./ground";
-import { finishRun, readSource, rebuildGraph } from "./build";
+import { finishRun, isPrivateRepoSource, prepareText, readSource, rebuildGraph, shownLabel } from "./build";
 import { githubHandlesFromSources, sha, stableId, WORK_TYPES } from "./store";
 import { slug } from "./skills";
 
@@ -96,7 +97,7 @@ export async function recheckSources(studentId: string, runId: string, opts: { a
       const allSources = await db.select().from(sources).where(eq(sources.studentId, studentId)).orderBy(asc(sources.createdAt), asc(sources.id));
       const allowed = allSources.filter((s) => s.readAllowed);
       const ctx: ReadContext = { studentId, githubHandles: githubHandlesFromSources(allSources), rootDir: process.cwd(), allowFixtures: opts.allowFixtures === true };
-      await emit(runId, "run.started", { kind: "recheck", studentId, sources: allowed.map((s) => ({ id: s.id, label: s.label, kind: s.kind })) });
+      await emit(runId, "run.started", { kind: "recheck", studentId, sources: allowed.map((s) => ({ id: s.id, label: shownLabel(s), kind: s.kind })) });
 
       const nodes = await db.select().from(graphNodes).where(eq(graphNodes.studentId, studentId)).orderBy(asc(graphNodes.id));
       const workNodes = nodes.filter((n) => WORK_TYPES.has(n.type));
@@ -114,14 +115,15 @@ export async function recheckSources(studentId: string, runId: string, opts: { a
       const alreadyRead = new Set<string>(allowed.filter((s) => s.kind === "url").map((s) => normUrl(s.locator)));
 
       for (const src of allowed) {
-        await emit(runId, "source.reading", { sourceId: src.id, label: src.label });
+        await emit(runId, "source.reading", { sourceId: src.id, label: shownLabel(src) });
+        const priv = isPrivateRepoSource(src);
         try {
           const own = new Set(alreadyRead);
           own.delete(normUrl(src.locator));
           const fetched = await readSource(src, ctx, own);
           const prepared = fetched.map((f) => {
-            const text = scrubContacts(tidyText(f.text)).text;
-            return { f, text, id: stableId.artifact(src.id, f.url, f.title), contentHash: sha(text, 20) };
+            const text = prepareText(f);
+            return { f, text, id: stableId.artifact(src.id, f.url, f.title), contentHash: sha(text, 20), isPrivate: f.meta?.private === true };
           });
           const newHash = crypto.createHash("sha1").update(prepared.map((p) => p.contentHash).sort().join("|")).digest("hex").slice(0, 20);
           if (src.contentHash && newHash === src.contentHash) {
@@ -134,11 +136,13 @@ export async function recheckSources(studentId: string, runId: string, opts: { a
           for (const p of prepared) {
             const old = oldById.get(p.id);
             if (old && old.contentHash === p.contentHash) continue;
-            const res = await extractArtifact(ai, { title: p.f.title, kind: p.f.kind, trust: p.f.trust, url: p.f.url, text: p.text, meta: p.f.meta, studentName: stu.name, studentHandles: ctx.githubHandles });
+            const res = await extractArtifact(ai, { title: p.f.title, kind: p.f.kind, trust: p.f.trust, url: p.f.url, text: p.text, meta: p.f.meta, studentName: stu.name, studentHandles: ctx.githubHandles, ...(p.isPrivate ? { cacheOwner: src.id } : {}) });
             const { added } = diffEvidence(known, res.items);
             if (!added.length) continue;
             found += added.length;
-            const artifactPayload = { id: p.id, kind: p.f.kind, title: p.f.title, url: p.f.url, text: p.text, trust: p.f.trust, meta: { ...p.f.meta, _works: res.works }, contentHash: p.contentHash };
+            // A private repo's suggestion keeps no copy of the code either: text is "" and only counts go in meta.
+            const meta = p.isPrivate ? { ...p.f.meta, words: (p.text.match(/\S+/g) ?? []).length, _works: res.works } : { ...p.f.meta, _works: res.works };
+            const artifactPayload = { id: p.id, kind: p.f.kind, title: p.f.title, url: p.f.url, text: p.isPrivate ? "" : p.text, trust: p.f.trust, meta, contentHash: p.contentHash };
             // Group by work: known work -> new_evidence / changed_work; unknown -> new_work.
             const byWork = new Map<string, GroundedItem[]>();
             for (const it of added) byWork.set(it.workLabel, [...(byWork.get(it.workLabel) ?? []), it]);
@@ -175,6 +179,19 @@ export async function recheckSources(studentId: string, runId: string, opts: { a
           }
           await emit(runId, "source.done", { sourceId: src.id, artifacts: fetched.length, evidence: found });
         } catch (e) {
+          if (e instanceof NoAccessError) {
+            await db.update(sources).set({ status: "no_access", error: null }).where(eq(sources.id, src.id));
+            await emit(runId, "source.failed", { sourceId: src.id, message: e.message });
+            continue;
+          }
+          if (priv) {
+            log(`  ! ${PRIVATE_SOURCE_PHRASE}: ${e instanceof Error ? e.name : "error"}`);
+            if ((e as Error)?.name === "BudgetExceededError") throw e;
+            failures.push(e);
+            const message = e instanceof SkipSourceError || e instanceof PlainError ? plainError(e) : "Patron couldn't re-read this private repo. Try again in a minute.";
+            await emit(runId, "source.failed", { sourceId: src.id, message });
+            continue;
+          }
           if (e instanceof FixtureSourceError) {
             await emit(runId, "source.done", { sourceId: src.id, artifacts: 0, evidence: 0, unchanged: true });
             continue;
@@ -216,13 +233,14 @@ export async function applySuggestion(suggestionId: string, opts: { rebuild?: bo
   }
   if (p.artifact) {
     const a = p.artifact;
+    const isPrivate = (a.meta as Record<string, unknown> | undefined)?.private === true;
     await db
       .insert(artifacts)
-      .values({ id: a.id, sourceId: p.sourceId, studentId: s.studentId, kind: a.kind, title: a.title, url: a.url, text: a.text, trust: a.trust, meta: a.meta, contentHash: a.contentHash })
-      .onConflictDoUpdate({ target: artifacts.id, set: { kind: a.kind, title: a.title, url: a.url, text: a.text, trust: a.trust, meta: a.meta, contentHash: a.contentHash } });
+      .values({ id: a.id, sourceId: p.sourceId, studentId: s.studentId, kind: a.kind, title: a.title, url: a.url, text: a.text, trust: a.trust, meta: a.meta, contentHash: a.contentHash, isPrivate })
+      .onConflictDoUpdate({ target: artifacts.id, set: { kind: a.kind, title: a.title, url: a.url, text: a.text, trust: a.trust, meta: a.meta, contentHash: a.contentHash, isPrivate } });
     for (const it of p.items ?? []) {
       const evId = stableId.evidence(s.studentId, a.id, it.quote);
-      const row = { id: evId, studentId: s.studentId, artifactId: a.id, claim: it.claim, quote: it.quote, locator: it.locator || "", kind: it.kind, trust: a.trust, status: it.status, actor: it.actor, skills: it.skills, signals: it.signals, domains: it.domains, workLabel: it.workLabel, workType: it.workType, anonClaim: it.anonClaim, workNodeId: p.workNodeId ?? null };
+      const row = { id: evId, studentId: s.studentId, artifactId: a.id, claim: it.claim, quote: it.quote, locator: it.locator || "", kind: it.kind, trust: a.trust, status: it.status, actor: it.actor, skills: it.skills, signals: it.signals, domains: it.domains, workLabel: it.workLabel, workType: it.workType, anonClaim: it.anonClaim, workNodeId: p.workNodeId ?? null, isPrivate };
       await db.insert(evidence).values(row).onConflictDoUpdate({ target: evidence.id, set: row });
     }
   }

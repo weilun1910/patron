@@ -50,6 +50,8 @@ export interface JsonRequest<T> {
   /** The schema whose JSON form names the cache entry, when `schema` (what is sent and parsed) is a relaxed version
    * of it. Lets a request drop limits the model rejects without re-asking every cached answer. */
   cacheSchema?: z.ZodType<unknown>;
+  /** A private repo's source id. Its cached answer is tagged with it, so removing the source deletes the answer too. */
+  cacheOwner?: string;
 }
 
 export interface Ai {
@@ -767,7 +769,7 @@ export function createGeminiAi(): Ai {
         const parsed = o.schema.safeParse(h.response);
         if (parsed.success) {
           await record({ purpose: o.purpose, model: h.model, tier: o.tier, cached: true });
-          if (h.key !== key) await saveCache(key, h.model, o.purpose, parsed.data);
+          if (h.key !== key || (o.cacheOwner && h.sourceId !== o.cacheOwner)) await saveCache(key, h.model, o.purpose, parsed.data, o.cacheOwner);
           return parsed.data;
         }
       }
@@ -777,7 +779,7 @@ export function createGeminiAi(): Ai {
       try {
         const parsed = o.schema.safeParse(parseJsonLoose(text));
         if (parsed.success) {
-          await saveCache(key, model, o.purpose, parsed.data);
+          await saveCache(key, model, o.purpose, parsed.data, o.cacheOwner);
           return parsed.data;
         }
         problem = zodErrorText(parsed.error);
@@ -795,7 +797,7 @@ export function createGeminiAi(): Ai {
         throw new Error(`[ai] ${o.purpose}: model output was not JSON twice: ${e instanceof Error ? e.message : e}`);
       }
       if (!parsedAgain.success) throw new Error(`[ai] ${o.purpose}: model output failed validation twice: ${zodErrorText(parsedAgain.error)}`);
-      await saveCache(key, model, o.purpose, parsedAgain.data);
+      await saveCache(key, model, o.purpose, parsedAgain.data, o.cacheOwner);
       return parsedAgain.data;
     },
 
@@ -908,15 +910,19 @@ function normalize(v: number[]): number[] {
   return v.map((x) => x / n);
 }
 
-async function saveCache(key: string, model: string, purpose: string, response: unknown) {
+async function saveCache(key: string, model: string, purpose: string, response: unknown, sourceId?: string) {
   try {
     // GEMINI_CACHE_WRITE=replace pins the new answer (a re-ask on a better model) so later builds replay it;
     // by default the first answer for a prompt is kept.
-    const q = db.insert(llmCache).values({ key, model, purpose, response: response as object });
-    if (process.env.GEMINI_CACHE_WRITE === "replace") await q.onConflictDoUpdate({ target: llmCache.key, set: { model, purpose, response: response as object } });
+    const owner = sourceId ? { sourceId } : {};
+    const q = db.insert(llmCache).values({ key, model, purpose, response: response as object, ...owner });
+    if (process.env.GEMINI_CACHE_WRITE === "replace") await q.onConflictDoUpdate({ target: llmCache.key, set: { model, purpose, response: response as object, ...owner } });
+    else if (sourceId) await q.onConflictDoUpdate({ target: llmCache.key, set: owner });
     else await q.onConflictDoNothing();
   } catch (e) {
-    console.error("[ai] cache write failed", e);
+    // A failed write's error can carry the row it tried to write; for a private repo's answer, only its name is logged.
+    if (sourceId) console.error(`[ai] cache write failed (${e instanceof Error ? e.name : "error"})`);
+    else console.error("[ai] cache write failed", e);
   }
 }
 

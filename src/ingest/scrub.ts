@@ -3,6 +3,7 @@
  * emails, phone numbers, street addresses. Also drops every line that mentions a private term (PATRON_PRIVATE_TERMS).
  */
 import { bannedPatterns } from "./types";
+import { redactLinks, redactSecrets } from "./secrets";
 
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 // Phone numbers with separators or a leading +country code. Plain digit runs (ids, timestamps) are left alone.
@@ -63,4 +64,15 @@ export function tidyText(s: string): string {
     .replace(/[ \t]+\n/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+}
+
+/**
+ * For text from a private repo: everything scrubContacts does, after the secret scan and the link and host
+ * redaction, so no key, password, URL or server name reaches a model or the database.
+ */
+export function scrubPrivate(input: string): ScrubResult & { secrets: number; links: number } {
+  const sec = redactSecrets(tidyText(input));
+  const links = redactLinks(sec.text);
+  const r = scrubContacts(links.text);
+  return { ...r, secrets: sec.count, links: links.count };
 }

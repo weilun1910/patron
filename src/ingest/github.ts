@@ -1,10 +1,13 @@
 /**
- * GitHub repo reader. Public repos only, named in the student's source list. Never a repo matching a private term.
+ * GitHub repo reader. Public repos named in the student's source list, and private repos the student picked through
+ * Patron's GitHub App (readPrivateRepo, read with more care). Never a repo matching a private term.
  * One artifact per repo: metadata, languages, contributors and commit share, README, file tree, manifests,
  * the student's own recent commit messages, and a handful of the most telling source files.
  */
 import type { FetchedArtifact, ReadContext } from "./types";
 import { SkipSourceError, isBanned } from "./types";
+import { PRIVATE_TREE_MAX, privateSkip } from "./private-files";
+import { privateReposState } from "./github-app";
 
 const API = "https://api.github.com";
 
@@ -99,7 +102,10 @@ export async function readGithubRepo(locator: string, ctx: ReadContext): Promise
   };
   const info = await gh<RepoInfo>(`/repos/${owner}/${repo}`);
   if (!info) throw new SkipSourceError(`Repository ${owner}/${repo} not found or not public.`);
-  if (info.private) throw new SkipSourceError("Private repositories are never read.");
+  if (info.private) {
+    // With private repos turned on, point the student at the careful door. Off, the message is the one it always was.
+    throw new SkipSourceError(privateReposState().on ? "This repo is private. Use Add a private repo instead, so Patron reads it the careful way." : "Private repositories are never read.");
+  }
   if (isBanned(info.name) || isBanned(info.description)) throw new SkipSourceError("This repository is excluded.");
   const ref = info.default_branch;
 
@@ -181,6 +187,145 @@ export async function readGithubRepo(locator: string, ctx: ReadContext): Promise
         homepage: info.homepage,
         fork: info.fork,
         filesRead: telling,
+      },
+    },
+  ];
+}
+
+/* ---------------- private repos ---------------- */
+
+/** Patron can't open a private repo it could open before (taken out of the install, uninstalled, paused, deleted). */
+export class NoAccessError extends SkipSourceError {
+  constructor() {
+    super("Patron can't open this repo anymore. Founders won't see anything from it until it's back, or you can remove it.");
+    this.name = "NoAccessError";
+  }
+}
+
+/** A private read that went wrong, with only the status: never a path, a repo name or a response body. */
+export class PrivateReadError extends Error {
+  constructor(readonly status: number) {
+    super(`GitHub ${status} while reading a private repo`);
+    this.name = "PrivateReadError";
+  }
+}
+
+async function ghPrivate<T>(token: string, path: string): Promise<T | null> {
+  const res = await fetch(`${API}${path}`, { headers: { ...headers(), authorization: `token ${token}` }, signal: AbortSignal.timeout(20_000) });
+  if (res.status === 404 || res.status === 409) return null;
+  if (!res.ok) throw new PrivateReadError(res.status);
+  return (await res.json()) as T;
+}
+
+async function ghPrivateRaw(token: string, fullName: string, path: string, ref: string): Promise<string | null> {
+  const res = await fetch(`${API}/repos/${fullName}/contents/${encodeURI(path)}?ref=${encodeURIComponent(ref)}`, {
+    headers: { ...headers("application/vnd.github.raw"), authorization: `token ${token}` },
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!res.ok) return null;
+  return await res.text();
+}
+
+/**
+ * Reads a private repo the student picked, with an installation token that can open only this repo. It checks the
+ * repo is the one picked, private, not a fork and on the connected account; skips files that hold keys, passwords or
+ * data (src/ingest/private-files.ts); credits only commits by the connected login; caps the file list at 120 names;
+ * and returns no link. The secret scan and the link redaction run when the text is stored (scrubPrivate).
+ */
+export async function readPrivateRepo(ctx: ReadContext): Promise<FetchedArtifact[]> {
+  const g = ctx.github;
+  if (!g) throw new SkipSourceError("Patron can't read this private repo yet.");
+  type RepoInfo = {
+    id: number; name: string; full_name: string; private: boolean; description: string | null; default_branch: string; topics?: string[];
+    created_at: string; pushed_at: string; fork: boolean; owner: { login: string; type: string };
+  };
+  const info = await ghPrivate<RepoInfo>(g.token, `/repositories/${encodeURIComponent(g.repoId)}`).catch((e) => {
+    if (e instanceof PrivateReadError && (e.status === 401 || e.status === 403)) return null;
+    throw e;
+  });
+  if (!info || String(info.id) !== g.repoId) throw new NoAccessError();
+  if (isBanned(info.owner.login) || isBanned(info.name) || isBanned(info.full_name) || isBanned(info.description)) throw new SkipSourceError("This repository is excluded.");
+  if (!info.private) throw new SkipSourceError("This one's public now, so add it in the box for public repos instead.");
+  if (info.fork) throw new SkipSourceError("Patron doesn't read forks, because most of the code in them is someone else's.");
+  if (info.owner.type !== "User" || info.owner.login.toLowerCase() !== g.login.toLowerCase()) throw new SkipSourceError("Patron only reads private repos on your own GitHub account.");
+  const full = info.full_name;
+  const ref = info.default_branch;
+
+  const [languages, contributors, readme, treeRes] = await Promise.all([
+    ghPrivate<Record<string, number>>(g.token, `/repos/${full}/languages`).then((x) => x ?? {}),
+    ghPrivate<Array<{ login: string; contributions: number; type: string }>>(g.token, `/repos/${full}/contributors?per_page=100`).then((x) => x ?? []),
+    ghPrivateRaw(g.token, full, "README.md", ref).then(async (r) => r ?? (await ghPrivateRaw(g.token, full, "readme.md", ref)) ?? (await ghPrivateRaw(g.token, full, "README", ref))),
+    ghPrivate<{ tree: TreeItem[]; truncated: boolean }>(g.token, `/repos/${full}/git/trees/${encodeURIComponent(ref)}?recursive=1`),
+  ]);
+  // Files Patron never opens or names: private terms, keys and secrets, data, notebooks.
+  const tree = (treeRes?.tree ?? []).filter((t) => !isBanned(t.path) && !(t.type === "blob" && privateSkip(t.path, t.size)));
+
+  // Only the connected login's commits are the student's: GitHub itself confirmed that login.
+  const login = g.login.toLowerCase();
+  const humans = contributors.filter((c) => c.type !== "Bot" && !/\[bot\]$/.test(c.login));
+  const totalCommits = humans.reduce((n, c) => n + c.contributions, 0);
+  const studentCommits = humans.filter((c) => c.login.toLowerCase() === login).reduce((n, c) => n + c.contributions, 0);
+  const commitShare = totalCommits > 0 ? Math.round((studentCommits / totalCommits) * 100) / 100 : null;
+  const commits = await ghPrivate<Array<{ commit: { message: string } }>>(g.token, `/repos/${full}/commits?author=${encodeURIComponent(g.login)}&per_page=40`).catch(() => null);
+  const studentCommitMessages = (commits ?? [])
+    .map((c) => c.commit.message.split("\n")[0].trim())
+    .filter((m) => m && !/^merge (pull request|branch)/i.test(m) && !isBanned(m));
+
+  const langTotal = Object.values(languages).reduce((a, b) => a + b, 0) || 1;
+  const langPct = Object.fromEntries(Object.entries(languages).map(([k, v]) => [k, Math.round((v / langTotal) * 100)]).filter(([, v]) => (v as number) > 0));
+
+  const manifests = tree.filter((t) => t.type === "blob" && MANIFESTS.test(t.path) && !JUNK_DIR.test(t.path)).slice(0, 4);
+  const telling = pickTellingFiles(tree);
+  const [manifestTexts, sourceTexts] = await Promise.all([
+    Promise.all(manifests.map(async (m) => ({ path: m.path, text: await ghPrivateRaw(g.token, full, m.path, ref) }))),
+    Promise.all(telling.map(async (p) => ({ path: p, text: await ghPrivateRaw(g.token, full, p, ref) }))),
+  ]);
+
+  const filePaths = tree.filter((t) => t.type === "blob" && !JUNK_DIR.test(t.path)).map((t) => t.path);
+  const parts: string[] = [];
+  parts.push(`# Private repository ${info.name}`);
+  if (info.description) parts.push(`Description: ${info.description}`);
+  if (info.topics?.length) parts.push(`Topics: ${info.topics.join(", ")}`);
+  parts.push(`Languages: ${Object.entries(langPct).map(([k, v]) => `${k} ${v}%`).join(", ") || "unknown"}`);
+  parts.push(`Created ${info.created_at.slice(0, 10)}, last pushed ${info.pushed_at.slice(0, 10)}.`);
+  if (totalCommits > 0) {
+    parts.push(
+      humans.length <= 1 && studentCommits === totalCommits
+        ? `Contributors: 1. The student wrote all ${totalCommits} commits.`
+        : `Contributors: ${humans.length}. The student wrote ${studentCommits} of ${totalCommits} commits (${Math.round((commitShare ?? 0) * 100)}%).`,
+    );
+  }
+  if (readme) parts.push(`\n## README.md\n${clip(readme.replace(/<img[^>]*>/gi, "").replace(/!\[[^\]]*\]\([^)]*\)/g, ""), 14_000)}`);
+  if (studentCommitMessages.length) parts.push(`\n## Commits by the student (most recent first)\n${studentCommitMessages.slice(0, 40).map((m) => `- ${m}`).join("\n")}`);
+  if (filePaths.length) parts.push(`\n## File tree (${filePaths.length} files)\n${filePaths.slice(0, PRIVATE_TREE_MAX).join("\n")}${filePaths.length > PRIVATE_TREE_MAX ? "\n[...]" : ""}`);
+  const read: string[] = readme ? ["README.md"] : [];
+  for (const m of manifestTexts) if (m.text) {
+    parts.push(`\n## ${m.path}\n${clip(m.text, 3000)}`);
+    read.push(m.path);
+  }
+  for (const f of sourceTexts) if (f.text) {
+    parts.push(`\n## ${f.path}\n${clip(f.text, 7000)}`);
+    read.push(f.path);
+  }
+
+  return [
+    {
+      kind: "repo",
+      title: info.name,
+      url: null, // never a link, even for the student's own view; the source row names the repo
+      text: parts.join("\n"),
+      trust: "verified",
+      meta: {
+        private: true,
+        repoId: g.repoId,
+        languages: langPct,
+        contributors: humans.length,
+        studentCommits,
+        totalCommits,
+        commitShare,
+        createdAt: info.created_at,
+        pushedAt: info.pushed_at,
+        filesRead: read,
       },
     },
   ];

@@ -10,8 +10,8 @@ import { db, ready } from "../db/client";
 import { artifacts, evidence, graphEdges, graphNodes, profileRuns, sources, students } from "../db/schema";
 import { emit, flushEvents } from "../server/events";
 import { leaseHeld } from "../server/run-lease";
-import { scrubContacts, tidyText } from "../ingest/scrub";
-import { readGithubRepo } from "../ingest/github";
+import { scrubContacts, scrubPrivate, tidyText } from "../ingest/scrub";
+import { NoAccessError, readGithubRepo } from "../ingest/github";
 import { readUrl, normUrl } from "../ingest/url";
 import { readPdf } from "../ingest/pdf";
 import { readText } from "../ingest/text";
@@ -24,6 +24,8 @@ import { lintTerms, majorTerms, plainDashes } from "./lint";
 import { promptTerms, writeFounderText, type PreviewItem } from "./summary";
 import { githubHandlesFromSources, sha, stableId, toEdge, toNode, WORK_TYPES } from "./store";
 import type { EvidenceKind, SignalKey, Trust } from "../core/types";
+import { PRIVATE_SOURCE_PHRASE } from "../core/private-evidence";
+import { readPrivateSource } from "./private-repos";
 
 const ROOT = process.cwd();
 const SOURCE_CONCURRENCY = 4;
@@ -70,9 +72,29 @@ async function pool<T>(items: T[], n: number, fn: (t: T) => Promise<void>) {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** A private repo the student picked on GitHub. Sample packs marked private are read like any sample pack. */
+export function isPrivateRepoSource(src: Partial<Pick<SourceRow, "kind" | "access">>): boolean {
+  return src.access === "private" && src.kind === "github_repo";
+}
+
+/** What run events and the build log call a source: never a private repo's name. */
+export function shownLabel(src: Pick<SourceRow, "label"> & Partial<Pick<SourceRow, "access">>): string {
+  return src.access === "private" ? PRIVATE_SOURCE_PHRASE : src.label;
+}
+
+/** Text from a private repo gets the secret scan and the link redaction too. */
+export function prepareText(f: Pick<FetchedArtifact, "text" | "meta">): string {
+  return f.meta?.private === true ? scrubPrivate(f.text).text : scrubContacts(tidyText(f.text)).text;
+}
+
 /** Reads one source into fetched artifacts (no model calls). */
-export async function readSource(src: Pick<SourceRow, "kind" | "locator" | "label">, ctx: ReadContext, alreadyRead: Set<string>): Promise<FetchedArtifact[]> {
+export async function readSource(
+  src: Pick<SourceRow, "kind" | "locator" | "label"> & Partial<Pick<SourceRow, "id" | "studentId" | "access" | "repoId">>,
+  ctx: ReadContext,
+  alreadyRead: Set<string>,
+): Promise<FetchedArtifact[]> {
   if (isBanned(src.locator) || isBanned(src.label)) throw new SkipSourceError("This source is excluded.");
+  if (isPrivateRepoSource(src)) return readPrivateSource({ studentId: src.studentId ?? ctx.studentId, repoId: src.repoId ?? null }, ctx);
   switch (src.kind) {
     case "github_repo":
       return readGithubRepo(src.locator, ctx);
@@ -91,18 +113,23 @@ export async function readSource(src: Pick<SourceRow, "kind" | "locator" | "labe
 
 /** Scrub + store one artifact; returns its id and the stored (scrubbed) text. */
 export async function storeArtifact(studentId: string, sourceId: string, f: FetchedArtifact) {
-  const { text } = scrubContacts(tidyText(f.text));
+  const text = prepareText(f);
   const title = isBanned(f.title) ? "Untitled" : f.title;
   const id = stableId.artifact(sourceId, f.url, title);
   const contentHash = sha(text, 20);
+  // A private repo's text is used for this read only: Patron keeps the hash (so a recheck can tell what changed) and
+  // counts, never a copy of the code.
+  const isPrivate = f.meta?.private === true;
+  const stored = isPrivate ? "" : text;
+  const meta = isPrivate ? { ...f.meta, words: (text.match(/\S+/g) ?? []).length } : f.meta;
   await db
     .insert(artifacts)
-    .values({ id, sourceId, studentId, kind: f.kind, title, url: f.url, text, trust: f.trust, meta: f.meta, contentHash })
-    .onConflictDoUpdate({ target: artifacts.id, set: { kind: f.kind, title, url: f.url, text, trust: f.trust, meta: f.meta, contentHash } });
-  return { id, text, title, contentHash };
+    .values({ id, sourceId, studentId, kind: f.kind, title, url: f.url, text: stored, trust: f.trust, meta, contentHash, isPrivate })
+    .onConflictDoUpdate({ target: artifacts.id, set: { kind: f.kind, title, url: f.url, text: stored, trust: f.trust, meta, contentHash, isPrivate } });
+  return { id, text, title, contentHash, isPrivate };
 }
 
-export async function storeEvidence(studentId: string, artifactId: string, trust: Trust, res: ExtractResult): Promise<string[]> {
+export async function storeEvidence(studentId: string, artifactId: string, trust: Trust, res: ExtractResult, opts: { isPrivate?: boolean } = {}): Promise<string[]> {
   const ids: string[] = [];
   for (const it of res.items) {
     const id = stableId.evidence(studentId, artifactId, it.quote);
@@ -124,6 +151,7 @@ export async function storeEvidence(studentId: string, artifactId: string, trust
       workLabel: it.workLabel,
       workType: it.workType,
       anonClaim: it.anonClaim,
+      isPrivate: opts.isPrivate === true,
     };
     await db
       .insert(evidence)
@@ -161,7 +189,7 @@ export async function buildProfile(studentId: string, runId: string, opts: Build
       const allowed = allSources.filter((s) => s.readAllowed);
       const ctx: ReadContext = { studentId, githubHandles: githubHandlesFromSources(allSources), rootDir: ROOT, allowFixtures: opts.allowFixtures === true };
 
-      await emit(runId, "run.started", { kind: "profile", studentId, sources: allowed.map((s) => ({ id: s.id, label: s.label, kind: s.kind })) });
+      await emit(runId, "run.started", { kind: "profile", studentId, sources: allowed.map((s) => ({ id: s.id, label: shownLabel(s), kind: s.kind })) });
 
       // Sources the student turned off: their artifacts and evidence leave the profile.
       const blockedIds = allSources.filter((s) => !s.readAllowed).map((s) => s.id);
@@ -180,7 +208,8 @@ export async function buildProfile(studentId: string, runId: string, opts: Build
 
       await pool(allowed, SOURCE_CONCURRENCY, async (src) => {
         await db.update(sources).set({ status: "reading", error: null }).where(eq(sources.id, src.id));
-        await emit(runId, "source.reading", { sourceId: src.id, label: src.label });
+        await emit(runId, "source.reading", { sourceId: src.id, label: shownLabel(src) });
+        const priv = isPrivateRepoSource(src);
         try {
           const own = new Set(alreadyRead);
           own.delete(normUrl(src.locator));
@@ -192,14 +221,15 @@ export async function buildProfile(studentId: string, runId: string, opts: Build
             const stored = await storeArtifact(studentId, src.id, f);
             touchedArtifacts.push(stored.id);
             hashes.push(stored.contentHash);
-            await emit(runId, "artifact.read", { sourceId: src.id, artifactId: stored.id, title: stored.title, kind: f.kind, chars: stored.text.length });
+            await emit(runId, "artifact.read", { sourceId: src.id, artifactId: stored.id, title: priv ? PRIVATE_SOURCE_PHRASE : stored.title, kind: f.kind, chars: stored.text.length });
             if (stored.text.length < 60) return;
-            const res = await extractArtifact(ai, { title: stored.title, kind: f.kind, trust: f.trust, url: f.url, text: stored.text, meta: f.meta, studentName: stu.name, studentHandles: ctx.githubHandles });
+            const res = await extractArtifact(ai, { title: stored.title, kind: f.kind, trust: f.trust, url: f.url, text: stored.text, meta: f.meta, studentName: stu.name, studentHandles: ctx.githubHandles, ...(stored.isPrivate ? { cacheOwner: src.id } : {}) });
             proposed += res.proposed;
             grounded += res.grounded;
-            log(`  ${src.label} / ${stored.title}: ${res.items.length} items (${res.grounded}/${res.proposed} grounded)${reaskNote(res.reasks)}`);
-            await db.update(artifacts).set({ meta: { ...f.meta, _works: res.works } }).where(eq(artifacts.id, stored.id));
-            const ids = await storeEvidence(studentId, stored.id, f.trust, res);
+            // A private repo's log line gives counts only: no name, no error text (it can quote the model's answer).
+            log(priv ? `  ${PRIVATE_SOURCE_PHRASE}: ${res.items.length} items (${res.grounded}/${res.proposed} grounded)` : `  ${src.label} / ${stored.title}: ${res.items.length} items (${res.grounded}/${res.proposed} grounded)${reaskNote(res.reasks)}`);
+            await db.update(artifacts).set({ meta: { ...(stored.isPrivate ? { ...f.meta, words: (stored.text.match(/\S+/g) ?? []).length } : f.meta), _works: res.works } }).where(eq(artifacts.id, stored.id));
+            const ids = await storeEvidence(studentId, stored.id, f.trust, res, { isPrivate: stored.isPrivate });
             touchedEvidence.push(...ids);
             evCount += ids.length;
             for (let i = 0; i < res.items.length; i++) {
@@ -213,6 +243,21 @@ export async function buildProfile(studentId: string, runId: string, opts: Build
           await db.update(sources).set({ status: "read", error: note, contentHash: contentHashOf(hashes), lastReadAt: new Date() }).where(eq(sources.id, src.id));
           await emit(runId, "source.done", { sourceId: src.id, artifacts: fetched.length, evidence: evCount });
         } catch (e) {
+          if (e instanceof NoAccessError) {
+            // A private repo Patron can't open anymore. Nothing is deleted; founders stop seeing it until it's back.
+            await db.update(sources).set({ status: "no_access", error: null }).where(eq(sources.id, src.id));
+            await emit(runId, "source.failed", { sourceId: src.id, message: e.message });
+            return;
+          }
+          if (priv) {
+            log(`  ! ${PRIVATE_SOURCE_PHRASE}: ${e instanceof Error ? e.name : "error"}`);
+            if ((e as Error)?.name === "BudgetExceededError") throw e;
+            failures.push(e);
+            const message = e instanceof SkipSourceError || e instanceof PlainError ? plainError(e) : plainError(e, "Patron couldn't read this private repo. Try again in a minute.").replace(/^Patron couldn't find this repository, or it isn't public\.$/, "Patron couldn't read this private repo. Try again in a minute.");
+            await db.update(sources).set({ status: "error", error: message }).where(eq(sources.id, src.id));
+            await emit(runId, "source.failed", { sourceId: src.id, message });
+            return;
+          }
           if (e instanceof FixtureSourceError) {
             // A fixture file outside a seed run: keep what the seed stored for this source.
             const keptArts = (await db.select({ id: artifacts.id }).from(artifacts).where(eq(artifacts.sourceId, src.id))).map((a) => a.id);
@@ -293,7 +338,8 @@ export async function rebuildGraph(studentId: string, runId: string | null, opts
 
   const stu = (await db.select().from(students).where(eq(students.id, studentId)).limit(1))[0];
   const allSources = await db.select().from(sources).where(eq(sources.studentId, studentId)).orderBy(asc(sources.createdAt), asc(sources.id));
-  const allowedIds = new Set(allSources.filter((s) => s.readAllowed).map((s) => s.id));
+  // A private repo Patron can't open anymore is left out like a source the student turned off (its rows stay).
+  const allowedIds = new Set(allSources.filter((s) => s.readAllowed && s.status !== "no_access").map((s) => s.id));
   const artRows = (await db.select().from(artifacts).where(eq(artifacts.studentId, studentId)).orderBy(asc(artifacts.createdAt), asc(artifacts.id))).filter((a) => allowedIds.has(a.sourceId));
   const artIds = new Set(artRows.map((a) => a.id));
   const evRows = (await db.select().from(evidence).where(eq(evidence.studentId, studentId)).orderBy(asc(evidence.createdAt), asc(evidence.id))).filter((e) => artIds.has(e.artifactId));

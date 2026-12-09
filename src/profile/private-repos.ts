@@ -14,7 +14,8 @@ import { githubConnections, sources } from "../db/schema";
 import { id } from "../core/ids";
 import { toSource } from "./store";
 import type { Source } from "../core/types";
-import { isBanned } from "../ingest/types";
+import { SkipSourceError, isBanned, type FetchedArtifact, type ReadContext } from "../ingest/types";
+import { NoAccessError, readPrivateRepo } from "../ingest/github";
 import {
   GithubAppError,
   deleteInstallation,
@@ -23,6 +24,7 @@ import {
   getUser,
   getUserInstallations,
   githubAppConfig,
+  privateReposState,
   installationSettingsUrl,
   installationToken,
   listInstallationRepos,
@@ -30,25 +32,14 @@ import {
   type GithubAppConfig,
   type GithubInstallation,
   type GithubRepo,
+  type PrivateReposOff,
 } from "../ingest/github-app";
 
 type Env = Record<string, string | undefined>;
 
 /* ---------------- the gate ---------------- */
 
-export type PrivateReposOff = "no_app" | "not_billed" | "no_owner_check";
-
-/**
- * Private repos are on only when the GitHub App is set up, someone has said the Gemini key is billed, and, on a
- * hosted copy, the owner check is on (without it anyone could act as any student).
- */
-export function privateReposState(env: Env = process.env): { on: true; cfg: GithubAppConfig } | { on: false; off: PrivateReposOff } {
-  const cfg = githubAppConfig(env);
-  if (!cfg) return { on: false, off: "no_app" };
-  if (env.PATRON_GEMINI_BILLED !== "1") return { on: false, off: "not_billed" };
-  if (env.VERCEL && env.PATRON_REQUIRE_OWNER !== "1") return { on: false, off: "no_owner_check" };
-  return { on: true, cfg };
-}
+export { privateReposState, type PrivateReposOff };
 
 export function requirePrivateRepos(env: Env = process.env): GithubAppConfig {
   const s = privateReposState(env);
@@ -341,4 +332,26 @@ export async function disconnectGithub(studentId: string, removeSource: (sourceI
   const conf = cfg === undefined ? githubAppConfig() : cfg;
   if (c && conf) await deleteInstallation(conf, c.installationId).catch(() => console.warn("[github] could not uninstall the app; the student can remove it on GitHub"));
   await db.delete(githubConnections).where(eq(githubConnections.studentId, studentId));
+}
+
+/* ---------------- reading a private repo ---------------- */
+
+/**
+ * Mints a one-hour token that can open only this repo and reads it with care (readPrivateRepo). A repo the install
+ * can't reach anymore, a paused or removed install, or a missing connection all throw NoAccessError, which marks the
+ * source `no_access`.
+ */
+export async function readPrivateSource(src: { studentId: string; repoId: string | null }, ctx: ReadContext): Promise<FetchedArtifact[]> {
+  const s = privateReposState();
+  if (!s.on) throw new SkipSourceError("Private repos aren't turned on for this copy of Patron yet.");
+  const c = await getConnection(src.studentId);
+  if (!c || c.status !== "active" || !src.repoId) throw new NoAccessError();
+  let token: string;
+  try {
+    token = await installationToken(s.cfg, c.installationId, src.repoId);
+  } catch (e) {
+    if (e instanceof GithubAppError && [401, 403, 404, 422].includes(e.status)) throw new NoAccessError();
+    throw e;
+  }
+  return readPrivateRepo({ ...ctx, github: { token, login: c.githubLogin, repoId: src.repoId } });
 }
