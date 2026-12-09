@@ -15,19 +15,28 @@ import { ARTIFACTS, EDGES, EVIDENCE, NODES, SOURCES } from "./sample";
 /** Which sources each piece of work rests on when everything is switched on. */
 const FULL = buildModel({ sources: SOURCES, nodes: NODES, edges: EDGES, evidence: EVIDENCE, artifacts: ARTIFACTS });
 
-export function StepProfile() {
+/** A piece of work goes dark when it is switched off, or when every source behind it is. */
+function hiddenOf(off: Set<string>, hiddenWork: Set<string>): Set<string> {
+  const out = new Set(hiddenWork);
+  for (const [workId, sources] of FULL.workSources) if ([...sources].every((s) => off.has(s))) out.add(workId);
+  return out;
+}
+
+/** How many pieces of work Maya would publish with these switches. */
+export function shownWork(off: Set<string>, hiddenWork: Set<string>): number {
+  const hidden = hiddenOf(off, hiddenWork);
+  return FULL.work.filter((n) => !hidden.has(n.id)).length;
+}
+
+/** The switches live in the journey, so the handoff under this step can say what Maya publishes. */
+type SetUpdate = (next: Set<string> | ((prev: Set<string>) => Set<string>)) => void;
+
+export function StepProfile({ off, hiddenWork, onOff, onHiddenWork }: { off: Set<string>; hiddenWork: Set<string>; onOff: SetUpdate; onHiddenWork: SetUpdate }) {
   const ref = useRef<HTMLDivElement>(null);
   const seen = useSeen(ref);
   const [target, setTarget] = useState<FlowTarget | null>(null);
-  const [off, setOff] = useState<Set<string>>(new Set());
-  const [hiddenWork, setHiddenWork] = useState<Set<string>>(new Set());
 
-  // A piece of work goes dark when it is switched off, or when every source behind it is.
-  const hidden = useMemo(() => {
-    const out = new Set(hiddenWork);
-    for (const [workId, sources] of FULL.workSources) if ([...sources].every((s) => off.has(s))) out.add(workId);
-    return out;
-  }, [hiddenWork, off]);
+  const hidden = useMemo(() => hiddenOf(off, hiddenWork), [hiddenWork, off]);
 
   // Switching a source off also takes away the quotes Patron found in it.
   const model = useMemo(() => {
@@ -45,7 +54,7 @@ export function StepProfile() {
     return out;
   };
   const changed = off.size > 0 || hiddenWork.size > 0;
-  const shownWork = model.work.filter((n) => !hidden.has(n.id)).length;
+  const shown = model.work.filter((n) => !hidden.has(n.id)).length;
 
   return (
     <Chapter
@@ -62,8 +71,8 @@ export function StepProfile() {
               <PlayAgain
                 label="Reset the switches"
                 onClick={() => {
-                  setOff(new Set());
-                  setHiddenWork(new Set());
+                  onOff(new Set());
+                  onHiddenWork(new Set());
                 }}
               />
             ) : (
@@ -78,14 +87,14 @@ export function StepProfile() {
                   model={model}
                   hidden={hidden}
                   onOpen={setTarget}
-                  onToggleWork={(id, visible) => setHiddenWork((prev) => flip(prev, id, visible))}
-                  onToggleSource={(id, allowed) => setOff((prev) => flip(prev, id, allowed))}
+                  onToggleWork={(id, visible) => onHiddenWork((prev) => flip(prev, id, visible))}
+                  onToggleSource={(id, allowed) => onOff((prev) => flip(prev, id, allowed))}
                 />
               ) : null}
             </div>
           </div>
           <p className="mt-5 border-t border-hairline pt-3.5 text-small text-ink-2">
-            {shownWork === 0 ? "With everything switched off there is nothing to match on, so Maya can't be published." : `Startups would be matched on ${shownWork} of Maya's ${model.work.length} pieces of work. Her name isn't on any of it.`}
+            {shown === 0 ? "With everything switched off there is nothing to match on, so Maya can't be published." : `Startups would be matched on ${shown} of Maya's ${model.work.length} pieces of work. Her name isn't on any of it.`}
           </p>
         </Panel>
       </div>

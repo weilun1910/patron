@@ -185,25 +185,16 @@ export const WEIGHT_WORD: Record<number, string> = { 1: "Matters a little", 2: "
 
 /* ---------- step 5: the search ---------- */
 
-export const SEARCH_ALIASES = ["Candidate A", "Candidate B", "Candidate C", "Candidate D", "Candidate E", "Candidate F"];
-const FITS = [88, 79, 71, 52, 40, 31];
-
-/** The same events a real search sends, in order, with how long to hold before each one. */
-export function searchScript(): Array<{ type: string; data: Record<string, unknown>; wait: number }> {
-  const out: Array<{ type: string; data: Record<string, unknown>; wait: number }> = [
-    { type: "run.started", data: { pool: 48 }, wait: 500 },
-    { type: "filter.applied", data: { eligible: 31, filteredBy: { not_open_to_type: 9, stage_preference: 4, domain_preference: 2, at_intro_cap: 2 } }, wait: 1100 },
-    { type: "retrieval.done", data: { kept: 6 }, wait: 1100 },
-  ];
-  SEARCH_ALIASES.forEach((alias, i) => {
-    out.push({ type: "candidate.judging", data: { alias }, wait: i === 0 ? 900 : 300 });
-    out.push({ type: "candidate.judged", data: { alias, workFit: FITS[i] }, wait: i === 0 ? 2300 : 360 });
-  });
-  SEARCH_ALIASES.slice(0, 3).forEach((alias) => out.push({ type: "explain.writing", data: { alias }, wait: 520 }));
-  out.push({ type: "shortlist.ready", data: { shortlisted: 3 }, wait: 520 });
-  out.push({ type: "run.finished", data: { shortlisted: 3 }, wait: 400 });
-  return out;
-}
+/**
+ * Everyone Patron reads closely for Fernway's role, in the order it reads them. Candidates A to C are on the
+ * shortlist below. D to F are never sent, however step 4 is set: none of them is Solid or better on more than two
+ * requirements, and that can't average out to the bar at any weights (walkthrough.ts works out who clears it).
+ */
+export const OTHERS: Array<{ alias: string; levels: Array<{ requirementId: string; level: FitLevel }> }> = [
+  { alias: "Candidate D", levels: [{ requirementId: "r1", level: 2 }, { requirementId: "r2", level: 2 }, { requirementId: "r3", level: 1 }, { requirementId: "r4", level: 0 }] },
+  { alias: "Candidate E", levels: [{ requirementId: "r1", level: 2 }, { requirementId: "r2", level: 1 }, { requirementId: "r3", level: 1 }, { requirementId: "r4", level: 0 }] },
+  { alias: "Candidate F", levels: [{ requirementId: "r1", level: 1 }, { requirementId: "r2", level: 0 }, { requirementId: "r3", level: 1 }, { requirementId: "r4", level: 1 }] },
+];
 
 /* ---------- step 6: the shortlist ---------- */
 
@@ -245,7 +236,7 @@ export const CANDIDATES: SampleCandidate[] = [
       },
     ],
     levels: [
-      { requirementId: "r1", level: 3, note: "A launched tool with named users and a year of commits after launch." },
+      { requirementId: "r1", level: 3, note: "A launched tool that three clinics use, with a year of commits after launch." },
       { requirementId: "r2", level: 2, note: "A post describes six shifts spent watching volunteers use it." },
       { requirementId: "r3", level: 2, note: "The shift picker was rewritten after double-booking showed up in use." },
       { requirementId: "r4", level: 0, note: "Nothing in the work Patron read." },
@@ -269,10 +260,10 @@ export const CANDIDATES: SampleCandidate[] = [
     levels: [
       { requirementId: "r1", level: 2, note: "A team product, with the candidate's own releases named in the changelog." },
       { requirementId: "r2", level: 3, note: "Test notes from 20 sessions and the redesign that followed." },
-      { requirementId: "r3", level: 1, note: "One release note mentions a fix after launch, with little detail." },
+      { requirementId: "r3", level: 2, note: "The changelog lists fixes the candidate shipped after the new flow went live." },
       { requirementId: "r4", level: 0, note: "Nothing in the work Patron read." },
     ],
-    gaps: ["Most of the code is a team's. Patron could confirm the design work and 40 of the repo's commits as the candidate's.", "Little yet on keeping a product running after launch."],
+    gaps: ["Most of the code is a team's. Patron could confirm the design work and 40 of the repo's commits as the candidate's.", "No sign yet of connecting a product to an EHR, a billing system or another outside system."],
   },
   {
     id: "c3",

@@ -2,59 +2,79 @@
 
 /**
  * Step 5. The search itself, drawn by the same funnel the founder watches in the app and fed the same kind of
- * events a real search sends. Beside it, the judge settles a level for one person against each requirement.
+ * events a real search sends. Beside it, the level Patron settles on for one person against each requirement.
+ *
+ * Who clears the bar comes from Patron's own scorer run on the requirements as step 4 left them (walkthrough.ts).
+ * An edit there changes the picture in place: the events keep their number and timing, only what they say changes.
  */
 import { useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
-import type { RunEvent } from "@/core/types";
-import { IconCheck } from "../icons";
+import type { Requirement } from "@/core/types";
+import { IconCheck, IconMinus } from "../icons";
 import { MatchFunnel, reduceMatch } from "../startup/match-funnel";
-import { LevelBar, LEVEL_WORD } from "../ui";
+import { cx, LevelBar, LEVEL_WORD } from "../ui";
 import { arrive } from "../ui-client";
 import { useCalm, useSeen, useSequence } from "./motion";
 import { Chapter, FillLevel, Panel, PlayAgain } from "./parts";
-import { CANDIDATES, REQUIREMENTS, searchScript } from "./sample";
+import { CANDIDATES } from "./sample";
+import { type Judged, type SampleSearch, SEARCH_WAITS, searchEvents } from "./walkthrough";
 
-const SCRIPT = searchScript();
-const EVENTS: RunEvent[] = SCRIPT.map((s, i) => ({ runId: "sample-search", seq: i + 1, at: "2026-11-30T15:00:00.000Z", type: s.type, data: s.data }));
-const WAITS = SCRIPT.map((s) => s.wait);
-/** The event after which the judge starts on the first person, and the one where it has finished with them. */
-const JUDGING_A = SCRIPT.findIndex((s) => s.type === "candidate.judging") + 1;
-const JUDGED_A = SCRIPT.findIndex((s) => s.type === "candidate.judged") + 1;
+/** The event after which Patron starts on the first person, and the one where it has finished with them. */
+const JUDGING_A = 4;
+const JUDGED_A = 5;
 const ROWS = [350, 480, 480, 480] as const;
 const FIRST = CANDIDATES[0];
 
-export function StepSearch() {
+const COUNT_WORD = ["No", "One", "Two", "Three", "Four"];
+
+/** One sentence on whether the first person read clears the bar, and why, in words and never as a number. */
+function verdict(person: Judged, requirements: Requirement[]): string {
+  const musts = requirements.filter((r) => r.kind === "must").length;
+  const every = musts === 1 ? "The must have" : musts === 2 ? "Both must haves" : `All ${COUNT_WORD[musts]?.toLowerCase() ?? musts} must haves`;
+  const who = person.alias;
+  if (person.missingMusts.length === 1) {
+    const level = FIRST.levels.find((l) => l.requirementId === person.missingMusts[0])?.level ?? 0;
+    return `${musts === 1 ? "The" : "A"} must have came out ${LEVEL_WORD[level]}, so ${who} doesn't clear the bar.`;
+  }
+  if (person.missingMusts.length > 1) return `${COUNT_WORD[person.missingMusts.length] ?? person.missingMusts.length} must haves came out below Solid, so ${who} doesn't clear the bar.`;
+  if (!person.qualified) return `${every} came out Solid or Strong, but with these weights the levels average out too low, so ${who} doesn't clear the bar.`;
+  return `${every} came out Solid or Strong, and the levels come out nearly Solid on average, so ${who} clears the bar.`;
+}
+
+export function StepSearch({ search, edited }: { search: SampleSearch; edited: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const seen = useSeen(ref);
   const calm = useCalm();
   const [run, setRun] = useState(0);
-  const step = useSequence(seen, WAITS, calm, run);
+  const step = useSequence(seen, SEARCH_WAITS, calm, run);
   const rows = useSequence(step >= JUDGING_A, ROWS, calm, run);
-  const state = useMemo(() => reduceMatch(EVENTS.slice(0, step)), [step]);
+  const events = useMemo(() => searchEvents(search), [search]);
+  const state = useMemo(() => reduceMatch(events.slice(0, step)), [events, step]);
   const judged = step >= JUDGED_A;
+  const first = search.judged.find((j) => j.alias === FIRST.alias)!;
+  const clears = first.qualified;
 
   return (
     <Chapter
       n={5}
       who="patron"
-      title="Patron searches, and a judge reads the evidence."
-      lead="Preferences are checked on both sides before anyone's work is read. Then a judge reads each remaining person's evidence against each requirement and gives it a level in words. A person is sent only if every must have comes out Solid or Strong."
+      title="Patron searches, then checks each person's work against every requirement."
+      lead="Preferences are checked on both sides before anyone's work is read. Then Patron reads each remaining person's evidence against each requirement and gives it a level in words. A person is sent only when every must have comes out Solid or Strong, and their levels, counted by how much each requirement matters, come out nearly Solid on average."
     >
       <div ref={ref}>
-        <Panel caption="Fernway's search" action={step >= WAITS.length ? <PlayAgain onClick={() => setRun((r) => r + 1)} /> : null}>
+        <Panel caption={edited ? "Fernway's search, with your changes" : "Fernway's search"} action={step >= SEARCH_WAITS.length ? <PlayAgain onClick={() => setRun((r) => r + 1)} /> : null}>
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-8 gap-y-6 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-            <MatchFunnel key={run} id={`hv2-search-${run}`} state={state} requirements={REQUIREMENTS.length} />
+            <MatchFunnel key={run} id={`hv2-search-${run}`} state={state} requirements={search.requirements.length} />
 
             <div className="rounded-card border border-hairline bg-surface p-4">
               <div className="flex items-center gap-2.5">
                 <span className="grid size-6 place-items-center rounded-full bg-ink text-[11px] font-semibold text-paper">A</span>
-                <p className="text-small font-semibold text-ink">The judge, on Candidate A</p>
+                <p className="text-small font-semibold text-ink">How Patron read {FIRST.alias}</p>
               </div>
               <p className="mt-1 text-label text-ink-3">Each requirement gets a level from the evidence. The level is a judgment, so it&apos;s a word and never a percentage.</p>
               <ul className="mt-3 divide-y divide-hairline border-y border-hairline">
                 {FIRST.levels.map((l, i) => {
-                  const r = REQUIREMENTS.find((q) => q.id === l.requirementId)!;
+                  const r = search.requirements.find((q) => q.id === l.requirementId)!;
                   const on = rows >= i + 1;
                   return (
                     <li key={l.requirementId} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 py-2.5">
@@ -78,10 +98,10 @@ export function StepSearch() {
                 })}
               </ul>
               <motion.p initial={false} animate={judged ? { opacity: 1, y: 0 } : { opacity: 0, y: 6 }} transition={arrive} className="mt-3 flex gap-2 text-small text-ink">
-                <span className="mt-[3px] grid size-4 shrink-0 place-items-center rounded-full bg-moss-soft text-moss-ink">
-                  <IconCheck className="size-2.5" strokeWidth={2.6} />
+                <span className={cx("mt-[3px] grid size-4 shrink-0 place-items-center rounded-full", clears ? "bg-moss-soft text-moss-ink" : "bg-sunken text-ink-3")}>
+                  {clears ? <IconCheck className="size-2.5" strokeWidth={2.6} /> : <IconMinus className="size-2.5" strokeWidth={2.6} />}
                 </span>
-                Both must haves came out Solid or Strong, so Candidate A clears the bar.
+                {verdict(first, search.requirements)}
               </motion.p>
             </div>
           </div>

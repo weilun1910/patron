@@ -2,7 +2,8 @@
 
 /**
  * Step 4. A founder pastes a job post. Each line either becomes a requirement that work can prove, or is set
- * aside with the reason. The requirement cards can be edited here the way they can in the app.
+ * aside with the reason. The requirement cards can be edited here the way they can in the app, and the journey
+ * carries the edits into the search and the shortlist below.
  */
 import { useRef, useState } from "react";
 import { motion } from "motion/react";
@@ -12,20 +13,24 @@ import { cx } from "../ui";
 import { arrive, Segmented } from "../ui-client";
 import { useCalm, useSeen, useSequence } from "./motion";
 import { Chapter, Panel, PlayAgain } from "./parts";
-import { LEFT_OUT, POST_INTRO, POST_LINES, REQUIREMENTS, WEIGHT_WORD } from "./sample";
+import { LEFT_OUT, POST_INTRO, POST_LINES, WEIGHT_WORD } from "./sample";
 
 const BEATS = [600, 800, 800, 800, 900, 800] as const;
 
-export function StepRole() {
+export function StepRole({ requirements, onEdit, onReset }: { requirements: Requirement[]; onEdit: (id: string, patch: Partial<Pick<Requirement, "kind" | "weight">>) => void; onReset: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const seen = useSeen(ref);
   const calm = useCalm();
   const [run, setRun] = useState(0);
   const step = useSequence(seen, BEATS, calm, run);
-  const [edits, setEdits] = useState<Record<string, Partial<Pick<Requirement, "kind" | "weight">>>>({});
-  const requirements = REQUIREMENTS.map((r) => ({ ...r, ...edits[r.id] }));
-  const edit = (id: string, patch: Partial<Pick<Requirement, "kind" | "weight">>) => setEdits((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
+  // The app won't search without a must have, so the last one can't be turned off here either.
+  const [needsMust, setNeedsMust] = useState(false);
   const musts = requirements.filter((r) => r.kind === "must").length;
+  const edit = (r: Requirement, patch: Partial<Pick<Requirement, "kind" | "weight">>) => {
+    if (patch.kind === "nice" && r.kind === "must" && musts === 1) return setNeedsMust(true);
+    setNeedsMust(false);
+    onEdit(r.id, patch);
+  };
 
   return (
     <Chapter
@@ -41,7 +46,8 @@ export function StepRole() {
             step >= BEATS.length ? (
               <PlayAgain
                 onClick={() => {
-                  setEdits({});
+                  onReset();
+                  setNeedsMust(false);
                   setRun((r) => r + 1);
                 }}
               />
@@ -99,7 +105,13 @@ export function StepRole() {
 
             <div>
               <p className="text-small font-semibold text-ink">What the person should have done</p>
-              <p className="text-label text-ink-3">{musts === 1 ? "1 must have" : `${musts} must haves`}. Change any of these and the next search uses your version.</p>
+              <p className="text-label text-ink-3" aria-live="polite">
+                {needsMust ? (
+                  <span className="font-medium text-ink">Mark at least one requirement as a must have. That is what sets the bar.</span>
+                ) : (
+                  `${musts === 1 ? "1 must have" : `${musts} must haves`}. Change any of these and the search below uses your version.`
+                )}
+              </p>
               <ul className="mt-3 space-y-2">
                 {requirements.map((r, i) => {
                   const on = step >= i + 1;
@@ -117,14 +129,15 @@ export function StepRole() {
                       <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                         <Segmented
                           size="sm"
+                          label={`Must have or nice to have: ${r.text}`}
                           value={r.kind}
-                          onChange={(kind) => edit(r.id, { kind })}
+                          onChange={(kind) => edit(r, { kind })}
                           options={[
                             { value: "must", label: "Must have" },
                             { value: "nice", label: "Nice to have" },
                           ]}
                         />
-                        <Weight value={r.weight} onChange={(weight) => edit(r.id, { weight })} />
+                        <Weight label={`How much it matters: ${r.text}`} value={r.weight} onChange={(weight) => edit(r, { weight })} />
                       </div>
                     </motion.li>
                   );
@@ -138,18 +151,45 @@ export function StepRole() {
   );
 }
 
-/** Three bars, shortest to tallest. Pressing one sets how much the requirement counts. */
-function Weight({ value, onChange }: { value: number; onChange: (next: 1 | 2 | 3) => void }) {
+/**
+ * Three bars, shortest to tallest. Pressing one sets how much the requirement counts. It is a radio group: one tab
+ * stop, and the arrow keys move between the three. Each bar sits in a 24 px square target, placed so the three
+ * still read as one small chart with even gaps.
+ */
+function Weight({ label, value, onChange }: { label: string; value: number; onChange: (next: 1 | 2 | 3) => void }) {
+  const refs = useRef<Array<HTMLButtonElement | null>>([]);
+  const onKey = (e: React.KeyboardEvent) => {
+    const next = e.key === "ArrowRight" || e.key === "ArrowUp" ? Math.min(3, value + 1) : e.key === "ArrowLeft" || e.key === "ArrowDown" ? Math.max(1, value - 1) : e.key === "Home" ? 1 : e.key === "End" ? 3 : 0;
+    if (!next) return;
+    e.preventDefault();
+    onChange(next as 1 | 2 | 3);
+    refs.current[next - 1]?.focus();
+  };
   return (
-    <span className="inline-flex items-center gap-2">
-      <span className="inline-flex items-end">
+    <span className="inline-flex items-center gap-1.5">
+      <span role="radiogroup" aria-label={label} onKeyDown={onKey} className="inline-flex items-end">
         {([1, 2, 3] as const).map((n) => (
-          <button key={n} type="button" onClick={() => onChange(n)} aria-label={WEIGHT_WORD[n]} aria-pressed={value === n} title={WEIGHT_WORD[n]} className="group flex h-6 items-end px-[2px]">
-            <span className={cx("block w-[7px] rounded-[2px] transition-colors duration-150", n === 1 ? "h-2" : n === 2 ? "h-3" : "h-4", n <= value ? "bg-ink" : "bg-line group-hover:bg-ink-4")} />
+          <button
+            key={n}
+            ref={(el) => {
+              refs.current[n - 1] = el;
+            }}
+            type="button"
+            role="radio"
+            aria-checked={value === n}
+            aria-label={WEIGHT_WORD[n]}
+            tabIndex={value === n ? 0 : -1}
+            onClick={() => onChange(n)}
+            title={WEIGHT_WORD[n]}
+            className={cx("group flex h-8 w-6 items-end rounded-[4px] pb-2", n === 1 ? "justify-end" : n === 2 ? "justify-start pl-2" : "justify-start")}
+          >
+            <span className={cx("block w-2 rounded-[2px] transition-colors duration-150", n === 1 ? "h-2" : n === 2 ? "h-3" : "h-4", n <= value ? "bg-ink" : "bg-line group-hover:bg-ink-4")} />
           </button>
         ))}
       </span>
-      <span className="w-[92px] text-label text-ink-3">{WEIGHT_WORD[value]}</span>
+      <span className="w-[92px] text-label text-ink-3" aria-hidden>
+        {WEIGHT_WORD[value]}
+      </span>
     </span>
   );
 }

@@ -3,11 +3,16 @@
 /**
  * Step 7. The student decides. The two buttons work: approving lifts the bars on the founder's card, and
  * declining leaves every bar where it was.
+ *
+ * `requirements` are the ones Candidate A was sent on: the founder's edits from step 4 when they still put Maya on
+ * the shortlist, and the post as written when they don't. The founder's card names her level on the requirement
+ * that matters most.
  */
 import { useEffect, useRef, useState } from "react";
+import type { Requirement } from "@/core/types";
 import { AnimatePresence, motion } from "motion/react";
 import { IconCheck, IconQuote } from "../icons";
-import { Button, cx, LevelBar, Pill, TrustChip } from "../ui";
+import { Button, cx, LevelBar, LEVEL_WORD, Pill, TrustChip } from "../ui";
 import { arrive, Reveal } from "../ui-client";
 import { useCalm } from "./motion";
 import { Chapter, Panel, PlayAgain } from "./parts";
@@ -19,8 +24,11 @@ const A = CANDIDATES[0];
 const REASON = A.why[0];
 const PROOF = REASON.evidence[0];
 
-export function StepYes() {
+export function StepYes({ requirements }: { requirements: Requirement[] }) {
   const calm = useCalm();
+  // The requirement that counts for most, with a must have ahead of a nice to have and the post's order after that.
+  const top = [...requirements].sort((a, b) => b.weight - a.weight || (a.kind === b.kind ? 0 : a.kind === "must" ? -1 : 1))[0];
+  const topLevel = A.levels.find((l) => l.requirementId === top.id)?.level ?? 0;
   const [answer, setAnswer] = useState<Answer>("waiting");
   const founder = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -51,7 +59,7 @@ export function StepYes() {
           <div>
             <p className="mb-2.5 text-small font-semibold text-ink">What Maya sees</p>
             <div className="rounded-card border border-hairline bg-surface p-4 sm:p-5">
-              <h3 className="text-heading font-semibold leading-snug text-ink">{STARTUP.message}</h3>
+              <h4 className="text-heading font-semibold leading-snug text-ink">{STARTUP.message}</h4>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 <Pill>{STARTUP.stage}</Pill>
                 <Pill>{STARTUP.people}</Pill>
@@ -191,10 +199,10 @@ export function StepYes() {
               </div>
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-3.5">
                 <span className="flex items-center gap-2.5">
-                  <LevelBar level={3} />
-                  <span className="text-label font-medium text-moss-ink">Strong on the top requirement</span>
+                  <LevelBar level={topLevel} />
+                  <span className={cx("text-label font-medium", topLevel >= 2 ? "text-moss-ink" : "text-ink-3")}>{LEVEL_WORD[topLevel]} on the top requirement</span>
                 </span>
-                <span className="text-label text-ink-3">{answer === "declined" ? "Patron doesn't share why." : answer === "approved" ? "The exact quotes open with the name." : "Free to ask. The name shows only after a yes."}</span>
+                <span className="text-label text-ink-3">{answer === "declined" ? "Patron doesn't share why." : answer === "approved" ? "Fernway can now open the quotes and links from Maya's public work." : "Free to ask. The name shows only after a yes."}</span>
               </div>
             </div>
           </div>

@@ -16,7 +16,7 @@ import { LINKED, type LinkKind } from "./sample";
 const ICON = { repo: IconRepo, link: IconGlobe, pdf: IconDocument, describe: IconPen } as const;
 
 const KIND_NOTE: Record<LinkKind, string> = {
-  repo: "Public repos only. Patron reads the README, the file tree and your own commit messages.",
+  repo: "Paste a public repo, and Patron reads the README, the file tree and your own commit messages.",
   link: "A portfolio, a live product, a post. Patron reads the text on the page.",
   pdf: "A paper, a deck or a resume. A resume counts as self-described.",
   describe: "For work you can't link. Patron has nothing to open here, so this is marked self-described and counts for less.",
@@ -25,13 +25,13 @@ const KIND_NOTE: Record<LinkKind, string> = {
 // Each source takes two beats: its locator is typed, then it lands in the list.
 const BEATS = [400, 950, 320, 950, 320, 950, 320, 1300] as const;
 
-export function StepLink() {
+/** The switches live in the journey, so the handoff under this step can say what goes to Patron. */
+export function StepLink({ off, onOff }: { off: Set<string>; onOff: (next: Set<string> | ((prev: Set<string>) => Set<string>)) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const seen = useSeen(ref);
   const calm = useCalm();
   const [run, setRun] = useState(0);
   const [picked, setPicked] = useState<LinkKind | null>(null);
-  const [off, setOff] = useState<Set<string>>(new Set());
   const step = useSequence(seen, BEATS, calm, run);
 
   const done = picked !== null || step >= BEATS.length;
@@ -57,7 +57,7 @@ export function StepLink() {
               <PlayAgain
                 onClick={() => {
                   setPicked(null);
-                  setOff(new Set());
+                  onOff(new Set());
                   setRun((r) => r + 1);
                 }}
               />
@@ -70,6 +70,7 @@ export function StepLink() {
               <div className="no-scrollbar -mx-1 mt-2.5 overflow-x-auto px-1 py-0.5">
                 <Segmented
                   size="sm"
+                  label="Kind of source"
                   value={current.kind}
                   onChange={setPicked}
                   options={[
@@ -129,7 +130,7 @@ export function StepLink() {
                           size="sm"
                           on={allowed}
                           onChange={(next) =>
-                            setOff((prev) => {
+                            onOff((prev) => {
                               const out = new Set(prev);
                               if (next) out.delete(s.kind);
                               else out.add(s.kind);
