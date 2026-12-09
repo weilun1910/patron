@@ -21,6 +21,7 @@ import { publicMessage } from "@/lib/action-result";
 import { blobConfigured, deleteUpload, uploadPathname } from "@/ingest/upload-store";
 import { FIXTURES_DIR, UPLOADS_DIR } from "@/ingest/paths";
 import { canGrantOpen, grantOpen } from "./admin-access";
+import { forgetInstallation, getConnection } from "@/profile/private-repos";
 
 export type SubjectKind = "student" | "startup";
 export type AdminAction = "remove" | "put_back" | "delete" | "open_workspace";
@@ -355,15 +356,18 @@ async function deletionTargets(q: Tx | typeof db, kind: SubjectKind, id: string)
   const by = (column: string, values: string[]) => tablesWith(column).map((table) => ({ table, column, values }));
 
   if (kind === "student") {
-    const [introIds, cardIds, runIds] = await Promise.all([
+    const [introIds, cardIds, runIds, sourceIds] = await Promise.all([
       ids(sql`select id from intros where student_id = ${id}`),
       ids(sql`select id from candidates where student_id = ${id}`),
       ids(sql`select id from profile_runs where student_id = ${id}`),
+      ids(sql`select id from sources where student_id = ${id}`),
     ]);
     return [
       ...by("intro_id", introIds),
       ...by("candidate_id", cardIds),
       ...by("student_id", [id]),
+      // Cached model answers about a private repo carry its source id, so they go with the student too.
+      { table: "llm_cache", column: "source_id", values: sourceIds },
       { table: "run_events", column: "run_id", values: runIds },
       { table: "owner_keys", column: "subject_id", values: [id] },
       { table: "students", column: "id", values: [id] },
@@ -461,6 +465,7 @@ export async function deleteForGood(kind: SubjectKind, id: string, typedName: st
   const typed = String(typedName ?? "").trim().replace(/\s+/g, " ");
   if (typed !== s.name.trim().replace(/\s+/g, " ")) throw new Error("Type the name exactly as it's shown to delete it.");
   const files = kind === "student" ? await uploadsOf(id) : [];
+  const github = kind === "student" ? await getConnection(id) : null;
 
   const { rows, logId, detail } = await db.transaction(async (tx) => {
     const out: Record<string, number> = {};
@@ -483,6 +488,8 @@ export async function deleteForGood(kind: SubjectKind, id: string, typedName: st
     }
   }
   if (filesFailed) await db.update(adminActions).set({ detail: { ...detail, filesFailed } }).where(eq(adminActions.id, logId));
+  // The connection row went with the student. Take Patron off their GitHub account too, so nothing is left there.
+  if (github) await forgetInstallation(github.installationId);
   return { rows, files: files.length - filesFailed, filesFailed };
 }
 

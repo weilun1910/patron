@@ -383,9 +383,15 @@ export async function disconnectGithub(studentId: string, removeSource: (sourceI
   const c = await getConnection(studentId);
   const priv = await db.select({ id: sources.id }).from(sources).where(and(eq(sources.studentId, studentId), eq(sources.access, "private")));
   for (const s of priv) await removeSource(s.id);
-  const conf = cfg === undefined ? githubAppConfig() : cfg;
-  if (c && conf) await deleteInstallation(conf, c.installationId).catch(() => console.warn("[github] could not uninstall the app; the student can remove it on GitHub"));
+  if (c) await forgetInstallation(c.installationId, cfg);
   await db.delete(githubConnections).where(eq(githubConnections.studentId, studentId));
+}
+
+/** Uninstalls the app from a student's account, as far as GitHub lets it. A failure is logged and never thrown. */
+export async function forgetInstallation(installationId: string, cfg?: GithubAppConfig | null): Promise<void> {
+  const conf = cfg === undefined ? githubAppConfig() : cfg;
+  if (!conf) return;
+  await deleteInstallation(conf, installationId).catch(() => console.warn("[github] could not uninstall the app; the student can remove it on GitHub"));
 }
 
 /* ---------------- reading a private repo ---------------- */

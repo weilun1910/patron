@@ -20,11 +20,15 @@ export function deleteWords(p: DeletePreview): { goes: string; stays: string[]; 
       part(n("profile_runs"), "profile build"),
       part(n("candidates"), "shortlist card"),
       part(n("intros"), "intro"),
+      part(n("llm_cache"), "saved model answer about a private repo", "saved model answers about their private repos"),
     ].filter((x): x is string => !!x);
+    const github = n("github_connections") ? " Patron also takes itself off their GitHub account." : "";
     return {
-      goes: `${parts.length ? `This deletes ${p.name}'s profile along with ${list(parts)}.` : `This deletes ${p.name}'s profile. Nothing else is saved for it.`} ${all}`,
+      goes: `${parts.length ? `This deletes ${p.name}'s profile along with ${list(parts)}.` : `This deletes ${p.name}'s profile. Nothing else is saved for it.`}${github} ${all}`,
       stays: [
-        "Patron's saved model answers stay. They aren't filed by person, so Patron can't pick out the ones about this profile.",
+        n("llm_cache")
+          ? "Patron's other saved model answers stay. They aren't filed by person, so Patron can't pick out the ones about this profile."
+          : "Patron's saved model answers stay. They aren't filed by person, so Patron can't pick out the ones about this profile.",
         "Your own log of what you did here keeps the name.",
       ],
       reseed: p.fromSeed ? "This is a sample from the seed files, so the next npm run seed:students makes it again." : null,

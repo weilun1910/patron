@@ -1,7 +1,9 @@
 /**
  * Removing a private repo, and disconnecting GitHub, on the TEST database with a stubbed GitHub: its artifacts,
  * evidence, cached model answers and suggestions go; disconnecting does that for every private repo, uninstalls the
- * app and forgets the connection. Public sources stay. Skipped when no test database is reachable.
+ * app and forgets the connection. Deleting a removed student for good from the admin page takes the cached answers
+ * about their private repos and Patron's install on their GitHub too. Public sources stay. Skipped when no test
+ * database is reachable.
  */
 import "../../src/core/env";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,6 +14,8 @@ const ok = await testDbReachable();
 if (ok) process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
 
 const holder = vi.hoisted(() => ({ ai: null as Ai | null }));
+vi.mock("server-only", () => ({}));
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined, set: () => {}, delete: () => {} }) }));
 vi.mock("../../src/ai/gemini", async (orig) => {
   const real = (await orig()) as typeof import("../../src/ai/gemini");
   const fail = () => {
@@ -79,6 +83,8 @@ describe.skipIf(!ok)("removing a private repo (test database)", () => {
     await settleJobs();
     if (m) {
       await cleanupStudent(m, SID);
+      const { adminActions } = await import("../../src/db/schema/admin");
+      await m.db.delete(adminActions).where(m.orm.eq(adminActions.subjectId, SID));
       await m.db.delete(m.core.llmCache).where(m.orm.like(m.core.llmCache.key, `${SID}_cache_%`));
     }
     vi.unstubAllEnvs();
@@ -122,6 +128,18 @@ describe.skipIf(!ok)("removing a private repo (test database)", () => {
     expect(after.cache).toEqual([`${SID}_cache_${SID}_pub`]);
     const left = await m.db.select().from(m.p.sources).where(m.orm.eq(m.p.sources.studentId, SID));
     expect(left.map((x) => x.id)).toEqual([src.pub]);
+    expect(await access.getConnection(SID)).toBeNull();
+    expect(gh.calls).toContainEqual({ method: "DELETE", path: `/app/installations/${INSTALL_ID}` });
+  });
+
+  it("deleting a removed student for good takes the cached answers about their private repos and the install with it", async () => {
+    gh.calls.length = 0;
+    const admin = await import("../../src/server/admin");
+    await m.db.update(m.p.students).set({ removedAt: new Date() }).where(m.orm.eq(m.p.students.id, SID));
+    await admin.deleteForGood("student", SID, "Sam Tester");
+    const after = await count();
+    // The public row has no source id, like every cached answer about public work.
+    expect(after.cache).toEqual([`${SID}_cache_${SID}_pub`]);
     expect(await access.getConnection(SID)).toBeNull();
     expect(gh.calls).toContainEqual({ method: "DELETE", path: `/app/installations/${INSTALL_ID}` });
   });
