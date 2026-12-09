@@ -13,7 +13,8 @@ import { useCalm, usePinned, useSeen, useSequence } from "./motion";
 import { ChapterHead, Panel } from "./parts";
 import { DROPPED, KEPT, README } from "./sample";
 
-const BEATS = [700, 1000, 1000, 1100] as const;
+// A demo, so it moves faster than a real read does.
+const BEATS = [300, 400, 400, 450] as const;
 const LAST = BEATS.length;
 
 type Link = { d: string; x: number; y: number };
@@ -115,7 +116,7 @@ export function StepRead() {
                         style={{ transition: "stroke 300ms ease-out" }}
                         initial={false}
                         animate={{ pathLength: on ? 1 : 0, opacity: on ? 1 : 0 }}
-                        transition={{ pathLength: { duration: calm ? 0 : 0.55, ease: [0.22, 1, 0.36, 1], delay: on && !calm ? 0.25 : 0 }, opacity: { duration: 0.15, delay: on && !calm ? 0.25 : 0 } }}
+                        transition={{ pathLength: { duration: calm ? 0 : 0.4, ease: [0.22, 1, 0.36, 1], delay: on && !calm ? 0.1 : 0 }, opacity: { duration: 0.15, delay: on && !calm ? 0.1 : 0 } }}
                       />
                       <motion.circle cx={l.x} cy={l.y} r={2.5} fill={newest ? "var(--color-ember)" : "var(--color-line)"} style={{ transition: "fill 300ms ease-out" }} initial={false} animate={{ opacity: on ? 1 : 0 }} transition={{ duration: 0.15, delay: on && !calm ? 0.2 : 0 }} />
                     </g>
@@ -158,7 +159,7 @@ export function StepRead() {
                         <motion.div
                           initial={false}
                           animate={on ? { opacity: 1, x: 0 } : { opacity: 0, x: 14 }}
-                          transition={{ ...arrive, delay: on && !calm ? 0.45 : 0 }}
+                          transition={{ ...arrive, delay: on && !calm ? 0.22 : 0 }}
                           aria-hidden={!on}
                           className="rounded-card border border-hairline bg-surface px-3.5 py-3"
                         >

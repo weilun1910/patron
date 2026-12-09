@@ -9,7 +9,7 @@
 }
 @media (min-width: 1180px) and (min-height: 760px) and (prefers-reduced-motion: no-preference) {
   .hv2-read {
-    height: 230vh;
+    height: 160vh;
   }
   .hv2-read-stage {
     position: sticky;
