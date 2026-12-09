@@ -1,0 +1,21 @@
+{
+  "id": "brayden-sterling",
+  "name": "Brayden Sterling",
+  "email": "brayden.sterling@example.edu",
+  "classYear": 2027,
+  "major": "Economics",
+  "isSample": true,
+  "preferences": {
+    "openTo": ["internship", "full_time"],
+    "roleKinds": ["founder's associate", "chief of staff", "product manager", "growth"],
+    "stages": [],
+    "domains": ["AI", "fintech"],
+    "blockedCompanies": [],
+    "note": "Looking to join a high-velocity, mission-driven AI founding team as a force multiplier for the CEO. I thrive in ambiguity, move with a bias to action and own outcomes end to end, from GTM and fundraising to strategic ops. Ready to drive 0 to 1 and scale what works."
+  },
+  "sources": [
+    { "kind": "sample_pack", "label": "About me (typed by student)", "locator": "artifacts/about-me.md" },
+    { "kind": "sample_pack", "label": "Personal site: braydensterling (Framer)", "locator": "artifacts/personal-site.md" },
+    { "kind": "sample_pack", "label": "LinkedIn post: 7 lessons from scaling", "locator": "artifacts/seven-lessons-from-scaling.md" }
+  ]
+}

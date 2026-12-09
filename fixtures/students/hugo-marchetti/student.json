@@ -1,0 +1,21 @@
+{
+  "id": "hugo-marchetti",
+  "name": "Hugo Marchetti",
+  "email": "hugo.marchetti@example.edu",
+  "classYear": 2028,
+  "major": "Computer Science",
+  "isSample": true,
+  "preferences": {
+    "openTo": ["internship", "full_time"],
+    "roleKinds": ["ML engineer", "research engineer", "founding engineer"],
+    "stages": [],
+    "domains": ["AI"],
+    "blockedCompanies": [],
+    "note": "I want to work on core ML infrastructure at an AI startup, the kind of evaluation and scheduling systems I worked on with Crucible. Summer 2027 internship ideally, but open to full time for the right team."
+  },
+  "sources": [
+    { "kind": "sample_pack", "label": "elm-city-ml/crucible (GitHub)", "locator": "artifacts/crucible.md" },
+    { "kind": "sample_pack", "label": "hmarchetti/mnist-mlp-numpy (GitHub)", "locator": "artifacts/mnist-mlp-numpy.md" },
+    { "kind": "sample_pack", "label": "Project description: Crucible (typed by student)", "locator": "artifacts/about-crucible.md" }
+  ]
+}

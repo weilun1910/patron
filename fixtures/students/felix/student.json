@@ -1,0 +1,103 @@
+{
+  "id": "felix",
+  "name": "Felix Wei Lun Lee",
+  "email": "felix@example.edu",
+  "classYear": 2028,
+  "major": "Computer Science and Economics",
+  "isSample": false,
+  "preferences": {
+    "openTo": [
+      "internship",
+      "full_time"
+    ],
+    "roleKinds": [
+      "product manager",
+      "forward deployed engineer",
+      "product engineer",
+      "solutions engineer"
+    ],
+    "stages": [],
+    "domains": [
+      "AI"
+    ],
+    "blockedCompanies": [],
+    "note": "Product or forward deployed work at an AI startup, close to customers and close to the code. Looking for Summer 2027."
+  },
+  "sources": [
+    {
+      "kind": "github_repo",
+      "label": "github.com/weilun1910/coachmark",
+      "locator": "weilun1910/coachmark"
+    },
+    {
+      "kind": "github_repo",
+      "label": "github.com/weilun1910/rain-browser",
+      "locator": "weilun1910/rain-browser"
+    },
+    {
+      "kind": "github_repo",
+      "label": "github.com/weilun1910/ai-eng-workshop-demo",
+      "locator": "weilun1910/ai-eng-workshop-demo"
+    },
+    {
+      "kind": "url",
+      "label": "Coachmark live demo",
+      "locator": "https://background-ai-coach.vercel.app/"
+    },
+    {
+      "kind": "url",
+      "label": "Portfolio",
+      "locator": "https://www.felixweilunlee.com/work/"
+    },
+    {
+      "kind": "url",
+      "label": "Portfolio: Tabs AI case study",
+      "locator": "https://www.felixweilunlee.com/work/tabs/"
+    },
+    {
+      "kind": "url",
+      "label": "Portfolio: Lenovo case study",
+      "locator": "https://www.felixweilunlee.com/work/lenovo/"
+    },
+    {
+      "kind": "url",
+      "label": "Portfolio: dbrand case study",
+      "locator": "https://www.felixweilunlee.com/work/dbrand/"
+    },
+    {
+      "kind": "url",
+      "label": "Portfolio: LinkedIn case study",
+      "locator": "https://www.felixweilunlee.com/work/linkedin/"
+    },
+    {
+      "kind": "url",
+      "label": "Portfolio: Maxis case study",
+      "locator": "https://www.felixweilunlee.com/work/maxis/"
+    },
+    {
+      "kind": "url",
+      "label": "Portfolio: AI projects case study",
+      "locator": "https://www.felixweilunlee.com/work/ai/"
+    },
+    {
+      "kind": "url",
+      "label": "Adaptive NPCs (Gemini 4 NYC Hackathon, 1st place)",
+      "locator": "https://www.felixweilunlee.com/projects/adaptive-npcs/"
+    },
+    {
+      "kind": "pdf",
+      "label": "Resume.pdf",
+      "locator": "private/resume.pdf"
+    },
+    {
+      "kind": "text",
+      "label": "Forward deployed engineering at Tabs",
+      "locator": "At Tabs in summer 2026 I was a forward deployed engineering intern. I built an SDK that turns price changes, prorations and cancellations into one self-checking call, replacing four per-client versions that disagreed with each other. I built an invoice-QA service with 11 per-merchant statistical detectors plus an ML catch-all, picked by a bake-off of four models on 2,090 injected faults, and ran it on about 450K invoices. I also fixed a gap where updated Salesforce prices never reached billing."
+    },
+    {
+      "kind": "text",
+      "label": "Lenovo product project",
+      "locator": "In spring 2026 I was lead student product manager on a Lenovo project about an input method problem on ThinkPads. I led a 15-student team through about 100 user and IT-buyer interviews, then built MVPs on a Windows kernel-mode input filter driver with Win32 overlays and handed them to Lenovo engineers. In testing, the features cut everyday-task time by about 25% versus keyboard shortcuts. They launch on about 10M ThinkPads a year from 2027, and I demoed them to about 15 VPs and directors."
+    }
+  ]
+}

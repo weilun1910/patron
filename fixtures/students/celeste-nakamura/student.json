@@ -1,0 +1,21 @@
+{
+  "id": "celeste-nakamura",
+  "name": "Celeste Nakamura",
+  "email": "celeste.nakamura@example.edu",
+  "classYear": 2027,
+  "major": "Economics",
+  "isSample": true,
+  "preferences": {
+    "openTo": ["internship", "full_time"],
+    "roleKinds": ["forward deployed engineer", "solutions engineer", "deployment strategist", "product manager"],
+    "stages": ["seed", "series_a", "series_b"],
+    "domains": ["AI", "fintech", "enterprise software"],
+    "blockedCompanies": [],
+    "note": "I want the job between the customer and the code. Sit with a team, learn how their work actually runs, build the thing that fixes the slow part, and stay until they use it every day. Early AI company, ideally selling to finance or operations teams. Full time after I graduate in May 2027."
+  },
+  "sources": [
+    { "kind": "sample_pack", "label": "Crown Street Advisors engagement write-up: Kessler-Dunn Logistics (PDF)", "locator": "artifacts/kessler-dunn-engagement.md" },
+    { "kind": "sample_pack", "label": "cnakamura/pluck (GitHub)", "locator": "artifacts/pluck.md" },
+    { "kind": "sample_pack", "label": "Substack: Back Office Notes", "locator": "artifacts/the-demo-died-at-minute-four.md" }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "id": "magic-patterns",
+  "name": "Magic Patterns",
+  "domain": "magicpatterns.com",
+  "website": "https://www.magicpatterns.com",
+  "oneLiner": "An AI prototyping and design tool that turns ideas into working product UI",
+  "stage": "series_a",
+  "headcount": 10,
+  "industry": "AI / design tools",
+  "verified": true,
+  "isSample": true,
+  "sourceNote": "Series A: $6M led by Standard Capital with Y Combinator, Nov 2025 (magicpatterns.com/blog/series-a-and-magic-patterns-2-0). Headcount 10 per ycombinator.com/companies/magic-patterns (builtin.com says 7). Roles from jobs.ashbyhq.com/magicpatterns.",
+  "roles": [
+    {
+      "title": "Product Engineer",
+      "type": "full_time",
+      "location": "San Francisco",
+      "sourceUrl": "https://jobs.ashbyhq.com/magicpatterns/8840622b-46d7-411e-b047-7005a072a66f",
+      "rawText": "Hey, I'm Teddy https://www.linkedin.com/in/teddy-ni/, CTO & co-founder at Magic Patterns! Our product team has grown a lot over the last few months here in San Francisco.\n\nAbout Magic Patterns\nOur mission is to let anyone build delightful software. We're a lean team where everyone contributes directly to the product.\n\nIf you're an AI engineer, our roadmap is probably a goldmine of things you've always wanted to work on:\n\n - An infinite canvas with live collaboration\n\n - Figma-like editing of designs\n\n - AI Agents. Lots of AI agents.\n\n - Delightful consumer onboarding + funnels\n\nToday, thousands of teams use Magic Patterns to ship software faster. Our mission to help product teams go from idea to production has landed us Fortune 500 customers and a beloved community.\n\nAbout this role\n\n - Build and ship high-quality, user-facing features that drive core product value\n\n - Collaborate with team to bring ideas from concept to production\n\n - Contribute to technical discussions and help improve system design and architecture\n\n - Continuously learn from user feedback and data to improve product performance and experience\n\nThis role might be a fit if you...\n\n - Use AI tools in your daily workflow\n\n - Have experience with AI models and/or have worked on an AI agent before\n\n - Strong first-principles thinker that can distill complex problems\n\n - Value product thinking, speed, and clarity as much as technical execution\n\nOur Values\n\n 1. Obsessive  -  we love exploring every corner of the hardest problems.\n\n 2. Growth-minded  -  where you are today matters less than how fast you are growing\n\n 3. Ownership  -  insist on high standards and craftsmanship.\n\n 4. Spread the magic  -  for many people, Magic Patterns is \"magic.\"  Be proud of your work and have fun!\n\nCompensation and benefits:\n\n - Rapid career growth at one of the fastest growing Series A companies\n\n - Competitive salary and equity package\n\n - 20 days off PTO\n\n - Health, dental, and vision coverage\n\n - Fun team offsites and events  -  we went to Mexico last year!",
+      "fetchedAt": "2026-12-09T05:20:00Z"
+    },
+    {
+      "title": "Product Designer",
+      "type": "full_time",
+      "location": "San Francisco",
+      "sourceUrl": "https://jobs.ashbyhq.com/magicpatterns/93acdf8d-dbfa-4118-93e2-28870361623c",
+      "rawText": "Hey, I'm Teddy https://www.linkedin.com/in/teddy-ni/, CTO & co-founder at Magic Patterns! Our product team has grown a lot over the last few months here in San Francisco.\n\nAbout Magic Patterns\nOur mission is to let anyone build delightful software. We're a lean team where everyone contributes directly to the product.\n\nWe're building a tool for designers, so you'll be building for yourself and people like you. If you're excited to shape the future of design tools, this is the role for you. You'll have enormous ownership over not just how Magic Patterns looks and feels, but what it becomes.\n\nAbout the Role\n\nYou'll drive the product design, UI/UX, and brand of Magic Patterns end-to-end. We also strongly believe that the designers of the future will be technical, so we expect you to be comfortable making codebase changes yourself + leveraging code as a design medium. You will have the full support and resources of the engineering team.\n\nThis role might be a fit if you...\n\n - Are excited about AI and want to define what AI-first design tools should look and feel like\n\n - Love hacking on fun, delightful, unique experiences\n\n - Want ownership: own features end to end, drive decisions, ship to production\n\n - Want to learn to code & ship your own work\n\nOur Values\n\n 1. Obsessive  -  we love exploring every corner of the hardest problems.\n\n 2. Growth-minded  -  where you are today matters less than how fast you are growing\n\n 3. Ownership  -  insist on high standards and craftsmanship.\n\n 4. Spread the magic  -  for many people, Magic Patterns is \"magic.\"  Be proud of your work and have fun!\n\nCompensation and Benefits\n\n - Rapid career growth at one of the fastest growing Series A companies\n\n - Competitive salary and equity package\n\n - 20 days off PTO\n\n - Health, dental, and vision coverage\n\n - Fun team offsites and events  -  we went to Mexico last year!",
+      "fetchedAt": "2026-12-09T05:20:00Z"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "id": "daniel-oyelaran",
+  "name": "Daniel Oyelaran",
+  "email": "daniel.oyelaran@example.edu",
+  "classYear": 2027,
+  "major": "Economics and Statistics & Data Science",
+  "isSample": true,
+  "preferences": {
+    "openTo": ["internship", "full_time"],
+    "roleKinds": ["data analyst", "growth", "business operations", "product analyst"],
+    "stages": [],
+    "domains": ["fintech", "marketplaces"],
+    "blockedCompanies": [],
+    "note": "I like taking a messy pile of transactions and getting to a number a team can actually act on. I want a data or growth role at a fintech or marketplace where I write the SQL and also get to talk to customers. Not looking for a software engineering job."
+  },
+  "sources": [
+    { "kind": "sample_pack", "label": "swipeshare-pricing (GitHub)", "locator": "artifacts/swipeshare-pricing.md" },
+    { "kind": "sample_pack", "label": "Getting Paid: customer discovery report, summer 2025 (PDF)", "locator": "artifacts/getting-paid-discovery-report.md" },
+    { "kind": "sample_pack", "label": "RA memo: default tip prompts at small cafes (PDF)", "locator": "artifacts/tip-prompts-ra-memo.md" }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "id": "margo-ellison",
+  "name": "Margo Ellison",
+  "email": "margo.ellison@example.edu",
+  "classYear": 2027,
+  "major": "History",
+  "isSample": true,
+  "preferences": {
+    "openTo": ["internship", "full_time"],
+    "roleKinds": ["operations", "chief of staff", "business operations", "policy and compliance"],
+    "stages": ["seed", "series_a"],
+    "domains": ["fintech"],
+    "blockedCompanies": [],
+    "note": "I want to run operations and compliance for a small fintech team. I'm the person who keeps the ledger honest and turns a new rule into a checklist people actually follow. Open to summer 2027 or a full-time start after I graduate."
+  },
+  "sources": [
+    { "kind": "sample_pack", "label": "Substack: Settlement Date - Your consent screen is now a ledger", "locator": "artifacts/settlement-date-consent-ledger.md" },
+    { "kind": "sample_pack", "label": "Substack: Settlement Date - The ledger was the product", "locator": "artifacts/settlement-date-the-ledger-was-the-product.md" },
+    { "kind": "sample_pack", "label": "Second Shelf ops handbook and post-mortem 2025-26 (PDF)", "locator": "artifacts/second-shelf-ops-handbook-2025-26.md" }
+  ]
+}

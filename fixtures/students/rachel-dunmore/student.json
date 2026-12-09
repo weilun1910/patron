@@ -1,0 +1,21 @@
+{
+  "id": "rachel-dunmore",
+  "name": "Rachel Dunmore",
+  "email": "rachel.dunmore@example.edu",
+  "classYear": 2027,
+  "major": "Computer Science",
+  "isSample": true,
+  "preferences": {
+    "openTo": ["internship", "full_time"],
+    "roleKinds": [],
+    "stages": [],
+    "domains": [],
+    "blockedCompanies": [],
+    "note": ""
+  },
+  "sources": [
+    { "kind": "sample_pack", "label": "course-planner-db (GitHub, CPSC 437 team project)", "locator": "artifacts/course-planner-db.md" },
+    { "kind": "sample_pack", "label": "streaky (GitHub)", "locator": "artifacts/streaky-habit-tracker.md" },
+    { "kind": "sample_pack", "label": "QA intern at Harborline Mutual, summer 2026 (self-described)", "locator": "artifacts/harborline-qa-internship.md" }
+  ]
+}

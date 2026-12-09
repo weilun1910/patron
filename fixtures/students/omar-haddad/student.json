@@ -1,0 +1,21 @@
+{
+  "id": "omar-haddad",
+  "name": "Omar Haddad",
+  "email": "omar.haddad@example.edu",
+  "classYear": 2028,
+  "major": "Computer Science",
+  "isSample": true,
+  "preferences": {
+    "openTo": ["internship", "full_time"],
+    "roleKinds": ["founding engineer", "AI engineer", "product engineer"],
+    "stages": [],
+    "domains": ["AI", "developer tools"],
+    "blockedCompanies": [],
+    "note": "I build fast and want to be somewhere that moves fast too. An early AI or dev tools team where I get to prototype new things every week, and where I can learn from people who've taken a product past the demo."
+  },
+  "sources": [
+    { "kind": "sample_pack", "label": "Devpost: Wrench (Elm City AI Buildathon)", "locator": "artifacts/wrench-devpost.md" },
+    { "kind": "sample_pack", "label": "ohaddad/syllabot (GitHub)", "locator": "artifacts/syllabot.md" },
+    { "kind": "sample_pack", "label": "Substack: shipping at 4am", "locator": "artifacts/eleven-hackathons.md" }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "id": "kai-brennan",
+  "name": "Kai Brennan",
+  "email": "kai.brennan@example.edu",
+  "classYear": 2027,
+  "major": "Computer Science",
+  "isSample": true,
+  "preferences": {
+    "openTo": [
+      "internship",
+      "full_time"
+    ],
+    "roleKinds": [
+      "product engineer",
+      "founding engineer",
+      "full stack engineer"
+    ],
+    "stages": [
+      "seed",
+      "series_a"
+    ],
+    "domains": [
+      "consumer",
+      "fintech",
+      "marketplaces"
+    ],
+    "blockedCompanies": [
+      "Magic Patterns"
+    ],
+    "note": "I want to be the engineer who talks to users and ships the fix the same week. Ideally a small consumer or fintech team where I can own a product area end to end, from the app down to Postgres."
+  },
+  "sources": [
+    {
+      "kind": "sample_pack",
+      "label": "kbrennan/rundown (GitHub)",
+      "locator": "artifacts/rundown.md"
+    },
+    {
+      "kind": "sample_pack",
+      "label": "Personal blog: Rundown, one year in",
+      "locator": "artifacts/rundown-one-year-in.md"
+    },
+    {
+      "kind": "sample_pack",
+      "label": "kbrennan/halves (GitHub)",
+      "locator": "artifacts/halves.md"
+    }
+  ]
+}

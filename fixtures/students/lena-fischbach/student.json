@@ -1,0 +1,21 @@
+{
+  "id": "lena-fischbach",
+  "name": "Lena Fischbach",
+  "email": "lena.fischbach@example.edu",
+  "classYear": 2027,
+  "major": "Computer Science and Mathematics",
+  "isSample": true,
+  "preferences": {
+    "openTo": ["internship", "full_time"],
+    "roleKinds": ["research engineer", "ML engineer", "infrastructure engineer"],
+    "stages": ["pre_seed", "seed"],
+    "domains": ["AI"],
+    "blockedCompanies": [],
+    "note": "I want a tiny seed-stage team, ideally under ten people, working on models or inference infrastructure, where I can own something deep like the serving stack or the eval pipeline. Not looking for a later-stage company or a customer-facing role."
+  },
+  "sources": [
+    { "kind": "sample_pack", "label": "lfischbach/pagoda (GitHub)", "locator": "artifacts/pagoda.md" },
+    { "kind": "sample_pack", "label": "Workshop paper (PDF): Retrieved but Not Used", "locator": "artifacts/rag-lab-protocols-paper.md" },
+    { "kind": "sample_pack", "label": "Personal site: open-source contributions", "locator": "artifacts/kestrel-contributions.md" }
+  ]
+}

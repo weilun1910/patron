@@ -1,0 +1,36 @@
+{
+  "id": "tobias-wren",
+  "name": "Tobias Wren",
+  "email": "tobias.wren@example.edu",
+  "classYear": 2027,
+  "major": "Engineering Physics",
+  "isSample": true,
+  "preferences": {
+    "openTo": [
+      "internship",
+      "full_time"
+    ],
+    "roleKinds": [],
+    "stages": [],
+    "domains": [],
+    "blockedCompanies": [],
+    "note": ""
+  },
+  "sources": [
+    {
+      "kind": "sample_pack",
+      "label": "forearm-sled (GitHub)",
+      "locator": "artifacts/forearm-sled.md"
+    },
+    {
+      "kind": "sample_pack",
+      "label": "Sleep current report (PDF)",
+      "locator": "artifacts/sleep-current-report.md"
+    },
+    {
+      "kind": "sample_pack",
+      "label": "scopehound (GitHub)",
+      "locator": "artifacts/scopehound.md"
+    }
+  ]
+}

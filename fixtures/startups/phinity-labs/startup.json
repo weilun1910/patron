@@ -1,0 +1,23 @@
+{
+  "id": "phinity-labs",
+  "name": "Phinity Labs",
+  "domain": "phinity.ai",
+  "website": "https://phinity.ai",
+  "oneLiner": "AI agents that design computer chips, from a written spec through tape-out",
+  "stage": "seed",
+  "headcount": 7,
+  "industry": "AI for chip design (semiconductors)",
+  "verified": true,
+  "isSample": true,
+  "sourceNote": "Seed: $5.2M led by Uncork Capital with Moxxie and Jeff Dean, Oct 2026 (gunder.com client news; traded.co). Headcount 7 per builtin.com/company/phinity-labs-inc; Uncork portfolio board says 1-10. Role from the public Ashby board jobs.ashbyhq.com/Phinitylabs.",
+  "roles": [
+    {
+      "title": "Research Engineer - Hardware, Data",
+      "type": "full_time",
+      "location": "San Francisco",
+      "sourceUrl": "https://jobs.ashbyhq.com/Phinitylabs/510b00e6-c8d3-42ae-8c28-81e91672aef8",
+      "rawText": "Phinity is an AI research lab focused on solving chip design. The bottleneck to AGI is compute, and we enable AI agents to tape-out chips autonomously, from architecture to post-silicon. We are building RL environments, agent infrastructure, and evaluation systems to accomplish this. Our team brings together deep AI and silicon expertise, including leaders and executives from top chip companies, post-training chip-design models at NVIDIA, AI for formal verification research, previous exits, and over 10 years of experience building chips at NVIDIA, Intel, Mediatek, and others.\n\nWe are hiring a Research Engineer to develop data in order to train and evaluate agents on hardware tasks.\n\nYou will\n\n - Build and scale out generation of novel, experimental environments for testing agents in real-world hardware engineering tasks\n\n - Profile and benchmark unreleased models\n\n - Run and experiment on research problems at the intersection of hardware engineering and reinforcement learning\n\nWhat we're looking for\n\n - Prior low-level systems and/or VLSI experience\n\n - Good research intuitions and rigorous engineering skills\n\n - Leadership skills; high ownership\n\n - ML/RL background is a plus\n\n - Operational experience is a plus\n\nWhy Phinity\n\n - Work directly with frontier AI labs to re-imagine ASIC design-see the frontier of intelligence before anyone else\n\n - Collaborate with our AI researchers and HW experts, with high leverage and ownership to develop new technologies\n\nBenefits include\n\n - Health insurance\n\n - Retirement plans\n\n - Unlimited PTO\n\n - Paid parental leave\n\n - Lunch and dinner provided in-office",
+      "fetchedAt": "2026-12-09T05:20:00Z"
+    }
+  ]
+}

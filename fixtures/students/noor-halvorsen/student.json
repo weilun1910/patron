@@ -1,0 +1,21 @@
+{
+  "id": "noor-halvorsen",
+  "name": "Noor Halvorsen",
+  "email": "noor.halvorsen@example.edu",
+  "classYear": 2028,
+  "major": "Art (Graphic Design)",
+  "isSample": true,
+  "preferences": {
+    "openTo": ["internship", "full_time"],
+    "roleKinds": ["product designer", "brand designer", "design engineer"],
+    "stages": ["seed", "series_a"],
+    "domains": [],
+    "blockedCompanies": [],
+    "note": "I want to be one of the first designers on a small team, where I do the research, the flows and the visual system myself and then get to see what it does to the numbers after it ships. I can prototype a little in code, but I'm a designer first."
+  },
+  "sources": [
+    { "kind": "sample_pack", "label": "Portfolio case study: Lint laundry notifications", "locator": "artifacts/lint-laundry-case-study.md" },
+    { "kind": "sample_pack", "label": "Portfolio case study: Aliquot onboarding", "locator": "artifacts/aliquot-onboarding-case-study.md" },
+    { "kind": "sample_pack", "label": "Blog: Your onboarding checklist is a to-do list nobody asked for", "locator": "artifacts/onboarding-checklists-post.md" }
+  ]
+}
