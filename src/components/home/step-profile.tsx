@@ -3,13 +3,14 @@
 /**
  * Step 3. The student's own view of what Patron found, using the same three-column profile the app shows.
  * The switches work here: turning off a project or a source takes it out, and the lines to what it showed pull back.
+ * Playing it again draws the profile in from the start, with the switches as the visitor left them.
  */
 import { useMemo, useRef, useState } from "react";
 import { EvidenceDrawer } from "../student/evidence-drawer";
 import { type FlowTarget, ProfileFlow } from "../student/profile-flow";
 import { buildModel } from "../student/profile-model";
-import { useSeen } from "./motion";
-import { Chapter, Panel, PlayAgain } from "./parts";
+import { useCalm, useReplay, useSeen, useSettled } from "./motion";
+import { Chapter, Panel, Reset } from "./parts";
 import { ARTIFACTS, EDGES, EVIDENCE, NODES, SOURCES } from "./sample";
 
 /** Which sources each piece of work rests on when everything is switched on. */
@@ -28,12 +29,18 @@ export function shownWork(off: Set<string>, hiddenWork: Set<string>): number {
   return FULL.work.filter((n) => !hidden.has(n.id)).length;
 }
 
+/** The profile draws itself in, then traces one piece of work for a moment (profile-flow.tsx). This is how long both take. */
+const DRAWN = 3800;
+
 /** The switches live in the journey, so the handoff under this step can say what Maya publishes. */
 type SetUpdate = (next: Set<string> | ((prev: Set<string>) => Set<string>)) => void;
 
 export function StepProfile({ off, hiddenWork, onOff, onHiddenWork }: { off: Set<string>; hiddenWork: Set<string>; onOff: SetUpdate; onHiddenWork: SetUpdate }) {
   const ref = useRef<HTMLDivElement>(null);
   const seen = useSeen(ref);
+  const calm = useCalm();
+  const replay = useReplay();
+  const drawn = useSettled(seen, DRAWN, calm, replay.run);
   const [target, setTarget] = useState<FlowTarget | null>(null);
 
   const hidden = useMemo(() => hiddenOf(off, hiddenWork), [hiddenWork, off]);
@@ -66,9 +73,10 @@ export function StepProfile({ off, hiddenWork, onOff, onHiddenWork }: { off: Set
       <div ref={ref}>
         <Panel
           caption="Maya's profile"
+          replay={{ ...replay, done: drawn }}
           action={
             changed ? (
-              <PlayAgain
+              <Reset
                 label="Reset the switches"
                 onClick={() => {
                   onOff(new Set());

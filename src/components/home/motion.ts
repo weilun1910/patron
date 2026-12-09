@@ -1,7 +1,7 @@
 "use client";
 
 /** Small hooks the homepage shares: one for media queries, one for playing a vignette step by step. */
-import { type RefObject, useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { type RefObject, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useInView } from "motion/react";
 
 /** Reads a media query without a mismatch on first paint: the server and the first client pass both say no. */
@@ -56,4 +56,46 @@ export function useSequence(active: boolean, delays: readonly number[], calm: bo
   }, [active, calm, delays, run]);
   if (calm) return delays.length;
   return at.run === run ? at.step : 0;
+}
+
+/** How long a piece's contents take to leave before they play again. home.css fades them out over the same time (hv2-leave). */
+const LEAVE = 140;
+
+export interface Replay {
+  /** Counts the plays. Key the contents on it and pass it to `useSequence`, so both start over together. */
+  run: number;
+  /** True for the moment the contents are on their way out. */
+  leaving: boolean;
+  again: () => void;
+}
+
+/** Plays a piece again from the top: its contents leave, then come back and play as they did the first time. */
+export function useReplay(): Replay {
+  const [run, setRun] = useState(0);
+  const [leaving, setLeaving] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const again = useCallback(() => {
+    clearTimeout(timer.current);
+    setLeaving(true);
+    timer.current = setTimeout(() => {
+      setLeaving(false);
+      setRun((r) => r + 1);
+    }, LEAVE);
+  }, []);
+  return { run, leaving, again };
+}
+
+/**
+ * True once `when` has held for `wait` ms in this play, which is long enough for the last transition to finish.
+ * The replay button waits on it. With less motion asked for nothing played, so it never turns true.
+ */
+export function useSettled(when: boolean, wait: number, calm: boolean, run = 0): boolean {
+  const [at, setAt] = useState({ run, ok: false });
+  useEffect(() => {
+    if (!when || calm) return;
+    const timer = setTimeout(() => setAt({ run, ok: true }), wait);
+    return () => clearTimeout(timer);
+  }, [when, wait, calm, run]);
+  return !calm && when && at.run === run && at.ok;
 }

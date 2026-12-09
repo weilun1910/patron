@@ -2,15 +2,15 @@
 
 /**
  * Step 1. A student links where their work lives. The four kinds of source are typed in one after another
- * and land in the list, where each one keeps its own switch.
+ * and land in the list, where each one keeps its own switch. Playing it again leaves the switches as they are.
  */
 import { useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { IconDocument, IconGlobe, IconPen, IconRepo } from "../icons";
 import { cx } from "../ui";
 import { arrive, Segmented, Toggle } from "../ui-client";
-import { useCalm, useSeen, useSequence } from "./motion";
-import { Chapter, Panel, PlayAgain } from "./parts";
+import { useCalm, useReplay, useSeen, useSequence, useSettled } from "./motion";
+import { Chapter, Panel } from "./parts";
 import { LINKED, type LinkKind } from "./sample";
 
 const ICON = { repo: IconRepo, link: IconGlobe, pdf: IconDocument, describe: IconPen } as const;
@@ -30,14 +30,18 @@ export function StepLink({ off, onOff }: { off: Set<string>; onOff: (next: Set<s
   const ref = useRef<HTMLDivElement>(null);
   const seen = useSeen(ref);
   const calm = useCalm();
-  const [run, setRun] = useState(0);
-  const [picked, setPicked] = useState<LinkKind | null>(null);
+  const replay = useReplay();
+  const { run } = replay;
+  // Choosing a kind ends the typing for that play. A replay types all four again, then comes back to the kind chosen.
+  const [picked, setPicked] = useState<{ kind: LinkKind; run: number } | null>(null);
   const step = useSequence(seen, BEATS, calm, run);
 
-  const done = picked !== null || step >= BEATS.length;
+  const skipped = picked?.run === run;
+  const done = skipped || step >= BEATS.length;
+  const settled = useSettled(done, 500, calm, run);
   const landed = done ? LINKED.length : Math.floor(step / 2);
   const typing = !done && step % 2 === 1;
-  const index = done ? LINKED.findIndex((l) => l.kind === (picked ?? "describe")) : Math.min(LINKED.length - 1, Math.floor(step / 2));
+  const index = done ? LINKED.findIndex((l) => l.kind === (picked?.kind ?? "describe")) : Math.min(LINKED.length - 1, Math.floor(step / 2));
   const current = LINKED[index];
   const showText = done || typing;
   const on = LINKED.length - off.size;
@@ -50,20 +54,7 @@ export function StepLink({ off, onOff }: { off: Set<string>; onOff: (next: Set<s
       lead="Add a repo, a link, a PDF, or a few lines about work you can't link. You choose which of them Patron may read. After this there's no resume to tailor and nothing to apply to."
     >
       <div ref={ref}>
-        <Panel
-          caption="Maya's sources"
-          action={
-            done ? (
-              <PlayAgain
-                onClick={() => {
-                  setPicked(null);
-                  onOff(new Set());
-                  setRun((r) => r + 1);
-                }}
-              />
-            ) : null
-          }
-        >
+        <Panel caption="Maya's sources" replay={{ ...replay, done: settled }}>
           <div className="grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <div>
               <p className="text-small font-semibold text-ink">Add a source</p>
@@ -72,7 +63,7 @@ export function StepLink({ off, onOff }: { off: Set<string>; onOff: (next: Set<s
                   size="sm"
                   label="Kind of source"
                   value={current.kind}
-                  onChange={setPicked}
+                  onChange={(kind) => setPicked({ kind, run })}
                   options={[
                     { value: "repo", label: "Repo" },
                     { value: "link", label: "Link" },
@@ -105,7 +96,7 @@ export function StepLink({ off, onOff }: { off: Set<string>; onOff: (next: Set<s
             <div>
               <p className="text-small font-semibold text-ink">Sources</p>
               <p className="text-label text-ink-3">{landed === LINKED.length ? `Patron may read ${on} of ${LINKED.length}. Each one has its own switch.` : "What you linked. You decide what Patron may read."}</p>
-              <ul className="mt-3 min-h-[232px] space-y-2">
+              <ul className="mt-3 min-h-[252px] space-y-2">
                 <AnimatePresence initial={false}>
                   {LINKED.slice(0, landed).map((s) => {
                     const Icon = ICON[s.kind];
@@ -114,7 +105,7 @@ export function StepLink({ off, onOff }: { off: Set<string>; onOff: (next: Set<s
                       <motion.li
                         key={`${run}-${s.kind}`}
                         layout="position"
-                        initial={done && picked !== null ? false : { opacity: 0, y: -10, scale: 0.985 }}
+                        initial={skipped ? false : { opacity: 0, y: -10, scale: 0.985 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         transition={arrive}
                         className={cx("flex items-center gap-2.5 rounded-card border px-3 py-2.5 transition-[border-color,background-color] duration-200", allowed ? "border-hairline bg-surface" : "border-dashed border-line bg-transparent")}

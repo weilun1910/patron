@@ -3,7 +3,8 @@
 /**
  * Step 4. A founder pastes a job post. Each line either becomes a requirement that work can prove, or is set
  * aside with the reason. The requirement cards can be edited here the way they can in the app, and the journey
- * carries the edits into the search and the shortlist below.
+ * carries the edits into the search and the shortlist below. Playing it again keeps the edits. Putting the post
+ * back is its own button, shown once something has been changed.
  */
 import { useRef, useState } from "react";
 import { motion } from "motion/react";
@@ -11,9 +12,10 @@ import type { Requirement } from "@/core/types";
 import { IconEyeOff } from "../icons";
 import { cx } from "../ui";
 import { arrive, Segmented } from "../ui-client";
-import { useCalm, useSeen, useSequence } from "./motion";
-import { Chapter, Panel, PlayAgain } from "./parts";
+import { useCalm, useReplay, useSeen, useSequence, useSettled } from "./motion";
+import { Chapter, Panel, Reset } from "./parts";
 import { LEFT_OUT, POST_INTRO, POST_LINES, WEIGHT_WORD } from "./sample";
+import { isEdited } from "./walkthrough";
 
 const BEATS = [600, 800, 800, 800, 900, 800] as const;
 
@@ -21,8 +23,9 @@ export function StepRole({ requirements, onEdit, onReset }: { requirements: Requ
   const ref = useRef<HTMLDivElement>(null);
   const seen = useSeen(ref);
   const calm = useCalm();
-  const [run, setRun] = useState(0);
-  const step = useSequence(seen, BEATS, calm, run);
+  const replay = useReplay();
+  const step = useSequence(seen, BEATS, calm, replay.run);
+  const settled = useSettled(step >= BEATS.length, 700, calm, replay.run);
   // The app won't search without a must have, so the last one can't be turned off here either.
   const [needsMust, setNeedsMust] = useState(false);
   const musts = requirements.filter((r) => r.kind === "must").length;
@@ -42,13 +45,14 @@ export function StepRole({ requirements, onEdit, onReset }: { requirements: Requ
       <div ref={ref}>
         <Panel
           caption="Fernway's new role"
+          replay={{ ...replay, done: settled }}
           action={
-            step >= BEATS.length ? (
-              <PlayAgain
+            isEdited(requirements) ? (
+              <Reset
+                label="Put the post back"
                 onClick={() => {
                   onReset();
                   setNeedsMust(false);
-                  setRun((r) => r + 1);
                 }}
               />
             ) : null

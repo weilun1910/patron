@@ -9,7 +9,7 @@ import { type IconComponent, IconArrowRight, IconBuilding, IconPerson, IconRefre
 import { LogoMark } from "../logo-mark";
 import { cx, LEVEL_WORD, SampleTag } from "../ui";
 import { arrive } from "../ui-client";
-import { useCalm } from "./motion";
+import { type Replay, useCalm } from "./motion";
 
 export type Who = "student" | "patron" | "founder";
 
@@ -81,18 +81,46 @@ export function Chapter({ n, who, title, lead, children }: { n: number; who: Who
   );
 }
 
-/** The frame around every piece of sample product. The caption says whose screen it is. */
-export function Panel({ caption, action, children, className, flush }: { caption: string; action?: React.ReactNode; children: React.ReactNode; className?: string; flush?: boolean }) {
+/**
+ * The frame around every piece of sample product. The caption says whose screen it is.
+ *
+ * A panel that plays something passes `replay`. The button for it sits in the same corner of every panel, and
+ * pressing it plays the contents again from the top: they leave, come back the way the panel first arrived, and
+ * the step's own beats start over. Only the contents are swapped. The frame and its header stay where they are,
+ * so the button is still under the pointer or the focus.
+ */
+export function Panel({ caption, action, children, className, flush, replay }: { caption: string; action?: React.ReactNode; children: React.ReactNode; className?: string; flush?: boolean; replay?: Replay & { done: boolean } }) {
   return (
     <div data-panel className={cx("rounded-[14px] border border-hairline bg-sunken/45", className)}>
       <div className="flex min-h-11 items-center gap-2 border-b border-hairline px-4 sm:px-5">
         <span className="min-w-0 truncate text-label font-medium text-ink-2">{caption}</span>
         <SampleTag className="shrink-0" />
-        <span className="flex-1" />
-        {action ? <span className="shrink-0">{action}</span> : null}
+        {action || replay ? (
+          <span className="ml-auto flex shrink-0 items-center gap-1">
+            {action}
+            {/* Pulled into the padding so the icon, not its target, lines up with the panel's edge. */}
+            {replay ? <ReplayButton shown={replay.done && !replay.leaving} onClick={replay.again} className="-mr-2" /> : null}
+          </span>
+        ) : null}
       </div>
-      <div className={flush ? undefined : "p-4 sm:p-6"}>{children}</div>
+      <div key={replay?.run ?? 0} className={cx(!flush && "p-4 sm:p-6", replay?.leaving ? "hv2-leave" : replay && replay.run > 0 ? "hv2-again" : false) || undefined}>
+        {children}
+      </div>
     </div>
+  );
+}
+
+/**
+ * Plays a piece again from the top. It shows only once the piece has finished playing, and it isn't there at all
+ * for a visitor who asked for less motion, because then nothing played. The icon is 14px in a 32px target.
+ */
+export function ReplayButton({ shown, onClick, className, strong }: { shown: boolean; onClick: () => void; className?: string; /** A step darker, for the glass over the film. */ strong?: boolean }) {
+  const calm = useCalm();
+  if (calm) return null;
+  return (
+    <button type="button" aria-label="Replay" title="Replay" data-shown={shown} onClick={onClick} className={cx("hv2-replay grid size-8 shrink-0 place-items-center rounded-full hover:bg-sunken hover:text-ink", strong ? "text-ink-2" : "text-ink-3", className)}>
+      <IconRefresh className="size-3.5" />
+    </button>
   );
 }
 
@@ -135,11 +163,15 @@ export function FillLevel({ level, shown, delay = 0 }: { level: FitLevel; shown:
   );
 }
 
-export function PlayAgain({ onClick, label = "Play again" }: { onClick: () => void; label?: string }) {
+/**
+ * Puts back what a visitor changed in a panel. It says so in full where there is room, and in one word on a phone.
+ * It has an outline so it reads as its own button beside the replay icon, which never undoes anything.
+ */
+export function Reset({ onClick, label }: { onClick: () => void; label: string }) {
   return (
-    <button type="button" onClick={onClick} className="inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-label font-medium text-ink-3 transition-colors hover:bg-sunken hover:text-ink">
-      <IconRefresh className="size-3" />
-      {label}
+    <button type="button" onClick={onClick} className="inline-flex h-7 items-center rounded-full border border-hairline px-2.5 text-label font-medium text-ink-3 transition-colors hover:border-line hover:text-ink">
+      <span className="sm:hidden">Reset</span>
+      <span className="hidden sm:inline">{label}</span>
     </button>
   );
 }

@@ -3,13 +3,16 @@
 /**
  * Step 2. Patron reads a README and keeps the exact words behind each claim. In a window with room for it the
  * stage pins and the scroll drives the reading, quote by quote. Anywhere else it plays once when it comes into view.
+ *
+ * Either way it can be played again once the reading is complete. Pinned, the replay plays the reading once on its
+ * own clock, and the scroll takes it back as soon as it moves the reading to another quote.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "motion/react";
 import { IconClose, IconDocument } from "../icons";
 import { cx, Pill, TrustChip } from "../ui";
 import { arrive, Working } from "../ui-client";
-import { useCalm, usePinned, useSeen, useSequence } from "./motion";
+import { useCalm, usePinned, useReplay, useSeen, useSequence, useSettled } from "./motion";
 import { ChapterHead, Panel } from "./parts";
 import { DROPPED, KEPT, README } from "./sample";
 
@@ -29,11 +32,22 @@ export function StepRead() {
   const calm = useCalm();
   const pinned = usePinned();
   const seen = useSeen(grid);
-  const timed = useSequence(seen && !pinned, BEATS, calm);
+  const replay = useReplay();
+  const { run } = replay;
+  // Pinned, the clock only runs for a replay. Unpinned, it runs once the step is seen.
+  const timed = useSequence(pinned ? run > 0 : seen, BEATS, calm, run);
   const [scrolled, setScrolled] = useState(0);
   const { scrollYProgress } = useScroll({ target: outer, offset: ["start 56px", "end end"] });
   useMotionValueEvent(scrollYProgress, "change", (v) => setScrolled(v < 0.05 ? 0 : v < 0.27 ? 1 : v < 0.49 ? 2 : v < 0.71 ? 3 : 4));
-  const step = calm ? LAST : pinned ? scrolled : timed;
+  // Where the scroll had the reading when a replay was asked for. The replay holds it until the scroll moves on.
+  const [held, setHeld] = useState<number | null>(null);
+  const own = run > 0 && held === scrolled;
+  const step = calm ? LAST : pinned && !own ? scrolled : timed;
+  const settled = useSettled(step >= LAST, 700, calm, run);
+  const again = () => {
+    setHeld(pinned ? scrolled : null);
+    replay.again();
+  };
 
   // The lines between a quote and its card are only drawn where the two sit side by side.
   const [links, setLinks] = useState<Record<string, Link>>({});
@@ -64,7 +78,8 @@ export function StepRead() {
     ro.observe(root);
     if (doc.current) ro.observe(doc.current);
     return () => ro.disconnect();
-  }, [measure]);
+    // A replay puts new nodes in the panel, so watch those.
+  }, [measure, run]);
 
   const regMark = (id: string) => (el: HTMLElement | null) => {
     if (el) marks.current.set(id, el);
@@ -84,6 +99,7 @@ export function StepRead() {
         <div className="mt-6">
           <Panel
             caption="Patron reading a source"
+            replay={{ ...replay, again, done: settled }}
             action={
               <AnimatePresence mode="wait" initial={false}>
                 {step >= LAST ? (

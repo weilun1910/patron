@@ -550,6 +550,48 @@ html:has(.hv2-page) body > footer {
   }
 }
 
+/*
+ * Replay. The button in a panel's corner plays its contents again from the top (parts.tsx, motion.ts). The contents
+ * fade out, which takes as long as LEAVE in motion.ts, then come back the way the panel first arrived. The frame
+ * and its header don't move.
+ *
+ * The button is out of the way until the piece has finished playing. Hidden, it can't be clicked or tabbed to. A
+ * keyboard press keeps it in view while the piece plays, so the focus is never on something that isn't there.
+ */
+@keyframes hv2-leave {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes hv2-again {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hv2-leave {
+    animation: hv2-leave 140ms ease-out forwards;
+  }
+  .hv2-again {
+    animation: hv2-again 460ms var(--ease-out-soft, ease-out);
+  }
+}
+.hv2-replay {
+  transition:
+    opacity 200ms ease-out,
+    visibility 0s,
+    background-color 150ms ease-out,
+    color 150ms ease-out;
+}
+.hv2-replay[data-shown="false"]:not(:focus-visible) {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 120ms ease-out,
+    visibility 0s 120ms;
+}
+
 /* ==========================================================================================================
  * Sides. On only inside <Sides> (sides.tsx), so the homepage is untouched until its steps are wrapped in it.
  * ========================================================================================================== */

@@ -7,15 +7,15 @@
  * Who clears the bar comes from Patron's own scorer run on the requirements as step 4 left them (walkthrough.ts).
  * An edit there changes the picture in place: the events keep their number and timing, only what they say changes.
  */
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef } from "react";
 import { motion } from "motion/react";
 import type { Requirement } from "@/core/types";
 import { IconCheck, IconMinus } from "../icons";
 import { MatchFunnel, reduceMatch } from "../startup/match-funnel";
 import { cx, LevelBar, LEVEL_WORD } from "../ui";
 import { arrive } from "../ui-client";
-import { useCalm, useSeen, useSequence } from "./motion";
-import { Chapter, FillLevel, Panel, PlayAgain } from "./parts";
+import { useCalm, useReplay, useSeen, useSequence, useSettled } from "./motion";
+import { Chapter, FillLevel, Panel } from "./parts";
 import { CANDIDATES } from "./sample";
 import { type Judged, type SampleSearch, SEARCH_WAITS, searchEvents } from "./walkthrough";
 
@@ -45,9 +45,11 @@ export function StepSearch({ search, edited }: { search: SampleSearch; edited: b
   const ref = useRef<HTMLDivElement>(null);
   const seen = useSeen(ref);
   const calm = useCalm();
-  const [run, setRun] = useState(0);
+  const replay = useReplay();
+  const { run } = replay;
   const step = useSequence(seen, SEARCH_WAITS, calm, run);
   const rows = useSequence(step >= JUDGING_A, ROWS, calm, run);
+  const settled = useSettled(step >= SEARCH_WAITS.length, 700, calm, run);
   const events = useMemo(() => searchEvents(search), [search]);
   const state = useMemo(() => reduceMatch(events.slice(0, step)), [events, step]);
   const judged = step >= JUDGED_A;
@@ -62,7 +64,7 @@ export function StepSearch({ search, edited }: { search: SampleSearch; edited: b
       lead="Preferences are checked on both sides before anyone's work is read. Then Patron reads each remaining person's evidence against each requirement and gives it a level in words. A person is sent only when every must have comes out Solid or Strong, and their levels, counted by how much each requirement matters, come out nearly Solid on average."
     >
       <div ref={ref}>
-        <Panel caption={edited ? "Fernway's search, with your changes" : "Fernway's search"} action={step >= SEARCH_WAITS.length ? <PlayAgain onClick={() => setRun((r) => r + 1)} /> : null}>
+        <Panel caption={edited ? "Fernway's search, with your changes" : "Fernway's search"} replay={{ ...replay, done: settled }}>
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-8 gap-y-6 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
             <MatchFunnel key={run} id={`hv2-search-${run}`} state={state} requirements={search.requirements.length} />
 

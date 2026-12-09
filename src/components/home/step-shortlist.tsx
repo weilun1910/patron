@@ -14,12 +14,14 @@ import type { FitLevel, Requirement } from "@/core/types";
 import { IconCheck, IconDashedCircle } from "../icons";
 import { Button, cx, LevelBar, LEVEL_WORD, Pill, Redacted, TrustChip } from "../ui";
 import { arrive, rise, stagger } from "../ui-client";
-import { useMediaQuery, useSeen } from "./motion";
+import { useCalm, useMediaQuery, useReplay, useSeen, useSettled } from "./motion";
 import { Chapter, Panel } from "./parts";
 import { CANDIDATES, type SampleCandidate } from "./sample";
 import type { SampleSearch } from "./walkthrough";
 
 const letter = (alias: string) => alias.replace(/^Candidate\s+/, "");
+/** How long the list takes to come in once the step is seen. */
+const LISTED = 900;
 const NUMBER_WORD = ["No one", "One person", "Two people", "Three people"];
 
 export function StepShortlist({ search, edited, onEdit, onReset }: { search: SampleSearch; edited: boolean; onEdit: (id: string, patch: Partial<Pick<Requirement, "kind">>) => void; onReset: () => void }) {
@@ -28,6 +30,10 @@ export function StepShortlist({ search, edited, onEdit, onReset }: { search: Sam
   const candidate = shown.find((c) => c.id === selected) ?? shown[0];
   const ref = useRef<HTMLDivElement>(null);
   const seen = useSeen(ref);
+  const calm = useCalm();
+  // Playing it again brings the list in from the start, on the candidate the visitor had open.
+  const replay = useReplay();
+  const listed = useSettled(seen, LISTED, calm, replay.run);
   const read = search.judged.length;
   const ids = useId();
 
@@ -39,7 +45,7 @@ export function StepShortlist({ search, edited, onEdit, onReset }: { search: Sam
       lead="The founder sees anonymous candidates. Every reason is tied to evidence, and each piece of evidence is marked by how far Patron could check it. What Patron couldn't confirm is listed too, as questions for a first conversation."
     >
       <div ref={ref}>
-        <Panel caption={edited ? "Fernway's shortlist, with your changes" : "Fernway's shortlist"}>
+        <Panel caption={edited ? "Fernway's shortlist, with your changes" : "Fernway's shortlist"} replay={{ ...replay, done: listed }}>
           {candidate ? (
             <>
               <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
