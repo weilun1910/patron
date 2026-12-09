@@ -2,7 +2,8 @@
 
 /**
  * The line on a visitor's own copy of a sample startup (src/core/sample-copies.ts): whose it is, and Start over, which
- * deletes everything done in the copy and opens a fresh one.
+ * deletes everything done in the copy and opens a fresh one. Someone who isn't the visitor, like the admin opening it
+ * from the admin page, gets the line without Start over.
  */
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
@@ -16,7 +17,7 @@ function isRedirect(e: unknown): boolean {
   return typeof e === "object" && e !== null && "digest" in e && typeof e.digest === "string" && e.digest.startsWith("NEXT_REDIRECT");
 }
 
-export function CopyNote({ startupId, name }: { startupId: string; name: string }) {
+export function CopyNote({ startupId, name, mine }: { startupId: string; name: string; mine: boolean }) {
   const [confirm, setConfirm] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,9 +40,9 @@ export function CopyNote({ startupId, name }: { startupId: string; name: string 
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <p className="flex min-w-0 items-start gap-2 text-small text-ink-2">
           <IconLayers className="mt-0.5 size-3.5 shrink-0 text-ink-3" />
-          <span>This is your own copy of the sample startup {name}. Nobody else sees what you do in it.</span>
+          <span>{mine ? `This is your own copy of the sample startup ${name}. Nobody else sees what you do in it.` : `This is a visitor's own copy of the sample startup ${name}. Only they and you can open it.`}</span>
         </p>
-        {confirm ? null : (
+        {confirm || !mine ? null : (
           <Button variant="quiet" size="sm" onClick={() => setConfirm(true)}>
             <IconRefresh className="size-3.5" />
             Start over

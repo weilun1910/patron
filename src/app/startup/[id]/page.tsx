@@ -7,7 +7,7 @@ import { Working } from "@/components/ui-client";
 import { VerifyCard } from "@/components/startup/home-verify";
 import { CopyNote } from "@/components/startup/copy-note";
 import { type MatchRunView, getShortlist, getStartup } from "@/server/startups";
-import { startupPage } from "@/server/ownership";
+import { startupPage, startupView } from "@/server/ownership";
 
 interface RoleRow {
   role: Role;
@@ -20,6 +20,8 @@ export default async function StartupHome({ params }: { params: Promise<{ id: st
   await startupPage(id);
   const startup = await getStartup(id).catch(() => null);
   if (!startup) notFound();
+  // Start over is for the visitor whose copy it is, not for the admin who opened it from the admin page.
+  const mine = startup.sampleOf ? (await startupView(id)).copy : false;
 
   const rows: RoleRow[] = await Promise.all(
     startup.roles
@@ -67,7 +69,7 @@ export default async function StartupHome({ params }: { params: Promise<{ id: st
         </div>
       </div>
 
-      {startup.sampleOf ? <CopyNote startupId={startup.id} name={startup.name} /> : null}
+      {startup.sampleOf ? <CopyNote startupId={startup.id} name={startup.name} mine={mine} /> : null}
       {startup.verified ? null : <VerifyCard startupId={startup.id} name={startup.name} domain={startup.domain} />}
 
       <section className="mt-12">
