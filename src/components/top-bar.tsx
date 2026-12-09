@@ -1,0 +1,165 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useId, useState } from "react";
+import { motion } from "motion/react";
+import { Check, ChevronsUpDown, Plus } from "lucide-react";
+import type { DirectoryEntry } from "@/lib/directory";
+import { Popover, settle } from "./ui-client";
+import { SampleTag, cx } from "./ui";
+
+type Persona = "student" | "startup" | "ocs";
+// `short` is what a phone shows, where the full row does not fit.
+const PERSONAS: Array<{ key: Persona; label: string; short?: string }> = [
+  { key: "student", label: "Student" },
+  { key: "startup", label: "Startup" },
+  { key: "ocs", label: "Yale OCS", short: "OCS" },
+];
+const LAST = (p: Persona) => `patron.last.${p}`;
+
+export function Logo() {
+  return (
+    <Link href="/" className="flex items-center gap-2" aria-label="Patron home">
+      <span className="grid size-6 place-items-center rounded-[7px] bg-ember font-serif text-[17px] font-semibold leading-none text-white">
+        <span className="-mt-0.5">p</span>
+      </span>
+      <span className="hidden text-[17px] font-semibold tracking-[-0.01em] text-ink sm:inline">patron</span>
+    </Link>
+  );
+}
+
+/** The list of students, or null when it could not be fetched (which says nothing about who exists). */
+async function fetchStudents(): Promise<DirectoryEntry[] | null> {
+  try {
+    const res = await fetch("/api/directory", { cache: "no-store" });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { students?: DirectoryEntry[] };
+    return Array.isArray(body.students) ? body.students : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * There is no login in the MVP. The switcher stands in for one: pick a side, then pick who you are.
+ *
+ * Startup names come with the page. Student names do not: they are fetched here, and only on the student
+ * side, so nothing about a student rides along on a founder or OCS page.
+ */
+export function TopBar({ startups }: { startups: DirectoryEntry[] }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const group = useId();
+  const persona: Persona | null = pathname.startsWith("/student") ? "student" : pathname.startsWith("/startup") ? "startup" : pathname.startsWith("/ocs") ? "ocs" : null;
+  const currentId = persona === "student" || persona === "startup" ? pathname.split("/")[2] : undefined;
+
+  const [students, setStudents] = useState<DirectoryEntry[] | null>(null);
+  // True once the list has really arrived. A failed fetch leaves an empty list and this false, so a
+  // remembered student is only forgotten when the list says they are gone.
+  const [listed, setListed] = useState(false);
+  // Asked for again on each student page, so a profile made a moment ago is in the list.
+  useEffect(() => {
+    if (persona !== "student") return;
+    let cancelled = false;
+    fetchStudents().then((next) => {
+      if (cancelled) return;
+      setStudents(next ?? []);
+      setListed(next !== null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [persona, pathname]);
+
+  const loading = persona === "student" && students === null;
+  const list = persona === "student" ? (students ?? []) : persona === "startup" ? startups : [];
+  const current = list.find((e) => e.id === currentId);
+
+  useEffect(() => {
+    if (current && persona) window.localStorage.setItem(LAST(persona), current.id);
+  }, [current, persona]);
+
+  // A student page that no longer exists is forgotten, so the Student tab stops leading to it.
+  useEffect(() => {
+    if (persona !== "student" || !listed || !currentId || current) return;
+    if (window.localStorage.getItem(LAST("student")) === currentId) window.localStorage.removeItem(LAST("student"));
+  }, [persona, listed, currentId, current]);
+
+  const go = (p: Persona) => {
+    if (p === "ocs") return router.push("/ocs");
+    const last = window.localStorage.getItem(LAST(p));
+    // Going back to the student side never asks for the list of students from a startup or OCS page:
+    // it goes straight to the remembered profile, and the student side loads its own list there.
+    const known = !last ? false : p === "student" ? true : startups.some((e) => e.id === last);
+    router.push(known ? `/${p}/${last}` : `/${p}`);
+  };
+
+  return (
+    <header className="sticky top-0 z-30 border-b border-hairline bg-paper/85 backdrop-blur-md">
+      <div className="mx-auto flex h-14 max-w-[1200px] items-center gap-2 px-6 sm:gap-6">
+        <Logo />
+        <div className="flex h-9 items-center rounded-full bg-sunken p-0.5">
+          {PERSONAS.map((p) => {
+            const active = persona === p.key;
+            return (
+              <button key={p.key} type="button" aria-label={p.label} aria-current={active ? "page" : undefined} onClick={() => go(p.key)} className={cx("relative h-8 whitespace-nowrap rounded-full px-2 text-small font-medium transition-colors sm:px-3.5", active ? "text-ink" : "text-ink-3 hover:text-ink-2")}>
+                {active ? <motion.span layoutId={`persona-${group}`} className="absolute inset-0 rounded-full bg-raised shadow-lift" transition={settle} /> : null}
+                <span className="relative">
+                  {p.short ? (
+                    <>
+                      <span className="sm:hidden">{p.short}</span>
+                      <span className="hidden sm:inline">{p.label}</span>
+                    </>
+                  ) : (
+                    p.label
+                  )}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="min-w-0 flex-1" />
+        {persona === "student" || persona === "startup" ? (
+          <Popover
+            width={320}
+            trigger={(open) => (
+              <button type="button" aria-label="Viewing as" className={cx("flex h-9 min-w-0 shrink items-center gap-1.5 rounded-full border bg-raised pl-3 pr-2 text-small transition-colors sm:gap-2", open ? "border-ink-3" : "border-line hover:border-ink-3")}>
+                <span className="hidden text-ink-3 md:inline">Viewing as</span>
+                {loading ? (
+                  <span className="h-2.5 w-12 rounded-full bg-sunken sm:w-24" aria-hidden />
+                ) : (
+                  <span className="max-w-[56px] truncate font-medium text-ink sm:max-w-[180px]">{current?.name ?? (persona === "student" ? "Choose a student" : "Choose a startup")}</span>
+                )}
+                <ChevronsUpDown className="size-3.5 text-ink-3" />
+              </button>
+            )}
+          >
+            {(close) => (
+              <div>
+                <p className="px-2.5 pb-1 pt-1.5 text-label font-medium text-ink-3">{persona === "student" ? "Students" : "Startups"}</p>
+                {list.map((e) => (
+                  <Link key={e.id} href={`/${persona}/${e.id}`} onClick={close} className="flex items-center gap-3 rounded-control px-2.5 py-2 hover:bg-sunken">
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5">
+                        <span className="truncate text-small font-medium text-ink">{e.name}</span>
+                        {e.isSample ? <SampleTag /> : null}
+                      </span>
+                      <span className="block truncate text-label text-ink-3">{e.detail}</span>
+                    </span>
+                    {e.id === currentId ? <Check className="size-4 text-ink" /> : null}
+                  </Link>
+                ))}
+                <div className="my-1.5 h-px bg-hairline" />
+                <Link href={persona === "student" ? "/student/new" : "/startup/new"} onClick={close} className="flex items-center gap-2 rounded-control px-2.5 py-2 text-small font-medium text-ink hover:bg-sunken">
+                  <Plus className="size-4" />
+                  {persona === "student" ? "Start a new student profile" : "Add a startup"}
+                </Link>
+              </div>
+            )}
+          </Popover>
+        ) : null}
+      </div>
+    </header>
+  );
+}

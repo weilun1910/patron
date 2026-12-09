@@ -1,0 +1,144 @@
+@import "tailwindcss";
+
+/* Patron design tokens. The same names live in the Figma file ("Patron" variable collection). */
+@theme {
+  --color-paper: #f6f5ef;
+  --color-surface: #fdfcf9;
+  --color-raised: #ffffff;
+  --color-sunken: #eeece3;
+  --color-hairline: #e2dfd4;
+  --color-line: #cbc7b9;
+  --color-ink: #1b1a16;
+  --color-ink-2: #56534a;
+  --color-ink-3: #736f66;
+  --color-ink-4: #b4b0a4;
+  --color-ember: #f1571f;
+  --color-ember-soft: #fce9dc;
+  --color-ember-ink: #ae3a0d;
+  --color-moss: #55701c;
+  --color-moss-soft: #eaf0d9;
+  --color-moss-ink: #3b5010;
+  --color-slate: #4a5b6e;
+  --color-slate-soft: #e5e9ee;
+  --color-rust: #b4432e;
+  --color-rust-soft: #f6e2dc;
+
+  --font-sans: var(--font-hanken), ui-sans-serif, system-ui, -apple-system, "Helvetica Neue", sans-serif;
+  --font-serif: var(--font-newsreader), "Iowan Old Style", Georgia, serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, "SF Mono", Menlo, monospace;
+
+  --text-display: 3rem;
+  --text-display--line-height: 3.375rem;
+  --text-display--letter-spacing: -0.015em;
+  --text-title: 1.875rem;
+  --text-title--line-height: 2.25rem;
+  --text-title--letter-spacing: -0.01em;
+  --text-heading: 1.125rem;
+  --text-heading--line-height: 1.625rem;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.4375rem;
+  --text-small: 0.8125rem;
+  --text-small--line-height: 1.1875rem;
+  --text-label: 0.75rem;
+  --text-label--line-height: 1rem;
+
+  --radius-control: 8px;
+  --radius-card: 12px;
+
+  --shadow-float: 0 1px 2px rgb(27 26 22 / 0.05), 0 12px 32px -4px rgb(27 26 22 / 0.14);
+  --shadow-lift: 0 1px 0 rgb(27 26 22 / 0.03), 0 2px 8px -2px rgb(27 26 22 / 0.08);
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  line-height: 1.4375rem;
+  font-feature-settings: "ss01", "cv11";
+}
+
+::selection {
+  background: var(--color-ember-soft);
+  color: var(--color-ember-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+button {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+/* The one idle animation in the product: a soft sweep while Patron is reading something. */
+@keyframes patron-read {
+  0% {
+    background-position: 120% 0;
+  }
+  100% {
+    background-position: -120% 0;
+  }
+}
+.reading {
+  background-image: linear-gradient(100deg, transparent 30%, rgb(241 87 31 / 0.13) 50%, transparent 70%);
+  background-size: 220% 100%;
+  background-repeat: no-repeat;
+  animation: patron-read 1.5s linear infinite;
+}
+
+@keyframes patron-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.pulse-dot {
+  animation: patron-pulse 1.1s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reading,
+  .pulse-dot {
+    animation: none;
+  }
+  * {
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Thin, quiet scrollbars inside panels. */
+.quiet-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+}
+
+/* A row that scrolls sideways on a narrow screen without showing a bar. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

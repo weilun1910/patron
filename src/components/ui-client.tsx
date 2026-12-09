@@ -1,0 +1,307 @@
+"use client";
+
+/**
+ * The parts of the kit that move or hold state.
+ * Motion rules (see the Figma design guide): Settle for things that change state, Arrive for things
+ * that enter, Fade for the rest. Nothing loops while idle.
+ */
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useCallback, useEffect, useId, useRef, useState, useTransition } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { Lock, X } from "lucide-react";
+import { cx } from "./ui";
+
+export const settle = { type: "spring", stiffness: 320, damping: 32 } as const;
+export const arrive = { type: "spring", stiffness: 220, damping: 26 } as const;
+export const fade = { duration: 0.18, ease: "easeOut" } as const;
+/** For what is leaving when something else takes its place. Quick, so the new thing isn't kept waiting behind a blank. */
+export const leave = { duration: 0.12, ease: "easeIn" } as const;
+
+/** Children arrive one after another, 40 ms apart. */
+export const stagger = { hidden: {}, show: { transition: { staggerChildren: 0.04 } } } as const;
+export const rise = { hidden: { opacity: 0, y: 8 }, show: { opacity: 1, y: 0, transition: arrive } } as const;
+
+/* ---------- running server actions ---------- */
+
+/**
+ * Runs a server action, then refreshes the page's data. Returns [run, pending, error].
+ * Every mutation in the app goes through this so buttons disable and errors surface the same way.
+ */
+export function useAct() {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const run = useCallback(
+    <T,>(fn: () => Promise<T>, after?: (value: T) => void) => {
+      setError(null);
+      start(async () => {
+        try {
+          const value = await fn();
+          after?.(value);
+          router.refresh();
+        } catch (e) {
+          setError(e instanceof Error ? e.message : "Something went wrong. Try again.");
+          // The server said no, usually because something changed since this page loaded: show what is true now.
+          router.refresh();
+        }
+      });
+    },
+    [router],
+  );
+  return [run, pending, error] as const;
+}
+
+export function ErrorNote({ children }: { children: React.ReactNode }) {
+  if (!children) return null;
+  return <p className="mt-2 rounded-control bg-rust-soft px-3 py-2 text-small text-rust">{children}</p>;
+}
+
+/* ---------- toggle ---------- */
+
+export function Toggle({ on, onChange, label, disabled, size = "md" }: { on: boolean; onChange: (next: boolean) => void; label: string; disabled?: boolean; size?: "sm" | "md" }) {
+  const w = size === "sm" ? 30 : 36;
+  const h = size === "sm" ? 18 : 22;
+  const knob = h - 4;
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={(e) => {
+        e.stopPropagation();
+        onChange(!on);
+      }}
+      className={cx("relative shrink-0 rounded-full transition-colors duration-200 disabled:opacity-40", on ? "bg-ink" : "bg-line")}
+      style={{ width: w, height: h }}
+    >
+      <motion.span
+        className="absolute left-0.5 top-0.5 rounded-full bg-raised shadow-[0_1px_2px_rgb(27_26_22/0.25)]"
+        style={{ width: knob, height: knob }}
+        animate={{ x: on ? w - knob - 4 : 0 }}
+        transition={settle}
+      />
+    </button>
+  );
+}
+
+/* ---------- segmented control ---------- */
+
+export function Segmented<T extends string>({ value, onChange, options, size = "md" }: { value: T; onChange: (v: T) => void; options: Array<{ value: T; label: React.ReactNode }>; size?: "sm" | "md" }) {
+  const group = useId();
+  return (
+    <div className={cx("inline-flex rounded-full bg-sunken p-0.5", size === "sm" ? "h-8" : "h-9")}>
+      {options.map((o) => {
+        const active = o.value === value;
+        return (
+          <button
+            key={o.value}
+            type="button"
+            onClick={() => onChange(o.value)}
+            className={cx("relative rounded-full px-3 text-small font-medium transition-colors", active ? "text-ink" : "text-ink-3 hover:text-ink-2")}
+          >
+            {active ? <motion.span layoutId={`seg-${group}`} className="absolute inset-0 rounded-full bg-raised shadow-lift" transition={settle} /> : null}
+            <span className="relative">{o.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ---------- sub navigation ---------- */
+
+export function SubNav({ items }: { items: Array<{ href: string; label: string; count?: number; exact?: boolean }> }) {
+  const pathname = usePathname();
+  const group = useId();
+  return (
+    <nav className="no-scrollbar flex items-center gap-1 overflow-x-auto border-b border-hairline">
+      {items.map((it) => {
+        const active = it.exact ? pathname === it.href : pathname === it.href || pathname.startsWith(it.href + "/");
+        return (
+          <Link
+            key={it.href}
+            href={it.href}
+            className={cx("relative -mb-px flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-small font-medium transition-colors", active ? "text-ink" : "text-ink-3 hover:text-ink-2")}
+          >
+            {it.label}
+            {it.count ? <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-ember px-1 text-[11px] font-semibold text-white">{it.count}</span> : null}
+            {active ? <motion.span layoutId={`subnav-${group}`} className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-ink" transition={settle} /> : null}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+/* ---------- drawer ---------- */
+
+export function Drawer({ open, onClose, title, eyebrow, children, width = 460 }: { open: boolean; onClose: () => void; title: React.ReactNode; eyebrow?: React.ReactNode; children: React.ReactNode; width?: number }) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+  return (
+    <AnimatePresence>
+      {open ? (
+        <>
+          <motion.div key="scrim" className="fixed inset-0 z-40 bg-ink/10" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade} onClick={onClose} />
+          <motion.aside
+            key="panel"
+            role="dialog"
+            aria-modal="true"
+            className="quiet-scroll fixed bottom-3 right-3 top-3 z-50 flex max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-card border border-hairline bg-raised shadow-float"
+            style={{ width }}
+            initial={{ x: width + 24, opacity: 0.6 }}
+            animate={{ x: 0, opacity: 1 }}
+            exit={{ x: width + 24, opacity: 0 }}
+            transition={settle}
+          >
+            <header className="flex items-start justify-between gap-4 border-b border-hairline px-5 py-4">
+              <div className="min-w-0">
+                {eyebrow ? <p className="text-label font-medium text-ink-3">{eyebrow}</p> : null}
+                <h2 className="text-heading font-semibold text-ink">{title}</h2>
+              </div>
+              <button type="button" onClick={onClose} aria-label="Close" className="-mr-1 grid size-8 shrink-0 place-items-center rounded-full text-ink-3 hover:bg-sunken hover:text-ink">
+                <X className="size-4" />
+              </button>
+            </header>
+            <div className="quiet-scroll min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
+          </motion.aside>
+        </>
+      ) : null}
+    </AnimatePresence>
+  );
+}
+
+/* ---------- popover menu ---------- */
+
+export function Popover({ trigger, children, align = "right", width = 300 }: { trigger: (open: boolean) => React.ReactNode; children: (close: () => void) => React.ReactNode; align?: "left" | "right"; width?: number }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  return (
+    <div ref={ref} className="relative">
+      <div onClick={() => setOpen((o) => !o)}>{trigger(open)}</div>
+      <AnimatePresence>
+        {open ? (
+          <motion.div
+            className={cx("quiet-scroll absolute top-[calc(100%+6px)] z-50 max-h-[70vh] overflow-y-auto rounded-card border border-hairline bg-raised p-1.5 shadow-float", align === "right" ? "right-0" : "left-0")}
+            style={{ width, transformOrigin: align === "right" ? "top right" : "top left" }}
+            initial={{ opacity: 0, scale: 0.97, y: -4 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.98, y: -2 }}
+            transition={{ type: "spring", stiffness: 420, damping: 32 }}
+          >
+            {children(() => setOpen(false))}
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+/* ---------- the yes: a redaction bar that lifts ---------- */
+
+/**
+ * Shows a black bar while `locked`, then lifts it to show the real text.
+ * Used wherever a founder's view changes after a student approves.
+ */
+export function Reveal({ locked, children, width = 120, delay = 0, className }: { locked: boolean; children: React.ReactNode; width?: number; delay?: number; className?: string }) {
+  const reduce = useReducedMotion();
+  return (
+    <span className={cx("relative inline-flex items-center align-middle", className)}>
+      <AnimatePresence mode="wait" initial={false}>
+        {locked ? (
+          <motion.span key="bar" className="inline-flex items-center gap-1.5" exit={reduce ? { opacity: 0 } : { opacity: 0, y: -6, scaleY: 0.4 }} transition={{ ...settle, delay }}>
+            <span className="inline-block h-[0.95em] rounded-[3px] bg-ink" style={{ width }} />
+            <Lock className="size-3 text-ink-3" />
+          </motion.span>
+        ) : (
+          <motion.span key="text" initial={reduce ? { opacity: 0 } : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ ...arrive, delay }}>
+            {children}
+          </motion.span>
+        )}
+      </AnimatePresence>
+    </span>
+  );
+}
+
+/* ---------- tag input ---------- */
+
+export function TagInput({ value, onChange, placeholder, suggestions }: { value: string[]; onChange: (next: string[]) => void; placeholder?: string; suggestions?: string[] }) {
+  const [draft, setDraft] = useState("");
+  const add = (raw: string) => {
+    const t = raw.trim();
+    if (!t || value.some((v) => v.toLowerCase() === t.toLowerCase())) return setDraft("");
+    onChange([...value, t]);
+    setDraft("");
+  };
+  const open = (suggestions ?? []).filter((s) => !value.some((v) => v.toLowerCase() === s.toLowerCase()));
+  return (
+    <div>
+      <div className="flex min-h-10 flex-wrap items-center gap-1.5 rounded-control border border-line bg-raised px-2 py-1.5 focus-within:border-ink">
+        {value.map((v) => (
+          <span key={v} className="inline-flex h-6 items-center gap-1 rounded-full bg-sunken pl-2.5 pr-1 text-small text-ink">
+            {v}
+            <button type="button" aria-label={`Remove ${v}`} onClick={() => onChange(value.filter((x) => x !== v))} className="grid size-4 place-items-center rounded-full text-ink-3 hover:bg-line hover:text-ink">
+              <X className="size-3" />
+            </button>
+          </span>
+        ))}
+        <input
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === ",") {
+              e.preventDefault();
+              add(draft);
+            } else if (e.key === "Backspace" && !draft && value.length) {
+              onChange(value.slice(0, -1));
+            }
+          }}
+          onBlur={() => add(draft)}
+          placeholder={value.length ? "" : placeholder}
+          className="min-w-[120px] flex-1 bg-transparent px-1 text-body outline-none placeholder:text-ink-4"
+        />
+      </div>
+      {open.length ? (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {open.map((s) => (
+            <button key={s} type="button" onClick={() => add(s)} className="h-6 rounded-full border border-line bg-raised px-2.5 text-label text-ink-2 transition-colors hover:border-ink-3 hover:text-ink">
+              {s}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/* ---------- a line that says Patron is working ---------- */
+
+export function Working({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <span className={cx("inline-flex items-center gap-2 text-small text-ink-2", className)}>
+      <span className="pulse-dot size-1.5 rounded-full bg-ember" />
+      {children}
+    </span>
+  );
+}
