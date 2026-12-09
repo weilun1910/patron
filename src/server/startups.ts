@@ -8,7 +8,7 @@ import { ai as realAi, type Ai } from "../ai/gemini";
 import { id as newId } from "../core/ids";
 import type { CheckIn, Intro, ProfileGraph, Role, RoleSpec, Startup, ViewLog } from "../core/types";
 import { db, ready } from "../db/client";
-import { candidates, intros, matchRuns, roles, startups } from "../db/schema/matching";
+import { candidates, intros, learningNotes, matchRuns, roles, startups } from "../db/schema/matching";
 import {
   founderCandidates,
   getIntrosForStartup as introsForStartup,
@@ -28,8 +28,8 @@ import {
   toStartup,
   withdrawFromStartup as withdraw,
 } from "../intros/intros";
-import { answerSuggestion, deleteNote as learnDelete, editNote as learnEdit, learnFrom, setNoteOn as learnSetOn, suggestionChange, type ReasonSource } from "../learning/learn";
-import { learnedFor, roleNotesFor, type Learned, type RoleNote } from "../learning/learned";
+import { answerSuggestion, deleteNote as learnDelete, editNote as learnEdit, learnFrom, setNoteOn as learnSetOn, settleSuggestions, suggestionChange, type ReasonSource } from "../learning/learn";
+import { learnedFor, roleNotesFor, roleSuggestionsFor, type Learned, type RoleNote } from "../learning/learned";
 import type { FounderNoteView, NoteResult } from "../learning/lines";
 import { hostOf } from "../match/eligibility";
 import { latestRun, startMatch as start, toMatchRun, type MatchRunRecord } from "../match/run";
@@ -208,6 +208,8 @@ export async function updateRole(roleId: string, patch: Partial<Pick<Role, "titl
   }
   if (Object.keys(set).length) await db.update(roles).set(set).where(eq(roles.id, roleId));
   const [u] = await db.select().from(roles).where(eq(roles.id, roleId));
+  // A suggestion from feedback counts as added once the saved role does what it asks.
+  if (set.spec) await settleSuggestions(roleId, u.spec as RoleSpec);
   return toRole(u);
 }
 
@@ -407,13 +409,22 @@ export async function deleteNote(noteId: string): Promise<void> {
   return learnDelete(noteId);
 }
 
-/** Adds a suggested change to its role, through updateRole like any other edit, then marks it added. */
+/**
+ * Adds a suggested change to its role, through updateRole like any other edit, which marks it added. If the guard
+ * set the new words aside, the role didn't change and the suggestion stays open.
+ */
 export async function applySuggestion(noteId: string, mode?: CallMode): Promise<Role> {
   await ready();
   const { roleId, spec } = await suggestionChange(noteId);
   const role = await updateRole(roleId, { spec }, mode);
-  await answerSuggestion(noteId, "applied");
+  const [n] = await db.select({ status: learningNotes.status }).from(learningNotes).where(eq(learningNotes.id, noteId));
+  if (n?.status === "open") throw new Error("Patron couldn't add this as it's worded. Edit the role to add it in your own words.");
   return role;
+}
+
+/** Open suggestions from this role's feedback, for the role editor. */
+export async function getRoleSuggestions(roleId: string): Promise<FounderNoteView[]> {
+  return roleSuggestionsFor(roleId);
 }
 export async function dismissSuggestion(noteId: string): Promise<void> {
   await ready();

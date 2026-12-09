@@ -503,4 +503,32 @@ describe.skipIf(!ok)("learning from founders (test database)", () => {
     expect(page.on.map((x) => x.note.text)).toEqual(["This founder doesn't count tools only the builder used as shipped work."]);
     expect((await m.learned.roleNotesFor(su.roleIds[1])).map((n) => n.requirementId)).toEqual(["r2"]);
   });
+
+  it("a suggestion counts as added once a saved role does what it asks, however the founder got there", async () => {
+    const su = await seedStartup("settle", 1);
+    const roleId = su.roleIds[0];
+    const mk = async (id: string, p: Partial<typeof m.s.learningNotes.$inferInsert>) =>
+      m.db.insert(m.s.learningNotes).values({ id: `${P}${id}`, startupId: su.startupId, roleId, direction: "stricter", status: "open", sources: [], kind: "missing", text: "This founder needs it.", ...p });
+    await mk("add", { suggestion: { action: "add", text: "Has written tests for data jobs" } });
+    await mk("must", { kind: "emphasis", requirementId: "r2", requirementText: spec.requirements[1].text, suggestion: { action: "must", text: null } });
+    await mk("odd", { suggestion: { action: "add", text: "Has worked only with women" } });
+    m.startups.__setAi(learnStub().ai);
+    const status = async () => Object.fromEntries((await notesOf(su.startupId)).map((n) => [n.id.slice(P.length), n.status]));
+
+    // A save that doesn't do what they ask leaves them open.
+    await m.startups.updateRole(roleId, { title: "Data Engineer, again" });
+    await m.startups.updateRole(roleId, { spec: { ...spec, summary: "Still data." } as never });
+    expect(await status()).toEqual({ add: "open", must: "open", odd: "open" });
+
+    // The founder's own edit, from the role editor, settles them.
+    const reqs = [...spec.requirements.map((q) => (q.id === "r2" ? { ...q, kind: "must" as const } : q)), { id: "new-1", text: "Has written tests for data jobs", kind: "nice" as const, weight: 2, evidenceHint: "" }];
+    await m.startups.updateRole(roleId, { spec: { ...spec, requirements: reqs } as never });
+    expect(await status()).toEqual({ add: "applied", must: "applied", odd: "open" });
+
+    // Words the guard sets aside never reach the role, so the suggestion stays open and the founder is told.
+    await expect(m.startups.applySuggestion(`${P}odd`)).rejects.toThrow(/couldn't add this/);
+    expect((await status()).odd).toBe("open");
+    const [role] = await m.db.select().from(m.s.roles).where(m.eq(m.s.roles.id, roleId));
+    expect((role.spec as typeof spec).requirements.map((q) => q.text)).not.toContain("Has worked only with women");
+  });
 });

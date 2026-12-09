@@ -13,6 +13,7 @@ import type { FounderCandidate } from "@/match/views";
 import type { MatchRunView } from "@/server/startups";
 import { findPeopleAction, relaxRequirementAction, setNoteOnAction, updateRoleAction } from "@/app/actions";
 import type { RoleNote } from "@/learning/learned";
+import type { FounderNoteView } from "@/learning/lines";
 import { Button, Pill, SampleTag, Title, plural, roleTypeWord, timeAgo } from "../ui";
 import { ErrorNote, arrive, useAct, leave } from "../ui-client";
 import { useRun } from "../use-run";
@@ -35,6 +36,7 @@ export function RoleWorkspace({
   candidates,
   startEditing,
   notes = [],
+  suggestions = [],
 }: {
   startup: { id: string; name: string; verified: boolean; isSample?: boolean };
   role: Role;
@@ -48,6 +50,8 @@ export function RoleWorkspace({
   startEditing?: boolean;
   /** Notes from this role's feedback that searches use now. */
   notes?: RoleNote[];
+  /** Open suggestions from this role's feedback, for the editor. */
+  suggestions?: FounderNoteView[];
 }) {
   const router = useRouter();
   const [act, busy, error] = useAct();
@@ -298,6 +302,7 @@ export function RoleWorkspace({
                 verified={startup.verified}
                 startupHref={`/startup/${startup.id}`}
                 hasShortlist={!!run}
+                suggestions={suggestions}
                 busy={busy}
                 error={error}
                 onSave={(draft) =>

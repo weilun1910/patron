@@ -110,3 +110,14 @@ export async function roleNotesFor(roleId: string): Promise<RoleNote[]> {
     .orderBy(learningNotes.createdAt, learningNotes.id);
   return rows;
 }
+
+/** Open suggestions from this role's feedback, for the role editor. */
+export async function roleSuggestionsFor(roleId: string): Promise<FounderNoteView[]> {
+  await ready();
+  const rows = await db
+    .select()
+    .from(learningNotes)
+    .where(and(eq(learningNotes.roleId, roleId), ne(learningNotes.kind, "reading"), eq(learningNotes.status, "open")))
+    .orderBy(learningNotes.createdAt, learningNotes.id);
+  return noteViews(rows);
+}

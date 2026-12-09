@@ -6,10 +6,12 @@
  */
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { IconArrowUpRight, IconBothSides, IconEyeOff, IconLock, IconPlus, IconQuote, IconTrash } from "../icons";
+import { IconArrowUpRight, IconBothSides, IconEyeOff, IconLightbulb, IconLock, IconPlus, IconQuote, IconTrash } from "../icons";
+import { dismissSuggestionAction } from "@/app/actions";
 import type { Requirement, Role, RoleSpec } from "@/core/types";
+import type { FounderNoteView } from "@/learning/lines";
 import { Button, Card, Heading, Hint, TextArea, TextInput, cx, roleTypeWord } from "../ui";
-import { ErrorNote, Segmented, arrive } from "../ui-client";
+import { ErrorNote, Segmented, arrive, useAct } from "../ui-client";
 
 const DEFAULT_QUESTIONS = [
   "Think of the best person you've worked with in a role like this. What had they already done?",
@@ -69,6 +71,7 @@ export function RoleEditor({
   onSave,
   onFind,
   onCancel,
+  suggestions = [],
 }: {
   role: Role;
   /** What the founder had written when a save failed. Shown instead of the saved role so nothing is lost. */
@@ -81,6 +84,8 @@ export function RoleEditor({
   onSave: (draft: RoleDraft) => void;
   onFind: (draft: RoleDraft, changed: boolean) => void;
   onCancel?: () => void;
+  /** Open suggestions from the founder's feedback on this role (src/learning/learn.ts). */
+  suggestions?: FounderNoteView[];
 }) {
   const initial = useMemo(() => toDraft(role), [role]);
   // A handed-back draft had its unanswered questions dropped when it was sent, so those come back from the saved role.
@@ -272,6 +277,21 @@ export function RoleEditor({
           <ErrorNote>{error}</ErrorNote>
         </Card>
 
+        {suggestions.length ? (
+          <Card className="p-4">
+            <p className="flex items-center gap-1.5 text-small font-semibold text-ink">
+              <IconLightbulb className="size-3.5 text-ink-3" />
+              Suggested from your feedback
+            </p>
+            <p className="mt-1 text-label text-ink-3">These came from reasons you gave about people for this role. Nothing changes until you add one.</p>
+            <ul className="mt-3 space-y-3.5">
+              {suggestions.map((n) => (
+                <Suggestion key={n.id} note={n} requirements={reqs} onAdd={(text) => setSpec({ requirements: [...reqs, { id: `new-${Date.now().toString(36)}`, text, kind: "nice", weight: 2, evidenceHint: "" }] })} onChange={setReq} />
+              ))}
+            </ul>
+          </Card>
+        ) : null}
+
         <AnimatePresence initial={false}>
           {draft.spec.notUsed.length ? (
             <motion.div key="not-used" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={arrive}>
@@ -307,6 +327,65 @@ export function RoleEditor({
         </div>
       </aside>
     </div>
+  );
+}
+
+/**
+ * One suggestion from feedback. Adding it changes the founder's draft, like any edit here, and it counts once they
+ * save or search. "Not now" is saved straight away and leaves the role alone.
+ */
+function Suggestion({
+  note: n,
+  requirements,
+  onAdd,
+  onChange,
+}: {
+  note: FounderNoteView;
+  requirements: Requirement[];
+  onAdd: (text: string) => void;
+  onChange: (id: string, patch: Partial<Requirement>) => void;
+}) {
+  const [act, busy, error] = useAct();
+  const [taken, setTaken] = useState(false);
+  const action = n.suggestion?.action;
+  const req = action === "add" ? undefined : requirements.find((q) => q.id === n.requirementId);
+  const fits = action === "add" ? !!n.suggestion?.text : !!req && req.text.trim() === (n.requirementText ?? "").trim();
+  const already = action === "add" ? requirements.some((q) => q.text.trim().toLowerCase() === (n.suggestion?.text ?? "").trim().toLowerCase()) : action === "must" ? req?.kind === "must" : (req?.weight ?? 0) >= 3;
+  const ask =
+    action === "add"
+      ? `Add "${n.suggestion?.text ?? ""}" as a requirement?`
+      : action === "must"
+        ? `You passed on people who didn't show "${n.requirementText ?? ""}", which is a nice to have right now.`
+        : `You passed on people who didn't show "${n.requirementText ?? ""}".`;
+  const add = () => {
+    if (action === "add") onAdd(n.suggestion?.text ?? "");
+    else if (req && action === "must") onChange(req.id, { kind: "must" });
+    else if (req) onChange(req.id, { weight: 3 });
+    setTaken(true);
+  };
+  return (
+    <li>
+      <p className="text-small text-ink">{ask}</p>
+      <p className="mt-0.5 text-label text-ink-3">{n.text}</p>
+      {taken || already ? (
+        <p className="mt-1.5 text-label text-moss-ink">{already && !taken ? "Your list already does this. Save to keep it." : "Added below. Save or search to keep it."}</p>
+      ) : !fits ? (
+        <p className="mt-1.5 text-label text-ink-3">That requirement has changed since, so this suggestion no longer fits.</p>
+      ) : null}
+      {!taken && !already ? (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {fits ? (
+            <Button size="sm" variant="secondary" disabled={busy} onClick={add}>
+              {action === "add" ? "Add it" : action === "must" ? "Make it a must have" : "Make it matter a lot"}
+            </Button>
+          ) : null}
+          <Button size="sm" variant="quiet" disabled={busy} onClick={() => act(() => dismissSuggestionAction(n.id))}>
+            Not now
+          </Button>
+        </div>
+      ) : null}
+      <ErrorNote>{error}</ErrorNote>
+    </li>
   );
 }
 

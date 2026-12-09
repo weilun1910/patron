@@ -383,6 +383,27 @@ export async function suggestionChange(noteId: string): Promise<{ roleId: string
   return { roleId: role.id, spec: { ...spec, requirements: spec.requirements.map((q) => (q.id === req.id ? changed : q)) } };
 }
 
+/** Whether the role already does what a suggestion asks: has the requirement, or has made it a must have or weight 3. */
+export function suggestionMet(n: Pick<NoteRow, "kind" | "suggestion" | "requirementId">, spec: RoleSpec): boolean {
+  if (n.kind === "reading" || !n.suggestion) return false;
+  if (n.suggestion.action === "add") {
+    const want = (n.suggestion.text ?? "").trim().toLowerCase();
+    return !!want && spec.requirements.some((q) => q.text.trim().toLowerCase() === want);
+  }
+  const req = spec.requirements.find((q) => q.id === n.requirementId);
+  return !!req && (n.suggestion.action === "must" ? req.kind === "must" : req.weight >= 3);
+}
+
+/**
+ * After a role is saved, marks its open suggestions added once the role does what they ask, however it got there:
+ * "Add it" in the role editor puts the change in the founder's draft, and it counts when they save.
+ */
+export async function settleSuggestions(roleId: string, spec: RoleSpec): Promise<void> {
+  const open = await db.select().from(learningNotes).where(and(eq(learningNotes.roleId, roleId), eq(learningNotes.status, "open")));
+  const met = open.filter((n) => suggestionMet(n, spec)).map((n) => n.id);
+  if (met.length) await db.update(learningNotes).set({ status: "applied", updatedAt: new Date() }).where(and(inArray(learningNotes.id, met), eq(learningNotes.status, "open")));
+}
+
 /** Marks a suggestion added or set aside. Only an open one changes. */
 export async function answerSuggestion(noteId: string, status: "applied" | "dismissed"): Promise<void> {
   const n = await noteRow(noteId);
