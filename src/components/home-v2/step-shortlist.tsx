@@ -6,8 +6,8 @@
  */
 import { useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, CircleDashed } from "lucide-react";
 import type { FitLevel } from "@/core/types";
+import { IconCheck, IconDashedCircle } from "../icons";
 import { cx, LevelBar, LEVEL_WORD, Pill, Redacted, TrustChip } from "../ui";
 import { arrive, rise, stagger } from "../ui-client";
 import { useSeen } from "./motion";
@@ -106,7 +106,7 @@ function Detail({ candidate }: { candidate: SampleCandidate }) {
           <li key={w.text}>
             <div className="flex gap-2.5">
               <span className="mt-[3px] grid size-4 shrink-0 place-items-center rounded-full bg-moss-soft text-moss-ink">
-                <Check className="size-2.5" strokeWidth={3} />
+                <IconCheck className="size-2.5" strokeWidth={2.6} />
               </span>
               <p className="text-small text-ink">{w.text}</p>
             </div>
@@ -154,7 +154,7 @@ function Detail({ candidate }: { candidate: SampleCandidate }) {
       <ul className="mt-2.5 space-y-2">
         {candidate.gaps.map((g) => (
           <li key={g} className="flex gap-2.5 text-small text-ink-2">
-            <CircleDashed className="mt-[3px] size-3.5 shrink-0 text-ink-3" />
+            <IconDashedCircle className="mt-[3px] size-3.5 text-ink-3" />
             {g}
           </li>
         ))}

@@ -6,8 +6,8 @@
  */
 import { useRef, useState } from "react";
 import { motion } from "motion/react";
-import { EyeOff } from "lucide-react";
 import type { Requirement } from "@/core/types";
+import { IconEyeOff } from "../icons";
 import { cx } from "../ui";
 import { arrive, Segmented } from "../ui-client";
 import { useCalm, useSeen, useSequence } from "./motion";
@@ -82,7 +82,7 @@ export function StepRole() {
                 className="mt-3 rounded-card border border-hairline bg-surface p-3.5"
               >
                 <p className="flex items-center gap-1.5 text-small font-semibold text-ink">
-                  <EyeOff className="size-3.5 text-ink-3" />
+                  <IconEyeOff className="size-3.5 text-ink-3" />
                   Left out of matching
                 </p>
                 <p className="mt-0.5 text-label text-ink-3">Patron matches on work a person has done. These lines from the posting are set aside, each with the reason.</p>

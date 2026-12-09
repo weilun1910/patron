@@ -6,8 +6,8 @@
  */
 import { useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
-import { Check } from "lucide-react";
 import type { RunEvent } from "@/core/types";
+import { IconCheck } from "../icons";
 import { MatchFunnel, reduceMatch } from "../startup/match-funnel";
 import { LevelBar, LEVEL_WORD } from "../ui";
 import { arrive } from "../ui-client";
@@ -79,7 +79,7 @@ export function StepSearch() {
               </ul>
               <motion.p initial={false} animate={judged ? { opacity: 1, y: 0 } : { opacity: 0, y: 6 }} transition={arrive} className="mt-3 flex gap-2 text-small text-ink">
                 <span className="mt-[3px] grid size-4 shrink-0 place-items-center rounded-full bg-moss-soft text-moss-ink">
-                  <Check className="size-2.5" strokeWidth={3} />
+                  <IconCheck className="size-2.5" strokeWidth={2.6} />
                 </span>
                 Both must haves came out Solid or Strong, so Candidate A clears the bar.
               </motion.p>

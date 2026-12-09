@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, Quote } from "lucide-react";
+import { IconCheck, IconQuote } from "../icons";
 import { Button, cx, LevelBar, Pill, TrustChip } from "../ui";
 import { arrive, Reveal } from "../ui-client";
 import { useCalm } from "./motion";
@@ -72,7 +72,7 @@ export function StepYes() {
                     {A.why.slice(0, 2).map((w) => (
                       <li key={w.text} className="flex gap-2 text-small text-ink">
                         <span className="mt-[3px] grid size-4 shrink-0 place-items-center rounded-full bg-moss-soft text-moss-ink">
-                          <Check className="size-2.5" strokeWidth={3} />
+                          <IconCheck className="size-2.5" strokeWidth={2.6} />
                         </span>
                         {w.text}
                       </li>
@@ -82,7 +82,7 @@ export function StepYes() {
               </div>
               <figure className="mt-4 rounded-control bg-sunken/70 px-3.5 py-2.5">
                 <figcaption className="flex items-center gap-1.5 text-label font-medium text-ink-3">
-                  <Quote className="size-3" />
+                  <IconQuote className="size-3" />
                   From the founder
                 </figcaption>
                 <p className="mt-1 text-small text-ink-2">You&apos;ve already built for clinics what we&apos;re building for bigger ones. I&apos;d like to hear how the text reminders came about.</p>
@@ -94,7 +94,7 @@ export function StepYes() {
                     <motion.div key="waiting" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
                       <div className="flex flex-wrap items-center gap-2">
                         <Button variant="approve" onClick={() => decide("approved")}>
-                          <Check className="size-3.5" strokeWidth={2.5} />
+                          <IconCheck className="size-3.5" strokeWidth={2} />
                           Approve intro
                         </Button>
                         <Button variant="quiet" onClick={() => decide("declined")}>
@@ -158,7 +158,7 @@ export function StepYes() {
               <p className="mt-4 font-medium text-ink">{A.headline}</p>
               <div className="mt-4 flex gap-2.5">
                 <span className="mt-[3px] grid size-4 shrink-0 place-items-center rounded-full bg-moss-soft text-moss-ink">
-                  <Check className="size-2.5" strokeWidth={3} />
+                  <IconCheck className="size-2.5" strokeWidth={2.6} />
                 </span>
                 <p className="text-small text-ink">{REASON.text}</p>
               </div>

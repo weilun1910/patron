@@ -6,14 +6,14 @@
  */
 import { useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { FileText, FolderGit2, Globe, PenLine } from "lucide-react";
+import { IconDocument, IconGlobe, IconPen, IconRepo } from "../icons";
 import { cx } from "../ui";
 import { arrive, Segmented, Toggle } from "../ui-client";
 import { useCalm, useSeen, useSequence } from "./motion";
 import { Chapter, Panel, PlayAgain } from "./parts";
 import { LINKED, type LinkKind } from "./sample";
 
-const ICON = { repo: FolderGit2, link: Globe, pdf: FileText, describe: PenLine } as const;
+const ICON = { repo: IconRepo, link: IconGlobe, pdf: IconDocument, describe: IconPen } as const;
 
 const KIND_NOTE: Record<LinkKind, string> = {
   repo: "Public repos only. Patron reads the README, the file tree and your own commit messages.",

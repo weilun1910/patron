@@ -4,8 +4,8 @@
 import { type RefObject, useRef } from "react";
 import Link from "next/link";
 import { motion, useInView, useScroll, useTransform } from "motion/react";
-import { ArrowDown, ArrowRight, Building2, GraduationCap, RotateCcw } from "lucide-react";
 import type { FitLevel } from "@/core/types";
+import { IconArrowRight, IconBuilding, IconPerson, IconRefresh } from "../icons";
 import { LogoMark } from "../logo-mark";
 import { cx, LEVEL_WORD, SampleTag } from "../ui";
 import { arrive } from "../ui-client";
@@ -19,7 +19,7 @@ const WHO_WORD: Record<Who, string> = { student: "Student", patron: "Patron", fo
 export function RoleTag({ who }: { who: Who }) {
   return (
     <span className="inline-flex items-center gap-1.5 text-small font-medium text-ink-3">
-      {who === "student" ? <GraduationCap className="size-4" /> : who === "founder" ? <Building2 className="size-4" /> : <LogoMark className="size-4" />}
+      {who === "student" ? <IconPerson className="size-4" /> : who === "founder" ? <IconBuilding className="size-4" /> : <LogoMark className="size-4" />}
       {WHO_WORD[who]}
     </span>
   );
@@ -108,7 +108,7 @@ export function Handoff({ children }: { children: React.ReactNode }) {
         transition={arrive}
         className="relative inline-flex min-h-8 max-w-full items-center gap-2 rounded-full border border-hairline bg-surface py-1.5 pl-[9px] pr-3.5 text-small text-ink-2 md:-ml-16"
       >
-        <ArrowDown className="size-3.5 shrink-0 text-ink-3" />
+        <IconArrowRight className="size-3.5 rotate-90 text-ink-3" />
         <span>{children}</span>
       </motion.p>
     </div>
@@ -138,7 +138,7 @@ export function FillLevel({ level, shown, delay = 0 }: { level: FitLevel; shown:
 export function PlayAgain({ onClick, label = "Play again" }: { onClick: () => void; label?: string }) {
   return (
     <button type="button" onClick={onClick} className="inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-label font-medium text-ink-3 transition-colors hover:bg-sunken hover:text-ink">
-      <RotateCcw className="size-3" />
+      <IconRefresh className="size-3" />
       {label}
     </button>
   );
@@ -150,7 +150,7 @@ export function Door({ href, title, line, className }: { href: string; title: st
     <Link href={href} className={cx("group block rounded-card border border-line bg-raised p-4 transition-colors hover:border-ink", className)}>
       <span className="flex items-center justify-between gap-2">
         <span className="font-semibold text-ink">{title}</span>
-        <ArrowRight className="size-4 text-ink-3 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-ink" />
+        <IconArrowRight className="size-4 text-ink-3 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-ink" />
       </span>
       <span className="mt-1 block text-small text-ink-2">{line}</span>
     </Link>

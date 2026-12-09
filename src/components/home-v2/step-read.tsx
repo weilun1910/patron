@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "motion/react";
-import { Ban, FileText } from "lucide-react";
+import { IconClose, IconDocument } from "../icons";
 import { cx, Pill, TrustChip } from "../ui";
 import { arrive, Working } from "../ui-client";
 import { useCalm, usePinned, useSeen, useSequence } from "./motion";
@@ -127,7 +127,7 @@ export function StepRead() {
                 <ColumnHead title="The source" hint="The README in the repo Maya linked." />
                 <div ref={doc} className={cx("rounded-card border bg-surface px-4 py-3.5 transition-[border-color] duration-300", step < LAST ? "border-ember/40" : "border-hairline")}>
                   <div className={cx("-mx-4 -mt-3.5 mb-2.5 flex items-center gap-2 rounded-t-card border-b border-hairline px-4 py-2", step < LAST && "reading")}>
-                    <FileText className="size-3.5 text-ink-3" />
+                    <IconDocument className="size-3.5 text-ink-3" />
                     <span className="font-mono text-[11px] text-ink-3">clinic-scheduler/README.md</span>
                   </div>
                   <div className="space-y-1.5 font-mono text-[12px] leading-[1.7]">
@@ -180,7 +180,7 @@ export function StepRead() {
                     aria-hidden={step < LAST}
                     className="flex gap-2.5 rounded-card border border-dashed border-line px-3.5 py-2.5"
                   >
-                    <Ban className="mt-0.5 size-3.5 shrink-0 text-ink-3" />
+                    <IconClose className="mt-0.5 size-3.5 text-ink-3" />
                     <div>
                       <p className="text-small text-ink-3 line-through decoration-line">{DROPPED.claim}</p>
                       <p className="mt-0.5 text-label text-ink-3">{DROPPED.why}</p>

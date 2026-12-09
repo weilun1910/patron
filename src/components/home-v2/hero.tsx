@@ -6,7 +6,7 @@
  */
 import Link from "next/link";
 import { motion, MotionConfig } from "motion/react";
-import { ArrowDown, ArrowRight, Check, FileText } from "lucide-react";
+import { IconArrowRight, IconCheck, IconDocument } from "../icons";
 import { Pill, Redacted, SampleTag, TrustChip } from "../ui";
 import { arrive } from "../ui-client";
 import { useCalm, useSequence } from "./motion";
@@ -29,11 +29,11 @@ export function Hero() {
         <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2">
           <a href="#how" className="inline-flex items-center gap-1 text-small font-medium text-ink underline decoration-line underline-offset-2 hover:decoration-ink">
             See how it works, step by step
-            <ArrowDown className="size-3.5" />
+            <IconArrowRight className="size-3.5 rotate-90" />
           </a>
           <Link href="/ocs" className="inline-flex items-center gap-1 text-small font-medium text-ink-3 underline decoration-line underline-offset-2 hover:text-ink">
             Yale career office dashboard
-            <ArrowRight className="size-3.5" />
+            <IconArrowRight className="size-3.5" />
           </Link>
         </div>
       </div>
@@ -51,7 +51,7 @@ function HeroPicture() {
     <div className="mx-auto w-full max-w-[540px]">
       <div className="rounded-card border border-hairline bg-surface px-4 py-3.5">
         <div className="flex items-center gap-2">
-          <FileText className="size-3.5 shrink-0 text-ink-3" />
+          <IconDocument className="size-3.5 text-ink-3" />
           <span className="min-w-0 truncate font-mono text-[11px] text-ink-3">clinic-scheduler/README.md</span>
           <span className="flex-1" />
           <span className="shrink-0 whitespace-nowrap text-label text-ink-3">What a student wrote</span>
@@ -84,7 +84,7 @@ function HeroPicture() {
         </div>
         <div className="mt-4 flex gap-2.5">
           <span className="mt-[3px] grid size-4 shrink-0 place-items-center rounded-full bg-moss-soft text-moss-ink">
-            <Check className="size-2.5" strokeWidth={3} />
+            <IconCheck className="size-2.5" strokeWidth={2.6} />
           </span>
           <p className="text-small font-medium text-ink">Built and launched a scheduling tool that three clinics have run every shift on for more than a year.</p>
         </div>

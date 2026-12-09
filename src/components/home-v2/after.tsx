@@ -2,7 +2,8 @@
 
 /** What happens after an intro: the career office sees how matches turn out, in counts. Then who pays, and the ways in. */
 import { useRef } from "react";
-import { GraduationCap, HandCoins, Landmark } from "lucide-react";
+import { Landmark } from "lucide-react";
+import { IconCoin, IconPerson } from "../icons";
 import { FunnelBars, SplitBar } from "../ocs/bars";
 import { useSeen } from "./motion";
 import { Door, Panel } from "./parts";
@@ -14,7 +15,7 @@ export function After() {
   return (
     <section className="mt-24 border-t border-hairline pt-14 md:mt-28">
       <span className="inline-flex items-center gap-1.5 text-small font-medium text-ink-3">
-        <Landmark className="size-4" />
+        <Landmark className="size-4 shrink-0" strokeWidth={1.6} />
         Career office
       </span>
       <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-x-16 gap-y-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
@@ -47,10 +48,10 @@ export function After() {
       </div>
 
       <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-x-16 gap-y-6 sm:grid-cols-2">
-        <Point icon={<GraduationCap className="size-4" />} title="Free for students">
+        <Point icon={<IconPerson className="size-4" />} title="Free for students">
           There&apos;s nothing to pay and nothing to apply to. You link your work and answer the intros you get.
         </Point>
-        <Point icon={<HandCoins className="size-4" />} title="Startups pay when they hire">
+        <Point icon={<IconCoin className="size-4" />} title="Startups pay when they hire">
           Posting and intros are free. Patron charges $1,000 only when someone a startup met through it joins.
         </Point>
       </div>
