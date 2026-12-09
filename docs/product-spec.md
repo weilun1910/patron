@@ -32,12 +32,12 @@ No payments are built. Show the pricing in copy only.
 
 ## Core flow
 
-1. **Student links work once**: coursework, projects, work experience, GitHub, Substack, design portfolio, papers. Patron opens each link and reads the individual pages. The student chooses which sources Patron may read (read permissions) and can turn individual projects on or off.
+1. **Student links work once**: coursework, projects, work experience, GitHub, Substack, design portfolio, papers. Patron opens each link and reads the individual pages. The student chooses which sources Patron may read (read permissions) and can turn individual projects on or off. If a long source comes back with almost nothing, Patron reads it once more.
 2. **Student states preferences (optional)**: kinds of startups and roles they want. They can limit which startups see even an anonymized summary (by stage or industry) and block specific companies.
 3. **Student previews the anonymized summary** founders will see.
 4. **Startup verifies** (email domain), **posts a role free** by pasting a job link or text, answers up to three "what great looks like" questions, and **sets shortlist size** (1 to 3, default 3).
 5. **Patron matches in both directions.** The student's work must fit the role. If the student stated preferences, the role must fit them too.
-6. **Startup gets an anonymized shortlist**: up to three candidates, each with a "why this person" summary where every line is tied to a specific piece of work. Fewer than three is fine and expected when fewer clear the bar.
+6. **Startup gets an anonymized shortlist**: up to three candidates, each with a "why this person" summary where every line is tied to a specific piece of work. Fewer than three is fine and expected when fewer clear the bar. Before someone is left out over one or two requirements, Patron gives those a second read, and a level only goes up when it can quote the work that shows it.
 7. **Founder reacts**: "Request intro", or "Not a fit" with a reason (this feedback improves matching).
 8. **Student gets a notification** like "Sapien, a Series A enterprise finance startup, wants to meet you." They see the role and which of their work caught the founder's eye, then approve or decline. A student has at most **five active introductions**.
 9. **Only approval releases** the student's name, Yale email and full profile (graph and links). The founder gets an outreach button.
@@ -54,7 +54,7 @@ No payments are built. Show the pricing in copy only.
 - **Low effort on both sides.** Metric: time per completed intro. Linking work takes minutes; posting a role takes minutes.
 - **Make results visible.** Outcomes are easy to see for OCS and startups.
 - **Mutual fit is the most important criterion.** Measure it (the "worth continuing?" answers) and show it.
-- On team projects, credit only the student's own commits and sections.
+- On team projects, credit only the student's own commits and sections. If a source says who did what, Patron goes by that.
 
 ## Roadmap items marked MVP in the team doc (all must exist)
 
