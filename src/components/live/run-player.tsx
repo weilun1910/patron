@@ -6,24 +6,27 @@
  * component plays a run on the admin page and a saved recording on the homepage, with no database.
  *
  * Two shapes:
- * - the room (default): the picture with a column of thinking steps and counts beside it, and play, pause, speed and
- *   a scrub bar underneath. Fills its container, so it can go full screen.
- * - compact: a band that fills its container's width at a little over 16:9, starts when it scrolls into view, loops
- *   with a quiet pause at the end when `loop` is set, and has only play and pause. It stacks on a phone.
+ * - the room (default): the picture, with what Patron is doing now beside it, a few finished steps and quiet counts,
+ *   and play, pause, speed and a scrub bar underneath. Fills its container, so it can go full screen.
+ * - compact: a band that fills its container's width, starts when it scrolls into view, loops when `loop` is set, and
+ *   has only play and pause. On a phone a profile ends on a short list instead of the picture, and the band is as
+ *   tall as what it shows.
  *
- * A replay is paced to last 40 to 60 seconds whatever the real run took. A recording of a run still going plays at
- * its natural pace and waits at the newest step for more. With reduced motion the finished picture shows at once and
- * the steps go by without anything moving.
+ * A replay is paced to last 40 to 60 seconds whatever the real run took, and the band's profile loop about 25. A
+ * recording of a run still going plays at its natural pace and waits at the newest step for more. A finished profile
+ * comes to rest on one complete path in ink, with the sentence behind it.
+ *
+ * With reduced motion nothing in the player moves. The room still steps through, showing the finished picture with
+ * the current step marked. The band doesn't play on its own: it shows the finished picture with a Play button.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useReducedMotion } from "motion/react";
-import { beatAt, pace, personName, type Recording } from "@/core/recording";
+import { beatAt, isWorkNode, pace, personName, type Recording } from "@/core/recording";
 import { cx } from "../ui";
-import { Segmented } from "../ui-client";
 import { IconPause, IconPlay } from "../icons";
-import { type Frame, Masked } from "./frame";
-import { BAND, PHONE, ROOM, layoutProfile, layoutSearch, type ProfileLayout, type SearchLayout, type Stage } from "./layout";
-import { ProfileWeb } from "./profile-web";
+import { type Frame, Masked, part, prog } from "./frame";
+import { BAND, PHONE, ROOM, keptProof, layoutProfile, layoutSearch, type ProfileLayout, type SearchLayout, type Stage } from "./layout";
+import { ProfileEnding, ProfileWeb, type NodeFocus } from "./profile-web";
 import { SearchWeb } from "./search-web";
 import { buildScript, headline, linesUpTo, type Line, type Script } from "./script";
 
@@ -45,7 +48,7 @@ export interface RunPlayerProps {
   hideNames?: boolean;
   /** Start playing on its own: at once in the room, when it scrolls into view in the band. */
   autoplay?: boolean;
-  /** Start again after a quiet pause at the end. */
+  /** Start again after a pause on the finished picture. */
   loop?: boolean;
   /** The band: full width, play and pause only. */
   compact?: boolean;
@@ -54,32 +57,45 @@ export interface RunPlayerProps {
   searchStage?: { wide: Stage; tall: Stage };
 }
 
-/** How long a loop holds the finished picture before it starts again. */
+/** How long a loop holds the finished picture before it starts again. The band's end beat already holds it. */
 const LOOP_PAUSE = 3200;
+const BAND_LOOP_PAUSE = 2500;
+const SPEEDS = [0.5, 1, 2];
 
 export function RunPlayer({ recording: rec, hideNames = true, autoplay = true, loop = false, compact = false, searchView: SearchView, searchStage }: RunPlayerProps) {
   const reduce = useReducedMotion() ?? false;
   // A run that was still going when the player opened keeps its natural pace for as long as this player is up.
   const [live] = useState(() => rec.status === "running");
-  const tl = useMemo(() => pace(rec, { live }), [rec, live]);
+  const isProfile = rec.kind !== "search";
+  // The path the picture keeps in ink at rest. Its sentence is read aloud on the way too, so it's familiar at the end.
+  const rested = useMemo(() => (isProfile ? keptProof(rec) : null), [rec, isProfile]);
+  const tl = useMemo(() => pace(rec, { live, compact, read: rested ? [rested.quote.id] : [] }), [rec, live, compact, rested]);
   const script = useMemo(() => buildScript(rec), [rec]);
   const spoken = useMemo(() => new Set(tl.beats.filter((b) => b.spoken).map((b) => b.index)), [tl]);
+
+  // Under reduced motion the band holds still on the finished picture until someone presses Play, and never loops.
+  const still = compact && reduce;
+  const [started, setStarted] = useState(false);
+  const looping = loop && !reduce;
+  const loopPause = compact && isProfile ? BAND_LOOP_PAUSE : LOOP_PAUSE;
 
   const [t, setT] = useState(0);
   const tRef = useRef(0);
   const [playing, setPlaying] = useState(autoplay);
   const [speed, setSpeed] = useState(1);
   const [inView, setInView] = useState(!compact);
+  const [focus, setFocus] = useState<NodeFocus>(null);
   const root = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
 
   // The clock. It reads its settings from a ref so a recording that grows while it plays doesn't restart it.
-  const cfg = useRef({ total: tl.total, live, loop, speed });
+  const cfg = useRef({ total: tl.total, live, loop: looping, speed, pause: loopPause });
   useEffect(() => {
-    cfg.current = { total: tl.total, live, loop, speed };
+    cfg.current = { total: tl.total, live, loop: looping, speed, pause: loopPause };
   });
-  const running = playing && inView;
+  const isPlaying = playing && (!still || started);
+  const running = isPlaying && inView;
   useEffect(() => {
     if (!running) return;
     let raf = 0;
@@ -102,7 +118,7 @@ export function RunPlayer({ recording: rec, hideNames = true, autoplay = true, l
             setPlaying(false);
             return;
           }
-          if (next >= c.total + LOOP_PAUSE) next = 0;
+          if (next >= c.total + c.pause) next = 0;
         }
       }
       tRef.current = next;
@@ -139,13 +155,26 @@ export function RunPlayer({ recording: rec, hideNames = true, autoplay = true, l
   const custom = rec.kind === "search" && !!SearchView && !!searchStage;
   const stage: Stage = custom && searchStage ? (narrow ? searchStage.tall : searchStage.wide) : narrow ? PHONE : compact ? BAND : ROOM;
   const layout = useMemo<{ search?: SearchLayout; profile?: ProfileLayout }>(() => (custom ? {} : rec.kind === "search" ? { search: layoutSearch(rec, stage) } : { profile: layoutProfile(rec, stage) }), [rec, stage, custom]);
+  // A phone's profile picture is as tall as what it holds.
+  const drawn: Stage = layout.profile?.stage ?? stage;
 
-  const shown = Math.min(t, tl.total);
+  const shown = still && !started ? tl.total : Math.min(t, tl.total);
   const cur = beatAt(tl, shown);
   const frame: Frame = { t: shown, cur, beats: tl.beats, calm: reduce };
-  const lines = useMemo(() => linesUpTo(rec, cur, hideNames), [rec, cur, hideNames]);
+  const lines = linesUpTo(rec, cur, hideNames);
   const head = headline(rec, hideNames);
-  const atEnd = !live && t >= tl.total;
+  const atEnd = !live && shown >= tl.total;
+
+  // At rest: the run's last step, a finished end, has started. The kept path comes in over the first part of it.
+  const last = rec.steps.length - 1;
+  const endStep = rec.steps[last];
+  const resting = cur === last && endStep?.kind === "end" && endStep.ok;
+  const restP = resting ? (reduce ? 1 : part(prog(frame, last), compact ? 0.16 : 0.3)) : 0;
+  const hovered = useMemo(() => (focus && isProfile ? keptProof(rec, focus) : null), [rec, focus, isProfile]);
+  const proof = hovered ?? (restP > 0 ? rested : null);
+  const proofP = hovered ? 1 : restP;
+  // A phone tells the finished profile as a short list in place of the picture.
+  const ending = isProfile && drawn.tall && rested ? restP : 0;
 
   const seek = (v: number) => {
     const next = Math.max(0, Math.min(tl.total, v));
@@ -153,18 +182,47 @@ export function RunPlayer({ recording: rec, hideNames = true, autoplay = true, l
     setT(next);
   };
   const toggle = () => {
-    if (!playing && atEnd) seek(0);
-    setPlaying(!playing);
+    if (still && !started) {
+      setStarted(true);
+      seek(0);
+      setPlaying(true);
+      return;
+    }
+    if (!isPlaying && atEnd) seek(0);
+    setPlaying(!isPlaying);
   };
 
-  const k = size ? Math.min(size.w / stage.w, size.h / stage.h) : 0;
-  const picture = (
-    <div ref={box} className={cx("relative min-w-0", compact ? "w-full" : "flex-1")} style={compact ? { aspectRatio: `${stage.w} / ${stage.h}` } : undefined}>
-      {k > 0 ? (
-        <div className="absolute left-0 top-0 origin-top-left" style={{ width: stage.w, height: stage.h, transform: `translate(${(size!.w - stage.w * k) / 2}px, ${(size!.h - stage.h * k) / 2}px) scale(${k})` }}>
-          {custom && SearchView ? <SearchView rec={rec} frame={frame} script={script} hideNames={hideNames} stage={{ w: stage.w, h: stage.h }} /> : null}
-          {layout.search ? <SearchWeb rec={rec} frame={frame} layout={layout.search} script={script} hideNames={hideNames} /> : null}
-          {layout.profile ? <ProfileWeb rec={rec} frame={frame} layout={layout.profile} script={script} hideNames={hideNames} spoken={spoken} /> : null}
+  const k = size ? (compact ? size.w / drawn.w : Math.min(size.w / drawn.w, size.h / drawn.h)) : 0;
+  const scaled =
+    k > 0 && size ? (
+      <div className="absolute left-0 top-0 origin-top-left" style={{ width: drawn.w, height: drawn.h, transform: `translate(${(size.w - drawn.w * k) / 2}px, ${compact ? 0 : (size.h - drawn.h * k) / 2}px) scale(${k})` }}>
+        {custom && SearchView ? <SearchView rec={rec} frame={frame} script={script} hideNames={hideNames} stage={{ w: stage.w, h: stage.h }} /> : null}
+        {layout.search ? <SearchWeb rec={rec} frame={frame} layout={layout.search} script={script} hideNames={hideNames} rest={restP} /> : null}
+        {layout.profile ? <ProfileWeb rec={rec} frame={frame} layout={layout.profile} script={script} hideNames={hideNames} spoken={spoken} proof={proof} proofP={proofP} onFocusNode={compact ? undefined : setFocus} /> : null}
+      </div>
+    ) : null;
+  const endingList = isProfile && drawn.tall && rested ? <ProfileEnding rec={rec} proof={rested} terms={script.terms} hideNames={hideNames} /> : null;
+
+  const picture = compact ? (
+    // The picture and the phone's ending share one cell, so the band is as tall as the taller of the two and never jumps.
+    <div className="grid w-full grid-cols-[minmax(0,1fr)]">
+      <div ref={box} className="relative w-full self-center transition-opacity duration-500 [grid-area:1/1]" style={{ aspectRatio: `${drawn.w} / ${drawn.h}`, opacity: 1 - ending, visibility: ending >= 1 ? "hidden" : undefined }}>
+        {scaled}
+      </div>
+      {endingList ? (
+        <div className="self-start transition-opacity duration-500 [grid-area:1/1]" style={{ opacity: ending, visibility: ending > 0 ? undefined : "hidden" }}>
+          {endingList}
+        </div>
+      ) : null}
+    </div>
+  ) : (
+    <div ref={box} className="relative min-w-0 flex-1">
+      <div className="absolute inset-0" style={{ opacity: 1 - ending, visibility: ending >= 1 ? "hidden" : undefined }}>
+        {scaled}
+      </div>
+      {endingList && ending > 0 ? (
+        <div className="absolute inset-0 overflow-y-auto" style={{ opacity: ending }}>
+          {endingList}
         </div>
       ) : null}
     </div>
@@ -176,66 +234,83 @@ export function RunPlayer({ recording: rec, hideNames = true, autoplay = true, l
     if (e.key === " ") {
       e.preventDefault();
       toggle();
-    } else if (e.key === "ArrowRight" && !live) seek(t + 5000);
-    else if (e.key === "ArrowLeft" && !live) seek(t - 5000);
+    } else if (e.key === "ArrowRight" && !live) seek(shown + 5000);
+    else if (e.key === "ArrowLeft" && !live) seek(shown - 5000);
   };
+  // Under reduced motion nothing in the player moves, not even the small fades between steps.
+  const calm = reduce ? "[&_*]:!transition-none" : undefined;
 
   if (compact) {
     const now = lines[lines.length - 1];
+    // A sample student is made up, so the corner says so instead of giving them a name. A real student keeps theirs.
+    const corner = rec.kind !== "search" && rec.student?.isSample ? "A sample student" : head.title;
     return (
-      <div ref={root} role="region" aria-label={label} tabIndex={0} onKeyDown={keys} className="w-full outline-none">
+      <div ref={root} role="region" aria-label={label} tabIndex={0} onKeyDown={keys} className={cx("w-full outline-none", calm)}>
         {picture}
         <div className="mt-3 flex items-center gap-3">
-          <PlayButton playing={running || (playing && !inView)} onClick={toggle} small />
+          <PlayButton playing={running || (isPlaying && !inView)} onClick={toggle} small />
           <p className="min-w-0 flex-1 truncate text-small text-ink-2" aria-live="off">
-            {now ? <Masked text={now.text} terms={script.terms} hide={hideNames} /> : ""}
+            {still && !started ? "Press play to watch it build" : now ? <Masked text={now.text} terms={script.terms} hide={hideNames} /> : ""}
           </p>
           <p className="hidden shrink-0 text-label text-ink-3 sm:block">
-            <Masked text={head.title} terms={script.terms} hide={hideNames} />
+            <Masked text={corner} terms={script.terms} hide={hideNames} />
           </p>
         </div>
         <div className="mt-2.5 h-px w-full bg-hairline">
-          <div className="h-px bg-ink-3" style={{ width: `${tl.total ? (shown / tl.total) * 100 : 0}%` }} />
+          <div className="h-px bg-ink-3" style={{ width: `${tl.total && !(still && !started) ? (shown / tl.total) * 100 : 0}%` }} />
         </div>
       </div>
     );
   }
 
   return (
-    <div ref={root} role="region" aria-label={label} tabIndex={0} onKeyDown={keys} className="flex h-full min-h-0 w-full flex-col outline-none">
+    <div ref={root} role="region" aria-label={label} tabIndex={0} onKeyDown={keys} className={cx("flex h-full min-h-0 w-full flex-col outline-none", calm)}>
       <div className={cx("flex min-h-0 flex-1", narrow ? "flex-col gap-4" : "gap-7")}>
         <aside className={cx("flex min-h-0 shrink-0 flex-col", narrow ? "w-full" : "w-[264px]")}>
           <p className="text-label text-ink-3">{head.sub}</p>
           <p className="mt-1 font-serif text-[28px] leading-[1.15] tracking-[-0.01em] text-ink">
             <Masked text={head.title} terms={script.terms} hide={hideNames} />
           </p>
-          <Counts rec={rec} cur={reduce ? rec.steps.length - 1 : cur} script={script} />
           {!narrow ? <Steps lines={lines} terms={script.terms} hideNames={hideNames} live={live && rec.status === "running"} /> : null}
+          <Counts rec={rec} cur={reduce ? last : cur} className={narrow ? "mt-3" : "mt-4"} />
         </aside>
         {picture}
       </div>
       <div className="mt-4 flex items-center gap-3 border-t border-hairline pt-3.5">
-        <PlayButton playing={playing} onClick={toggle} />
-        <span className="w-[84px] shrink-0 text-label tabular-nums text-ink-3">
+        <PlayButton playing={isPlaying} onClick={toggle} />
+        <span className="w-[84px] shrink-0 text-label tabular-nums text-ink-3" aria-hidden>
           {clock(shown)} / {clock(tl.total)}
         </span>
-        <input type="range" min={0} max={Math.max(1, tl.total)} step={50} value={shown} onChange={(e) => seek(Number(e.target.value))} aria-label="Move through the run" className="h-1 min-w-0 flex-1 cursor-pointer accent-ink" />
+        <input
+          type="range"
+          min={0}
+          max={Math.max(1, tl.total)}
+          step={50}
+          value={shown}
+          onChange={(e) => seek(Number(e.target.value))}
+          aria-label="Move through the run"
+          aria-valuetext={`${seconds(shown)} of ${Math.round(tl.total / 1000)}`}
+          className="h-1 min-w-0 flex-1 cursor-pointer accent-ink"
+        />
         {live && rec.status === "running" ? (
           <span className="inline-flex shrink-0 items-center gap-2 rounded-full bg-ember-soft px-3 py-1 text-label font-medium text-ember-ink">
             <span className="pulse-dot size-1.5 rounded-full bg-ember" />
             Live
           </span>
         ) : (
-          <Segmented
-            size="sm"
-            value={String(speed)}
-            onChange={(v) => setSpeed(Number(v))}
-            options={[
-              { value: "0.5", label: "0.5x" },
-              { value: "1", label: "1x" },
-              { value: "2", label: "2x" },
-            ]}
-          />
+          <div role="group" aria-label="Playback speed" className="inline-flex h-8 shrink-0 rounded-full bg-sunken p-0.5">
+            {SPEEDS.map((v) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={speed === v}
+                onClick={() => setSpeed(v)}
+                className={cx("rounded-full px-3 text-small font-medium tabular-nums transition-colors", speed === v ? "bg-raised text-ink shadow-lift" : "text-ink-3 hover:text-ink-2")}
+              >
+                {v}x
+              </button>
+            ))}
+          </div>
         )}
       </div>
     </div>
@@ -255,65 +330,85 @@ function PlayButton({ playing, onClick, small }: { playing: boolean; onClick: ()
   );
 }
 
-/** The running counts under the title, in the large face. */
-function Counts({ rec, cur, script }: { rec: Recording; cur: number; script: ReturnType<typeof buildScript> }) {
+/** "22 seconds", "1 second". */
+function seconds(ms: number): string {
+  const s = Math.floor(ms / 1000);
+  return `${s} ${s === 1 ? "second" : "seconds"}`;
+}
+
+/** The running counts, small and quiet at the foot of the column. */
+function Counts({ rec, cur, className }: { rec: Recording; cur: number; className?: string }) {
   const upto = rec.steps.slice(0, cur + 1);
-  let items: Array<[string, number | string]>;
+  let items: Array<[string, string]>;
   if (rec.kind === "search") {
     const filter = upto.findLast((s) => s.kind === "filter");
     const shortlist = upto.findLast((s) => s.kind === "shortlist");
+    const judged = upto.filter((s) => s.kind === "judged").length;
     items = [
-      ["People", rec.pool],
-      ["Considered", filter?.kind === "filter" ? filter.eligible : "-"],
-      ["Judged", upto.filter((s) => s.kind === "judged").length],
-      ["Shortlisted", shortlist?.kind === "shortlist" ? shortlist.aliases.length : "-"],
+      [String(rec.pool), rec.pool === 1 ? "person" : "people"],
+      [filter?.kind === "filter" ? String(filter.eligible) : "-", "considered"],
+      [String(judged), "judged"],
+      [shortlist?.kind === "shortlist" ? String(shortlist.aliases.length) : "-", "shortlisted"],
     ];
   } else {
-    const nodes = upto.filter((s) => s.kind === "node");
+    const nodes = upto.flatMap((s) => (s.kind === "node" ? [s.node] : []));
+    // A source Patron couldn't read doesn't count as read.
+    const read = upto.filter((s) => s.kind === "source.done" && !s.failed).length;
+    const quotes = upto.filter((s) => s.kind === "quote").length;
+    const works = nodes.filter(isWorkNode).length;
+    const shows = nodes.filter((n) => !isWorkNode(n)).length;
     items = [
-      ["Sources read", `${upto.filter((s) => s.kind === "source.done").length} of ${rec.sources.length}`],
-      ["Quotes", upto.filter((s) => s.kind === "quote").length],
-      ["Pieces of work", nodes.filter((s) => s.kind === "node" && ["project", "experience", "writing", "course"].includes(s.node.type)).length],
-      ["Things it shows", nodes.filter((s) => s.kind === "node" && ["signal", "skill", "interest"].includes(s.node.type)).length],
+      [`${read} of ${rec.sources.length}`, "sources read"],
+      [String(quotes), quotes === 1 ? "quote" : "quotes"],
+      [String(works), works === 1 ? "piece of work" : "pieces of work"],
+      [String(shows), shows === 1 ? "thing it shows" : "things it shows"],
     ];
   }
-  void script;
   return (
-    <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3 border-y border-hairline py-3.5">
-      {items.map(([k, v]) => (
-        <div key={k}>
-          <dd className="font-serif text-[24px] leading-none tabular-nums text-ink">{v}</dd>
-          <dt className="mt-1 text-label text-ink-3">{k}</dt>
+    <dl className={cx("grid shrink-0 grid-cols-2 gap-x-4 gap-y-1.5 border-t border-hairline pt-3", className)}>
+      {items.map(([v, k]) => (
+        <div key={k} className="flex items-baseline gap-1.5 text-label">
+          <dd className="font-medium tabular-nums text-ink-2">{v}</dd>
+          <dt className="text-ink-3">{k}</dt>
         </div>
       ))}
     </dl>
   );
 }
 
-/** The column of thinking steps: the newest at the bottom, older ones fading as they rise. */
+/** What Patron is doing now, right under the title, and a few finished steps below it, newest first and fading. */
 function Steps({ lines, terms, hideNames, live }: { lines: Line[]; terms: string[]; hideNames: boolean; live: boolean }) {
-  const shown = lines.slice(-10);
+  const now = lines[lines.length - 1];
+  const done = lines.slice(0, -1).reverse().slice(0, 5);
   return (
-    <ol className="mt-4 flex min-h-0 flex-1 flex-col justify-end gap-2.5 overflow-hidden" aria-label="What Patron is doing">
-      {shown.map((l, i) => {
-        const last = i === shown.length - 1;
-        const fade = Math.max(0.28, 1 - (shown.length - 1 - i) * 0.09);
-        return (
-          <li key={l.at} className="flex gap-2.5 transition-opacity duration-500" style={{ opacity: fade }}>
-            <span className={cx("mt-[7px] size-1.5 shrink-0 rounded-full", last && (l.state === "now" || live) ? "pulse-dot bg-ember" : l.tone === "good" ? "bg-moss" : l.tone === "warn" ? "bg-ember-ink" : "bg-ink-4")} />
-            <div className="min-w-0">
-              <p className={cx("text-small leading-snug", last ? "text-ink" : l.tone === "quiet" ? "text-ink-3" : "text-ink-2")}>
+    <div className="mt-5 flex min-h-0 flex-1 flex-col overflow-hidden border-t border-hairline pt-3.5">
+      {now ? (
+        <div className="flex gap-2.5">
+          <span className={cx("mt-[8px] size-1.5 shrink-0 rounded-full", now.state === "now" || live ? "pulse-dot bg-ember" : now.tone === "good" ? "bg-moss" : now.tone === "warn" ? "bg-ember-ink" : "bg-ink-4")} />
+          <div className="min-w-0">
+            <p className="text-body leading-snug text-ink">
+              <Masked text={now.text} terms={terms} hide={hideNames} />
+            </p>
+            {now.sub ? (
+              <p className="mt-0.5 line-clamp-2 text-small text-ink-3">
+                <Masked text={now.sub} terms={terms} hide={hideNames} />
+              </p>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+      {done.length ? (
+        <ol className="mt-4 flex min-h-0 flex-col gap-2 overflow-hidden" aria-label="What Patron has done so far">
+          {done.map((l, i) => (
+            <li key={l.at} className="flex gap-2.5" style={{ opacity: Math.max(0.3, 0.85 - i * 0.13) }}>
+              <span className={cx("mt-[6px] size-1 shrink-0 rounded-full", l.tone === "good" ? "bg-moss" : l.tone === "warn" ? "bg-ember-ink" : "bg-ink-4")} />
+              <p className={cx("min-w-0 text-small leading-snug", l.tone === "quiet" ? "text-ink-3" : "text-ink-2")}>
                 <Masked text={l.text} terms={terms} hide={hideNames} />
               </p>
-              {l.sub ? (
-                <p className="truncate text-label text-ink-3">
-                  <Masked text={l.sub} terms={terms} hide={hideNames} />
-                </p>
-              ) : null}
-            </div>
-          </li>
-        );
-      })}
-    </ol>
+            </li>
+          ))}
+        </ol>
+      ) : null}
+    </div>
   );
 }

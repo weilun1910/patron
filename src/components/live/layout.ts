@@ -7,6 +7,7 @@
  * top to bottom.
  */
 import { isWorkNode, type RecNode, type RecQuote, type RecRequirement, type RecSource, type Recording } from "@/core/recording";
+import { plain } from "./frame";
 
 export interface Stage {
   w: number;
@@ -16,6 +17,7 @@ export interface Stage {
 
 export const ROOM: Stage = { w: 1000, h: 600, tall: false };
 export const BAND: Stage = { w: 1000, h: 520, tall: false };
+/** A phone. A profile's picture sets its own height on it (see profileTall), so the band is as tall as what it shows. */
 export const PHONE: Stage = { w: 400, h: 620, tall: true };
 
 export interface Pt {
@@ -136,10 +138,18 @@ export interface ProfileLayout {
   workOf: Map<string, string>;
   shows: Map<string, Box & { dot: Pt }>;
   groups: Array<{ title: string; x: number; y: number }>;
-  /** Where a quote's words show while it is being read. */
+  /** Where a quote's words show while it is being read: one steady place, near the middle of the stage. */
   words: (quoteId: string) => Box;
+  /**
+   * Where the sentence of the kept proof sits when the picture is at rest: in the free space beside its source, so it
+   * reads next to its own dot. `backed` when there's no free space big enough and it has to sit over other dots.
+   */
+  note: (quoteId: string) => Box & { backed: boolean };
   /** Where the quote threads end on a work card, spread so they fan in. */
   threadEnd: (quoteId: string) => Pt;
+  /** On a phone: one small dot per thing the work shows, filled in as each is named. Empty on a wide stage. */
+  tally: Map<string, Pt>;
+  tallyLabel: Pt | null;
   dotR: number;
   showText: number;
   workText: number;
@@ -186,7 +196,8 @@ function profileWide(cast: ProfileCast, stage: Stage): ProfileLayout {
   const fieldRx = 80;
   const workL = 476;
   const workW = 220;
-  const showDotX = 802;
+  // What the work shows gets the width the reading words used while the sources were being read.
+  const showDotX = 778;
 
   const sources = new Map<string, Box & { anchor: Pt; compact: boolean; field: Pt }>();
   const dots = new Map<string, Pt & { r: number }>();
@@ -263,6 +274,34 @@ function profileWide(cast: ProfileCast, stage: Stage): ProfileLayout {
     y += groupGap;
   }
 
+  // The free space between one source's row (its card and its dots) and the next, for the kept proof's sentence.
+  const rowSpan = cast.sources.map((s) => {
+    const b = sources.get(s.id)!;
+    const ds = (bySource.get(s.id) ?? []).map((q) => dots.get(q.id)!).filter(Boolean);
+    const top = Math.min(b.y, ...ds.map((d) => d.y - d.r));
+    const bottom = Math.max(b.y + b.h, ...ds.map((d) => d.y + d.r));
+    return { top: top - 6, bottom: bottom + 6 };
+  });
+  const noteL = srcX;
+  const noteW = fieldC + fieldRx - srcX;
+  const noteBox = (id: string): Box & { backed: boolean } => {
+    const q = cast.quotes.find((x) => x.id === id);
+    const i = q ? cast.sources.findIndex((s) => s.id === q.sourceId) : -1;
+    const need = noteHeight(q ? plain(q.quote) : "", noteW);
+    if (i < 0) return { x: noteL, y: H - pad - need, w: noteW, h: need, backed: true };
+    const above = { lo: i > 0 ? rowSpan[i - 1].bottom : pad, hi: rowSpan[i].top };
+    const below = { lo: rowSpan[i].bottom, hi: i < rowSpan.length - 1 ? rowSpan[i + 1].top : H - pad };
+    const room = (r: { lo: number; hi: number }) => r.hi - r.lo;
+    const pick = room(below) >= need || room(below) >= room(above) ? below : above;
+    if (room(pick) >= need) {
+      const y = pick === below ? pick.lo + Math.min(10, (room(pick) - need) / 2) : pick.hi - need - Math.min(10, (room(pick) - need) / 2);
+      return { x: noteL, y, w: noteW, h: need, backed: false };
+    }
+    // No gap is big enough: the sentence sits on a paper card just under its own row, over the faded dots below.
+    const y = Math.max(pad, Math.min(H - pad - need, rowSpan[i].bottom + 4));
+    return { x: noteL, y, w: noteW, h: need, backed: true };
+  };
+
   const fan = new Map<string, Pt>();
   for (const [card, qs] of quotesOf) {
     const b = works.get(card);
@@ -281,46 +320,34 @@ function profileWide(cast: ProfileCast, stage: Stage): ProfileLayout {
     workOf,
     shows,
     groups,
-    words: (id) => {
-      const d = dots.get(id) ?? { x: fieldC, y: H / 2 };
-      const top = Math.max(pad, Math.min(H - pad - 96, d.y - 30));
-      return { x: fieldC + fieldRx + 46, y: top, w: 430, h: 96 };
-    },
+    // The words being read sit in one place a little above the middle, in the room the work will take later, so the
+    // eye stays put while the dots fill in. Older words rise above them and fade.
+    words: () => ({ x: fieldC + fieldRx + 60, y: Math.round(H / 2 - 30), w: 440, h: 96 }),
+    note: (id) => noteBox(id),
     threadEnd: (id) => fan.get(id) ?? { x: workL, y: H / 2 },
+    tally: new Map(),
+    tallyLabel: null,
     dotR,
     showText: rowH < 15 ? 10.5 : rowH < 21 ? 11.5 : 12.5,
     workText: cardH < 38 ? 12.5 : 13.5,
   };
 }
 
-/** Lays labels out in rows that wrap, centred. Returns each label's box. */
-function flow(items: Array<{ id: string; w: number }>, x0: number, x1: number, y0: number, rowH: number, gap: number): Map<string, Box> {
-  const out = new Map<string, Box>();
-  const rows: Array<Array<{ id: string; w: number }>> = [[]];
-  let used = 0;
-  for (const it of items) {
-    const row = rows[rows.length - 1];
-    if (row.length && used + gap + it.w > x1 - x0) {
-      rows.push([it]);
-      used = it.w;
-    } else {
-      used += (row.length ? gap : 0) + it.w;
-      row.push(it);
-    }
-  }
-  rows.forEach((row, r) => {
-    const width = row.reduce((t, it) => t + it.w, 0) + gap * (row.length - 1);
-    let x = x0 + (x1 - x0 - width) / 2;
-    for (const it of row) {
-      out.set(it.id, { x, y: y0 + r * (rowH + gap), w: it.w, h: rowH });
-      x += it.w + gap;
-    }
-  });
-  return out;
+/** The kept proof's sentence: up to four lines at 13.5 units and a line naming where it came from. */
+export const NOTE_TEXT = 13.5;
+export const NOTE_LINE = 19.5;
+function noteHeight(text: string, w: number): number {
+  const lines = Math.max(1, Math.min(4, Math.ceil(textWidth(text, NOTE_TEXT) / Math.max(40, w - 18))));
+  return Math.round(lines * NOTE_LINE + 24);
 }
 
+/**
+ * A phone reads top to bottom: the sources in a row, their dots under them, then the work the dots back, with one
+ * small dot for each thing the work shows. The finished profile is told as a list under the picture instead (see
+ * PhoneEnding), so the stage is only as tall as this and the band doesn't leave a gap.
+ */
 function profileTall(cast: ProfileCast, stage: Stage): ProfileLayout {
-  const { w: W, h: H } = stage;
+  const { w: W } = stage;
   const pad = 14;
   const n = Math.max(1, cast.sources.length);
   const slotW = (W - pad * 2) / n;
@@ -331,9 +358,9 @@ function profileTall(cast: ProfileCast, stage: Stage): ProfileLayout {
 
   const bySource = quotesBySource(cast);
   const most = Math.max(1, ...[...bySource.values()].map((q) => q.length));
-  const fieldY = srcTop + srcH + 58;
+  const fieldY = srcTop + srcH + 54;
   const rx = Math.max(6, Math.min(56, slotW / 2 - 3));
-  const maxRy = 50;
+  const maxRy = 42;
   const spacing = Math.min(11, Math.sqrt((Math.PI * rx * maxRy) / most));
   const dotR = Math.max(1.5, Math.min(2.8, spacing * 0.27));
   const sources = new Map<string, Box & { anchor: Pt; compact: boolean; field: Pt }>();
@@ -349,7 +376,7 @@ function profileTall(cast: ProfileCast, stage: Stage): ProfileLayout {
   const col = workColumn(cast);
   const workPx = 11.5;
   // Work sits side by side, up to three to a row, so every card's threads come straight down into it.
-  const worksTop = fieldY + maxRy + 46;
+  const worksTop = fieldY + maxRy + 44;
   const per = Math.min(3, Math.max(1, col.cards.length));
   const gapW = 7;
   const cardW = (W - pad * 2 - gapW * (per - 1)) / per;
@@ -363,20 +390,24 @@ function profileTall(cast: ProfileCast, stage: Stage): ProfileLayout {
     const y = worksTop + r * (cardH + gapW);
     works.set(id, { x, y, w: cardW, h: cardH, in: { x: x + cardW / 2, y }, out: { x: x + cardW / 2, y: y + cardH } });
   });
-  const worksBottom = Math.max(worksTop, ...[...works.values()].map((b) => b.y + b.h));
+  const wordsH = 104;
+  const worksBottom = Math.max(worksTop + wordsH - 10, ...[...works.values()].map((b) => b.y + b.h));
 
-  // What the work shows flows in rows under the work. A long list steps the text down until it fits the stage.
+  // One dot per thing the work shows, in rows, filled in as each is named.
   const showNodes = GROUPS.flatMap((g) => cast.shows.filter((s) => s.type === g.type && s.visible));
-  let showPx = 11;
-  let showBoxes = new Map<string, Box>();
-  for (const [px, rowH, top] of [[11, 18, 56], [10, 16, 44], [9.5, 15, 36]] as const) {
-    showPx = px;
-    showBoxes = flow(showNodes.map((s) => ({ id: s.id, w: Math.min(W - pad * 2, textWidth(s.label, px) + 15) })), pad, W - pad, worksBottom + top, rowH, 5);
-    if (Math.max(0, ...[...showBoxes.values()].map((b) => b.y + b.h)) <= H - pad) break;
-  }
-  const shows = new Map<string, Box & { dot: Pt }>();
-  // Anything that still doesn't fit is left off the phone picture; the steps column names it as it comes.
-  for (const [id, b] of showBoxes) if (b.y + b.h <= H - pad) shows.set(id, { ...b, dot: { x: b.x + 5, y: b.y + b.h / 2 } });
+  const tally = new Map<string, Pt>();
+  const step = 9;
+  const perRow = Math.max(1, Math.floor((W - pad * 2) / step));
+  const tallyTop = worksBottom + 22;
+  showNodes.forEach((node, i) => {
+    const r = Math.floor(i / perRow);
+    const inRow = Math.min(perRow, showNodes.length - r * perRow);
+    const x0 = W / 2 - ((inRow - 1) * step) / 2;
+    tally.set(node.id, { x: x0 + (i % perRow) * step, y: tallyTop + r * step });
+  });
+  const tallyRows = Math.ceil(showNodes.length / perRow);
+  const tallyLabel = showNodes.length ? { x: W / 2, y: tallyTop + (tallyRows - 1) * step + 9 } : null;
+  const H = Math.round((tallyLabel ? tallyLabel.y + 16 : worksBottom) + pad);
 
   const fan = new Map<string, Pt>();
   for (const q of cast.quotes) {
@@ -384,20 +415,90 @@ function profileTall(cast: ProfileCast, stage: Stage): ProfileLayout {
     const b = card ? works.get(card) : undefined;
     if (b) fan.set(q.id, b.in);
   }
+  const words = { x: pad, y: worksTop - 10, w: W - pad * 2, h: wordsH };
   return {
-    stage,
+    stage: { ...stage, h: H },
     sources,
     dots,
     works,
     workOf: col.workOf,
-    shows,
+    shows: new Map(),
     groups: [],
-    words: () => ({ x: pad, y: worksTop - 10, w: W - pad * 2, h: 110 }),
+    words: () => words,
+    note: () => ({ ...words, backed: false }),
     threadEnd: (id) => fan.get(id) ?? { x: W / 2, y: worksTop },
+    tally,
+    tallyLabel,
     dotR,
-    showText: showPx,
+    showText: 11,
     workText: workPx,
   };
+}
+
+/* ---------------- the kept proof ---------------- */
+
+/**
+ * One complete path through a finished profile: a sentence Patron kept, the piece of work it backs, and one thing that
+ * work shows, joined by a real edge whose evidence includes that sentence. The picture keeps it in ink at rest, so
+ * the viewer can follow one claim back to the words behind it.
+ */
+export interface Proof {
+  quote: RecQuote;
+  work: RecNode;
+  show: RecNode | null;
+}
+
+const KIND_WEIGHT: Record<string, number> = { measured_result: 1.5, shipped: 1, customer_work: 0.8, built: 0.5, wrote: 0.4, researched: 0.4 };
+
+/** How well a sentence reads on its own as proof: a measured result of a readable length, with no Markdown left in it. */
+function quoteScore(q: RecQuote): number {
+  const text = plain(q.quote);
+  const len = text.length;
+  let s = KIND_WEIGHT[q.kind] ?? 0;
+  if (/\d/.test(text)) s += 0.5;
+  s += len >= 60 && len <= 170 ? 1 : len < 60 ? 0.3 : len <= 240 ? 0.4 : -0.5;
+  if (q.trust === "verified") s += 0.3;
+  if (q.code) s -= 0.3;
+  // Markup the cleanup can't repair, like bold cut in half, means the sentence was cut out of something longer.
+  const bolds = (q.quote.match(/\*\*/g) ?? []).length;
+  if (bolds % 2 === 1 || /`|^#/m.test(q.quote)) s -= 1;
+  // A numbered list item reads as a fragment of a list, not a sentence.
+  if (/^\s*\d+[.)]\s/.test(text)) s -= 0.4;
+  return s;
+}
+
+/**
+ * The path the picture keeps at rest. With `focus` (a piece of work or a thing it shows, from a hover), the best path
+ * through that one. Only real edges and the evidence ids on them; a sentence from a private repo is never picked.
+ */
+export function keptProof(rec: Recording, focus?: { work?: string; show?: string } | null): Proof | null {
+  const cast = profileCast(rec);
+  const nodes = new Map([...cast.works, ...cast.shows].map((n) => [n.id, n]));
+  const quotes = new Map(cast.quotes.map((q) => [q.id, q]));
+  const hidden = new Set(rec.sources.filter((x) => x.private).map((x) => x.id));
+  const readable = (q: RecQuote | undefined): q is RecQuote => !!q && !!q.quote.trim() && !hidden.has(q.sourceId);
+  let best: { s: number; proof: Proof } | null = null;
+  for (const e of cast.edges) {
+    const work = nodes.get(e.from);
+    const show = nodes.get(e.to);
+    if (!work || !show || !isWorkNode(work) || isWorkNode(show) || !work.visible || !show.visible) continue;
+    if (focus?.work && e.from !== focus.work) continue;
+    if (focus?.show && e.to !== focus.show) continue;
+    for (const id of e.evidenceIds) {
+      const q = quotes.get(id);
+      if (!readable(q) || q.workId !== work.id) continue;
+      const s = e.strength * 2 + (show.type === "signal" ? 1 : show.type === "skill" ? 0.4 : 0) + quoteScore(q);
+      if (!best || s > best.s) best = { s, proof: { quote: q, work, show } };
+    }
+  }
+  if (best) return best.proof;
+  // A piece of work with nothing linked out of it still has its own sentences.
+  if (focus?.work) {
+    const work = nodes.get(focus.work);
+    const qs = cast.quotes.filter((q) => q.workId === focus.work && readable(q));
+    if (work && qs.length) return { quote: [...qs].sort((a, b) => quoteScore(b) - quoteScore(a))[0], work, show: null };
+  }
+  return null;
 }
 
 /* ---------------- a search ---------------- */
