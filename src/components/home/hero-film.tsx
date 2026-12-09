@@ -42,7 +42,7 @@ export function HeroFilm(film: FilmProps) {
       <section className="hv2-full night relative isolate">
         <Film {...film} at={AT} className="hv2-film-dim hv2-film-back" />
         <div className={cx(COLUMN, "hv2-full-column relative z-10 flex flex-col justify-end")}>
-          {/* Beside the picture the two halves share a top and a bottom: the words start where it starts and the doors end where it ends. */}
+          {/* Beside the picture the two halves share a top and a bottom. The left half is three groups (the words, the doors, the links) with the spare height split evenly between them. */}
           <div className={cx(TWO, "items-stretch gap-y-10")}>
             <div className="flex flex-col lg:justify-between">
               <div>
@@ -55,20 +55,20 @@ export function HeroFilm(film: FilmProps) {
                 <Door href="/student" title="I'm a student" icon={IconPerson} line="Link your work once. Decide who gets to meet you." className="hv2-glass-door" />
                 <Door href="/startup" title="I'm hiring" icon={IconBuilding} line="Paste a job post. See up to three students whose work fits the role." className="hv2-glass-door" />
               </div>
+              <div className="hv2-full-in mt-7 flex min-h-7 flex-wrap items-center gap-x-6 gap-y-2 self-start [--i:3]">
+                <a href="#how" className="hv2-on-film inline-flex items-center gap-1 text-small font-medium text-paper underline decoration-paper/45 underline-offset-[3px] hover:decoration-paper">
+                  See how it works, step by step
+                  <IconArrowRight className="size-3.5 rotate-90" />
+                </a>
+                <Link href="/ocs" className="hv2-on-film inline-flex items-center gap-1 text-small font-medium text-paper/85 underline decoration-paper/35 underline-offset-[3px] hover:text-paper hover:decoration-paper">
+                  Yale career office dashboard
+                  <IconArrowRight className="size-3.5" />
+                </Link>
+              </div>
             </div>
             <div className="hv2-full-in hidden [--i:2] lg:block">
               <Picture glass />
             </div>
-          </div>
-          <div className="hv2-full-in mt-7 flex min-h-7 flex-wrap items-center gap-x-6 gap-y-2 self-start [--i:3]">
-            <a href="#how" className="hv2-on-film inline-flex items-center gap-1 text-small font-medium text-paper underline decoration-paper/45 underline-offset-[3px] hover:decoration-paper">
-              See how it works, step by step
-              <IconArrowRight className="size-3.5 rotate-90" />
-            </a>
-            <Link href="/ocs" className="hv2-on-film inline-flex items-center gap-1 text-small font-medium text-paper/85 underline decoration-paper/35 underline-offset-[3px] hover:text-paper hover:decoration-paper">
-              Yale career office dashboard
-              <IconArrowRight className="size-3.5" />
-            </Link>
           </div>
         </div>
       </section>
