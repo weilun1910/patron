@@ -6,6 +6,7 @@
  * - ViewOnlyNote: one plain line above a page someone can look at but not change.
  * - OwnerLink: the owner's edit link. It opens the profile or startup in any browser, so it is how the owner gets back
  *   in after clearing cookies. It shows as a card the first time, and as a small "Copy your edit link" after that.
+ *   Both sit under a section's tabs on the night ground. The card is a notice, so it stays lit there (`day`).
  *   The link is fetched from the owner's own cookie only when they ask for it, so it is never in the page itself.
  */
 import { useEffect, useState } from "react";
@@ -82,7 +83,7 @@ export function OwnerLink({ subjectId, what }: { subjectId: string; what: "profi
   }
 
   return (
-    <div className="mb-4 rounded-card border border-hairline bg-surface p-4">
+    <div className="day mb-4 rounded-card border border-hairline bg-surface p-4">
       <p className="flex items-center gap-1.5 text-small font-semibold text-ink">
         <IconKey className="size-3.5 text-ink-3" />
         Save your edit link
