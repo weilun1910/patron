@@ -229,15 +229,27 @@ export function secondLookPrompt(o: {
   evidence: PromptEvidence[];
   brief?: PromptEvidence[];
   avoid?: string[];
+  /**
+   * The same founder feedback the judge read, so a second look can't lift a requirement past the way the founder said
+   * they read it. Lines for a requirement being read again go under it; the rest go in one block. Empty adds nothing,
+   * so a role with no feedback sends exactly the prompt it always did (tests/learning/pins.test.ts).
+   */
+  feedback?: Array<{ requirementId: string | null; reason: string }>;
 }): string {
+  const feedback = o.feedback ?? [];
   const reqLines = o.requirements
     .map(({ requirement: r, note, cited }) => {
       const hint = (r.evidenceHint ?? "").trim();
-      return `${r.id} (${r.kind === "must" ? "must-have" : "nice-to-have"}): ${r.text}${hint ? `\n   Proof would look like: ${hint}` : ""}\n   The judge gave 1. Judge's note: ${note.trim() || "(none)"}\n   The judge cited: ${cited.join(", ") || "nothing"}`;
+      const fb = feedback.filter((f) => f.requirementId === r.id).map((f) => `\n   Founder feedback on earlier candidates for this requirement: ${f.reason}`).join("");
+      return `${r.id} (${r.kind === "must" ? "must-have" : "nice-to-have"}): ${r.text}${hint ? `\n   Proof would look like: ${hint}` : ""}\n   The judge gave 1. Judge's note: ${note.trim() || "(none)"}\n   The judge cited: ${cited.join(", ") || "nothing"}${fb}`;
     })
     .join("\n");
+  // Lines tagged to a requirement that isn't being read again are about something else, so they stay out. The caller
+  // passes lines for a requirement the role no longer has with requirementId null, as the judge reads them.
+  const general = feedback.filter((f) => !f.requirementId);
+  const block = general.length ? `\n\nFounder feedback on earlier candidates for this role. A requirement only counts as shown if it is shown the way this feedback reads it:\n${general.map((f) => `- ${f.reason}`).join("\n")}` : "";
   return `Requirements to read again:
-${reqLines}
+${reqLines}${block}
 
 Candidate's evidence (anonymous):
 ${o.evidence.map(renderEvidence).join("\n\n") || "(none)"}

@@ -756,6 +756,9 @@ async function secondLookOne(
     evidence: input.promptEvidence,
     brief: input.promptBrief,
     avoid: avoidTerms(s),
+    // The judge read this feedback, so the second look reads it too (lines for a requirement the role no longer has
+    // count as general, the way judgePrompt treats them).
+    feedback: ctx.feedback.map((f) => (f.requirementId && reqs.some((q) => q.id === f.requirementId) ? f : { ...f, requirementId: null })),
   });
   let out: z.infer<typeof SecondLookOut>;
   try {
