@@ -48,7 +48,7 @@ function Badge({ n, target }: { n: number; target: RefObject<HTMLElement | null>
   );
 }
 
-/** Number, whose turn it is, a heading on the left and one paragraph on the right. */
+/** Number, whose turn it is, a heading on the left and one paragraph on the right. The heading is an h3 under the journey's h2. */
 export function ChapterHead({ n, who, title, children, target }: { n: number; who: Who; title: string; children: React.ReactNode; target: RefObject<HTMLElement | null> }) {
   return (
     <header className="relative">
@@ -59,10 +59,10 @@ export function ChapterHead({ n, who, title, children, target }: { n: number; wh
         <RoleTag who={who} />
       </div>
       <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-x-16 gap-y-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-        <h2 className="max-w-[24ch] text-balance text-[1.625rem] font-semibold leading-[2rem] tracking-[-0.012em] text-ink sm:text-title">
+        <h3 className="max-w-[24ch] text-balance text-[1.625rem] font-semibold leading-[2rem] tracking-[-0.012em] text-ink sm:text-title">
           <span className="sr-only">Step {n}. </span>
           {title}
-        </h2>
+        </h3>
         <p className="max-w-[54ch] text-body text-ink-2 lg:pt-1.5">{children}</p>
       </div>
     </header>

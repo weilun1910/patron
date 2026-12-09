@@ -413,7 +413,7 @@ html:has(.hv2-full)[data-bar="night"] body > header {
   line-height: 1.65;
 }
 /* A step's heading inside the journey: the same serif, a size down. */
-.hv2-band [data-step] header h2 {
+.hv2-band [data-step] header h3 {
   max-width: 20ch;
   font-family: var(--font-serif);
   font-size: clamp(1.75rem, 1.25rem + 1.7vw, var(--text-chapter, 2.25rem));
