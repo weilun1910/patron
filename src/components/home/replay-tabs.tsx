@@ -5,15 +5,17 @@
  * startup's search drawn as a graph (SearchGraph). Both recordings come in already public (publicRecording), so
  * nothing here reaches past what a visitor may see.
  *
- * Only the tab in front is mounted, so only it plays, and switching tabs starts that replay from the beginning.
+ * Both open at rest on the finished picture, with a button to watch it being made. Both stay mounted, so each tab
+ * keeps its place and whether it was paused. The one behind is hidden and inert, and its clock stops while it is.
  */
 import { useId, useMemo, useRef, useState } from "react";
-import { motion, useReducedMotion } from "motion/react";
-import type { Recording } from "@/core/recording";
+import { motion } from "motion/react";
+import { spokenDuration, type Recording } from "@/core/recording";
 import { cx } from "../ui";
+import { useReduce } from "../live/use-reduce";
 import { RunPlayer } from "../live/run-player";
 import { SearchGraph } from "../live/search-graph";
-import { paceSearchGraph, searchGraphStages } from "../live/search-graph-layout";
+import { paceSearchGraph, searchGraphStage } from "../live/search-graph-layout";
 import { Panel } from "./parts";
 
 type Tab = "profile" | "search";
@@ -22,12 +24,12 @@ const TABS: Array<{ id: Tab; label: string; line: string }> = [
   {
     id: "profile",
     label: "A student's profile",
-    line: "Each dot is a sentence Patron kept from what a sample student linked, and each line shows which piece of work that sentence backs up. At the end it follows one sentence all the way through.",
+    line: "This is a sample student's profile. Every piece of work on it traces back to a quote from something they linked.",
   },
   {
     id: "search",
     label: "A startup's search",
-    line: "Each line runs from one of the startup's requirements, through a piece of work that backs it up, to a student shown without a name. The sentence it stops on is one the student wrote.",
+    line: "This is a sample startup's search. A student makes the shortlist when their own work backs up what the role asks for.",
   },
 ];
 
@@ -35,29 +37,23 @@ const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : 
 
 /** The numbers of the run in front, for the panel's top line. */
 function captionOf(rec: Recording): string {
-  if (rec.kind !== "search") return `${count(rec.sources.length, "source", "sources")}, ${count(rec.steps.filter((s) => s.kind === "quote").length, "sentence kept", "sentences kept")}`;
+  if (rec.kind !== "search") return `${count(rec.sources.length, "source", "sources")}, ${count(rec.steps.filter((s) => s.kind === "quote").length, "quote", "quotes")}`;
   const read = rec.steps.filter((s) => s.kind === "judged").length;
   const shortlist = rec.steps.find((s) => s.kind === "shortlist");
   const picked = shortlist && shortlist.kind === "shortlist" ? shortlist.aliases.length : 0;
-  return `${count(read, "student read closely", "students read closely")}, ${picked} shortlisted`;
+  return `${count(rec.pool, "student", "students")}, ${read} read, ${picked} shortlisted`;
 }
 
 export function ReplayTabs({ profile, search, initial = "profile" }: { profile: Recording; search: Recording; initial?: Tab }) {
-  const reduce = useReducedMotion() ?? false;
+  const reduce = useReduce();
   const [tab, setTab] = useState<Tab>(initial);
-  // Each visit to a tab is a fresh mount, so its replay starts again from the top.
-  const [visit, setVisit] = useState(0);
   const id = useId();
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
-  const stages = useMemo(() => searchGraphStages(search), [search]);
+  const stage = useMemo(() => searchGraphStage(search), [search]);
   const at = TABS.findIndex((t) => t.id === tab);
   const now = TABS[at];
 
-  const choose = (next: Tab) => {
-    if (next === tab) return;
-    setTab(next);
-    setVisit((v) => v + 1);
-  };
+  const choose = (next: Tab) => setTab(next);
   // Arrow keys move along the tabs and pick the one they land on, as tabs do everywhere.
   const onKey = (e: React.KeyboardEvent) => {
     const to = e.key === "ArrowRight" ? (at + 1) % TABS.length : e.key === "ArrowLeft" ? (at - 1 + TABS.length) % TABS.length : e.key === "Home" ? 0 : e.key === "End" ? TABS.length - 1 : -1;
@@ -96,11 +92,18 @@ export function ReplayTabs({ profile, search, initial = "profile" }: { profile: 
       <p className="mt-3 max-w-[66ch] text-small text-ink-3">{now.line}</p>
       <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-tab-${tab}`} className="mt-4">
         <Panel caption={captionOf(tab === "profile" ? profile : search)}>
-          {tab === "profile" ? (
-            <RunPlayer key={`profile-${visit}`} recording={profile} hideNames={false} autoplay={!reduce} loop compact />
-          ) : (
-            <RunPlayer key={`search-${visit}`} recording={search} hideNames autoplay={!reduce} loop compact searchView={SearchGraph} searchStage={stages} searchPace={paceSearchGraph} />
-          )}
+          {TABS.map((t) => {
+            const front = t.id === tab;
+            return (
+              <div key={t.id} inert={!front} aria-hidden={!front} className={front ? undefined : "invisible h-0 overflow-hidden"}>
+                {t.id === "profile" ? (
+                  <RunPlayer recording={profile} hideNames={false} autoplay={false} compact watchLabel="Watch it build" restLine={profile.ms ? `Patron built this profile in ${spokenDuration(profile.ms)}.` : undefined} />
+                ) : (
+                  <RunPlayer recording={search} hideNames autoplay={false} compact searchView={SearchGraph} searchStage={stage} searchPace={paceSearchGraph} watchLabel="Watch the search" restLine="Pick a shortlisted student to see the sentence that got them there." />
+                )}
+              </div>
+            );
+          })}
         </Panel>
       </div>
     </div>
