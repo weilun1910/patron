@@ -48,7 +48,7 @@ export default async function PreviewPage({ params }: { params: Promise<{ id: st
   return (
     <div>
       <Title>What a startup sees before you say yes</Title>
-      <p className="mt-1.5 max-w-[640px] text-ink-2">Founders read a card like this in a shortlist, with reasons written for their role, and decide from it alone whether to ask for an intro. Your name, email and links stay hidden until you approve.</p>
+      <p className="mt-1.5 max-w-[640px] text-ink-2">Founders see a card like this in their shortlist, with reasons written for their role, and it&apos;s all they have when they decide whether to ask for an intro. Your name, email and links stay hidden until you approve.</p>
 
       <div className="mt-9 grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div>

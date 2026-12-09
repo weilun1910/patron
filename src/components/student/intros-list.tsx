@@ -254,7 +254,7 @@ function WaitingCard({ intro }: { intro: StudentIntro }) {
           </Button>
         </div>
         {!intro.canApprove ? (
-          <p className="mt-2.5 text-small text-ink-2">You already have {intro.cap} active intros, which is the most at once. When one of them ends you can approve this one.</p>
+          <p className="mt-2.5 text-small text-ink-2">You already have {intro.cap} active intros, which is the most you can have at once. When one of them ends you can approve this one.</p>
         ) : null}
         <p className="mt-2 text-label text-ink-3">
           Approving shares your name, Yale email and full profile with {startup.name}. Declining shares nothing, and they aren&apos;t told why.
@@ -352,7 +352,7 @@ function CheckIn({ intro }: { intro: StudentIntro }) {
             <div className="pt-3">
               <TextArea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="Anything to add? Optional." className="min-h-20 text-small" />
               <p className="mt-1.5 text-label text-ink-3">
-                {name} sees your yes or no, never this note.{worth === false ? " Answering no ends this intro and frees up a spot." : ""}
+                {name} sees your yes or no, but this note stays private.{worth === false ? " Answering no ends this intro and frees up a spot." : ""}
               </p>
               <div className="mt-3">
                 <Button variant="secondary" size="sm" disabled={pending} onClick={() => act(() => submitCheckInAction(intro.id, "student", worth, note.trim()))}>

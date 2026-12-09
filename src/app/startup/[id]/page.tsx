@@ -97,7 +97,7 @@ export default async function StartupHome({ params }: { params: Promise<{ id: st
           </ul>
         ) : (
           <EmptyState className="mt-4" title="No roles yet">
-            Paste a job link or the text of a posting. Patron turns it into what the person should have done, then sends back a few people with reasons you can check against their work.
+            Paste a job link or the text of a posting. Patron turns it into a list of things the person should have done, then sends back a few people with reasons you can check against their work.
           </EmptyState>
         )}
       </section>

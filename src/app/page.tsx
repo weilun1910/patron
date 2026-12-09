@@ -10,7 +10,7 @@ export default function Home() {
         <div>
           <h1 className="font-serif text-display text-ink">Get hired for the work you&apos;ve already done.</h1>
           <p className="mt-5 max-w-[52ch] text-heading font-normal leading-relaxed text-ink-2">
-            Patron matches Yale juniors and seniors with small startups. It reads your real work, keeps the exact words it found, and shows a founder the evidence before it shows them your name.
+            Patron matches Yale juniors and seniors with small startups. It reads the work you&apos;ve already done and backs every claim about you with a quote from it. A founder reads what you did before they ever see your name.
           </p>
           <div className="mt-8 grid max-w-[560px] gap-3 sm:grid-cols-2">
             <Door href="/student" title="I'm a student" line="Link your work once. Decide who gets to meet you." />
@@ -27,10 +27,10 @@ export default function Home() {
       <section className="mt-16 grid gap-x-16 gap-y-12 border-t border-hairline pt-12 lg:grid-cols-2">
         <div>
           <h2 className="text-heading font-semibold text-ink">For students</h2>
-          <p className="mt-1 max-w-[46ch] text-ink-2">No resume to tailor and nothing to apply to. Founders see what you built.</p>
+          <p className="mt-1 max-w-[46ch] text-ink-2">You don&apos;t tailor a resume or apply to anything. Founders see what you&apos;ve built and come to you.</p>
           <div className="mt-6 space-y-5">
             <Point icon={<Link2 className="size-4" />} title="Link where your work lives">
-              Repos, a portfolio, a paper, a product people use. You choose what Patron may read.
+              That can be a repo, a portfolio, a paper or a product people use. You choose what Patron may read.
             </Point>
             <Point icon={<FileSearch className="size-4" />} title="See exactly what it found">
               Every skill traces back to a quote from your own work. Hide a project and it stops counting.
@@ -45,10 +45,10 @@ export default function Home() {
           <p className="mt-1 max-w-[46ch] text-ink-2">You get a few people who have already done the work you need, with the evidence attached.</p>
           <div className="mt-6 space-y-5">
             <Point icon={<ListChecks className="size-4" />} title="Say what the person should have done">
-              Patron turns your job post into requirements you can edit, each one something work can prove.
+              Patron turns your job post into requirements you can edit. Each one is something a person&apos;s work can show.
             </Point>
             <Point icon={<Users className="size-4" />} title="Get up to three people, with reasons">
-              Each reason points at evidence Patron read. When nobody clears the bar, it sends nobody.
+              Each reason points at work Patron read, and if nobody clears the bar, it doesn&apos;t send anyone.
             </Point>
             <Point icon={<HandCoins className="size-4" />} title="Pay when you hire">
               Posting and intros are free. Patron charges $1,000 only when someone you met through it joins.

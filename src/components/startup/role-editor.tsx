@@ -280,7 +280,7 @@ export function RoleEditor({
                   <EyeOff className="size-3.5 text-ink-3" />
                   Left out of matching
                 </p>
-                <p className="mt-1 text-label text-ink-3">Patron matches on work a person has done. These lines from the posting are set aside, each with the reason.</p>
+                <p className="mt-1 text-label text-ink-3">Patron only matches on work a person has done, so it set these lines from the posting aside. Each one says why.</p>
                 <ul className="mt-3 space-y-3">
                   {draft.spec.notUsed.map((n, i) => (
                     <li key={i}>
@@ -298,8 +298,8 @@ export function RoleEditor({
           <How icon={<Scale className="size-3.5" />} title="Both sides are checked first">
             A student who isn&apos;t open to this kind of role, or to a company like yours, is never shown.
           </How>
-          <How icon={<FileSearch className="size-3.5" />} title="Work counts, claims don't">
-            Each requirement is checked against repos, live products, papers and the exact words in them. A line on a resume can&apos;t clear a must have on its own.
+          <How icon={<FileSearch className="size-3.5" />} title="Patron checks claims against real work">
+            Patron checks each requirement against repos, live products, papers and the exact words in them. A line on a resume can&apos;t clear a must have on its own.
           </How>
           <How icon={<ShieldCheck className="size-3.5" />} title="Names come after a yes">
             You see the reasons and the evidence first. A student&apos;s name appears only when they approve your intro.

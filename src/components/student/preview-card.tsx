@@ -70,7 +70,7 @@ export function PreviewCard({
         />
         <AnimatePresence mode="wait" initial={false}>
           <motion.p key={mode} initial={{ opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -3 }} transition={fade} className="text-small text-ink-3">
-            {before ? "How you read to a founder. Each shortlist adds reasons written for that role." : "Only the startup you approve sees this."}
+            {before ? "This is what a founder sees, plus reasons written for their role." : "Only the startup you approve sees this."}
           </motion.p>
         </AnimatePresence>
       </div>

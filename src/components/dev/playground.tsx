@@ -202,7 +202,7 @@ export function Playground({ play }: { play?: Script }) {
       {state.phase === "done" && kind === "nobody" ? (
         <div className="mt-8 max-w-[640px]">
           <h2 className="text-heading font-semibold text-ink">Nobody cleared the bar this time</h2>
-          <p className="mt-1.5 text-ink-2">Patron read 6 people closely and none showed enough of what this role needs in work it could check. It sends no one rather than pad the list.</p>
+          <p className="mt-1.5 text-ink-2">Patron read 6 people closely and none showed enough of what this role needs in work it could check. So Patron didn&apos;t send anyone, because it only sends people who clear the bar.</p>
           <BlockerPanel blocker={{ missed: 6, of: 6 }} text={REQUIREMENTS[REQUIREMENTS.length - 1].text} onRelax={() => setTurn((t) => t + 1)} onEdit={() => {}} />
         </div>
       ) : null}

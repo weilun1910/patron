@@ -226,7 +226,7 @@ export function RoleWorkspace({
   };
   const editedNote = editedSince ? (
     <p className="mb-4 max-w-[720px] rounded-control bg-sunken px-3.5 py-2.5 text-small text-ink-2">
-      You&apos;ve changed what you&apos;re looking for since this search. {candidates.length ? "These people were" : "It was"} read against the earlier list. Search again to use the new one.
+      You&apos;ve changed what you&apos;re looking for since this search, which used your earlier list. Search again to use the new one.
     </p>
   ) : null;
 
@@ -331,7 +331,7 @@ export function RoleWorkspace({
                   {!lost && shortfall && candidates.length < (asked ?? role.shortlistSize) ? (
                     <p className="mt-5 max-w-[720px] text-small text-ink-3">
                       {asked ? `You asked for up to ${asked === 2 ? "two" : "three"}. ` : ""}Patron read {plural(shortfall.read, "person", "people")} closely and {shortfall.cleared === 1 ? "one" : shortfall.cleared} cleared the bar.
-                      {blocker && blockerText ? ` The most common gap was a must have: "${blockerText}" (${blocker.missed} of ${blocker.of} didn't show it).` : ""}
+                      {blocker && blockerText ? ` The must have people missed most was "${blockerText}", and ${blocker.missed} of ${blocker.of} didn't show it.` : ""}
                     </p>
                   ) : null}
                 </motion.div>
@@ -354,7 +354,7 @@ export function RoleWorkspace({
                             : "Every published student was set aside before Patron read any work, because what they asked for doesn't fit this role or a company like yours. Patron doesn't override a student's preferences."
                         : heldBack
                           ? `${shortfall?.cleared === 1 ? "One person" : `${shortfall?.cleared} people`} cleared the bar, but Patron couldn't write a summary of ${shortfall?.cleared === 1 ? "them" : "any of them"} that held up against the evidence, so it sent no one. Searching again usually fixes this.`
-                          : `Patron read ${plural(shownRun?.judged ?? 0, "person", "people")} closely and none showed enough of what this role needs in work it could check. It sends no one rather than pad the list.`}
+                          : `Patron read ${plural(shownRun?.judged ?? 0, "person", "people")} closely and none showed enough of what this role needs in work it could check. So Patron didn't send anyone, because it only sends people who clear the bar.`}
                   </p>
                   {heldBack ? (
                     <div className="mt-4 flex flex-wrap gap-2">
@@ -370,7 +370,7 @@ export function RoleWorkspace({
                         <p className="mt-3 text-small text-ink-3">
                           {noneOpen
                             ? "This can change as more students publish. If the role could also be an internship or full-time, changing that in the title and details widens who is open to it."
-                            : "Two things usually help: turning a must have into a nice to have, or rewriting a requirement as something a student could have done already."}
+                            : "Two things usually help. You can turn a must have into a nice to have, or rewrite a requirement as something a student could have done already."}
                         </p>
                       ) : null}
                       <div className="mt-4 flex gap-2">

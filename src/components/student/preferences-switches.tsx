@@ -28,7 +28,7 @@ export function PreferencesSwitches({ studentId, published, autoApply, hasWork }
         lockedOff={!hasWork}
         body={(on) =>
           on
-            ? "Startups can be matched to you and read your anonymized summary. Your name stays hidden until you approve an intro."
+            ? "Patron can match you to startups, and they can read your anonymous summary. Your name stays hidden until you approve an intro."
             : "Patron stops matching you, and no new startup gets your summary. Startups you already said yes to keep the contact details you shared."
         }
         save={(on) => setPublishedAction(studentId, on)}

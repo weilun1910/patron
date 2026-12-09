@@ -281,7 +281,7 @@ function CheckIn({ intro }: { intro: FounderIntro }) {
         <Button size="sm" variant="quiet" disabled={busy} onClick={() => act(() => submitCheckInAction(intro.id, "startup", false, note))}>
           No
         </Button>
-        <span className="text-label text-ink-3">They see your yes or no, not your note. A no ends the intro.</span>
+        <span className="text-label text-ink-3">They see your yes or no, but your note stays private. A no ends the intro.</span>
       </div>
       <ErrorNote>{error}</ErrorNote>
     </div>

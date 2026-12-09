@@ -10,7 +10,7 @@ const jetbrains = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["lati
 
 export const metadata: Metadata = {
   title: "Patron",
-  description: "Patron matches Yale students to small startups from evidence of real work.",
+  description: "Patron matches Yale students with small startups based on the work they've already done.",
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

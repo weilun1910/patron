@@ -40,7 +40,7 @@ export default async function RevealedProfilePage({ params }: { params: Promise<
             ? intro.unavailable
             : ended
             ? "A full profile stays open while an intro is active. Their email is still on your intros page."
-            : "Until then you see what Patron sent you: the reasons, and what kind of work backs each one."}
+            : "Until then you see what Patron sent you, which is the reasons and what kind of work backs each one."}
         </EmptyState>
       </div>
     );

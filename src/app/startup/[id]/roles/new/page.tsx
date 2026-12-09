@@ -6,7 +6,7 @@ import { NewRoleForm } from "@/components/startup/new-role-form";
 import { getStartup } from "@/server/startups";
 
 const NEXT_STEPS = [
-  "Patron turns the posting into four to seven requirements, each one something a person has done rather than a keyword.",
+  "Patron turns the posting into four to seven requirements. Each one describes something a person has done, so Patron can check it against real work.",
   "You adjust them and answer up to three questions about what great looks like in this role.",
   "Patron sends up to three people, each with reasons tied to real work you can check. You see who they are once they say yes.",
 ];

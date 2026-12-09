@@ -287,7 +287,7 @@ export function ProfileFlow({
                       <p className="mt-1 font-medium leading-snug text-ink">{n.label}</p>
                       {n.summary ? <p className="mt-0.5 line-clamp-2 text-small text-ink-2">{n.summary}</p> : null}
                     </div>
-                    {!readOnly ? <Toggle size="sm" on={!isHidden} onChange={(v) => onToggleWork?.(n.id, v)} label={isHidden ? "Hidden from matching. Turn on to show it." : "Shown to matching. Turn off to hide it."} /> : null}
+                    {!readOnly ? <Toggle size="sm" on={!isHidden} onChange={(v) => onToggleWork?.(n.id, v)} label={isHidden ? "Hidden from matching. Turn on to show it." : "Used for matching. Turn off to hide it."} /> : null}
                   </div>
                   <p className="mt-2 flex items-center gap-1.5 text-label text-ink-3">
                     {isHidden ? (
@@ -295,7 +295,7 @@ export function ProfileFlow({
                         // Patron shows the strongest work and leaves the rest off, so the student didn't hide this one.
                         "Off to start, because Patron leads with your strongest work. Turn it on to count it."
                       ) : (
-                        "Hidden. Startups can't see or be matched on this."
+                        "Hidden. Startups can't see it, and Patron won't match you on it."
                       )
                     ) : (
                       <>
@@ -317,7 +317,7 @@ export function ProfileFlow({
 
       {/* ---------- what it shows ---------- */}
       <section>
-        <ColumnHead title="What it shows" hint="Skills and signals, each backed by quotes." />
+        <ColumnHead title="What it shows" hint="Skills and strengths, each backed by quotes." />
         {model.skills.length + model.signals.length === 0 ? (
           building ? (
             <ReadingPlaceholder rows={5} />
@@ -327,7 +327,7 @@ export function ProfileFlow({
         ) : (
           <div className="space-y-3">
             {model.signals.length ? (
-              <ShowsGroup title="Signals">
+              <ShowsGroup title="Strengths">
                 {model.signals.map((n) => (
                   <ShowsRow key={n.id} node={n} label={(n.signalKey && SIGNAL_WORD[n.signalKey]) || n.label} model={model} hidden={hidden} dim={dim(n.id)} refFn={reg(n.id)} hover={hover(n.id)} open={open({ kind: "shows", id: n.id })} />
                 ))}

@@ -3,7 +3,7 @@ import { OnboardingForm } from "@/components/student/onboarding-form";
 
 const STEPS = [
   { title: "Link your work", body: "Add repos, a portfolio, papers or a few lines about work you can't link, and choose what Patron may read." },
-  { title: "Watch Patron read it", body: "It pulls out what you did and keeps the exact words it found. Check the result and hide anything you'd rather not show." },
+  { title: "Watch Patron read it", body: "It pulls out what you did and quotes the exact line behind each claim. Check the result and hide anything you'd rather not show." },
   { title: "Publish when you're happy", body: "Then startups with a role that fits your work can find you." },
 ];
 
@@ -11,7 +11,7 @@ export default function NewStudent() {
   return (
     <Page narrow>
       <Title>Start with who you are</Title>
-      <p className="mt-1.5 text-ink-2">Four things, then you link your work. It takes a few minutes.</p>
+      <p className="mt-1.5 text-ink-2">Fill in four things, then link your work. It takes a few minutes.</p>
 
       <div className="mt-9 grid grid-cols-[minmax(0,1fr)] gap-10 md:grid-cols-[minmax(0,1fr)_224px]">
         <OnboardingForm />

@@ -45,7 +45,7 @@ export function EvidenceDrawer({
   let eyebrow = "";
   let title = "";
   if (node) {
-    eyebrow = target!.kind === "work" ? WORK_WORD[node.type] ?? "Work" : node.type === "signal" ? "Signal" : node.type === "interest" ? "Keeps coming back to" : "Skill";
+    eyebrow = target!.kind === "work" ? WORK_WORD[node.type] ?? "Work" : node.type === "signal" ? "Strength" : node.type === "interest" ? "Keeps coming back to" : "Skill";
     title = (node.signalKey && SIGNAL_WORD[node.signalKey]) || node.label;
   } else if (source) {
     eyebrow = SOURCE_KIND_WORD[source.kind] ?? "Source";
@@ -156,7 +156,7 @@ function ShowsBody({ model, id, hidden, readOnly }: { model: FlowModel; id: stri
     <div>
       {node.summary ? <p className="text-ink-2">{node.summary}</p> : null}
       {edges.length > 0 && visibleEdges.length === 0 ? (
-        <p className="mt-3 rounded-control bg-sunken px-3 py-2 text-small text-ink-2">Only hidden work shows this, so startups won&apos;t see it or be matched on it.</p>
+        <p className="mt-3 rounded-control bg-sunken px-3 py-2 text-small text-ink-2">Only hidden work shows this, so startups won&apos;t see it and Patron won&apos;t match you on it.</p>
       ) : null}
       {edges.map((edge) => {
         const work = model.nodes.get(edge.from);
@@ -312,7 +312,7 @@ function EvidenceCard({ ev, model, shows, readOnly }: { ev: EvidenceLite; model:
         <span className="flex-1" />
         {!readOnly && quote && context === null ? (
           <button type="button" onClick={loadContext} disabled={loading} className="shrink-0 font-medium text-ink-2 underline decoration-line underline-offset-2 hover:text-ink">
-            {loading ? "Loading" : "Show around it"}
+            {loading ? "Loading" : "Show the lines around it"}
           </button>
         ) : null}
         {artifact?.url ? (

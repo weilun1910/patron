@@ -261,7 +261,7 @@ export function StudentWorkspace({ graph, suggestions, tips }: { graph: ProfileG
           <p className="mt-1.5 text-ink-2">
             {hasWork && !building
               ? `Patron read ${plural(graph.sources.filter((s) => s.status === "read").length, "source")} and found ${plural(model.work.length, "piece", "pieces")} of work, backed by ${plural(model.evidenceCount, "quote")}. Patron matches you on the work you leave visible.`
-              : "Add the places your work lives. Patron reads them, pulls out what you did, and keeps the exact words it found so every claim can be checked."}
+              : "Add links to your work and Patron will read them. It pulls out what you did and quotes the exact line behind each claim, so you can check every one."}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -369,7 +369,7 @@ export function StudentWorkspace({ graph, suggestions, tips }: { graph: ProfileG
             <Lightbulb className="size-4 text-ember" />
             Worth backing up
           </p>
-          <p className="text-label text-ink-3">These rest on your own description for now. One thing Patron can open would make each count for more.</p>
+          <p className="text-label text-ink-3">For now these only come from your own description. Adding one link or file that Patron can open would make each one count for more.</p>
           <div className="mt-3 grid gap-2.5 md:grid-cols-2 lg:grid-cols-3">
             {tips.slice(0, 6).map((t) => (
               <Card key={t.nodeId} className="p-3.5">
@@ -509,7 +509,7 @@ function SourceComposer({ studentId, empty }: { studentId: string; empty: boolea
       }
     } else {
       const text = value.trim();
-      if (text.length < 40) return setLocalError("Say a little more: what you did, for whom, and what came of it.");
+      if (text.length < 40) return setLocalError("Say a little more, like what you did, who it was for and what came of it.");
       act(() => addSourceAction(studentId, { kind, label: name.trim() || "In my words", locator: text.slice(0, 600) }), reset);
     }
   };
@@ -559,7 +559,7 @@ function SourceComposer({ studentId, empty }: { studentId: string; empty: boolea
         {kind === "text" ? (
           <>
             <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="Name it, like Summer at a fintech startup" />
-            <TextArea autoFocus value={value} maxLength={600} onChange={(e) => setValue(e.target.value)} placeholder="For work you can't link. What you did, for whom, and what came of it." className="min-h-28 text-small" />
+            <TextArea autoFocus value={value} maxLength={600} onChange={(e) => setValue(e.target.value)} placeholder="For work you can't link. Say what you did, who it was for and what came of it." className="min-h-28 text-small" />
             <p className="text-label text-ink-3">Patron has nothing to open here, so this is marked self-described and counts for less. {value.length}/600</p>
           </>
         ) : null}

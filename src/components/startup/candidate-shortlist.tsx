@@ -168,7 +168,7 @@ function CandidateDetail({ c, requirements, startupId }: { c: FounderCandidate; 
 
       {c.gaps.length ? (
         <Section title="Worth asking about">
-          <p className="-mt-1 mb-2.5 max-w-[62ch] text-small text-ink-3">Patron couldn&apos;t confirm these from the work it read. That tells you what to ask in a first conversation, not what they can&apos;t do.</p>
+          <p className="-mt-1 mb-2.5 max-w-[62ch] text-small text-ink-3">Patron couldn&apos;t confirm these from the work it read, which doesn&apos;t mean they can&apos;t do them. They&apos;re good things to ask about in a first conversation.</p>
           <ul className="space-y-1.5">
             {c.gaps.map((g, i) => (
               <li key={i} className="flex gap-2.5 text-small text-ink-2">

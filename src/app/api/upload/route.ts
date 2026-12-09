@@ -14,7 +14,7 @@ export async function POST(request: Request) {
   if (!(file instanceof File)) return Response.json({ error: "No file was sent." }, { status: 400 });
   if (file.size > 15 * 1024 * 1024) return Response.json({ error: "That file is over 15 MB." }, { status: 400 });
   const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
-  if (!isPdf) return Response.json({ error: "Patron reads PDFs for now." }, { status: 400 });
+  if (!isPdf) return Response.json({ error: "Patron only reads PDFs for now." }, { status: 400 });
   const safe = file.name.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^\.+/, "").slice(-80) || "upload.pdf";
   const dir = path.resolve(process.cwd(), "data/uploads", studentId);
   await fs.mkdir(dir, { recursive: true });
