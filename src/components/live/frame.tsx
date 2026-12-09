@@ -52,6 +52,10 @@ export const plain = (text: string) =>
   text
     .replace(/^\s{0,3}(?:#{1,6}|>|[-*+])\s+/gm, "")
     .replace(/(\*\*|__)(?=\S)(.+?)(?<=\S)\1/g, "$2")
+    // Bold markers left over when a quote cuts a sentence in half.
+    .replace(/\*\*(?=\S)|(?<=\S)\*\*/g, "")
+    // A row of a Markdown table reads as its cells, separated by commas.
+    .replace(/^.*\|.*\|.*$/gm, (row) => row.split("|").map((c) => c.trim()).filter(Boolean).join(", "))
     .replace(/`([^`\n]+)`/g, "$1")
     .replace(/\[([^\]\n]+)\]\((?:[^)\n]+)\)/g, "$1");
 
