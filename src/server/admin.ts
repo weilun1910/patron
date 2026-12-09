@@ -13,7 +13,7 @@ import "server-only";
 import fs from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { and, count, desc, eq, gte, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, isNotNull, isNull } from "drizzle-orm";
 import { db, ready } from "@/db/client";
 import { adminActions, candidates, evidence, graphNodes, intros, matchRuns, profileRuns, roles, sources, startups, students } from "@/db/schema";
 import { id as newId } from "@/core/ids";
@@ -22,8 +22,9 @@ import { blobConfigured, deleteUpload, uploadPathname } from "@/ingest/upload-st
 import { FIXTURES_DIR, UPLOADS_DIR } from "@/ingest/paths";
 import { canGrantOpen, grantOpen } from "./admin-access";
 import { forgetInstallation, getConnection } from "@/profile/private-repos";
+import { countRowsOf, deleteRowsOf, type SubjectKind, type Tx } from "./rows-of";
 
-export type SubjectKind = "student" | "startup";
+export type { SubjectKind };
 export type AdminAction = "remove" | "put_back" | "delete" | "open_workspace";
 
 /** What a removal writes on a card, from src/intros/access.ts. Put back looks for exactly this. */
@@ -276,7 +277,6 @@ export async function adminActionsFor(subjectId: string): Promise<AdminActionRow
   return rows.map(toActionRow);
 }
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 async function logAction(tx: Tx | typeof db, a: { action: AdminAction; kind: SubjectKind; id: string; name: string; isSample: boolean; detail?: Record<string, unknown> }): Promise<string> {
   const logId = newId("adm");
@@ -337,71 +337,8 @@ export async function putBackSubject(kind: SubjectKind, id: string): Promise<{ c
 
 /* ---------------- delete for good ---------------- */
 
-/**
- * Every row that belongs to one student or startup, found by column so a table added later is covered too: any
- * table with a student_id (or, for a startup, a startup_id, role_id, match_run_id, candidate_id or intro_id) that
- * points at it. Plus the progress events of its runs, its owner key and the row itself. Never touched: the admin's
- * own log (admin_actions keeps the name), and the model ledger and cache (llm_calls, llm_cache), which aren't filed
- * by person or startup.
- */
-const NEVER = new Set(["admin_actions", "llm_calls", "llm_cache", "llm_slots", "llm_model_state"]);
-type Target = { table: string; column: string; values: string[] };
-
-async function deletionTargets(q: Tx | typeof db, kind: SubjectKind, id: string): Promise<Target[]> {
-  const cols = (await q.execute(
-    sql`select table_name, column_name from information_schema.columns where table_schema = current_schema() and column_name in ('student_id', 'startup_id', 'role_id', 'match_run_id', 'candidate_id', 'intro_id')`,
-  )) as unknown as Array<{ table_name: string; column_name: string }>;
-  const tablesWith = (column: string) => cols.filter((c) => c.column_name === column && !NEVER.has(c.table_name)).map((c) => c.table_name);
-  const ids = async (query: SQL) => ((await q.execute(query)) as unknown as Array<{ id: string }>).map((r) => r.id);
-  const by = (column: string, values: string[]) => tablesWith(column).map((table) => ({ table, column, values }));
-
-  if (kind === "student") {
-    const [introIds, cardIds, runIds, sourceIds] = await Promise.all([
-      ids(sql`select id from intros where student_id = ${id}`),
-      ids(sql`select id from candidates where student_id = ${id}`),
-      ids(sql`select id from profile_runs where student_id = ${id}`),
-      ids(sql`select id from sources where student_id = ${id}`),
-    ]);
-    return [
-      ...by("intro_id", introIds),
-      ...by("candidate_id", cardIds),
-      ...by("student_id", [id]),
-      // Cached model answers about a private repo carry its source id, so they go with the student too.
-      { table: "llm_cache", column: "source_id", values: sourceIds },
-      { table: "run_events", column: "run_id", values: runIds },
-      { table: "owner_keys", column: "subject_id", values: [id] },
-      { table: "students", column: "id", values: [id] },
-    ];
-  }
-  const roleIds = await ids(sql`select id from roles where startup_id = ${id}`);
-  const inRoles = roleIds.length ? sql`role_id in (${sql.join(roleIds.map((r) => sql`${r}`), sql`, `)})` : sql`false`;
-  const [introIds, cardIds, runIds] = await Promise.all([
-    ids(sql`select id from intros where startup_id = ${id} or ${inRoles}`),
-    ids(sql`select id from candidates where ${inRoles}`),
-    ids(sql`select id from match_runs where ${inRoles}`),
-  ]);
-  return [
-    ...by("intro_id", introIds),
-    ...by("candidate_id", cardIds),
-    ...by("match_run_id", runIds),
-    ...by("role_id", roleIds),
-    ...by("startup_id", [id]),
-    { table: "run_events", column: "run_id", values: runIds },
-    { table: "owner_keys", column: "subject_id", values: [id] },
-    { table: "startups", column: "id", values: [id] },
-  ];
-}
-
-/** One WHERE per table, so a row reached two ways is counted and deleted once. */
-function byTable(targets: Target[]): Map<string, SQL> {
-  const out = new Map<string, SQL[]>();
-  for (const t of targets) {
-    if (!t.values.length) continue;
-    const cond = sql`${sql.identifier(t.column)} in (${sql.join(t.values.map((v) => sql`${v}`), sql`, `)})`;
-    out.set(t.table, [...(out.get(t.table) ?? []), cond]);
-  }
-  return new Map([...out].map(([table, conds]) => [table, sql.join(conds, sql` or `)]));
-}
+// Which rows belong to a student or startup is worked out by column in src/server/rows-of.ts, shared with Start over
+// on a visitor's copy of a sample startup.
 
 /** The uploaded PDFs of a student: their own folder, or the older flat folder for sources made before it. */
 async function uploadsOf(studentId: string): Promise<string[]> {
@@ -424,11 +361,7 @@ export interface DeletePreview {
 
 export async function deletePreview(kind: SubjectKind, id: string): Promise<DeletePreview> {
   const s = await subject(kind, id);
-  const rows: Record<string, number> = {};
-  for (const [table, where] of byTable(await deletionTargets(db, kind, id))) {
-    const [r] = (await db.execute(sql`select count(*)::int as n from ${sql.identifier(table)} where ${where}`)) as unknown as Array<{ n: number }>;
-    if (r.n) rows[table] = r.n;
-  }
+  const rows = await countRowsOf(db, kind, id);
   return { kind, id, name: s.name, isSample: s.isSample, removed: !!s.removedAt, rows, files: kind === "student" ? (await uploadsOf(id)).length : 0, fromSeed: await fromSeed(kind, id) };
 }
 
@@ -468,11 +401,7 @@ export async function deleteForGood(kind: SubjectKind, id: string, typedName: st
   const github = kind === "student" ? await getConnection(id) : null;
 
   const { rows, logId, detail } = await db.transaction(async (tx) => {
-    const out: Record<string, number> = {};
-    for (const [table, where] of byTable(await deletionTargets(tx, kind, id))) {
-      const [r] = (await tx.execute(sql`with gone as (delete from ${sql.identifier(table)} where ${where} returning 1) select count(*)::int as n from gone`)) as unknown as Array<{ n: number }>;
-      if (r.n) out[table] = r.n;
-    }
+    const out = await deleteRowsOf(tx, kind, id);
     const detail = { rows: Object.values(out).reduce((a, b) => a + b, 0), files: files.length };
     return { rows: out, detail, logId: await logAction(tx, { action: "delete", kind, id, name: s.name, isSample: s.isSample, detail }) };
   });

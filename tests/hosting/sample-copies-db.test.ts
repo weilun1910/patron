@@ -67,6 +67,7 @@ describe.skipIf(!ok)("copies of sample startups (test database)", () => {
     actions: typeof import("../../src/app/server-actions");
     owner: typeof import("../../src/server/ownership");
     copies: typeof import("../../src/server/copies");
+    rowsOf: typeof import("../../src/server/rows-of");
     sandbox: typeof import("../../src/intros/sandbox");
     intros: typeof import("../../src/intros/intros");
     store: typeof import("../../src/match/store");
@@ -80,26 +81,11 @@ describe.skipIf(!ok)("copies of sample startups (test database)", () => {
 
   async function cleanup() {
     const { db, schema: s, orm } = m;
-    const su = (await db.select({ id: s.startups.id, sampleOf: s.startups.sampleOf }).from(s.startups).where(orm.like(s.startups.name, `${P}%`))).map((r) => r);
-    for (const c of su.filter((r) => r.sampleOf)) await m.copies.deleteCopy(c.id);
-    const samples = su.filter((r) => !r.sampleOf).map((r) => r.id);
+    const su = await db.select({ id: s.startups.id, sampleOf: s.startups.sampleOf }).from(s.startups).where(orm.like(s.startups.name, `${P}%`));
     const stu = (await db.select({ id: s.students.id }).from(s.students).where(orm.like(s.students.name, `${P}%`))).map((r) => r.id);
-    if (samples.length) {
-      const roleIds = (await db.select({ id: s.roles.id }).from(s.roles).where(orm.inArray(s.roles.startupId, samples))).map((r) => r.id);
-      if (roleIds.length) {
-        await db.delete(s.candidates).where(orm.inArray(s.candidates.roleId, roleIds));
-        await db.delete(s.matchRuns).where(orm.inArray(s.matchRuns.roleId, roleIds));
-      }
-      await db.delete(s.intros).where(orm.inArray(s.intros.startupId, samples));
-      await db.delete(s.roles).where(orm.inArray(s.roles.startupId, samples));
-      await db.delete(s.ownerKeys).where(orm.inArray(s.ownerKeys.subjectId, samples));
-      await db.delete(s.startups).where(orm.inArray(s.startups.id, samples));
-    }
-    if (stu.length) {
-      await db.delete(s.intros).where(orm.inArray(s.intros.studentId, stu));
-      await db.delete(s.viewLogs).where(orm.inArray(s.viewLogs.studentId, stu));
-      await db.delete(s.students).where(orm.inArray(s.students.id, stu));
-    }
+    // Copies first, then the samples and students, each with everything that hangs off it.
+    for (const c of [...su].sort((x, y) => Number(!x.sampleOf) - Number(!y.sampleOf))) await db.transaction((tx) => m.rowsOf.deleteRowsOf(tx, "startup", c.id));
+    for (const id of stu) await db.transaction((tx) => m.rowsOf.deleteRowsOf(tx, "student", id));
   }
 
   beforeAll(async () => {
@@ -112,6 +98,7 @@ describe.skipIf(!ok)("copies of sample startups (test database)", () => {
       actions: await import("../../src/app/server-actions"),
       owner: await import("../../src/server/ownership"),
       copies: await import("../../src/server/copies"),
+      rowsOf: await import("../../src/server/rows-of"),
       sandbox: await import("../../src/intros/sandbox"),
       intros: await import("../../src/intros/intros"),
       store: await import("../../src/match/store"),
@@ -286,8 +273,10 @@ describe.skipIf(!ok)("copies of sample startups (test database)", () => {
     await m.db.insert(m.schema.checkIns).values({ id: `ci_${P}${uid()}`, introId: i, side: "student", worthContinuing: true });
     await m.db.insert(m.schema.outcomes).values({ id: `oc_${P}${uid()}`, introId: i, stage: "conversation" });
     await m.db.insert(m.schema.viewLogs).values({ id: `view_${P}${uid()}`, studentId: kai, startupId: old, roleId: role.id, what: "full_profile" });
-
-    // Not while a search is running in it.
+    // What an ending and the note Patron learned from its reason leave behind, and a search's leftover lease.
+    await m.db.insert(m.schema.outcomeReasons).values({ id: `or_${P}${uid()}`, introId: i, kind: "ended", stage: "conversation", endedBy: "startup", reason: "Wanted more backend work" });
+    await m.db.insert(m.schema.learningNotes).values({ id: `ln_${P}${uid()}`, startupId: old, roleId: role.id, kind: "reading", direction: "stricter", text: "Look for backend work people used.", status: "on", sources: [{ kind: "ended", id: i }] });
+    await m.db.insert(m.schema.runLeases).values({ runId: run, worker: "wrk_test" });
     await m.db.update(m.schema.matchRuns).set({ status: "running" }).where(m.orm.eq(m.schema.matchRuns.id, run));
     expect(failed(await m.actions.startOverAction(old))).toBe("A search is still running here. Start over once it finishes.");
     await m.db.update(m.schema.matchRuns).set({ status: "done" }).where(m.orm.eq(m.schema.matchRuns.id, run));
@@ -310,13 +299,17 @@ describe.skipIf(!ok)("copies of sample startups (test database)", () => {
       db.select().from(s.outcomes).where(orm.eq(s.outcomes.introId, i)),
       db.select().from(s.viewLogs).where(orm.eq(s.viewLogs.startupId, old)),
       db.select().from(s.ownerKeys).where(orm.eq(s.ownerKeys.subjectId, old)),
+      db.select().from(s.outcomeReasons).where(orm.eq(s.outcomeReasons.introId, i)),
+      db.select().from(s.learningNotes).where(orm.eq(s.learningNotes.startupId, old)),
+      db.select().from(s.runLeases).where(orm.eq(s.runLeases.runId, run)),
     ]);
-    expect(left.map((rows) => rows.length)).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    expect(left.map((rows) => rows.length)).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
     // The old cookie is cleared; the fresh copy has the same sandbox key, its roles, and nothing else.
     expect(a.jar.get(`patron_owner_${old}`)).toBe("");
     expect(a.jar.get(`patron_owner_${fresh}`)).toBe(key);
     expect(await m.owner.startupAccess(fresh)).toBe("edit");
     expect(await m.db.select().from(s.roles).where(orm.eq(s.roles.startupId, fresh))).toHaveLength(2);
+    expect(await m.db.select().from(s.learningNotes).where(orm.eq(s.learningNotes.startupId, fresh))).toHaveLength(0);
     expect(await m.owner.openStartup(sample.id)).toBe(`/startup/${fresh}`);
     // The sample is untouched.
     expect(await db.select().from(s.roles).where(orm.eq(s.roles.startupId, sample.id))).toHaveLength(2);

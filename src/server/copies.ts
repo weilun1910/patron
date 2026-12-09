@@ -2,13 +2,13 @@
  * Making and removing a visitor's copy of a sample startup (rules in src/core/sample-copies.ts). Plain database
  * work, no cookies: src/server/ownership.ts decides whose copy it is and sets the cookie.
  */
-import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { id as newId } from "../core/ids";
 import { copyOfRole, copyOfStartup } from "../core/sample-copies";
 import { db, ready } from "../db/client";
-import { ownerKeys, runEvents } from "../db/schema/core";
-import { runLeases } from "../db/schema/leases";
-import { candidates, checkIns, founderFeedback, intros, matchRuns, outcomes, roles, startups, viewLogs, withdrawals } from "../db/schema/matching";
+import { ownerKeys } from "../db/schema/core";
+import { matchRuns, roles, startups } from "../db/schema/matching";
+import { deleteRowsOf } from "./rows-of";
 
 /**
  * Copies a sample startup and its roles (no searches) and stores the owner key's hash for the copy, in one
@@ -41,39 +41,18 @@ export async function copiesAmong(ids: string[]): Promise<Map<string, string>> {
 }
 
 /**
- * Deletes a copy and everything that hangs off it: roles, searches and their progress, cards, feedback, intros with
- * their check-ins and outcomes, view and withdrawal rows, and its owner key. Refuses anything that isn't a copy.
+ * Deletes a copy and everything that hangs off it, found the same way as the admin page's Delete for good
+ * (src/server/rows-of.ts): roles, searches with their progress and leases, cards, feedback, the reasons and notes
+ * Patron learned from them, intros with their check-ins, outcomes and endings, view and withdrawal rows, and its owner
+ * key. Refuses anything that isn't a copy. Returns the rows deleted per table.
  */
-export async function deleteCopy(copyId: string): Promise<void> {
+export async function deleteCopy(copyId: string): Promise<Record<string, number>> {
   await ready();
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     const [s] = await tx.select({ sampleOf: startups.sampleOf }).from(startups).where(eq(startups.id, copyId)).limit(1);
-    if (!s) return;
+    if (!s) return {};
     if (!s.sampleOf) throw new Error("Only a copy of a sample startup can be deleted this way.");
-    const roleIds = (await tx.select({ id: roles.id }).from(roles).where(eq(roles.startupId, copyId))).map((r) => r.id);
-    const runIds = roleIds.length ? (await tx.select({ id: matchRuns.id }).from(matchRuns).where(inArray(matchRuns.roleId, roleIds))).map((r) => r.id) : [];
-    const introIds = (await tx.select({ id: intros.id }).from(intros).where(eq(intros.startupId, copyId))).map((r) => r.id);
-    if (introIds.length) {
-      await tx.delete(checkIns).where(inArray(checkIns.introId, introIds));
-      await tx.delete(outcomes).where(inArray(outcomes.introId, introIds));
-      await tx.delete(intros).where(inArray(intros.id, introIds));
-    }
-    if (runIds.length) {
-      await tx.delete(runEvents).where(inArray(runEvents.runId, runIds));
-      // run_leases is optional (src/db/schema/leases.ts): a failed statement would end the whole transaction.
-      const [{ leases }] = await tx.execute<{ leases: string | null }>(sql`select to_regclass('public.run_leases')::text as leases`);
-      if (leases) await tx.delete(runLeases).where(inArray(runLeases.runId, runIds));
-    }
-    if (roleIds.length) {
-      await tx.delete(founderFeedback).where(inArray(founderFeedback.roleId, roleIds));
-      await tx.delete(candidates).where(inArray(candidates.roleId, roleIds));
-      await tx.delete(matchRuns).where(inArray(matchRuns.roleId, roleIds));
-      await tx.delete(roles).where(inArray(roles.id, roleIds));
-    }
-    await tx.delete(viewLogs).where(eq(viewLogs.startupId, copyId));
-    await tx.delete(withdrawals).where(eq(withdrawals.startupId, copyId));
-    await tx.delete(ownerKeys).where(eq(ownerKeys.subjectId, copyId));
-    await tx.delete(startups).where(eq(startups.id, copyId));
+    return deleteRowsOf(tx, "startup", copyId);
   });
 }
 
