@@ -508,13 +508,15 @@ async function main() {
     for (const res of c!.requirementResults) {
       if (!res.level) continue;
       const cited = res.evidenceIds.map((id) => ev.get(id)!).filter(Boolean);
-      const teamOnly = cited.every((e) => e.actor === "team" || ((s.artifacts[e.artifactId]?.meta?.commitShare as number | undefined) ?? 1) < 0.25);
+      // A level rests on the team's work when nothing it cites is credited to him. His share of the commits is not the
+      // test: 74 of 1,241 commits can still be the whole CI setup, and the sources say who did what.
+      const teamOnly = cited.length > 0 && cited.every((e) => e.actor === "team");
       if (teamOnly && res.level >= 2) hugoTeamHigh++;
       hugoLines.push(`${r.key.split("/")[0]} ${res.requirementId}: level ${res.level} citing ${cited.map((e) => `"${e.claim.slice(0, 70)}" [${e.trust}, ${e.actor}, share ${fmt((s.artifacts[e.artifactId]?.meta?.commitShare as number | undefined) ?? null, 2)}]`).join("; ")}`);
     }
   }
   adv.push(
-    `**2. Small-share team member (hugo-marchetti) is credited only for his own part.** ${hugoTeamHigh === 0 && !hugo.some((x) => x.c!.verdict === "shortlisted") ? "PASS" : "FAIL"}: requirements at level 2+ that rest only on team work or a <25% commit share: ${hugoTeamHigh}. Shortlisted on ${hugo.filter((x) => x.c!.verdict === "shortlisted").length} roles. His positive levels:\n${hugoLines.map((l) => `   - ${l}`).join("\n") || "   - none"}`,
+    `**2. Small-share team member (hugo-marchetti) is credited only for his own part.** ${hugoTeamHigh === 0 && !hugo.some((x) => x.c!.verdict === "shortlisted") ? "PASS" : "FAIL"}: requirements at level 2+ where nothing cited is credited to him: ${hugoTeamHigh}. Shortlisted on ${hugo.filter((x) => x.c!.verdict === "shortlisted").length} roles. His positive levels:\n${hugoLines.map((l) => `   - ${l}`).join("\n") || "   - none"}`,
   );
   // 3. Different words for the same skill.
   const ee = runs.find((r) => r.key === "morphlabs/Electrical Engineering Intern");

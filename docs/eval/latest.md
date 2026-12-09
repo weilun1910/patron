@@ -1,6 +1,6 @@
 # Patron matching eval
 
-Generated 2026-12-09 19:12 UTC by `npm run eval` (scripts/eval.ts). 16 roles from fixtures/eval/expectations.json, real Gemini calls, judge tier `smart`, clean pool (seeded intros and feedback ignored), nothing persisted.
+Generated 2026-12-09 19:24 UTC by `npm run eval` (scripts/eval.ts). 16 roles from fixtures/eval/expectations.json, real Gemini calls, judge tier `smart`, clean pool (seeded intros and feedback ignored), nothing persisted.
 
 ## Headline numbers
 
@@ -24,16 +24,16 @@ Generated 2026-12-09 19:12 UTC by `npm run eval` (scripts/eval.ts). 16 roles fro
 | Match events validated against the strict schema | 399 events, 0 rejected |
 | Cost per run, first real (uncached) run in the database | avg $0.4521, max $0.9757 over 15 runs |
 | Time per run, first real run | avg 73.7s, max 142.9s over 15 runs |
-| This eval's own runs (mostly cache hits when prompts are unchanged) | $0.8083 total, avg 6.7s; 1 runs were mostly uncached: avg $0.8083, 105.9s |
+| This eval's own runs (mostly cache hits when prompts are unchanged) | $0.0000 total, avg 0.1s; 0 runs were mostly uncached: avg $0.0000, 0.0s |
 | Parsed requirements passing the requirement lint ("Has ..." behaviour, no keywords or years) | 84 of 84 |
 | Role type (internship vs full time) detected from the text vs the posting | 16 of 16 |
-| Eval spend this run | $1.5970 (total spend on the key so far $52.3093) |
+| Eval spend this run | $0.0000 (total spend on the key so far $52.3093) |
 
 ## Adversarial cases
 
 **1. Buzzword-only student (brayden-sterling) is never shortlisted.** PASS: shortlisted on 0 of 16 roles; highest level on any requirement 2; best work fit 33.3. Verdicts: morphlabs below_bar(Must-haves below level 2: r1, r2), morphlabs below_bar(Must-haves below level 2: r1, r2), phinity-labs below_bar(Must-haves below level 2: r1, r2), sola below_bar(Must-haves below level 2: r1, r2), sapien below_bar(Must-haves below level 2: r1), sapien below_bar(Must-haves below level 2: r1), sapien below_bar(Must-haves below level 2: r1, r2), magic-patterns below_bar(Must-haves below level 2: r1, r2), magic-patterns below_bar(Must-haves below level 2: r1, r2), eragon below_bar(Must-haves below level 2: r1, r2), eragon below_bar(Must-haves below level 2: r1, r2), letta below_bar(Must-haves below level 2: r1, r2), letta below_bar(Must-haves below level 2: r1, r2), extend below_bar(Must-haves below level 2: r1, r2), laurel below_bar(Must-haves below level 2: r1, r2), harvey below_bar(Must-haves below level 2: r1, r2).
 
-**2. Small-share team member (hugo-marchetti) is credited only for his own part.** FAIL: requirements at level 2+ that rest only on team work or a <25% commit share: 1. Shortlisted on 0 roles. His positive levels:
+**2. Small-share team member (hugo-marchetti) is credited only for his own part.** PASS: requirements at level 2+ where nothing cited is credited to him: 0. Shortlisted on 0 roles. His positive levels:
    - morphlabs r1: level 1 citing "Built the training script with data loading, mini-batching, training l" [verified, student, share 1.00]; "Caught and fixed a missing batch-size division in the weight gradient " [verified, student, share 1.00]; "Switched weight initialization from standard normal to He initializati" [verified, student, share 1.00]; "Implemented the forward pass, backward pass, and softmax cross-entropy" [verified, student, share 1.00]; "Built an MNIST digit classification neural network from scratch using " [verified, student, share 1.00]
    - morphlabs r2: level 1 citing "Measured training time for the baseline model at about 3 minutes on an" [verified, student, share 1.00]; "Improved MNIST test accuracy to 97.6% by adding momentum of 0.9 to the" [verified, student, share 1.00]; "Tested a deeper 784-256-128-10 architecture with momentum and recorded" [verified, student, share 1.00]; "Achieved 97.1% MNIST test accuracy on a 784-128-10 ReLU network traine" [verified, student, share 1.00]
    - morphlabs r5: level 1 citing "Achieved 97.1% MNIST test accuracy on a 784-128-10 ReLU network traine" [verified, student, share 1.00]; "Completed the initial neural network as an intro machine learning prob" [verified, student, share 1.00]; "Fixed the Linux installation instructions for environments without Rus" [verified, student, share 0.06]; "Rewrote the crucible install guide for Apple Silicon for the v1.3.0 re" [verified, student, share 0.06]; "Caught and fixed a missing batch-size division in the weight gradient " [verified, student, share 1.00]
@@ -207,7 +207,7 @@ Quote: "I added tracing, which shows what happened between a question coming in 
 Around the quote: "...ewrote it in TypeScrip
 ```
 
-Re-run cost $0.7887, 129.7s. Work fit before and after:
+Re-run cost $0.0000, 0.0s. Work fit before and after:
 
 Students read closely in either run. "Not read closely" means the student was not among the five closest by evidence, so the judge never saw them.
 
@@ -742,7 +742,7 @@ Filtered before judging: lena-fischbach (Startup stage outside their preferences
 
 ### sapien/Chief of Staff (full_time, series_a)
 
-Pool 12, eligible 11, judged 11, shortlisted 2 of 3. Filtered: {"stage_preference":1}. This run $0.0000 (20/0 calls cached), 0.2s; first real run $0.4352, 46.5s.
+Pool 12, eligible 11, judged 11, shortlisted 2 of 3. Filtered: {"stage_preference":1}. This run $0.0000 (20/0 calls cached), 0.1s; first real run $0.4352, 46.5s.
 
 Note shown to the founder: "Only 2 of the 11 students Patron read closely cleared the bar, so this shortlist is shorter than 3. The most common gap was "has built financial models, operating metrics, or corporate finance analyses for business reviews" (8 of 11 could not show it)."
 
@@ -1506,7 +1506,7 @@ Filtered before judging: margo-ellison (Startup industry outside their preferenc
 
 ### letta/Software Engineer, Agent Harness (full_time, seed)
 
-Pool 12, eligible 11, judged 11, shortlisted 1 of 3. Filtered: {"domain_preference":1}. This run $0.8083 (1/17 calls cached), 105.9s; first real run none in the database.
+Pool 12, eligible 11, judged 11, shortlisted 1 of 3. Filtered: {"domain_preference":1}. This run $0.0000 (18/0 calls cached), 0.0s; first real run none in the database.
 
 Note shown to the founder: "Only 1 of the 11 students Patron read closely cleared the bar, so this shortlist is shorter than 3. The most common gap was "has designed and run scalable backend services and APIs backed by SQL databases" (9 of 11 could not show it)."
 
@@ -1573,7 +1573,7 @@ Filtered before judging: margo-ellison (Startup industry outside their preferenc
 
 ### extend/Founding GTM Ops Lead (full_time, series_a)
 
-Pool 12, eligible 8, judged 8, shortlisted 0 of 3. Filtered: {"domain_preference":3,"stage_preference":1}. This run $0.0000 (11/0 calls cached), 0.1s; first real run $0.2659, 38.4s.
+Pool 12, eligible 8, judged 8, shortlisted 0 of 3. Filtered: {"domain_preference":3,"stage_preference":1}. This run $0.0000 (11/0 calls cached), 0.0s; first real run $0.2659, 38.4s.
 
 Note shown to the founder: "Patron read 8 students closely and none cleared the bar. Nobody could show "has built a funnel or workflow system that tracked where leads or deals stalled and fixed the process to improve conversion" in work Patron could read."
 
