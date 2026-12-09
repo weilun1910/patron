@@ -51,6 +51,77 @@
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/*
+ * The dark ground, the serif display sizes and the entrance timing, first used on the homepage. `static` so they
+ * are always written out: home.css reads them with var(), which Tailwind doesn't see as a use.
+ */
+@theme static {
+  /*
+   * Night: the dark ground, used behind the homepage film and as the ground of a dark band (`bg-night`). Every dark
+   * surface on the homepage is mixed from this one value (the glass, the top bar, the shade on the film), so
+   * changing it here changes them all. See `.night` below for the type and panels that go on it.
+   */
+  --color-night: #1a1611;
+
+  /*
+   * Display sizes, all set in the serif (`font-serif`, weight 400). A page's or a section's own heading is the
+   * existing `text-display` (3rem). These two are the step above it and the step below it:
+   * the homepage headline, and a heading inside a section.
+   */
+  --text-hero: 3.75rem;
+  --text-hero--line-height: 4rem;
+  --text-hero--letter-spacing: -0.022em;
+  --text-chapter: 2.25rem;
+  --text-chapter--line-height: 2.625rem;
+  --text-chapter--letter-spacing: -0.016em;
+
+  /* How a heading or a panel arrives as its section scrolls in: once, with --ease-out-soft, each a step after the last. */
+  --arrive-time: 640ms;
+  --arrive-step: 80ms;
+}
+
+/*
+ * Night. Inside it the kit's colours are their dark-room selves, so anything built from the tokens (type, hairlines,
+ * chips, level bars, redaction bars, doors) recolours without a second copy. Put it on a band with `bg-night`.
+ * Ember and moss stay the only colour. A panel on night is `bg-surface` or `bg-raised` with a `border-hairline`:
+ * a faint lift of the ground with a hairline of light around it. A redaction bar is drawn in the colour of the type
+ * it hides, so here it is a light bar. `.day` puts the tokens back, for a sample screen that should stay lit.
+ */
+.night {
+  --color-ink: #f6f5ef;
+  --color-ink-2: rgb(246 245 239 / 0.84);
+  --color-ink-3: rgb(246 245 239 / 0.66);
+  --color-ink-4: rgb(246 245 239 / 0.42);
+  --color-hairline: rgb(246 245 239 / 0.12);
+  --color-line: rgb(246 245 239 / 0.22);
+  --color-surface: rgb(246 245 239 / 0.055);
+  --color-raised: rgb(246 245 239 / 0.07);
+  --color-sunken: rgb(246 245 239 / 0.08);
+  --color-ember-soft: rgb(241 87 31 / 0.36);
+  --color-ember-ink: #ff9a6e;
+  --color-moss: #a9c567;
+  --color-moss-soft: rgb(169 197 103 / 0.17);
+  --color-moss-ink: #cbdea2;
+  color: var(--color-ink);
+}
+.day {
+  --color-ink: #1b1a16;
+  --color-ink-2: #56534a;
+  --color-ink-3: #736f66;
+  --color-ink-4: #b4b0a4;
+  --color-hairline: #e2dfd4;
+  --color-line: #cbc7b9;
+  --color-surface: #fdfcf9;
+  --color-raised: #ffffff;
+  --color-sunken: #eeece3;
+  --color-ember-soft: #fce9dc;
+  --color-ember-ink: #ae3a0d;
+  --color-moss: #55701c;
+  --color-moss-soft: #eaf0d9;
+  --color-moss-ink: #3b5010;
+  color: var(--color-ink);
+}
+
 html {
   background: var(--color-paper);
   color: var(--color-ink);
