@@ -10,6 +10,8 @@
  * has run: with no script, or for a visitor who asks for less motion, everything is simply there.
  *
  * <BarTone /> tells the top bar what is under it, so it is never a paper strip across a dark band.
+ *
+ * <SectionSnap /> (snap.tsx) makes the scroll settle on the bands and on the steps.
  */
 import { useEffect } from "react";
 import { cx } from "../ui";
