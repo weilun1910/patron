@@ -1,4 +1,3 @@
-import { Page } from "@/components/ui";
 import { ClaimKey } from "./claim-key";
 
 /**
@@ -8,9 +7,5 @@ import { ClaimKey } from "./claim-key";
  */
 export default async function ClaimPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  return (
-    <Page narrow>
-      <ClaimKey subjectId={id} />
-    </Page>
-  );
+  return <ClaimKey subjectId={id} />;
 }
