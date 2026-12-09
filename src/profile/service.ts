@@ -1,0 +1,477 @@
+/**
+ * Student-side service functions. src/server/students.ts re-exports these for the UI (with "server-only");
+ * scripts and the matching code may import this file directly.
+ */
+import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
+import { db, ready } from "../db/client";
+import { artifacts, evidence, graphEdges, graphNodes, profileRuns, sources, students, suggestions } from "../db/schema";
+import { id } from "../core/ids";
+import { SourceKind, StudentPreferences, type Artifact, type Evidence, type EvidencePreview, type ProfileGraph, type Source, type Student, type Suggestion } from "../core/types";
+import { buildProfile, rebuildGraph, refreshSummary } from "./build";
+import { applySuggestion, recheckSources } from "./recheck";
+import { quoteContext } from "./ground";
+import { headlinePrefix, plainDashes } from "./lint";
+import { isOwnUploadLocator } from "../ingest/paths";
+import { runIsStalled } from "../match/activity";
+import { TEXT_CAP } from "../ingest/text";
+import { isBanned } from "../ingest/types";
+import { toArtifactNoText, toEdge, toEvidence, toNode, toSource, toStudent, toSuggestion, WORK_TYPES } from "./store";
+
+type G = { __patronJobs?: Map<string, Promise<unknown>>; __patronSummaryTimers?: Map<string, NodeJS.Timeout> };
+const g = globalThis as unknown as G;
+const jobs = (g.__patronJobs ??= new Map());
+const summaryTimers = (g.__patronSummaryTimers ??= new Map());
+
+function background(key: string, fn: () => Promise<unknown>) {
+  const p = fn()
+    .catch((e) => console.error(`[profile] background job ${key} failed:`, e instanceof Error ? e.message : e))
+    .finally(() => {
+      if (jobs.get(key) === p) jobs.delete(key);
+    });
+  jobs.set(key, p);
+  return p;
+}
+
+/** Graph and summary go stale when evidence leaves; rebuild quietly in the background. */
+function scheduleGraphRebuild(studentId: string) {
+  if (jobs.has(`graph:${studentId}`) || jobs.has(`build:${studentId}`)) return;
+  void background(`graph:${studentId}`, () => rebuildGraph(studentId, null));
+}
+
+function scheduleSummaryRefresh(studentId: string, delayMs = 2500) {
+  const t = summaryTimers.get(studentId);
+  if (t) clearTimeout(t);
+  summaryTimers.set(
+    studentId,
+    setTimeout(() => {
+      summaryTimers.delete(studentId);
+      void background(`summary:${studentId}`, () => refreshSummary(studentId));
+    }, delayMs),
+  );
+}
+
+function stripInternalMeta(meta: Record<string, unknown>): Record<string, unknown> {
+  const rest = { ...(meta ?? {}) };
+  delete rest._works;
+  return rest;
+}
+
+/* ---------------- reads ---------------- */
+
+export async function listStudents(): Promise<Student[]> {
+  await ready();
+  const rows = await db.select().from(students).orderBy(asc(students.isSample), asc(students.name));
+  return rows.map(toStudent);
+}
+
+export async function getProfile(studentId: string): Promise<ProfileGraph> {
+  await ready();
+  const stu = (await db.select().from(students).where(eq(students.id, studentId)).limit(1))[0];
+  if (!stu) throw new Error(`Student not found: ${studentId}`);
+  const [srcRows, nodeRows, edgeRows, evRows, artRows] = await Promise.all([
+    db.select().from(sources).where(eq(sources.studentId, studentId)).orderBy(asc(sources.createdAt)),
+    db.select().from(graphNodes).where(eq(graphNodes.studentId, studentId)),
+    db.select().from(graphEdges).where(eq(graphEdges.studentId, studentId)),
+    db.select().from(evidence).where(and(eq(evidence.studentId, studentId), isNotNull(evidence.workNodeId))),
+    db.select().from(artifacts).where(eq(artifacts.studentId, studentId)),
+  ]);
+  const nodes = nodeRows.filter((n) => !(n.meta as Record<string, unknown>)?.removed && !isBanned(n.label));
+  const nodeIds = new Set(nodes.map((n) => n.id));
+  const order = ["project", "experience", "writing", "course", "skill", "signal", "interest"];
+  nodes.sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type) || Number((b.meta as Record<string, number>)?.strength ?? 0) - Number((a.meta as Record<string, number>)?.strength ?? 0));
+  const ev = evRows.filter((e) => nodeIds.has(e.workNodeId!));
+  return {
+    student: toStudent(stu),
+    sources: srcRows.map(toSource),
+    nodes: nodes.map(toNode),
+    edges: edgeRows.filter((e) => nodeIds.has(e.fromId) && nodeIds.has(e.toId)).map(toEdge),
+    evidence: ev.map(toEvidence),
+    // Every artifact, including ones no evidence came from: the student sees everything Patron read.
+    artifacts: artRows.map((a) => ({ ...toArtifactNoText(a), meta: stripInternalMeta(a.meta ?? {}) })),
+  };
+}
+
+export async function getLatestProfileRun(studentId: string): Promise<{ runId: string; kind: string; status: string; startedAt: string; finishedAt: string | null; stats: Record<string, unknown> } | null> {
+  await ready();
+  const r = (await db.select().from(profileRuns).where(eq(profileRuns.studentId, studentId)).orderBy(desc(profileRuns.startedAt)).limit(1))[0];
+  if (!r) return null;
+  return { runId: r.id, kind: r.kind, status: r.status, startedAt: r.startedAt.toISOString(), finishedAt: r.finishedAt?.toISOString() ?? null, stats: r.stats ?? {} };
+}
+
+/* ---------------- students and sources ---------------- */
+
+export async function createStudent(input: { name: string; email: string; classYear: number; major: string; isSample?: boolean; id?: string; preferences?: Partial<StudentPreferences> }): Promise<Student> {
+  await ready();
+  const row = {
+    id: input.id ?? id("stu"),
+    name: input.name.trim(),
+    email: input.email.trim(),
+    classYear: Number(input.classYear),
+    major: input.major.trim(),
+    isSample: input.isSample ?? false,
+    published: false,
+    autoApplyUpdates: false,
+    preferences: StudentPreferences.parse(input.preferences ?? {}),
+    anonymizedHeadline: null,
+    anonymizedBullets: [],
+    anonymizedEvidence: [],
+  };
+  const [r] = await db.insert(students).values(row).returning();
+  return toStudent(r);
+}
+
+export async function addSource(studentId: string, input: { kind: Source["kind"]; label: string; locator: string }): Promise<Source> {
+  await ready();
+  const kind = SourceKind.parse(input.kind);
+  let locator = input.locator.trim();
+  // Files come only from the upload flow (data/uploads/<studentId>/<file>); sample packs only from the seed scripts.
+  if (kind === "sample_pack") throw new Error("Sample files can't be added to a profile.");
+  if (kind === "pdf" && !isOwnUploadLocator(locator, studentId)) throw new Error("Upload the PDF first, then add it.");
+  if (kind === "text") locator = locator.slice(0, TEXT_CAP);
+  if (kind === "url" && !/^https?:\/\//i.test(locator)) locator = `https://${locator}`;
+  const label = input.label.trim() || (kind === "github_repo" ? `github.com/${locator}` : kind === "url" ? locator.replace(/^https?:\/\//, "") : kind === "text" ? "Self-described work" : locator);
+  const blocked = isBanned(locator) || isBanned(label);
+  const [r] = await db
+    .insert(sources)
+    .values({ id: id("src"), studentId, kind, label, locator, readAllowed: !blocked, status: blocked ? "error" : "pending", error: blocked ? "This source is excluded." : null })
+    .returning();
+  return toSource(r);
+}
+
+export async function setSourceReadAllowed(sourceId: string, allowed: boolean): Promise<void> {
+  await ready();
+  const s = (await db.select().from(sources).where(eq(sources.id, sourceId)).limit(1))[0];
+  if (!s) throw new Error("Source not found");
+  await db.update(sources).set({ readAllowed: allowed, ...(allowed ? {} : { status: "pending", contentHash: null }) }).where(eq(sources.id, sourceId));
+  if (!allowed) {
+    // Patron must stop using it right away: its evidence leaves the profile now.
+    const arts = await db.select({ id: artifacts.id }).from(artifacts).where(eq(artifacts.sourceId, sourceId));
+    if (arts.length) {
+      await db.delete(evidence).where(inArray(evidence.artifactId, arts.map((a) => a.id)));
+      await db.delete(artifacts).where(eq(artifacts.sourceId, sourceId));
+      scheduleGraphRebuild(s.studentId);
+    }
+  }
+}
+
+export async function removeSource(sourceId: string): Promise<void> {
+  await ready();
+  const s = (await db.select().from(sources).where(eq(sources.id, sourceId)).limit(1))[0];
+  if (!s) return;
+  const arts = await db.select({ id: artifacts.id }).from(artifacts).where(eq(artifacts.sourceId, sourceId));
+  if (arts.length) await db.delete(evidence).where(inArray(evidence.artifactId, arts.map((a) => a.id)));
+  await db.delete(artifacts).where(eq(artifacts.sourceId, sourceId));
+  await db.delete(sources).where(eq(sources.id, sourceId));
+  if (arts.length) scheduleGraphRebuild(s.studentId);
+}
+
+/* ---------------- builds ---------------- */
+
+/** What a run that went silent is marked with (the process running it has gone). */
+export const STALLED_RUN_ERROR = "Stopped before it finished: no progress for 5 minutes.";
+
+/**
+ * A run of this kind still alive for this student, if any. A "running" row that has been silent for 5 minutes (the
+ * same rule as matching and the poll route, src/match/activity.ts) is marked failed instead, so a build whose process
+ * died never stays "running" forever and never blocks a new one.
+ */
+async function liveRunFor(studentId: string, kind: "profile" | "recheck"): Promise<string | null> {
+  const rows = await db
+    .select()
+    .from(profileRuns)
+    .where(and(eq(profileRuns.studentId, studentId), eq(profileRuns.kind, kind), eq(profileRuns.status, "running")))
+    .orderBy(desc(profileRuns.startedAt));
+  let live: string | null = null;
+  for (const r of rows) {
+    if (await runIsStalled(r)) {
+      await db.update(profileRuns).set({ status: "failed", error: STALLED_RUN_ERROR, finishedAt: new Date() }).where(and(eq(profileRuns.id, r.id), eq(profileRuns.status, "running")));
+    } else live ??= r.id;
+  }
+  return live;
+}
+
+export async function startProfileBuild(studentId: string, opts: { pace?: number } = {}): Promise<{ runId: string }> {
+  await ready();
+  const running = [...jobs.keys()].find((k) => k.startsWith(`build:${studentId}:`));
+  if (running) return { runId: running.split(":")[2] };
+  const live = await liveRunFor(studentId, "profile");
+  if (live) return { runId: live };
+  const runId = id("run");
+  // The row exists before the id is returned, so the page's first poll always finds the run.
+  await db.insert(profileRuns).values({ id: runId, studentId, kind: "profile", status: "running" }).onConflictDoNothing();
+  void background(`build:${studentId}:${runId}`, () => buildProfile(studentId, runId, { pace: opts.pace ?? 60 }));
+  return { runId };
+}
+
+export async function startRecheck(studentId: string): Promise<{ runId: string }> {
+  await ready();
+  // One recheck at a time per student: a second click gets the one already running.
+  const running = [...jobs.keys()].find((k) => k.startsWith(`recheck:${studentId}:`));
+  if (running) return { runId: running.split(":")[2] };
+  const live = await liveRunFor(studentId, "recheck");
+  if (live) return { runId: live };
+  const runId = id("run");
+  await db.insert(profileRuns).values({ id: runId, studentId, kind: "recheck", status: "running" }).onConflictDoNothing();
+  void background(`recheck:${studentId}:${runId}`, () => recheckSources(studentId, runId));
+  return { runId };
+}
+
+/* ---------------- graph edits ---------------- */
+
+async function nodeRow(nodeId: string) {
+  const n = (await db.select().from(graphNodes).where(eq(graphNodes.id, nodeId)).limit(1))[0];
+  if (!n) throw new Error("Node not found");
+  return n;
+}
+
+export async function setNodeVisible(nodeId: string, visible: boolean): Promise<void> {
+  await ready();
+  const n = await nodeRow(nodeId);
+  // meta.userVisible records the student's choice so a rebuild keeps it.
+  await db.update(graphNodes).set({ visible, meta: { ...((n.meta ?? {}) as Record<string, unknown>), userVisible: visible } }).where(eq(graphNodes.id, nodeId));
+  if (WORK_TYPES.has(n.type)) scheduleSummaryRefresh(n.studentId);
+}
+
+export async function updateNode(nodeId: string, patch: { label?: string; summary?: string }): Promise<void> {
+  await ready();
+  const n = await nodeRow(nodeId);
+  const meta = (n.meta ?? {}) as Record<string, unknown>;
+  const edited = { ...((meta.userEdited as Record<string, string>) ?? {}) };
+  const set: { label?: string; summary?: string; meta?: Record<string, unknown> } = {};
+  if (typeof patch.label === "string" && patch.label.trim()) {
+    set.label = plainDashes(patch.label.trim()).slice(0, 120);
+    edited.label = set.label;
+  }
+  if (typeof patch.summary === "string") {
+    set.summary = plainDashes(patch.summary.trim()).slice(0, 600);
+    edited.summary = set.summary;
+  }
+  set.meta = { ...meta, userEdited: edited };
+  await db.update(graphNodes).set(set).where(eq(graphNodes.id, nodeId));
+  if (WORK_TYPES.has(n.type) && set.label) scheduleSummaryRefresh(n.studentId);
+}
+
+export async function removeNode(nodeId: string): Promise<void> {
+  await ready();
+  const n = await nodeRow(nodeId);
+  await db.update(graphNodes).set({ visible: false, meta: { ...((n.meta ?? {}) as Record<string, unknown>), removed: true } }).where(eq(graphNodes.id, nodeId));
+  const edges = await db.select().from(graphEdges).where(eq(graphEdges.studentId, n.studentId));
+  const gone = edges.filter((e) => e.fromId === nodeId || e.toId === nodeId).map((e) => e.id);
+  if (gone.length) await db.delete(graphEdges).where(inArray(graphEdges.id, gone));
+  if (WORK_TYPES.has(n.type)) {
+    await db.update(evidence).set({ workNodeId: null }).where(eq(evidence.workNodeId, nodeId));
+    // Skills / signals left without any edge disappear too.
+    const remaining = await db.select().from(graphEdges).where(eq(graphEdges.studentId, n.studentId));
+    const connected = new Set(remaining.flatMap((e) => [e.fromId, e.toId]));
+    const nodes = await db.select().from(graphNodes).where(eq(graphNodes.studentId, n.studentId));
+    const orphans = nodes.filter((x) => !WORK_TYPES.has(x.type) && !connected.has(x.id) && !(x.meta as Record<string, unknown>)?.unbacked).map((x) => x.id);
+    if (orphans.length) await db.delete(graphNodes).where(inArray(graphNodes.id, orphans));
+    scheduleSummaryRefresh(n.studentId);
+  }
+}
+
+/* ---------------- settings ---------------- */
+
+export async function updatePreferences(studentId: string, prefs: StudentPreferences): Promise<void> {
+  await ready();
+  await db.update(students).set({ preferences: StudentPreferences.parse(prefs) }).where(eq(students.id, studentId));
+}
+
+export async function setPublished(studentId: string, published: boolean): Promise<void> {
+  await ready();
+  await db.update(students).set({ published }).where(eq(students.id, studentId));
+}
+
+export async function setAutoApply(studentId: string, on: boolean): Promise<void> {
+  await ready();
+  await db.update(students).set({ autoApplyUpdates: on }).where(eq(students.id, studentId));
+}
+
+/* ---------------- anonymized preview ---------------- */
+
+export async function getAnonymizedPreview(studentId: string): Promise<{ headline: string; bullets: string[]; evidence: EvidencePreview[] }> {
+  await ready();
+  const stu = (await db.select().from(students).where(eq(students.id, studentId)).limit(1))[0];
+  if (!stu) throw new Error(`Student not found: ${studentId}`);
+  const previews = (stu.anonymizedEvidence ?? []) as EvidencePreview[];
+  // Drop previews whose work the student has since hidden.
+  const ids = previews.map((p) => p.evidenceId);
+  let visibleIds = new Set<string>();
+  if (ids.length) {
+    const rows = await db.select({ id: evidence.id, workNodeId: evidence.workNodeId }).from(evidence).where(inArray(evidence.id, ids));
+    const nodeIds = [...new Set(rows.map((r) => r.workNodeId).filter(Boolean) as string[])];
+    const nodes = nodeIds.length ? await db.select({ id: graphNodes.id, visible: graphNodes.visible }).from(graphNodes).where(inArray(graphNodes.id, nodeIds)) : [];
+    const vis = new Set(nodes.filter((n) => n.visible).map((n) => n.id));
+    visibleIds = new Set(rows.filter((r) => r.workNodeId && vis.has(r.workNodeId)).map((r) => r.id));
+  }
+  return {
+    headline: stu.anonymizedHeadline ?? `${headlinePrefix(stu.classYear, stu.major)} Profile not built yet.`,
+    bullets: stu.anonymizedBullets ?? [],
+    evidence: previews.filter((p) => visibleIds.has(p.evidenceId)).map((p) => ({ ...p, revealed: null })),
+  };
+}
+
+/* ---------------- suggestions ---------------- */
+
+export async function listSuggestions(studentId: string): Promise<Suggestion[]> {
+  await ready();
+  const rows = await db.select().from(suggestions).where(eq(suggestions.studentId, studentId)).orderBy(desc(suggestions.createdAt));
+  const rank = { open: 0, accepted: 1, dismissed: 2 } as Record<string, number>;
+  return rows
+    .map(toSuggestion)
+    .sort((a, b) => (rank[a.status] ?? 3) - (rank[b.status] ?? 3))
+    .map((s) => ({ ...s, payload: summarizePayload(s.payload) }));
+}
+
+/** The UI does not need the stored artifact text in a suggestion. */
+function summarizePayload(p: Record<string, unknown>): Record<string, unknown> {
+  const { artifact, items, ...rest } = p as { artifact?: { title?: string; url?: string | null; kind?: string }; items?: Array<{ claim: string; kind: string; skills: string[] }> } & Record<string, unknown>;
+  return {
+    ...rest,
+    ...(artifact ? { artifact: { title: artifact.title, url: artifact.url, kind: artifact.kind } } : {}),
+    ...(items ? { items: items.map((i) => ({ claim: i.claim, kind: i.kind, skills: i.skills })) } : {}),
+  };
+}
+
+export async function resolveSuggestion(suggestionId: string, accept: boolean): Promise<void> {
+  await ready();
+  const s = (await db.select().from(suggestions).where(eq(suggestions.id, suggestionId)).limit(1))[0];
+  if (!s) throw new Error("Suggestion not found");
+  if (!accept) {
+    await db.update(suggestions).set({ status: "dismissed" }).where(eq(suggestions.id, suggestionId));
+    return;
+  }
+  await applySuggestion(suggestionId, { rebuild: false });
+  scheduleGraphRebuild(s.studentId);
+}
+
+/* ---------------- evidence ---------------- */
+
+export async function getEvidenceDetail(evidenceId: string): Promise<{ evidence: Evidence; artifact: Omit<Artifact, "text">; context: string }> {
+  await ready();
+  const e = (await db.select().from(evidence).where(eq(evidence.id, evidenceId)).limit(1))[0];
+  if (!e) throw new Error("Evidence not found");
+  const a = (await db.select().from(artifacts).where(eq(artifacts.id, e.artifactId)).limit(1))[0];
+  if (!a) throw new Error("Artifact not found");
+  return { evidence: toEvidence(e), artifact: { ...toArtifactNoText(a), meta: stripInternalMeta(a.meta ?? {}) }, context: quoteContext(a.text, e.quote) };
+}
+
+/* ---------------- strengthening tips ---------------- */
+
+const SIGNAL_ASK: Record<string, string> = {
+  shipped_to_users: "Link the live product, or add a screenshot of usage numbers (a redacted one counts).",
+  measured_impact: "Add the number behind the result: a dashboard, report or before-and-after (redacted is fine).",
+  customer_facing: "Add notes or a write-up from the customer or user conversations (names redacted).",
+  self_started: "Link the repo or page for the project so Patron can read it.",
+  led_others: "Add something that shows the team you led: a plan, a retro or a write-up of who did what.",
+  ai_fluency: "Link the code or a write-up of the AI part: prompts, evals or the model pipeline.",
+  writes_publicly: "Link the published piece itself.",
+  depth_in_domain: "Link a deeper piece of the work: a paper, a design doc or the hardest part of the code.",
+};
+
+/**
+ * Deterministic: skills or signals backed only by self-described or planned evidence, each with one concrete
+ * thing to add. Nodes with at least one verified or document-backed, done piece of evidence are fine.
+ */
+export async function getStrengtheningTips(studentId: string): Promise<Array<{ nodeId: string; label: string; reason: string; ask: string }>> {
+  await ready();
+  const [nodes, edges, evRows, artRows] = await Promise.all([
+    db.select().from(graphNodes).where(eq(graphNodes.studentId, studentId)),
+    db.select().from(graphEdges).where(eq(graphEdges.studentId, studentId)),
+    db.select().from(evidence).where(eq(evidence.studentId, studentId)),
+    db.select({ id: artifacts.id, meta: artifacts.meta }).from(artifacts).where(eq(artifacts.studentId, studentId)),
+  ]);
+  const evById = new Map(evRows.map((e) => [e.id, e]));
+  const resumeArts = new Set(artRows.filter((a) => (a.meta as Record<string, unknown>)?.resume).map((a) => a.id));
+  const tips: Array<{ nodeId: string; label: string; reason: string; ask: string; weight: number }> = [];
+  for (const n of nodes) {
+    if (n.type !== "skill" && n.type !== "signal") continue;
+    const meta = (n.meta ?? {}) as Record<string, unknown>;
+    if (meta.removed) continue;
+    const ids = meta.unbacked ? ((meta.evidenceIds as string[]) ?? []) : edges.filter((e) => e.toId === n.id).flatMap((e) => e.evidenceIds);
+    const evs = ids.map((i) => evById.get(i)).filter(Boolean) as typeof evRows;
+    if (!evs.length) continue;
+    const strong = evs.some((e) => e.status === "done" && e.trust !== "self_reported");
+    if (strong) {
+      // Checkable but thin: one accomplishment, so the edge stays weak.
+      const claims = new Set(evs.filter((e) => e.status === "done").map((e) => e.claimKey ?? e.id));
+      const best = Math.max(0, ...edges.filter((e) => e.toId === n.id).map((e) => e.strength));
+      if (!meta.unbacked && claims.size === 1 && best < 0.65) {
+        tips.push({
+          nodeId: n.id,
+          label: n.label,
+          reason: `Only one piece of your work shows ${n.label} so far.`,
+          ask:
+            n.type === "signal" && n.signalKey
+              ? SIGNAL_ASK[n.signalKey] ?? "Link another piece of work that shows it."
+              : `Link a second project, file or write-up where you used ${n.label}. A redacted sample counts.`,
+          weight: 0.5,
+        });
+      }
+      continue;
+    }
+    const allPlanned = evs.every((e) => e.status !== "done");
+    const fromResume = evs.every((e) => resumeArts.has(e.artifactId));
+    const reason = allPlanned
+      ? `Only planned or unconfirmed work mentions ${n.label} so far.`
+      : fromResume
+        ? `${n.label} comes only from your resume, which Patron can't check.`
+        : `${n.label} rests only on your own description, so it counts for less.`;
+    const ask =
+      n.type === "signal" && n.signalKey
+        ? SIGNAL_ASK[n.signalKey] ?? "Link something Patron can read that shows it."
+        : allPlanned
+          ? `Once it ships, link the work that uses ${n.label}. A repo, a page or a redacted sample all count.`
+          : `Link a repo, file or write-up where you used ${n.label}. A redacted sample counts.`;
+    tips.push({ nodeId: n.id, label: n.label, reason, ask, weight: (n.type === "signal" ? 2 : 1) + evs.length * 0.1 });
+  }
+  return tips.sort((a, b) => b.weight - a.weight).slice(0, 8).map((t) => ({ nodeId: t.nodeId, label: t.label, reason: t.reason, ask: t.ask }));
+}
+
+/* ---------------- read by matching ---------------- */
+
+export interface MatchableEvidence {
+  evidence: Evidence;
+  anonClaim: string | null;
+  embedding: number[] | null;
+  workNodeId: string;
+  workLabel: string;
+  workType: string;
+  artifact: { id: string; kind: string; title: string; url: string | null; trust: string; meta: Record<string, unknown> };
+}
+
+/**
+ * Evidence that may be used for matching: under a visible, non-removed work node, from a readable source.
+ * Includes embeddings (768-d) and artifact facts (commit share etc.).
+ */
+export async function getMatchableEvidence(studentIds: string[]): Promise<Map<string, MatchableEvidence[]>> {
+  await ready();
+  const out = new Map<string, MatchableEvidence[]>();
+  if (!studentIds.length) return out;
+  const [nodes, evRows, artRows, srcRows] = await Promise.all([
+    db.select().from(graphNodes).where(inArray(graphNodes.studentId, studentIds)),
+    db.select().from(evidence).where(and(inArray(evidence.studentId, studentIds), isNotNull(evidence.workNodeId))),
+    db.select().from(artifacts).where(inArray(artifacts.studentId, studentIds)),
+    db.select({ id: sources.id, readAllowed: sources.readAllowed }).from(sources).where(inArray(sources.studentId, studentIds)),
+  ]);
+  const allowedSrc = new Set(srcRows.filter((s) => s.readAllowed).map((s) => s.id));
+  const vis = new Map(nodes.filter((n) => WORK_TYPES.has(n.type) && n.visible && !(n.meta as Record<string, unknown>)?.removed).map((n) => [n.id, n]));
+  const arts = new Map(artRows.filter((a) => allowedSrc.has(a.sourceId)).map((a) => [a.id, a]));
+  for (const e of evRows) {
+    const n = vis.get(e.workNodeId!);
+    const a = arts.get(e.artifactId);
+    if (!n || !a) continue;
+    const list = out.get(e.studentId) ?? [];
+    list.push({
+      evidence: toEvidence(e),
+      anonClaim: e.anonClaim,
+      embedding: e.embedding ?? null,
+      workNodeId: n.id,
+      workLabel: n.label,
+      workType: n.type,
+      artifact: { id: a.id, kind: a.kind, title: a.title, url: a.url, trust: a.trust, meta: stripInternalMeta(a.meta ?? {}) },
+    });
+    out.set(e.studentId, list);
+  }
+  return out;
+}

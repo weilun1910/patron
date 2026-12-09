@@ -1,0 +1,173 @@
+Adaptive AI enemies for all games
+
+## GTA VI just became
+
+## the highest-rated game ever.
+
+GTA VI clip goes heremedia/gta6.mp4
+
+Grand Theft Auto VI, Rockstar Games
+
+99/100
+
+on Metacritic
+
+152 critic reviews, PS5, 21 Nov 2026
+
+What reviewers praise
+
+Dynamic NPCs
+
+A world that keeps producing discoveries after dozens of hours
+
+What it took
+
+## But building this by hand
+
+## took incredible resources.
+
+30,000
+
+unique NPCs
+
+600,000
+
+NPC animations
+
+4,700
+
+people at Rockstar
+
+$1B+
+
+estimated budget
+
+Sources: New York Times Magazine, GamesRadar+, Bloomberg
+
+Rockstar's open worlds, 2001 to 2026
+
+## Every leap in NPC reactivity
+
+## took longer to build by hand.
+
+What we're building
+
+## So we're using Gemini 4 to build
+
+## next-generation, reactive NPCs.
+
+For gamers
+
+78%
+
+say they'd spend more time playing games with advanced AI NPCs
+
+Inworld AI survey of 1,002 US gamers
+
+For devs
+
+20%
+
+fewer players drop off after week one when the game adapts to them
+
+Randomized test with 29,302 players. KDD 2021
+
+Live demo
+
+## Let's start with
+
+## Tennis
+
+How the opponent adapts
+
+## We use two loops
+
+## to continually update NPC behavior.
+
+Tennis
+
+Fast loop Decisions API
+
+Reads the game and the player
+
+every second or two
+
+Slow loop Gemini 4 Neon
+
+Rewrites the opponent's strategy
+
+every 15 to 20 seconds
+
+The game picks every move itself, so it never waits on a model.
+
+Proof it Works
+
+## We built this into an API that any game dev
+
+## can plug into their game, instantly.
+
+Adaptive NPC
+
+Shooter
+
+Game devs hand over
+
+A JSON description of the game
+
+The NPC behavior Gemini may tune
+
+Our software does the rest
+
+At setupGemini 4 Carbon writes the questions the Decisions API asks about each player.
+
+At a long breakA managed agent on Gemini 4 Neon writes rule sets, tests each in a sandbox and keeps the best.
+
+Plug and play
+
+## We downloaded a CS:GO game
+
+## and plugged our API in, one shot.
+
+Within the round
+
+## Decisions API reads the player.
+
+## Peeks around hard cover. Leaves the middle.
+
+After the round
+
+## Neon changes enemy formation.
+
+## It learns to hold the left, where the player peeks.
+
+The map changes
+
+## Gemini even adaptively changes the world.
+
+## It added a tree as cover after the player kept dying in the open.
+
+Why Gemini 4
+
+## Only Possible with Gemini 4
+
+How we use each model
+
+Decisions API: an instant read of how you play
+
+Hydrogen: keeps improving the Decisions API's read of the player
+
+Neon: long-term, big-picture strategy updates
+
+Carbon: orchestrates the setup for each new game
+
+What Gemini 4 makes possible
+
+3D modeling: building entire real-world games and assets
+
+Long-horizon video analysis
+
+Decisions API for interpretable, real-time player "embeddings"
+
+Multimodality over gameplay, webcam footage, code, text and meta-reasoning
+
+Gemini 4 NYC Hackathon project by Gavin Wong, Felix Lee, Akhil Mattaparthi and Ethan ZhangCode

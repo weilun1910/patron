@@ -1,0 +1,96 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// A fake profile_runs table and build jobs that never finish on their own, so the tests see only what the start
+// functions do before they return. No network, no Postgres.
+type Run = { id: string; studentId: string; kind: string; status: string; startedAt: Date; error?: string | null };
+const state = vi.hoisted(() => ({ runs: new Map<string, Run>(), stalled: new Set<string>() }));
+
+vi.mock("../../src/db/client", () => {
+  // Conditions are recorded as plain objects by the drizzle-orm mock below and checked here.
+  type Cond = { op: "eq"; col: string; val: unknown } | { op: "and"; parts: Cond[] };
+  const match = (r: Run, c: Cond | undefined): boolean =>
+    !c ? true : c.op === "and" ? c.parts.every((p) => match(r, p)) : (r as unknown as Record<string, unknown>)[c.col] === c.val;
+  return {
+    ready: async () => {},
+    db: {
+      insert: () => ({
+        values: (v: Run) => ({
+          onConflictDoNothing: async () => {
+            if (!state.runs.has(v.id)) state.runs.set(v.id, { ...v, startedAt: new Date() });
+          },
+        }),
+      }),
+      select: () => ({
+        from: () => ({
+          where: (c: Cond) => ({
+            orderBy: async () => [...state.runs.values()].filter((r) => match(r, c)).sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime()),
+          }),
+        }),
+      }),
+      update: () => ({
+        set: (patch: Partial<Run>) => ({
+          where: async (c: Cond) => {
+            for (const r of state.runs.values()) if (match(r, c)) Object.assign(r, patch);
+          },
+        }),
+      }),
+    },
+  };
+});
+vi.mock("drizzle-orm", async (orig) => {
+  const real = await orig<typeof import("drizzle-orm")>();
+  const colName = (col: unknown) => String((col as { name?: string }).name ?? "").replace(/_([a-z])/g, (_m, c: string) => c.toUpperCase());
+  return {
+    ...real,
+    eq: (col: unknown, val: unknown) => ({ op: "eq", col: colName(col), val }),
+    and: (...parts: unknown[]) => ({ op: "and", parts }),
+    desc: (x: unknown) => x,
+  };
+});
+vi.mock("../../src/match/activity", () => ({ runIsStalled: async (r: { id: string }) => state.stalled.has(r.id) }));
+vi.mock("../../src/profile/build", () => ({
+  buildProfile: () => new Promise(() => {}),
+  rebuildGraph: () => new Promise(() => {}),
+  refreshSummary: () => new Promise(() => {}),
+}));
+vi.mock("../../src/profile/recheck", () => ({
+  recheckSources: () => new Promise(() => {}),
+  applySuggestion: async () => {},
+}));
+
+import { STALLED_RUN_ERROR, startProfileBuild, startRecheck } from "../../src/profile/service";
+
+beforeEach(() => {
+  state.stalled.clear();
+});
+
+describe("run ids", () => {
+  it("a build's run row exists when startProfileBuild resolves", async () => {
+    const { runId } = await startProfileBuild("stu_test_build");
+    expect(state.runs.get(runId)).toMatchObject({ id: runId, studentId: "stu_test_build", kind: "profile", status: "running" });
+  });
+  it("a recheck's run row exists when startRecheck resolves", async () => {
+    const { runId } = await startRecheck("stu_test_recheck");
+    expect(state.runs.get(runId)).toMatchObject({ id: runId, studentId: "stu_test_recheck", kind: "recheck", status: "running" });
+  });
+});
+
+describe("one live run at a time", () => {
+  it("a second recheck click gets the recheck already running", async () => {
+    const a = await startRecheck("stu_twice");
+    const b = await startRecheck("stu_twice");
+    expect(b.runId).toBe(a.runId);
+  });
+  it("returns a live run started by another process instead of starting a second one", async () => {
+    state.runs.set("run_other", { id: "run_other", studentId: "stu_other_proc", kind: "recheck", status: "running", startedAt: new Date() });
+    expect((await startRecheck("stu_other_proc")).runId).toBe("run_other");
+  });
+  it("marks a run that went silent for 5 minutes failed, then starts a new one", async () => {
+    state.runs.set("run_dead", { id: "run_dead", studentId: "stu_dead", kind: "profile", status: "running", startedAt: new Date(Date.now() - 3_600_000) });
+    state.stalled.add("run_dead");
+    const { runId } = await startProfileBuild("stu_dead");
+    expect(runId).not.toBe("run_dead");
+    expect(state.runs.get("run_dead")).toMatchObject({ status: "failed", error: STALLED_RUN_ERROR });
+    expect(state.runs.get(runId)?.status).toBe("running");
+  });
+});
