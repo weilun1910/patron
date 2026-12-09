@@ -10,8 +10,8 @@
  * both its ends.
  *
  * What a run doesn't keep. A profile's rows are overwritten by the next build, so an older build replays the profile as
- * it is now. A search writes who it judged, their levels and the evidence the judge cited only when it finishes, so a
- * search still running shows its steps and counts from its events, and the evidence fills in at the end.
+ * it is now. A search saves each person's levels and the evidence the judge cited as soon as that person is judged, so a
+ * search still running shows them as they arrive. The ranking and the shortlist are written when it finishes.
  *
  * Admin only: a search recording holds evidence for people who never made the shortlist. Only the admin page and the
  * admin routes call this, plus `npm run record`. It has no "server-only" import so that script can use it.
@@ -792,7 +792,7 @@ async function recordSearch(run: MatchRunRow): Promise<Recording | null> {
       steps.push({ kind: "end", at: at(run.finishedAt), ok: status === "done", message: status === "failed" ? run.note || "This search stopped before it finished." : (run.note ?? null) });
     }
   }
-  if (status === "running") notes.push("A search saves the levels and the evidence its judge cited when it finishes, so those fill in at the end.");
+  if (status === "running") notes.push("This search is still going. Each person's levels and evidence show as soon as they are judged, and the shortlist comes at the end.");
 
   const rec: Recording = {
     version: RECORDING_VERSION,
