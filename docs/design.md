@@ -20,7 +20,7 @@ Use these before writing anything new. Do not edit them from a page; add a new c
 
 - `src/components/ui.tsx` (works in server and client components): `Page`, `Card`, `Title`, `Heading`, `Eyebrow`, `Hint`, `Button`, `LinkButton`, `Pill`, `TrustChip`, `TrustDot`, `Redacted`, `LevelBar`, `Field`, `TextInput`, `TextArea`, `SampleTag`, `EmptyState`, `Divider`, `Stat`, and the helpers `cx`, `plural`, `timeAgo`, `stageWord`, `roleTypeWord`.
 - `src/components/ui-client.tsx` (client only): `useAct` (run a server action, refresh, expose pending and error), `ErrorNote`, `Toggle`, `Segmented`, `SubNav`, `Drawer`, `Popover`, `Reveal` (a redaction bar that lifts), `TagInput`, `Working`, and the motion presets `settle`, `arrive`, `fade`, `stagger`, `rise`.
-- `src/components/faces.tsx` (server and client): `StartupLogo` and `Avatar`, the small mark beside a startup's or a student's name. Use one of the fixed sizes: 20 in a dense line, 28 in a list row, 40 in a card header, 64 in a page header. A student's photo is only passed where their name is already shown.
+- `src/components/faces.tsx` (server and client): `StartupLogo` and `Avatar`, the small mark beside a startup's or a student's name. Use one of the fixed sizes: 20 in a dense line, 28 in a list row, 40 in a card header, 64 in a page header. A student's photo is only passed where their name is already shown. `RevealFace` in `src/components/face-reveal.tsx` is the photo behind a dark disc that lifts with the redaction bars.
 - `src/components/use-run.ts`: `useRun(runId)` follows a profile build or a match and releases its events at a readable pace.
 - `src/components/student/profile-flow.tsx`: the three-column profile view. Pass `readOnly` to show someone's profile without controls.
 
@@ -50,7 +50,7 @@ Write the way a sharp, friendly person would say it out loud.
 
 ## What a founder may see
 
-Before a student approves an intro, a founder sees an alias ("Candidate A"), an anonymized headline, reasons, and evidence descriptions. Names, emails, project names and links are shown as `<Redacted />` bars. Founder pages only ever use the founder view types in `src/match/views.ts`; never pass a `Student`, `ProfileGraph` or `Candidate` row to a startup page unless the intro is approved and it came from `getRevealedProfile`.
+Before a student approves an intro, a founder sees an alias ("Candidate A"), an anonymized headline, reasons, and evidence descriptions. Names, emails, project names and links are shown as `<Redacted />` bars, and the photo as a dark disc. Founder pages only ever use the founder view types in `src/match/views.ts`; never pass a `Student`, `ProfileGraph` or `Candidate` row to a startup page unless the intro is approved and it came from `getRevealedProfile`.
 
 ## How pages get data
 

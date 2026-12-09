@@ -64,6 +64,8 @@ export interface RevealedIdentity {
   email: string;
   classYear: number;
   major: string;
+  /** Their photo (src/core/photos.ts), set only with the name. */
+  photo?: string | null;
 }
 
 /* ---------- founder views ---------- */
@@ -209,7 +211,7 @@ export function buildFounderCandidate(c: CandidateRecord, ctx: FounderViewContex
         }
       : null,
     intro: ctx.intro ? { id: ctx.intro.id, status: ctx.intro.status, stage: ctx.intro.stage } : null,
-    revealed: approved && ctx.identity ? { name: ctx.identity.name, email: ctx.identity.email, classYear: ctx.identity.classYear, major: ctx.identity.major } : null,
+    revealed: approved && ctx.identity ? { name: ctx.identity.name, email: ctx.identity.email, classYear: ctx.identity.classYear, major: ctx.identity.major, photo: ctx.identity.photo ?? null } : null,
     unavailable: ctx.unavailable ?? null,
   };
 }
@@ -239,7 +241,7 @@ export function buildFounderIntro(
       // The student's note stays private; the founder sees only the yes/no.
       student: st ? { worthContinuing: st.worthContinuing } : null,
     },
-    revealed: approved && ctx.identity ? { name: ctx.identity.name, email: ctx.identity.email, classYear: ctx.identity.classYear, major: ctx.identity.major } : null,
+    revealed: approved && ctx.identity ? { name: ctx.identity.name, email: ctx.identity.email, classYear: ctx.identity.classYear, major: ctx.identity.major, photo: ctx.identity.photo ?? null } : null,
     canViewProfile: approved && !ctx.unavailable,
     unavailable: ctx.unavailable ?? null,
   };
@@ -295,8 +297,8 @@ export function assertNoIdentity(view: unknown, identifying: string[] | { string
   }
 }
 
-/** Identifying strings for one student: id, name and its parts, email, handles and source URLs/hosts. */
-export function identifyingStrings(p: { studentId: string; name: string; email: string; handles: string[]; urls: string[] }): string[] {
+/** Identifying strings for one student: id, name and its parts, email, photo file, handles and source URLs/hosts. */
+export function identifyingStrings(p: { studentId: string; name: string; email: string; handles: string[]; urls: string[]; photo?: string | null }): string[] {
   const parts = p.name.split(/\s+/).filter((x) => x.length >= 3);
   const hosts = p.urls
     .map((u) => {
@@ -307,5 +309,6 @@ export function identifyingStrings(p: { studentId: string; name: string; email: 
       }
     })
     .filter((h): h is string => !!h && !["github.com", "vercel.app"].includes(h));
-  return [p.studentId, p.name, ...parts, p.email, p.email.split("@")[0], ...p.handles, ...p.urls, ...hosts];
+  const photo = p.photo ? [p.photo, p.photo.split("/").pop()!.replace(/\.[a-z0-9]+$/i, "")] : [];
+  return [p.studentId, p.name, ...parts, p.email, p.email.split("@")[0], ...photo, ...p.handles, ...p.urls, ...hosts];
 }

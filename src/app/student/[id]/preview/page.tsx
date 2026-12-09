@@ -6,6 +6,7 @@ import { HiddenUntilApproved, PreviewViewers, type ViewerGroup } from "@/compone
 import { getViewLog } from "@/server/startups";
 import { getAnonymizedPreview, getProfile } from "@/server/students";
 import { introSeer, studentPreviewAccess } from "@/server/ownership";
+import { photoOf } from "@/core/photos";
 
 const WORK_TYPES = new Set(["project", "experience", "writing", "course"]);
 
@@ -63,6 +64,7 @@ export default async function PreviewPage({ params }: { params: Promise<{ id: st
             <PreviewCard
               name={student.name}
               email={student.email}
+              photo={photoOf(student.id)}
               headline={preview.headline}
               bullets={preview.bullets ?? []}
               evidence={evidence}

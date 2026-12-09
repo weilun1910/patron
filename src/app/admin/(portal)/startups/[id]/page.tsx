@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Pill, Title, plural, roleTypeWord, stageWord } from "@/components/ui";
 import { AdminHistory, BackLink, Counts, Facts, Lines, RemovedNote, Section, Status } from "@/components/admin/detail";
 import { KindTag, day, startupName } from "@/components/admin/rows";
-import { StartupLogo } from "@/components/faces";
+import { Avatar, StartupLogo } from "@/components/faces";
 import { OpenWorkspaceButton, PutBackButton, RemoveButton } from "@/components/admin/subject-buttons";
 import { adminStartup, deletePreview } from "@/server/admin";
 import { DeleteForGood } from "@/components/admin/delete-for-good";
@@ -92,12 +92,15 @@ export default async function AdminStartup({ params }: { params: Promise<{ id: s
             items={s.introList.map((i) => ({
               key: i.id,
               main: (
-                <>
-                  <Link href={`/admin/students/${i.studentId}`} className="font-medium hover:underline hover:decoration-ink-4 hover:underline-offset-4">
-                    {i.studentName}
-                  </Link>{" "}
-                  <span className="text-ink-3">for {i.roleTitle}</span>
-                </>
+                <span className="flex items-center gap-2">
+                  <Avatar name={i.studentName} photo={i.studentPhoto} size={20} />
+                  <span className="min-w-0">
+                    <Link href={`/admin/students/${i.studentId}`} className="font-medium hover:underline hover:decoration-ink-4 hover:underline-offset-4">
+                      {i.studentName}
+                    </Link>{" "}
+                    <span className="text-ink-3">for {i.roleTitle}</span>
+                  </span>
+                </span>
               ),
               side: <Status value={i.status} word={INTRO_WORD[i.status]} />,
               sub: `Requested ${day(i.at)}`,

@@ -4,6 +4,7 @@ import type { ProfileGraph } from "@/core/types";
 import type { FounderIntro } from "@/match/views";
 import { Card, EmptyState, Heading, LinkButton, Pill, Title, TrustChip, buttonClass } from "@/components/ui";
 import { RevealedProfile } from "@/components/startup/revealed-profile";
+import { Avatar } from "@/components/faces";
 import { getIntrosForStartup, getRevealedProfile } from "@/server/startups";
 import { startupPage } from "@/server/ownership";
 import { PRIVATE_NO_LINK, PRIVATE_TRUST_NOTE } from "@/core/private-copy";
@@ -58,16 +59,26 @@ export default async function RevealedProfilePage({ params }: { params: Promise<
     <div>
       {back}
       <div className="mt-3 flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-        <div className="min-w-0">
-          <Title>{s.name}</Title>
-          <p className="mt-1 text-ink-2">
-            <a href={`mailto:${s.email}`} className="underline decoration-line underline-offset-2 hover:text-ink">
-              {s.email}
-            </a>
-          </p>
-          <p className="mt-0.5 text-small text-ink-3">
-            Class of {s.classYear}, {s.major}. You asked to meet them for {intro.role.title}.
-          </p>
+        <div className="flex min-w-0 items-start gap-5">
+          <span className="mt-1 hidden sm:block">
+            <Avatar name={s.name} photo={intro.revealed?.photo} size={64} />
+          </span>
+          <div className="min-w-0">
+            <div className="flex items-center gap-3">
+              <span className="sm:hidden">
+                <Avatar name={s.name} photo={intro.revealed?.photo} size={40} />
+              </span>
+              <Title>{s.name}</Title>
+            </div>
+            <p className="mt-1 text-ink-2">
+              <a href={`mailto:${s.email}`} className="underline decoration-line underline-offset-2 hover:text-ink">
+                {s.email}
+              </a>
+            </p>
+            <p className="mt-0.5 text-small text-ink-3">
+              Class of {s.classYear}, {s.major}. You asked to meet them for {intro.role.title}.
+            </p>
+          </div>
         </div>
         <div className="flex items-center gap-2">
           <Pill tone="moss">

@@ -16,6 +16,8 @@ import { requestIntroAction, submitFeedbackAction } from "@/app/actions";
 import { Button, Card, LEVEL_WORD, LevelBar, Pill, TextArea, TrustChip, buttonClass, cx, plural } from "../ui";
 import { ErrorNote, Reveal, arrive, rise, settle, stagger, useAct, leave } from "../ui-client";
 import { ReasonResult } from "./note-card";
+import { Avatar } from "../faces";
+import { RevealFace } from "../face-reveal";
 
 const letter = (alias: string) => alias.replace(/^Candidate\s+/i, "");
 const STAGE_NOTE: Record<string, string> = { conversation: "First conversation done", interviewed: "Interviewed", offer: "Offer made", hired: "Hired" };
@@ -41,7 +43,11 @@ export function CandidateShortlist({ candidates, requirements, startupId, fresh 
             >
               {on ? <motion.span layoutId="shortlist-selected" transition={settle} className="absolute inset-0 rounded-card border border-ink" /> : null}
               <span className="relative flex items-center gap-2.5">
-                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-ember text-[11px] font-semibold leading-none text-white">{letter(c.alias)}</span>
+                {c.revealed ? (
+                  <Avatar name={c.revealed.name} photo={c.revealed.photo} size={24} />
+                ) : (
+                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-ember text-[11px] font-semibold leading-none text-white">{letter(c.alias)}</span>
+                )}
                 <span className="min-w-0 flex-1 truncate text-small font-semibold text-ink">{c.revealed ? c.revealed.name : c.alias}</span>
                 <IntroPill c={c} />
               </span>
@@ -95,24 +101,27 @@ function CandidateDetail({ c, requirements, startupId }: { c: FounderCandidate; 
   return (
     <Card className="p-6">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
-        <div className="min-w-0">
-          <p className="text-label font-medium text-ink-3">{c.alias}</p>
-          <div className="mt-1 text-heading font-semibold text-ink">
-            <Reveal locked={!rev} width={176}>
-              {rev?.name}
-            </Reveal>
-          </div>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-small text-ink-2">
-            <Reveal locked={!rev} width={150} delay={0.08}>
-              {rev ? (
-                <a href={`mailto:${rev.email}`} className="underline decoration-line underline-offset-2 hover:text-ink">
-                  {rev.email}
-                </a>
-              ) : null}
-            </Reveal>
-            <Reveal locked={!rev} width={112} delay={0.16}>
-              {rev ? `${rev.major}, class of ${rev.classYear}` : null}
-            </Reveal>
+        <div className="flex min-w-0 items-center gap-3.5">
+          <RevealFace locked={!rev} name={rev?.name ?? ""} photo={rev?.photo} size={40} />
+          <div className="min-w-0">
+            <p className="text-label font-medium text-ink-3">{c.alias}</p>
+            <div className="mt-1 text-heading font-semibold text-ink">
+              <Reveal locked={!rev} width={176}>
+                {rev?.name}
+              </Reveal>
+            </div>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-small text-ink-2">
+              <Reveal locked={!rev} width={150} delay={0.08}>
+                {rev ? (
+                  <a href={`mailto:${rev.email}`} className="underline decoration-line underline-offset-2 hover:text-ink">
+                    {rev.email}
+                  </a>
+                ) : null}
+              </Reveal>
+              <Reveal locked={!rev} width={112} delay={0.16}>
+                {rev ? `${rev.major}, class of ${rev.classYear}` : null}
+              </Reveal>
+            </div>
           </div>
         </div>
         {c.unavailable ? <Pill>No longer available</Pill> : <IntroPanel c={c} first={first} startupId={startupId} />}

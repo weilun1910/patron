@@ -7,6 +7,7 @@ import { adminStudent, deletePreview } from "@/server/admin";
 import { DeleteForGood } from "@/components/admin/delete-for-good";
 import { deleteWords } from "@/components/admin/delete-words";
 import { adminPage } from "@/server/admin-access";
+import { Avatar } from "@/components/faces";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +40,7 @@ export default async function AdminStudent({ params }: { params: Promise<{ id: s
       <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
+            <Avatar name={s.name} photo={s.photo} size={40} className="mr-0.5" />
             <Title className="min-w-0 break-words">{s.name}</Title>
             <KindTag isSample={s.isSample} />
             {s.removedAt ? <Pill tone="rust">Removed</Pill> : s.published ? <Pill tone="moss" dot>Published</Pill> : <Pill>Not published</Pill>}

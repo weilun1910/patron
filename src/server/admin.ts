@@ -18,6 +18,7 @@ import { db, ready } from "@/db/client";
 import { adminActions, candidates, evidence, graphNodes, intros, matchRuns, profileRuns, roles, sources, startups, students } from "@/db/schema";
 import { id as newId } from "@/core/ids";
 import { logoOf } from "@/core/logos";
+import { photoOf } from "@/core/photos";
 import type { LogoRef } from "@/core/types";
 import { publicMessage } from "@/lib/action-result";
 import { blobConfigured, deleteUpload, uploadPathname } from "@/ingest/upload-store";
@@ -45,6 +46,8 @@ export interface AdminStudentRow {
   removedAt: string | null;
   sources: number;
   evidence: number;
+  /** Their photo (src/core/photos.ts). The admin page shows names. */
+  photo: string | null;
 }
 
 export interface AdminStartupRow {
@@ -111,6 +114,7 @@ export async function adminStudents(which: "live" | "removed" | { id: string } =
     removedAt: iso(s.removedAt),
     sources: src.get(s.id) ?? 0,
     evidence: ev.get(s.id) ?? 0,
+    photo: photoOf(s.id),
   }));
 }
 
@@ -181,7 +185,7 @@ export interface AdminStartupDetail extends AdminStartupRow {
   industry: string;
   headcount: number | null;
   roleList: Array<{ id: string; title: string; type: string; status: string; createdAt: string; searches: number; lastSearchAt: string | null; lastShortlisted: number | null }>;
-  introList: Array<{ id: string; roleTitle: string; studentName: string; studentId: string; status: string; at: string }>;
+  introList: Array<{ id: string; roleTitle: string; studentName: string; studentId: string; studentPhoto: string | null; status: string; at: string }>;
   /** For a sample, the copies visitors made of it, newest first. */
   copyList: AdminStartupRow[];
   actions: AdminActionRow[];
@@ -292,7 +296,7 @@ export async function adminStartup(startupId: string): Promise<AdminStartupDetai
       const done = mine.find((x) => x.status === "done");
       return { id: r.id, title: r.title, type: r.type, status: r.status, createdAt: r.createdAt.toISOString(), searches: mine.length, lastSearchAt: iso(mine[0]?.startedAt), lastShortlisted: done ? done.shortlisted : null };
     }),
-    introList: ins.map((r) => ({ id: r.i.id, roleTitle: r.roleTitle, studentName: r.studentName, studentId: r.i.studentId, status: r.i.status, at: r.i.requestedAt.toISOString() })),
+    introList: ins.map((r) => ({ id: r.i.id, roleTitle: r.roleTitle, studentName: r.studentName, studentId: r.i.studentId, studentPhoto: photoOf(r.i.studentId), status: r.i.status, at: r.i.requestedAt.toISOString() })),
     copyList,
     actions: acts,
   };

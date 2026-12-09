@@ -2,6 +2,8 @@ import Link from "next/link";
 import { IconArrowRight, IconPlus } from "@/components/icons";
 import type { Student } from "@/core/types";
 import { EmptyState, Hint, Page, Pill, SampleTag, Title } from "@/components/ui";
+import { Avatar } from "@/components/faces";
+import { photoOf } from "@/core/photos";
 import { listStudents } from "@/server/students";
 import { ownerCheckOn, visibleIds } from "@/server/ownership";
 
@@ -36,11 +38,14 @@ export default async function ChooseStudent() {
                 className="group flex h-full flex-col rounded-card border border-hairline bg-surface p-5 transition-colors duration-150 hover:border-ink-3"
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-heading font-semibold text-ink">{s.name}</p>
-                    <Hint className="mt-0.5 truncate">
-                      {s.major}, class of {s.classYear}
-                    </Hint>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <Avatar name={s.name} photo={photoOf(s.id)} size={40} />
+                    <div className="min-w-0">
+                      <p className="truncate text-heading font-semibold text-ink">{s.name}</p>
+                      <Hint className="mt-0.5 truncate">
+                        {s.major}, class of {s.classYear}
+                      </Hint>
+                    </div>
                   </div>
                   <IconArrowRight className="mt-1 size-4 shrink-0 text-ink-4 transition-[color,transform] duration-150 group-hover:translate-x-0.5 group-hover:text-ink" />
                 </div>

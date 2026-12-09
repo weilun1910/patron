@@ -11,6 +11,7 @@ import type { EvidencePreview } from "@/core/types";
 import { PRIVATE_NO_LINK, PRIVATE_TRUST_LINE } from "@/core/private-copy";
 import { Card, Divider, Pill, TRUST_LABEL, TrustChip } from "../ui";
 import { Reveal, Segmented, arrive, fade, rise, settle } from "../ui-client";
+import { RevealFace } from "../face-reveal";
 
 /** `private`: from a private repo, so there is never a link or a title to show, before or after an intro. */
 export type PreviewLink = { title: string; url: string | null; private?: boolean } | null;
@@ -41,6 +42,7 @@ const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n
 export function PreviewCard({
   name,
   email,
+  photo = null,
   headline,
   bullets,
   evidence,
@@ -50,6 +52,8 @@ export function PreviewCard({
 }: {
   name: string;
   email: string;
+  /** The student's own photo, shown once the switch is on "after". Never passed for someone else's profile. */
+  photo?: string | null;
   headline: string;
   bullets: string[];
   evidence: EvidencePreview[];
@@ -90,18 +94,21 @@ export function PreviewCard({
         <motion.span aria-hidden className="absolute inset-x-0 top-0 h-0.5 origin-left bg-moss" initial={false} animate={{ scaleX: before ? 0 : 1 }} transition={settle} />
 
         <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-              <Reveal locked={before} width={clamp(name.length * 9, 80, 260)} className="text-heading font-semibold text-ink">
-                {name}
-              </Reveal>
-              <span className="text-small text-ink-3">Candidate A</span>
-            </div>
-            <div className="mt-1.5 flex items-center gap-2 text-small text-ink-2">
-              <IconMail className="size-3.5 shrink-0 text-ink-3" />
-              <Reveal locked={before} width={clamp(email.length * 7, 90, 280)} delay={STEP}>
-                {email}
-              </Reveal>
+          <div className="flex min-w-0 items-center gap-3.5">
+            <RevealFace locked={before} name={name} photo={anonymousOnly ? null : photo} size={40} />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                <Reveal locked={before} width={clamp(name.length * 9, 80, 260)} className="text-heading font-semibold text-ink">
+                  {name}
+                </Reveal>
+                <span className="text-small text-ink-3">Candidate A</span>
+              </div>
+              <div className="mt-1.5 flex items-center gap-2 text-small text-ink-2">
+                <IconMail className="size-3.5 shrink-0 text-ink-3" />
+                <Reveal locked={before} width={clamp(email.length * 7, 90, 280)} delay={STEP}>
+                  {email}
+                </Reveal>
+              </div>
             </div>
           </div>
           <AnimatePresence mode="wait" initial={false}>

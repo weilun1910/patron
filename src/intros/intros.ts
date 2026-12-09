@@ -23,6 +23,7 @@ import {
   type FounderFeedbackView,
   type FounderIntro,
   type RevealedEvidence,
+  type RevealedIdentity,
   type StudentIntro,
 } from "../match/views";
 import { citedEvidenceIds, NOT_AVAILABLE, studentAccess, visibleOnly, withoutReasons, type StudentAccess } from "./access";
@@ -32,6 +33,7 @@ import type { NoteResult } from "../learning/lines";
 import { assertApproved, assertCanApprove, furthest, INTRO_CAP, introMessage } from "./rules";
 import { isCopy } from "../core/sample-copies";
 import { logoOf } from "../core/logos";
+import { photoOf } from "../core/photos";
 import { activeIntrosFor, introsSeen, seerForStartup, type Seer } from "./sandbox";
 
 type CandidateRow = typeof candidates.$inferSelect;
@@ -338,7 +340,8 @@ async function founderContextFor(rows: CandidateRow[]): Promise<{
 /** Approved means identity may be shown. Closed intros keep what was already revealed, unless the student has since withdrawn or blocked. */
 const revealedStatus = (s: string) => s === "approved" || s === "closed";
 
-const identityOf = (b: StudentBundle) => ({ name: b.student.name, email: b.student.email, classYear: b.student.classYear, major: b.student.major });
+/** Who the student is, for a founder after they approve: the one place a founder's view gets a name or a photo. */
+const identityOf = (b: StudentBundle): RevealedIdentity => ({ name: b.student.name, email: b.student.email, classYear: b.student.classYear, major: b.student.major, photo: photoOf(b.student.id) });
 
 /** Founder cards for rows already past `recheckConsent`. Every card is built against the student's access right now. */
 export async function founderCandidates(rows: CandidateRow[]): Promise<FounderCandidate[]> {
@@ -470,7 +473,7 @@ export interface GuardTerms {
  */
 export function guardTermsFor(b: StudentBundle): GuardTerms {
   const idn = identityFor(b);
-  const strings = identifyingStrings({ studentId: b.student.id, name: b.student.name, email: b.student.email, handles: idn.handles, urls: idn.urls });
+  const strings = identifyingStrings({ studentId: b.student.id, name: b.student.name, email: b.student.email, handles: idn.handles, urls: idn.urls, photo: photoOf(b.student.id) });
   return { strings: [...new Set([...strings, ...idn.terms.phrases, ...idn.terms.looseTokens])], exact: idn.terms.exactTokens };
 }
 

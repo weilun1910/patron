@@ -8,7 +8,7 @@ import { IconCheck, IconChevronsUpDown, IconPlus } from "./icons";
 import type { DirectoryEntry } from "@/lib/directory";
 import { Popover, settle } from "./ui-client";
 import { LogoMark } from "./logo-mark";
-import { StartupLogo, type FaceSize } from "./faces";
+import { Avatar, StartupLogo, type FaceSize } from "./faces";
 import { SampleTag, cx } from "./ui";
 
 type Persona = "student" | "startup" | "ocs";
@@ -41,9 +41,9 @@ async function fetchStudents(): Promise<DirectoryEntry[] | null> {
   }
 }
 
-/** A startup's logo in the picker. */
+/** A startup's logo or a student's photo in the picker. */
 function Mark({ entry, persona, size }: { entry: DirectoryEntry; persona: "student" | "startup"; size: FaceSize }) {
-  return persona === "startup" ? <StartupLogo name={entry.name} logo={entry.logo} size={size} /> : null;
+  return persona === "startup" ? <StartupLogo name={entry.name} logo={entry.logo} size={size} /> : <Avatar name={entry.name} photo={entry.photo} size={size} />;
 }
 
 /**

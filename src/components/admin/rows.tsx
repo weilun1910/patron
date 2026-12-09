@@ -4,7 +4,7 @@ import { IconChevronRight } from "@/components/icons";
 import { Card, Pill, SampleTag, cx, plural } from "@/components/ui";
 import type { AdminStartupRow, AdminStudentRow } from "@/server/admin";
 import { PutBackButton, RemoveButton } from "./subject-buttons";
-import { StartupLogo } from "@/components/faces";
+import { Avatar, StartupLogo } from "@/components/faces";
 
 export function day(iso: string): string {
   return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
@@ -63,7 +63,7 @@ export function StudentList({ rows, empty }: { rows: AdminStudentRow[]; empty: s
             key={s.id}
             href={`/admin/students/${s.id}`}
             name={s.name}
-            mark={null}
+            mark={<Avatar name={s.name} photo={s.photo} size={28} />}
             tags={
               <>
                 <KindTag isSample={s.isSample} />

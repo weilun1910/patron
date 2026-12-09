@@ -60,6 +60,8 @@ No payments are built. Show the pricing in copy only.
 
 A startup or a person is easier to place with a face next to the name. Each sample startup shows its logo wherever its name is a label: on the chooser, in the "Viewing as" picker, at the top of its own pages, on a role page, in a student's intros and "Who has your summary", on the career office's table and on the admin page. The logos come from each company's own website, and `public/logos/CREDITS.md` says where each one came from. A visitor's copy of a sample shows the sample's logo. A startup with no logo file, including any startup someone adds, shows its first letter on a plain tile instead.
 
+A student's photo goes wherever their name already shows, and nowhere else. That's the student chooser, the picker, the top of their own pages, the "after you approve" side of their preview, and the admin page. A founder sees the photo only once the student approves an intro, next to the name on the shortlist, the intro and the full profile, and it goes away with the name if the student withdraws or blocks them. The anonymous card, a shortlist before an intro, the career office page, the home page and the Live tab never show one. A student with no photo shows their initials.
+
 ## What Patron learns from founders
 
 - Patron learns from the reasons a founder gives about someone's work, on the shortlist (either way), when an intro doesn't go further, and when they hire someone. It never learns from counts of interviews, offers or hires.

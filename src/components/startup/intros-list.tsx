@@ -15,6 +15,8 @@ import { founderEndingLine, type EndedBy } from "@/intros/lines";
 import { Button, Card, LinkButton, Pill, Redacted, TextArea, buttonClass, cx, timeAgo } from "../ui";
 import { ErrorNote, Reveal, rise, stagger, useAct } from "../ui-client";
 import { ReasonResult } from "./note-card";
+import { Avatar } from "../faces";
+import { RevealFace } from "../face-reveal";
 
 type Stage = FounderIntro["stage"];
 /** Each role's requirements, by role id, for "Which part of the role was it about?". */
@@ -174,37 +176,42 @@ function IntroducedCard({ intro, startupId, primary, order, requirements }: { in
       <Card as="article" className="overflow-hidden">
         <div className="p-5">
           <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-            <div className="min-w-0">
-              <p className="text-label text-ink-3">
-                {intro.candidate.alias} for {intro.role.title}
-              </p>
-              <p className="mt-1 text-heading font-semibold text-ink">
-                {who ? (
-                  <Reveal locked={locked} width={150} delay={0}>
-                    {who.name}
-                  </Reveal>
-                ) : (
-                  <Redacted width={150} />
-                )}
-              </p>
-              <p className="mt-0.5 text-small text-ink-2">
-                {who ? (
-                  <Reveal locked={locked} width={190} delay={delay}>
-                    <a href={`mailto:${who.email}`} className="underline decoration-line underline-offset-2 hover:text-ink">
-                      {who.email}
-                    </a>
-                  </Reveal>
-                ) : (
-                  <Redacted width={190} />
-                )}
-              </p>
-              {who ? (
-                <p className="mt-1 text-small text-ink-3">
-                  <Reveal locked={locked} width={170} delay={delay * 2}>
-                    {[who.classYear ? `Class of ${who.classYear}` : null, who.major].filter(Boolean).join(", ")}
-                  </Reveal>
+            <div className="flex min-w-0 items-start gap-3.5">
+              <span className="mt-1">
+                <RevealFace locked={locked || !who} name={who?.name ?? ""} photo={who?.photo} size={40} />
+              </span>
+              <div className="min-w-0">
+                <p className="text-label text-ink-3">
+                  {intro.candidate.alias} for {intro.role.title}
                 </p>
-              ) : null}
+                <p className="mt-1 text-heading font-semibold text-ink">
+                  {who ? (
+                    <Reveal locked={locked} width={150} delay={0}>
+                      {who.name}
+                    </Reveal>
+                  ) : (
+                    <Redacted width={150} />
+                  )}
+                </p>
+                <p className="mt-0.5 text-small text-ink-2">
+                  {who ? (
+                    <Reveal locked={locked} width={190} delay={delay}>
+                      <a href={`mailto:${who.email}`} className="underline decoration-line underline-offset-2 hover:text-ink">
+                        {who.email}
+                      </a>
+                    </Reveal>
+                  ) : (
+                    <Redacted width={190} />
+                  )}
+                </p>
+                {who ? (
+                  <p className="mt-1 text-small text-ink-3">
+                    <Reveal locked={locked} width={170} delay={delay * 2}>
+                      {[who.classYear ? `Class of ${who.classYear}` : null, who.major].filter(Boolean).join(", ")}
+                    </Reveal>
+                  </p>
+                ) : null}
+              </div>
             </div>
             <Pill tone="moss">
               <IconCheck className="-ml-0.5 size-3.5" />
@@ -543,9 +550,12 @@ function EarlierRow({ intro, requirements }: { intro: FounderIntro; requirements
   return (
     <motion.div variants={rise} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3.5">
       <div className="min-w-0 flex-1 basis-72">
-        <p className="truncate text-small font-medium text-ink">
-          {who ? who.name : intro.candidate.alias}
-          <span className="font-normal text-ink-3"> for {intro.role.title}</span>
+        <p className="flex min-w-0 items-center gap-2 text-small font-medium text-ink">
+          {who ? <Avatar name={who.name} photo={who.photo} size={20} /> : null}
+          <span className="truncate">
+            {who ? who.name : intro.candidate.alias}
+            <span className="font-normal text-ink-3"> for {intro.role.title}</span>
+          </span>
         </p>
         <p className="text-small text-ink-2">
           {line}

@@ -18,6 +18,8 @@ import { cx } from "./ui";
 export type FaceSize = 20 | 24 | 28 | 40 | 64;
 
 const BOX: Record<FaceSize, string> = { 20: "size-5", 24: "size-6", 28: "size-7", 40: "size-10", 64: "size-16" };
+/** The size class for a mark, for something that takes a mark's place (the bar a photo hides behind). */
+export const faceBox = (size: FaceSize) => BOX[size];
 // About a fifth of the side, so a small tile and a big one look like the same shape.
 const SQUARE: Record<FaceSize, string> = { 20: "rounded-[5px]", 24: "rounded-[6px]", 28: "rounded-[7px]", 40: "rounded-[9px]", 64: "rounded-[14px]" };
 const LETTER: Record<FaceSize, string> = { 20: "text-[10px]", 24: "text-[11px]", 28: "text-[12px]", 40: "text-[15px]", 64: "text-[24px]" };

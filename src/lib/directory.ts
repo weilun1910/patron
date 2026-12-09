@@ -1,5 +1,6 @@
 import "server-only";
 import type { LogoRef } from "@/core/types";
+import { photoOf } from "@/core/photos";
 import { listStudents } from "@/server/students";
 import { listStartups } from "@/server/startups";
 import { startupLink } from "@/core/sample-copies";
@@ -19,6 +20,8 @@ export interface DirectoryEntry {
   copyId?: string | null;
   /** A startup's logo (src/core/logos.ts). */
   logo?: LogoRef | null;
+  /** A student's photo (src/core/photos.ts). Students only ever reach the student picker, next to their name. */
+  photo?: string | null;
 }
 
 /**
@@ -54,5 +57,5 @@ export async function loadStudentDirectory(): Promise<DirectoryEntry[]> {
   return students
     .slice()
     .sort((a, b) => Number(a.isSample) - Number(b.isSample) || a.name.localeCompare(b.name))
-    .map((s) => ({ id: s.id, name: s.name, detail: `${s.major}, class of ${s.classYear}`, isSample: s.isSample }));
+    .map((s) => ({ id: s.id, name: s.name, detail: `${s.major}, class of ${s.classYear}`, isSample: s.isSample, photo: photoOf(s.id) }));
 }
