@@ -81,6 +81,58 @@
 }
 
 /*
+ * The inner pages ("the mix"). The type steps between a heading and body text, counts set as display type, the
+ * levels a page is built from (the floor, the paper, a raised card, and a well cut into one) and the corner of the
+ * sheet. `static` for the same reason as the block above: the rules at the foot of this file read them with var().
+ */
+@theme static {
+  /* The one sentence a page or a card is about. 24/32, and 20/28 on a phone (see the media query below). */
+  --text-statement: 1.5rem;
+  --text-statement--line-height: 2rem;
+  --text-statement--letter-spacing: -0.012em;
+  /* The line under a page title or a section heading. */
+  --text-lead: 1.0625rem;
+  --text-lead--line-height: 1.6875rem;
+  /*
+   * A count set as display type, in the serif. `numeral` is one of a row of counts in a header (64, and 44 on a
+   * phone). `numeral-lg` is for the section a page's numbers are the point of (88, and 64 on a phone).
+   */
+  --text-numeral: 4rem;
+  --text-numeral--line-height: 4rem;
+  --text-numeral--letter-spacing: -0.022em;
+  --text-numeral-lg: 5.5rem;
+  --text-numeral-lg--line-height: 5.5rem;
+  --text-numeral-lg--letter-spacing: -0.028em;
+
+  /* Floor: a band a step below the paper, where a set of raised cards stands (`bg-floor`). */
+  --color-floor: #efede4;
+
+  /* Raise: a white card you can act on. The shadow does the border's job, so a raised card has no border. */
+  --shadow-raise: 0 0 0 1px rgb(27 26 22 / 0.07), 0 1px 1px rgb(27 26 22 / 0.03), 0 4px 10px -4px rgb(27 26 22 / 0.1);
+  /* The same card under the pointer, when clicking it goes somewhere. */
+  --shadow-raise-hover: 0 0 0 1px rgb(27 26 22 / 0.1), 0 2px 4px rgb(27 26 22 / 0.04), 0 14px 28px -10px rgb(27 26 22 / 0.18);
+  /* Well: cut into the surface it is on, for evidence and records. Goes with `bg-sunken`. */
+  --shadow-well: inset 0 1px 2px rgb(27 26 22 / 0.08), inset 0 0 0 1px rgb(27 26 22 / 0.04);
+  /* The floor's own top and bottom edge. */
+  --shadow-floor: inset 0 1px 0 rgb(27 26 22 / 0.06), inset 0 -1px 0 rgb(27 26 22 / 0.04);
+
+  /* The corner where the paper sheet comes up over the night ground. The same 28px as the home page's bands. */
+  --radius-sheet: 28px;
+}
+/* The statement and the numerals step down on a phone by themselves, so a page never writes the pair. */
+@media (max-width: 47.9375rem) {
+  :root {
+    --text-statement: 1.25rem;
+    --text-statement--line-height: 1.75rem;
+    --text-statement--letter-spacing: -0.008em;
+    --text-numeral: 2.75rem;
+    --text-numeral--line-height: 2.75rem;
+    --text-numeral-lg: 4rem;
+    --text-numeral-lg--line-height: 4rem;
+  }
+}
+
+/*
  * Night. Inside it the kit's colours are their dark-room selves, so anything built from the tokens (type, hairlines,
  * chips, level bars, redaction bars, doors) recolours without a second copy. Put it on a band with `bg-night`.
  * Ember and moss stay the only colour. A panel on night is `bg-surface` or `bg-raised` with a `border-hairline`:
