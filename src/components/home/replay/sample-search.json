@@ -1,0 +1,1444 @@
+{
+  "version": 1,
+  "kind": "search",
+  "runId": "public",
+  "status": "done",
+  "startedAt": "2026-12-09T21:31:20.239Z",
+  "finishedAt": "2026-12-09T21:31:20.403Z",
+  "ms": 164,
+  "student": null,
+  "startup": {
+    "id": "startup",
+    "name": "Magic Patterns",
+    "isSample": true,
+    "copy": false
+  },
+  "role": {
+    "id": "role",
+    "title": "Product Engineer"
+  },
+  "people": [
+    {
+      "studentId": "person-1",
+      "name": "Candidate C",
+      "alias": "Candidate C",
+      "isSample": true,
+      "terms": []
+    },
+    {
+      "studentId": "person-2",
+      "name": "Candidate A",
+      "alias": "Candidate A",
+      "isSample": true,
+      "terms": []
+    },
+    {
+      "studentId": "person-3",
+      "name": "Candidate G",
+      "alias": "Candidate G",
+      "isSample": true,
+      "terms": []
+    },
+    {
+      "studentId": "person-4",
+      "name": "Candidate F",
+      "alias": "Candidate F",
+      "isSample": true,
+      "terms": []
+    },
+    {
+      "studentId": "person-5",
+      "name": "Candidate D",
+      "alias": "Candidate D",
+      "isSample": true,
+      "terms": []
+    },
+    {
+      "studentId": "person-6",
+      "name": "Candidate B",
+      "alias": "Candidate B",
+      "isSample": true,
+      "terms": []
+    },
+    {
+      "studentId": "person-7",
+      "name": "Candidate E",
+      "alias": "Candidate E",
+      "isSample": true,
+      "terms": []
+    }
+  ],
+  "sources": [],
+  "pool": 11,
+  "steps": [
+    {
+      "kind": "role",
+      "at": 76,
+      "requirements": [
+        {
+          "id": "r1",
+          "text": "Has built, tested, and shipped a functional software application that real users have interacted with",
+          "kind": "must",
+          "weight": 3
+        },
+        {
+          "id": "r2",
+          "text": "Has built or integrated an AI model or agent into a software project to solve a specific problem",
+          "kind": "must",
+          "weight": 3
+        },
+        {
+          "id": "r3",
+          "text": "Has collaborated with others to refine a product idea from initial concept to a finished feature",
+          "kind": "nice",
+          "weight": 2
+        },
+        {
+          "id": "r4",
+          "text": "Has designed or implemented interactive, complex interfaces such as infinite canvases or editors",
+          "kind": "nice",
+          "weight": 2
+        },
+        {
+          "id": "r5",
+          "text": "Has written technical documentation or product explanations that helped others understand or use a system",
+          "kind": "nice",
+          "weight": 1
+        }
+      ],
+      "pool": 11
+    },
+    {
+      "kind": "filter",
+      "at": 77,
+      "eligible": 7,
+      "left": [
+        {
+          "reason": "Blocked this startup",
+          "count": 1
+        },
+        {
+          "reason": "Startup stage outside their preferences",
+          "count": 1
+        },
+        {
+          "reason": "Startup industry outside their preferences",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "kind": "retrieval",
+      "at": 85,
+      "considered": 7,
+      "kept": 7
+    },
+    {
+      "kind": "judging",
+      "at": 95,
+      "alias": "Candidate A"
+    },
+    {
+      "kind": "level",
+      "at": 95,
+      "alias": "Candidate A",
+      "requirementId": "r1",
+      "level": 3,
+      "note": "Built, manually checked across about 30 syllabi with over 90% of events right, and shipped a calendar extraction web app with nearly 100 users and 600+ uploads, alongside a code-review tool with 14 installs.",
+      "cited": [
+        {
+          "evidenceId": "ev_2ac2fc4c1632fb",
+          "quote": "2026-08-25 - fall relaunch: updated term dates, review table, deploy moved to Railway",
+          "claim": "Shipped the fall relaunch with updated term dates, an event review table, and deployment migrated to Railway.",
+          "where": "changelog",
+          "from": "syllabot",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_43ca1678275d66",
+          "quote": "since the fall launch (Aug 25, 2026): 97 people have access (the cap is 100, see below), 640 syllabi uploaded. about 60 people used it in a typical week in September.",
+          "claim": "Reached 97 users and 640 uploaded syllabi after the fall launch, peaking at about 60 weekly active users.",
+          "where": "usage",
+          "from": "syllabot",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_de439690affd41",
+          "quote": "extraction accuracy: on 30 syllabi i checked by hand, 91% of events were right, 6% had the wrong date, 3% were made up (mostly a \"final exam\" for courses that have a final paper).",
+          "claim": "Audited 30 syllabi manually and measured 91% extraction accuracy, 6% date errors, and 3% hallucinated events.",
+          "where": "known issues",
+          "from": "syllabot",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        }
+      ]
+    },
+    {
+      "kind": "level",
+      "at": 95,
+      "alias": "Candidate A",
+      "requirementId": "r2",
+      "level": 3,
+      "note": "Integrated structured-output language models and tool-calling voice agents into multiple software projects, including a document-extraction web app with nearly 100 users and a voice triage system that matched urgency labels on about 85% of roughly 40 test calls and placed second in a competition.",
+      "cited": [
+        {
+          "evidenceId": "ev_43ca1678275d66",
+          "quote": "since the fall launch (Aug 25, 2026): 97 people have access (the cap is 100, see below), 640 syllabi uploaded. about 60 people used it in a typical week in September.",
+          "claim": "Reached 97 users and 640 uploaded syllabi after the fall launch, peaking at about 60 weekly active users.",
+          "where": "usage",
+          "from": "syllabot",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_de439690affd41",
+          "quote": "extraction accuracy: on 30 syllabi i checked by hand, 91% of events were right, 6% had the wrong date, 3% were made up (mostly a \"final exam\" for courses that have a final paper).",
+          "claim": "Audited 30 syllabi manually and measured 91% extraction accuracy, 6% date errors, and 3% hallucinated events.",
+          "where": "known issues",
+          "from": "syllabot",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_18362f1c9f3dfa",
+          "quote": "Wrench, a voice agent for apartment maintenance calls. **2nd overall and Best Use of Voice AI.",
+          "claim": "Won 2nd overall and Best Use of Voice AI at Elm City AI Buildathon for Wrench.",
+          "where": "The list",
+          "from": "11 hackathons in 18 months",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        }
+      ]
+    },
+    {
+      "kind": "level",
+      "at": 95,
+      "alias": "Candidate A",
+      "requirementId": "r3",
+      "level": 2,
+      "note": "Collaborated with teammates across frontend and voice-pipeline components to iterate on response latency, prompt rubrics, and interruption handling from an initial concept to a finished demo, alongside shipping a post-launch review table on a multi-contributor web app.",
+      "cited": [
+        {
+          "evidenceId": "ev_0c8d0bbd53e51d",
+          "quote": "built in 24 hours at Hack the Stacks (Jan 2026). we didn't win (top 8 of 41 teams).",
+          "claim": "Built a syllabus-to-calendar app in 24 hours at Hack the Stacks and placed in the top 8 of 41 teams.",
+          "where": "syllabot",
+          "from": "syllabot",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_2ac2fc4c1632fb",
+          "quote": "2026-08-25 - fall relaunch: updated term dates, review table, deploy moved to Railway",
+          "claim": "Shipped the fall relaunch with updated term dates, an event review table, and deployment migrated to Railway.",
+          "where": "changelog",
+          "from": "syllabot",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_f6e37f156c63dd",
+          "quote": "I also wrote the triage prompt and rubric, the barge-in handling so you can interrupt it, and the 40-call test script.",
+          "claim": "Wrote the maintenance triage prompt, urgency classification rubric, and 40-call evaluation test script.",
+          "where": "How we built it",
+          "from": "Wrench - a voice agent that triages apartment maintenance calls",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        }
+      ]
+    },
+    {
+      "kind": "level",
+      "at": 95,
+      "alias": "Candidate A",
+      "requirementId": "r4",
+      "level": 1,
+      "note": "Implemented a web interface with an editable review table and a stacked workload chart, which is standard dashboard UI rather than a complex canvas or real-time manipulation editor.",
+      "cited": [
+        {
+          "evidenceId": "ev_2ac2fc4c1632fb",
+          "quote": "2026-08-25 - fall relaunch: updated term dates, review table, deploy moved to Railway",
+          "claim": "Shipped the fall relaunch with updated term dates, an event review table, and deployment migrated to Railway.",
+          "where": "changelog",
+          "from": "syllabot",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_65de509903090f",
+          "quote": "no marketing besides a post in my college's GroupMe and one reddit thread.",
+          "claim": "Acquired users organically through a college GroupMe post and a Reddit thread.",
+          "where": "usage",
+          "from": "syllabot",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_789fe96765c832",
+          "quote": "sends it to Gemini 2.0 Flash with a JSON schema, and gets back a list of events: `{course, title, type, date, weight}",
+          "claim": "Built the LLM extraction pipeline using Gemini 2.0 Flash and a JSON schema to structure syllabus events.",
+          "where": "what it does",
+          "from": "syllabot",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        }
+      ]
+    },
+    {
+      "kind": "level",
+      "at": 95,
+      "alias": "Candidate A",
+      "requirementId": "r5",
+      "level": 2,
+      "note": "Authored repository documentation with local setup instructions and known limitations, a technical architecture writeup detailing latency optimizations, and a published essay reflecting on lessons from building software prototypes.",
+      "cited": [
+        {
+          "evidenceId": "ev_de439690affd41",
+          "quote": "extraction accuracy: on 30 syllabi i checked by hand, 91% of events were right, 6% had the wrong date, 3% were made up (mostly a \"final exam\" for courses that have a final paper).",
+          "claim": "Audited 30 syllabi manually and measured 91% extraction accuracy, 6% date errors, and 3% hallucinated events.",
+          "where": "known issues",
+          "from": "syllabot",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_f6e37f156c63dd",
+          "quote": "I also wrote the triage prompt and rubric, the barge-in handling so you can interrupt it, and the 40-call test script.",
+          "claim": "Wrote the maintenance triage prompt, urgency classification rubric, and 40-call evaluation test script.",
+          "where": "How we built it",
+          "from": "Wrench - a voice agent that triages apartment maintenance calls",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_7112debfdea3c7",
+          "quote": "Since then I've done ten more. Two wins, three placings, six nothings. Here's every one, and what I'd tell myself before the first.",
+          "claim": "Wrote a retrospective essay reflecting on 11 hackathons completed over 18 months.",
+          "where": "11 hackathons in 18 months",
+          "from": "11 hackathons in 18 months",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        }
+      ]
+    },
+    {
+      "kind": "judged",
+      "at": 95,
+      "alias": "Candidate A",
+      "clears": true,
+      "shortOn": []
+    },
+    {
+      "kind": "judging",
+      "at": 95,
+      "alias": "Candidate B"
+    },
+    {
+      "kind": "level",
+      "at": 95,
+      "alias": "Candidate B",
+      "requirementId": "r1",
+      "level": 1,
+      "note": "Described building an operating software system with a team and design partners, but the product is still in progress with no shipped application or individual technical work shown.",
+      "cited": [
+        {
+          "evidenceId": "ev_e07692ee0a8c99",
+          "quote": "We're building the intelligent operating layer for modern companies: one system that connects your people, your data and your decisions.",
+          "claim": "Worked with a team to build an operating software system intended to connect company personnel, data, and decisions.",
+          "where": "Currently",
+          "from": "Candidate B | Founder. Operator. Builder.",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_765856e9e1df5b",
+          "quote": "We're in build mode and working closely with a handful of design partners.",
+          "claim": "Worked with a handful of design partners while building the product.",
+          "where": "What I've done",
+          "from": "About me",
+          "trust": "self_reported",
+          "code": false,
+          "private": false
+        }
+      ]
+    },
+    {
+      "kind": "level",
+      "at": 95,
+      "alias": "Candidate B",
+      "requirementId": "r2",
+      "level": 1,
+      "note": "Claimed AI-focused company building and listed prompt engineering and autonomous agent workflows as focus areas, with no code, demo, or verified AI implementation shown.",
+      "cited": [
+        {
+          "evidenceId": "ev_61e5d16c17c36b",
+          "quote": "Writing about leadership, scaling and the future of work for a growing audience of operators, founders and investors.",
+          "claim": "Wrote LinkedIn posts on leadership, scaling, and the future of work for operators, founders, and investors.",
+          "where": "Experience",
+          "from": "Candidate B | Founder. Operator. Builder.",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_e07692ee0a8c99",
+          "quote": "We're building the intelligent operating layer for modern companies: one system that connects your people, your data and your decisions.",
+          "claim": "Worked with a team to build an operating software system intended to connect company personnel, data, and decisions.",
+          "where": "Currently",
+          "from": "Candidate B | Founder. Operator. Builder.",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_fba5cbef210d29",
+          "quote": "Founded a stealth AI venture focused on reimagining how companies operate in an AI-native world.",
+          "claim": "Founded a stealth AI venture focused on company operations.",
+          "where": "What I've done",
+          "from": "About me",
+          "trust": "self_reported",
+          "code": false,
+          "private": false
+        }
+      ]
+    },
+    {
+      "kind": "level",
+      "at": 95,
+      "alias": "Candidate B",
+      "requirementId": "r3",
+      "level": 1,
+      "note": "Turned an early idea into an execution plan and led cross-functional initiatives alongside design partners, without evidence of iterating on a finished software feature.",
+      "cited": [
+        {
+          "evidenceId": "ev_968cfc58b7afc0",
+          "quote": "Go-to-market, fundraising strategy, narrative and investor positioning for founders across AI, fintech and consumer.",
+          "claim": "Advised early-stage startup founders on go-to-market strategy, fundraising, narrative, and investor positioning.",
+          "where": "Experience",
+          "from": "Candidate B | Founder. Operator. Builder.",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_b1e3e9183a871d",
+          "quote": "Featured speaker on AI, entrepreneurship and Gen Z leadership at panels and events across the Northeast.",
+          "claim": "Spoke at panels and events across the Northeast on AI, entrepreneurship, and Gen Z leadership.",
+          "where": "Speaking and media",
+          "from": "Candidate B | Founder. Operator. Builder.",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_765856e9e1df5b",
+          "quote": "We're in build mode and working closely with a handful of design partners.",
+          "claim": "Worked with a handful of design partners while building the product.",
+          "where": "What I've done",
+          "from": "About me",
+          "trust": "self_reported",
+          "code": false,
+          "private": false
+        }
+      ]
+    },
+    {
+      "kind": "level",
+      "at": 95,
+      "alias": "Candidate B",
+      "requirementId": "r4",
+      "level": 0,
+      "note": "Presented no evidence of designing or implementing interactive user interfaces, editors, or complex frontend components.",
+      "cited": []
+    },
+    {
+      "kind": "level",
+      "at": 95,
+      "alias": "Candidate B",
+      "requirementId": "r5",
+      "level": 1,
+      "note": "Wrote a widely read newsletter, social posts, and a published essay on AI, leadership, and scaling, rather than technical documentation or explanations of how to use a software system.",
+      "cited": [
+        {
+          "evidenceId": "ev_5de28b6e55fac0",
+          "quote": "Join 3,000+ builders, operators and investors who get my weekly insights on AI, strategy and leadership.",
+          "claim": "Wrote a weekly newsletter on AI, strategy, and leadership for over 3,000 subscribers.",
+          "where": "Newsletter",
+          "from": "Candidate B | Founder. Operator. Builder.",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_5959ad2621fd5c",
+          "quote": "Here are 7 lessons nobody tells you about scaling:\n\n**1. Speed is the only moat that matters early on.",
+          "claim": "Published an article detailing seven operational lessons learned from early-stage startup building.",
+          "where": "7 lessons from scaling",
+          "from": "7 lessons from scaling",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_61e5d16c17c36b",
+          "quote": "Writing about leadership, scaling and the future of work for a growing audience of operators, founders and investors.",
+          "claim": "Wrote LinkedIn posts on leadership, scaling, and the future of work for operators, founders, and investors.",
+          "where": "Experience",
+          "from": "Candidate B | Founder. Operator. Builder.",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        }
+      ]
+    },
+    {
+      "kind": "judged",
+      "at": 95,
+      "alias": "Candidate B",
+      "clears": false,
+      "shortOn": [
+        "r1",
+        "r2"
+      ]
+    },
+    {
+      "kind": "judging",
+      "at": 96,
+      "alias": "Candidate C"
+    },
+    {
+      "kind": "level",
+      "at": 96,
+      "alias": "Candidate C",
+      "requirementId": "r1",
+      "level": 3,
+      "note": "Built, tested with a reproducible evaluation harness, and shipped a PDF extraction tool used by about 40 distinct users on a shared deployment and two daily pilot users at a community health network's billing office.",
+      "cited": [
+        {
+          "evidenceId": "ev_5f6594b3df547f",
+          "quote": "It's now what our consulting club uses whenever a client hands us a folder of PDFs and wants a spreadsheet. As of October 2026 the shared deployment has 41 distinct users.",
+          "claim": "Shipped a shared deployment of pluck used by 41 distinct users as of October 2026.",
+          "where": "pluck",
+          "from": "pluck",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_44f7e18a0e0b23",
+          "quote": "Overall accuracy is 93.8% on the bigger set, up from 92.3% on the old one.",
+          "claim": "Improved overall extraction accuracy to 93.8% on the expanded evaluation set, up from 92.3% on the previous set.",
+          "where": "What I changed",
+          "from": "The demo died at minute four",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_eceac995d3729f",
+          "quote": "Two of the people in that room use it daily in the pilot.",
+          "claim": "Deployed pluck into a billing office pilot where two staff members use it daily.",
+          "where": "What I changed",
+          "from": "The demo died at minute four",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        }
+      ]
+    },
+    {
+      "kind": "level",
+      "at": 96,
+      "alias": "Candidate C",
+      "requirementId": "r2",
+      "level": 3,
+      "note": "Integrated an LLM with structured schemas, validation checks, an automated retry loop, and page filtering into a PDF extraction tool, reaching about 94% overall accuracy on its evaluation set and cutting extraction cost by about 74%.",
+      "cited": [
+        {
+          "evidenceId": "ev_5f6594b3df547f",
+          "quote": "It's now what our consulting club uses whenever a client hands us a folder of PDFs and wants a spreadsheet. As of October 2026 the shared deployment has 41 distinct users.",
+          "claim": "Shipped a shared deployment of pluck used by 41 distinct users as of October 2026.",
+          "where": "pluck",
+          "from": "pluck",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_44f7e18a0e0b23",
+          "quote": "Overall accuracy is 93.8% on the bigger set, up from 92.3% on the old one.",
+          "claim": "Improved overall extraction accuracy to 93.8% on the expanded evaluation set, up from 92.3% on the previous set.",
+          "where": "What I changed",
+          "from": "The demo died at minute four",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_5613bffb1bd454",
+          "quote": "Sending only the relevant pages cut cost by about 74% and accuracy went up, because the model stopped reading terms and conditions as line items.",
+          "claim": "Implemented anchor-based page selection to filter irrelevant pages, cutting extraction cost by about 74% while improving accuracy.",
+          "where": "Evals",
+          "from": "pluck",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        }
+      ]
+    },
+    {
+      "kind": "level",
+      "at": 96,
+      "alias": "Candidate C",
+      "requirementId": "r3",
+      "level": 3,
+      "note": "Collaborated with logistics dispatchers and healthcare billing staff through discovery interviews, workshops, and ongoing error-feedback loops to refine form designs, per-source configurations, and multi-page handling into deployed features used daily.",
+      "cited": [
+        {
+          "evidenceId": "ev_44f7e18a0e0b23",
+          "quote": "Overall accuracy is 93.8% on the bigger set, up from 92.3% on the old one.",
+          "claim": "Improved overall extraction accuracy to 93.8% on the expanded evaluation set, up from 92.3% on the previous set.",
+          "where": "What I changed",
+          "from": "The demo died at minute four",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_eceac995d3729f",
+          "quote": "Two of the people in that room use it daily in the pilot.",
+          "claim": "Deployed pluck into a billing office pilot where two staff members use it daily.",
+          "where": "What I changed",
+          "from": "The demo died at minute four",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_e30fb9ae0988bd",
+          "quote": "Dispatchers log an accessorial approval in a required two-field TMS form at the moment they approve it. I designed the form with two dispatchers so it takes under 20 seconds.",
+          "claim": "Designed a two-field TMS accessorial approval form with two dispatchers to take under 20 seconds.",
+          "where": "5. Options and recommendation",
+          "from": "Kessler-Dunn Logistics - Carrier Invoice Intake (Engagement Write-up)",
+          "trust": "document",
+          "code": false,
+          "private": false
+        }
+      ]
+    },
+    {
+      "kind": "level",
+      "at": 96,
+      "alias": "Candidate C",
+      "requirementId": "r4",
+      "level": 1,
+      "note": "Designed a simple two-field approval form with dispatchers, which shows basic form design rather than an interactive, complex interface like a canvas or editor and lacks frontend UI implementation.",
+      "cited": [
+        {
+          "evidenceId": "ev_e30fb9ae0988bd",
+          "quote": "Dispatchers log an accessorial approval in a required two-field TMS form at the moment they approve it. I designed the form with two dispatchers so it takes under 20 seconds.",
+          "claim": "Designed a two-field TMS accessorial approval form with two dispatchers to take under 20 seconds.",
+          "where": "5. Options and recommendation",
+          "from": "Kessler-Dunn Logistics - Carrier Invoice Intake (Engagement Write-up)",
+          "trust": "document",
+          "code": false,
+          "private": false
+        }
+      ]
+    },
+    {
+      "kind": "level",
+      "at": 96,
+      "alias": "Candidate C",
+      "requirementId": "r5",
+      "level": 2,
+      "note": "Published a technical postmortem essay on fixing a live demo failure and wrote repository documentation covering pipeline steps, evaluation reproduction commands, and known failure modes, though without measured readership or documentation adoption.",
+      "cited": [
+        {
+          "evidenceId": "ev_af0a9f4b3a4568",
+          "quote": "This is what happened, what I did in the ninety seconds after, and what I changed so it doesn't happen the same way again.",
+          "claim": "Wrote and published a postmortem on Back Office Notes detailing a live demo failure and the subsequent engineering fixes.",
+          "where": "The demo died at minute four",
+          "from": "The demo died at minute four",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_5613bffb1bd454",
+          "quote": "Sending only the relevant pages cut cost by about 74% and accuracy went up, because the model stopped reading terms and conditions as line items.",
+          "claim": "Implemented anchor-based page selection to filter irrelevant pages, cutting extraction cost by about 74% while improving accuracy.",
+          "where": "Evals",
+          "from": "pluck",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_137c48a2ae9ca1",
+          "quote": "One call per document with the schema rendered into the prompt (`templates/extract.j2`) and JSON mode on.",
+          "claim": "Built a single-call LLM extraction pipeline using prompt templates and JSON mode structured outputs.",
+          "where": "How it works",
+          "from": "pluck",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        }
+      ]
+    },
+    {
+      "kind": "judged",
+      "at": 96,
+      "alias": "Candidate C",
+      "clears": true,
+      "shortOn": []
+    },
+    {
+      "kind": "judging",
+      "at": 96,
+      "alias": "Candidate D"
+    },
+    {
+      "kind": "level",
+      "at": 96,
+      "alias": "Candidate D",
+      "requirementId": "r1",
+      "level": 1,
+      "note": "Contributed documentation, CI setup, linting configuration, and a minor progress-bar fix as a small share of a team evaluation tool, alongside a solo class ML script with no external users.",
+      "cited": [
+        {
+          "evidenceId": "ev_3267791bf546ab",
+          "quote": "Candidate D (@Candidate D) | 74 | docs, install guide, CI and lint config |",
+          "claim": "Made 74 commits to crucible covering documentation, the install guide, CI configuration, and lint configuration.",
+          "where": "Contributors",
+          "from": "crucible",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_cb0bb2db93e410",
+          "quote": "fix: off-by-one in progress bar ETA (@Candidate D)",
+          "claim": "Fixed an off-by-one bug in the crucible progress bar ETA calculation.",
+          "where": "Changelog (selected)",
+          "from": "crucible",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_487a4eaed85cf1",
+          "quote": "I'm one of the top five contributors by commit count out of 14 people, and I've shipped work in every release since v1.0.",
+          "claim": "Ranked among the top five contributors by commit count on Crucible and shipped code in every release since v1.0.",
+          "where": "My work on Crucible",
+          "from": "My work on Crucible",
+          "trust": "self_reported",
+          "code": false,
+          "private": false
+        }
+      ]
+    },
+    {
+      "kind": "level",
+      "at": 96,
+      "alias": "Candidate D",
+      "requirementId": "r2",
+      "level": 1,
+      "note": "Built a standalone digit-classification neural network from scratch as an introductory class exercise rather than integrating an AI model or agent into a software application.",
+      "cited": [
+        {
+          "evidenceId": "ev_3931df7ef45029",
+          "quote": "same, plus momentum 0.9 | 97.6% |",
+          "claim": "Improved MNIST test accuracy to 97.6% by adding momentum of 0.9 to the 784-128-10 network.",
+          "where": "Results",
+          "from": "mnist-mlp-numpy",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_46e072b177c42e",
+          "quote": "It started as a problem set for my intro machine learning class in spring 2026. After the pset was graded I spent a weekend seeing how much further I could push it.",
+          "claim": "Completed the initial neural network as an intro machine learning problem set and extended it independently afterward.",
+          "where": "mnist-mlp-numpy",
+          "from": "mnist-mlp-numpy",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_17de26a88cf3fa",
+          "quote": "gradcheck.py`: numerical gradient check against the analytic gradients.",
+          "claim": "Built a numerical gradient checker to verify analytic gradients in the network.",
+          "where": "Files",
+          "from": "mnist-mlp-numpy",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        }
+      ]
+    },
+    {
+      "kind": "level",
+      "at": 96,
+      "alias": "Candidate D",
+      "requirementId": "r3",
+      "level": 1,
+      "note": "Collaborated on a team codebase across multiple releases primarily on documentation, CI, linting, and a small bug fix, with no verified evidence of refining a product feature from concept to launch.",
+      "cited": [
+        {
+          "evidenceId": "ev_3267791bf546ab",
+          "quote": "Candidate D (@Candidate D) | 74 | docs, install guide, CI and lint config |",
+          "claim": "Made 74 commits to crucible covering documentation, the install guide, CI configuration, and lint configuration.",
+          "where": "Contributors",
+          "from": "crucible",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_125106d513fa92",
+          "quote": "docs: fix install steps for Linux without Rust (@Candidate D)",
+          "claim": "Fixed the Linux installation instructions for environments without Rust in the crucible docs.",
+          "where": "Changelog (selected)",
+          "from": "crucible",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_2d3398441a5f7c",
+          "quote": "ci: cache pip and cargo in GitHub Actions (@Candidate D)",
+          "claim": "Configured GitHub Actions CI to cache pip and cargo dependencies for crucible.",
+          "where": "Changelog (selected)",
+          "from": "crucible",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        }
+      ]
+    },
+    {
+      "kind": "level",
+      "at": 96,
+      "alias": "Candidate D",
+      "requirementId": "r4",
+      "level": 0,
+      "note": "Lacked any evidence of designing or implementing interactive or complex user interfaces.",
+      "cited": []
+    },
+    {
+      "kind": "level",
+      "at": 96,
+      "alias": "Candidate D",
+      "requirementId": "r5",
+      "level": 2,
+      "note": "Authored and updated installation guides, task documentation, and a detailed technical README explaining setup, usage, and known limitations, without an observed outcome tied directly to the documentation.",
+      "cited": [
+        {
+          "evidenceId": "ev_9a8c95d2ddef01",
+          "quote": "Training the pset version takes about 3 minutes on my laptop (M2 MacBook Air, CPU).",
+          "claim": "Measured training time for the baseline model at about 3 minutes on an M2 MacBook Air CPU.",
+          "where": "Results",
+          "from": "mnist-mlp-numpy",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_3267791bf546ab",
+          "quote": "Candidate D (@Candidate D) | 74 | docs, install guide, CI and lint config |",
+          "claim": "Made 74 commits to crucible covering documentation, the install guide, CI configuration, and lint configuration.",
+          "where": "Contributors",
+          "from": "crucible",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_125106d513fa92",
+          "quote": "docs: fix install steps for Linux without Rust (@Candidate D)",
+          "claim": "Fixed the Linux installation instructions for environments without Rust in the crucible docs.",
+          "where": "Changelog (selected)",
+          "from": "crucible",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        }
+      ]
+    },
+    {
+      "kind": "judged",
+      "at": 96,
+      "alias": "Candidate D",
+      "clears": false,
+      "shortOn": [
+        "r1",
+        "r2"
+      ]
+    },
+    {
+      "kind": "judging",
+      "at": 96,
+      "alias": "Candidate E"
+    },
+    {
+      "kind": "level",
+      "at": 96,
+      "alias": "Candidate E",
+      "requirementId": "r1",
+      "level": 1,
+      "note": "Built a personal mobile app tested informally by a roommate and a local database class web app, with neither deployed to real users and the mobile app lacking automated tests.",
+      "cited": [
+        {
+          "evidenceId": "ev_0a09691260670d",
+          "quote": "I built this over summer 2025 to learn React Native.",
+          "claim": "Built a cross-platform habit tracker app in React Native over summer 2025.",
+          "where": "streaky",
+          "from": "streaky",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_97dbb7bfcf624b",
+          "quote": "It isn't on the App Store. I use it on my phone through Expo Go, and my roommate tried it for a couple of weeks.",
+          "claim": "Ran the app on a personal phone via Expo Go and had a roommate test it for two weeks.",
+          "where": "streaky",
+          "from": "streaky",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_88256e3decb17b",
+          "quote": "Final project for CPSC 437 (Database Systems), Fall 2025. A web app for browsing a course catalog, saving courses to a semester plan, and checking prerequisites and time conflicts. Built on PostgreSQL with a Flask front end.",
+          "claim": "Built a PostgreSQL and Flask course catalog and semester planning web app for CPSC 437.",
+          "where": "course-planner-db",
+          "from": "course-planner-db",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        }
+      ]
+    },
+    {
+      "kind": "level",
+      "at": 96,
+      "alias": "Candidate E",
+      "requirementId": "r2",
+      "level": 0,
+      "note": "Shows no work building or integrating an AI model or agent in any project.",
+      "cited": []
+    },
+    {
+      "kind": "level",
+      "at": 96,
+      "alias": "Candidate E",
+      "requirementId": "r3",
+      "level": 1,
+      "note": "Collaborated on a database class project by revising the schema after feedback and fixed minor bugs during a self-described internship, without iterating on a user-facing product feature from concept to launch.",
+      "cited": [
+        {
+          "evidenceId": "ev_88256e3decb17b",
+          "quote": "Final project for CPSC 437 (Database Systems), Fall 2025. A web app for browsing a course catalog, saving courses to a semester plan, and checking prerequisites and time conflicts. Built on PostgreSQL with a Flask front end.",
+          "claim": "Built a PostgreSQL and Flask course catalog and semester planning web app for CPSC 437.",
+          "where": "course-planner-db",
+          "from": "course-planner-db",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_c16f3aacb953a2",
+          "quote": "rdunmore:** schema design and migrations, the query layer in `app/queries/` (search, conflicts, prerequisites, reports), the indexes and the `EXPLAIN ANALYZE` writeup in `docs/performance.md`. 47 commits.",
+          "claim": "Authored the EXPLAIN ANALYZE query performance writeup and database migrations across 47 commits.",
+          "where": "Who did what",
+          "from": "course-planner-db",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_01da46994acaca",
+          "quote": "2025-10-15:** Schema v2 after TA feedback (split `meeting` out of `section`).",
+          "claim": "Revised the database schema in v2 to split meeting records out of section records after TA feedback.",
+          "where": "Changelog",
+          "from": "course-planner-db",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        }
+      ]
+    },
+    {
+      "kind": "level",
+      "at": 96,
+      "alias": "Candidate E",
+      "requirementId": "r4",
+      "level": 1,
+      "note": "Implemented standard mobile screens including a checklist, weekly grid, and calendar view, without building complex interactive interfaces like canvases or editors.",
+      "cited": [
+        {
+          "evidenceId": "ev_97dbb7bfcf624b",
+          "quote": "It isn't on the App Store. I use it on my phone through Expo Go, and my roommate tried it for a couple of weeks.",
+          "claim": "Ran the app on a personal phone via Expo Go and had a roommate test it for two weeks.",
+          "where": "streaky",
+          "from": "streaky",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_a811f34c3d0b8c",
+          "quote": "Habit detail:** current streak, longest streak, and a calendar of completed days.",
+          "claim": "Built a habit detail screen showing current streak, longest streak, and a calendar of completed days.",
+          "where": "Screens",
+          "from": "streaky",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_6dfb1c25f4d6f1",
+          "quote": "2026-01-14:** Updated to Expo SDK 54. Fixed dark mode colors on the week view.",
+          "claim": "Updated the app to Expo SDK 54 and fixed dark mode colors on the week view.",
+          "where": "Changelog",
+          "from": "streaky",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        }
+      ]
+    },
+    {
+      "kind": "level",
+      "at": 96,
+      "alias": "Candidate E",
+      "requirementId": "r5",
+      "level": 2,
+      "note": "Authored a query performance writeup for a class web app and detailed technical documentation for a personal mobile app, though without observed reader adoption.",
+      "cited": [
+        {
+          "evidenceId": "ev_c16f3aacb953a2",
+          "quote": "rdunmore:** schema design and migrations, the query layer in `app/queries/` (search, conflicts, prerequisites, reports), the indexes and the `EXPLAIN ANALYZE` writeup in `docs/performance.md`. 47 commits.",
+          "claim": "Authored the EXPLAIN ANALYZE query performance writeup and database migrations across 47 commits.",
+          "where": "Who did what",
+          "from": "course-planner-db",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_3c50745e988290",
+          "quote": "Notifications** only work reliably on Android. On iOS through Expo Go they sometimes don't fire.",
+          "claim": "Added notifications that worked reliably on Android and intermittently on iOS through Expo Go.",
+          "where": "Known issues",
+          "from": "streaky",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_a7e553f841c952",
+          "quote": "Each completion is stored as a document with the habit ID and a date string (`yyyy-MM-dd`).",
+          "claim": "Modeled habit completions as documents containing a habit ID and a yyyy-MM-dd date string.",
+          "where": "How streaks work",
+          "from": "streaky",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        }
+      ]
+    },
+    {
+      "kind": "judged",
+      "at": 96,
+      "alias": "Candidate E",
+      "clears": false,
+      "shortOn": [
+        "r1",
+        "r2"
+      ]
+    },
+    {
+      "kind": "judging",
+      "at": 98,
+      "alias": "Candidate F"
+    },
+    {
+      "kind": "level",
+      "at": 98,
+      "alias": "Candidate F",
+      "requirementId": "r1",
+      "level": 1,
+      "note": "Designed interfaces, prototyped interactions, and contributed styling tokens for two shipped apps built by engineers, rather than building and shipping the application code directly.",
+      "cited": [
+        {
+          "evidenceId": "ev_16651034eddd11",
+          "quote": "Weekly active users went from about **1,180 to 1,640**. Some of that is midterms, so I'd call it suggestive.",
+          "claim": "Grew weekly active users from approximately 1,180 to 1,640 six weeks after shipping the redesign.",
+          "where": "Results, six weeks after launch",
+          "from": "Lint - making laundry status worth checking",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_7c66ced09581b1",
+          "quote": "Activation (25 items + 1 invite in 7 days) | 18% of 143 labs | 31% of 97 labs |",
+          "claim": "Increased 7-day lab activation at Aliquot from 18% of 143 labs to 31% of 97 labs.",
+          "where": "Results",
+          "from": "Aliquot - onboarding redesign for a seed-stage lab software startup",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_c3ae6fd1f0c54a",
+          "quote": "I handed off a Figma file with components and a flow map, and sat with the engineers for two build sessions to answer questions.",
+          "claim": "Handed off a Figma component file and flow map and supported engineers across two build sessions.",
+          "where": "What shipped",
+          "from": "Lint - making laundry status worth checking",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        }
+      ]
+    },
+    {
+      "kind": "level",
+      "at": 98,
+      "alias": "Candidate F",
+      "requirementId": "r2",
+      "level": 0,
+      "note": "Shows no evidence of building or integrating an AI model or agent into a software project.",
+      "cited": []
+    },
+    {
+      "kind": "level",
+      "at": 98,
+      "alias": "Candidate F",
+      "requirementId": "r3",
+      "level": 3,
+      "note": "Collaborated with engineers and iterated with users from initial prototypes through engineering handoff to ship product redesigns at a consumer app and a B2B startup, measurably increasing activation and opt-in rates.",
+      "cited": [
+        {
+          "evidenceId": "ev_97dcfb42051c5a",
+          "quote": "I tested it with 6 students in Figma prototypes, and had the same 6 try the current app's notification feature as a baseline.",
+          "claim": "Tested a machine-reservation Figma prototype with 6 students against the existing app's notification feature as a baseline.",
+          "where": "Iterations",
+          "from": "Lint - making laundry status worth checking",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_16651034eddd11",
+          "quote": "Weekly active users went from about **1,180 to 1,640**. Some of that is midterms, so I'd call it suggestive.",
+          "claim": "Grew weekly active users from approximately 1,180 to 1,640 six weeks after shipping the redesign.",
+          "where": "Results, six weeks after launch",
+          "from": "Lint - making laundry status worth checking",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_7c66ced09581b1",
+          "quote": "Activation (25 items + 1 invite in 7 days) | 18% of 143 labs | 31% of 97 labs |",
+          "claim": "Increased 7-day lab activation at Aliquot from 18% of 143 labs to 31% of 97 labs.",
+          "where": "Results",
+          "from": "Aliquot - onboarding redesign for a seed-stage lab software startup",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        }
+      ]
+    },
+    {
+      "kind": "level",
+      "at": 98,
+      "alias": "Candidate F",
+      "requirementId": "r4",
+      "level": 1,
+      "note": "Designed mobile flows, a small component library, and an interactive spreadsheet-mapping prototype, with no evidence of designing or implementing complex real-time interfaces such as infinite canvases or editors.",
+      "cited": [
+        {
+          "evidenceId": "ev_c3ae6fd1f0c54a",
+          "quote": "I handed off a Figma file with components and a flow map, and sat with the engineers for two build sessions to answer questions.",
+          "claim": "Handed off a Figma component file and flow map and supported engineers across two build sessions.",
+          "where": "What shipped",
+          "from": "Lint - making laundry status worth checking",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_1565d665040f7d",
+          "quote": "I prototyped this interaction in Framer so the engineers could feel the timing before building it.",
+          "claim": "Prototyped the spreadsheet column-guessing interaction in Framer for the engineers to evaluate timing.",
+          "where": "The redesign",
+          "from": "Aliquot - onboarding redesign for a seed-stage lab software startup",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_7afa4bdf55b0e1",
+          "quote": "Every screen had been built one at a time with slightly different buttons. I built a small one in Figma:",
+          "claim": "Created a design system in Figma to standardize inconsistent UI across Aliquot screens.",
+          "where": "The design system",
+          "from": "Aliquot - onboarding redesign for a seed-stage lab software startup",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        }
+      ]
+    },
+    {
+      "kind": "level",
+      "at": 98,
+      "alias": "Candidate F",
+      "requirementId": "r5",
+      "level": 1,
+      "note": "Published a blog essay on product onboarding patterns and wrote brief component usage notes for engineers, without standalone technical documentation explaining how to use a software system.",
+      "cited": [
+        {
+          "evidenceId": "ev_d713af6a97b69a",
+          "quote": "Here's an unpopular opinion from someone who is supposed to love onboarding: most onboarding patterns exist to make the product team feel better, not the user.",
+          "claim": "Published an essay critiquing common product onboarding patterns based on two product redesigns.",
+          "where": "Your onboarding checklist is a to-do list nobody asked for",
+          "from": "Your onboarding checklist is a to-do list nobody asked for",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_c3ae6fd1f0c54a",
+          "quote": "I handed off a Figma file with components and a flow map, and sat with the engineers for two build sessions to answer questions.",
+          "claim": "Handed off a Figma component file and flow map and supported engineers across two build sessions.",
+          "where": "What shipped",
+          "from": "Lint - making laundry status worth checking",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_4fad15359ec9b4",
+          "quote": "My rule of thumb now: **find the first moment the product is useful, then delete everything between signup and that moment that isn't strictly needed to get there.",
+          "claim": "Formulated a minimalist onboarding framework focused on deleting non-essential screens before the first useful product moment.",
+          "where": "What I do instead",
+          "from": "Your onboarding checklist is a to-do list nobody asked for",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        }
+      ]
+    },
+    {
+      "kind": "judged",
+      "at": 98,
+      "alias": "Candidate F",
+      "clears": false,
+      "shortOn": [
+        "r1",
+        "r2"
+      ]
+    },
+    {
+      "kind": "judging",
+      "at": 99,
+      "alias": "Candidate G"
+    },
+    {
+      "kind": "level",
+      "at": 99,
+      "alias": "Candidate G",
+      "requirementId": "r1",
+      "level": 3,
+      "note": "Built, unit-tested, and shipped a lab measurement CLI application used by nine colleagues for over 14,000 captures, cutting lookup times to under a minute and catching three equipment issues.",
+      "cited": [
+        {
+          "evidenceId": "ev_5cc47b9bf88236",
+          "quote": "Nine people in the lab use it now. As of 1 Dec 2026 it holds 14,212 captures going back to February.",
+          "claim": "Deployed the lab capture tool to nine lab members, storing 14,212 captures from February through December 2026.",
+          "where": "scopehound",
+          "from": "scopehound",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_4b65b2ee7b5b77",
+          "quote": "Median time to find an old measurement, from an informal before/after poll of 7 lab members: \"gave up or remade it\" before, under a minute after.",
+          "claim": "Reduced median measurement lookup time across seven polled lab members from giving up to under one minute.",
+          "where": "Numbers",
+          "from": "scopehound",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_2b9aea23a439a7",
+          "quote": "3 real problems caught by `hound watch` before they cost a study session (the soldering station hum, a cracked electrode lead that showed up as a rising noise floor, and a scope whose probe compensation had been bumped).",
+          "claim": "Caught three hardware issues before study sessions using automated nightly checks, including hum, a cracked lead, and probe drift.",
+          "where": "Numbers",
+          "from": "scopehound",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        }
+      ]
+    },
+    {
+      "kind": "level",
+      "at": 99,
+      "alias": "Candidate G",
+      "requirementId": "r2",
+      "level": 0,
+      "note": "Showed no evidence of building or integrating an AI model or agent, as the classification model referenced in the hardware repository was built by a teammate.",
+      "cited": []
+    },
+    {
+      "kind": "level",
+      "at": 99,
+      "alias": "Candidate G",
+      "requirementId": "r3",
+      "level": 1,
+      "note": "Iterated on hardware revisions alongside teammates owning separate subsystems and polled lab users on a measurement tool, without evidence of joint product-idea refinement.",
+      "cited": [
+        {
+          "evidenceId": "ev_4b65b2ee7b5b77",
+          "quote": "Median time to find an old measurement, from an informal before/after poll of 7 lab members: \"gave up or remade it\" before, under a minute after.",
+          "claim": "Reduced median measurement lookup time across seven polled lab members from giving up to under one minute.",
+          "where": "Numbers",
+          "from": "scopehound",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_c20506b8d5a761",
+          "quote": "The nightly checks are plain Python functions in `checks/` with a decorator. Lab members have written 11 of the 17 checks themselves, which was the point.",
+          "claim": "Created a Python decorator interface for nightly checks, enabling lab members to write 11 of 17 checks themselves.",
+          "where": "Design notes",
+          "from": "scopehound",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_24a15b0204a145",
+          "quote": "I designed all three PCB revisions, wrote the C code on the nRF52840, and wrote the host-side Python that receives packets.",
+          "claim": "Wrote the host-side Python software that receives EMG packets from the nRF52840 sled.",
+          "where": "forearm-sled",
+          "from": "forearm-sled",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        }
+      ]
+    },
+    {
+      "kind": "level",
+      "at": 99,
+      "alias": "Candidate G",
+      "requirementId": "r4",
+      "level": 0,
+      "note": "Provided no evidence of designing or implementing interactive complex interfaces such as canvases or editors, as the shipped tools rely on a command-line interface and basic plotting.",
+      "cited": []
+    },
+    {
+      "kind": "level",
+      "at": 99,
+      "alias": "Candidate G",
+      "requirementId": "r5",
+      "level": 2,
+      "note": "Wrote a detailed power-optimization technical report and thorough repository documentation covering installation, architecture, design trade-offs, and usage examples, without measured readership or documentation impact.",
+      "cited": [
+        {
+          "evidenceId": "ev_5cc47b9bf88236",
+          "quote": "Nine people in the lab use it now. As of 1 Dec 2026 it holds 14,212 captures going back to February.",
+          "claim": "Deployed the lab capture tool to nine lab members, storing 14,212 captures from February through December 2026.",
+          "where": "scopehound",
+          "from": "scopehound",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_b7bbcceb76ed6d",
+          "quote": "Parquet over CSV: a 10 Mpt 4-channel capture is 160 MB as CSV and 31 MB as Parquet, and loads in 0.4 s instead of 11 s in pandas.",
+          "claim": "Reduced capture storage from 160 MB to 31 MB and pandas load time from 11 s to 0.4 s by choosing Parquet over CSV.",
+          "where": "Design notes",
+          "from": "scopehound",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        },
+        {
+          "evidenceId": "ev_9db6fe3b320f87",
+          "quote": "pcb/            KiCad 8 projects for rev A, B, C (+ gerbers, BOM, pick-and-place files)",
+          "claim": "Created KiCad 8 PCB projects for three hardware revisions along with gerbers, BOM, and pick-and-place manufacturing files.",
+          "where": "What's in here",
+          "from": "forearm-sled",
+          "trust": "verified",
+          "code": false,
+          "private": false
+        }
+      ]
+    },
+    {
+      "kind": "judged",
+      "at": 99,
+      "alias": "Candidate G",
+      "clears": false,
+      "shortOn": [
+        "r2"
+      ]
+    },
+    {
+      "kind": "explain",
+      "at": 99,
+      "alias": "Candidate C"
+    },
+    {
+      "kind": "explain",
+      "at": 100,
+      "alias": "Candidate A"
+    },
+    {
+      "kind": "shortlist",
+      "at": 162,
+      "aliases": [
+        "Candidate C",
+        "Candidate A"
+      ]
+    },
+    {
+      "kind": "end",
+      "at": 165,
+      "ok": true,
+      "message": "Only 2 of the 7 students Patron read closely cleared the bar, so this shortlist is shorter than 3. The most common gap was \"has built or integrated an AI model or agent into a software project to solve a specific problem\" (5 of 7 could not show it)."
+    }
+  ],
+  "notes": []
+}

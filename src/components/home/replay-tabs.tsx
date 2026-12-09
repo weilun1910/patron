@@ -13,25 +13,34 @@ import type { Recording } from "@/core/recording";
 import { cx } from "../ui";
 import { RunPlayer } from "../live/run-player";
 import { SearchGraph } from "../live/search-graph";
-import { searchGraphStages } from "../live/search-graph-layout";
+import { paceSearchGraph, searchGraphStages } from "../live/search-graph-layout";
 import { Panel } from "./parts";
 
 type Tab = "profile" | "search";
 
-const TABS: Array<{ id: Tab; label: string; caption: string; line: string }> = [
+const TABS: Array<{ id: Tab; label: string; line: string }> = [
   {
     id: "profile",
     label: "A student's profile",
-    caption: "A profile build, replayed",
-    line: "Patron reads what a sample student linked and keeps the sentences that back up their work.",
+    line: "Each dot is a sentence Patron kept from what a sample student linked, and each line shows which piece of work that sentence backs up. At the end it follows one sentence all the way through.",
   },
   {
     id: "search",
     label: "A startup's search",
-    caption: "A search, replayed",
-    line: "Each line runs from one of the startup's requirements, through the piece of work that proves it, to an anonymous student.",
+    line: "Each line runs from one of the startup's requirements, through a piece of work that backs it up, to a student shown without a name. The sentence it stops on is one the student wrote.",
   },
 ];
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** The numbers of the run in front, for the panel's top line. */
+function captionOf(rec: Recording): string {
+  if (rec.kind !== "search") return `${count(rec.sources.length, "source", "sources")}, ${count(rec.steps.filter((s) => s.kind === "quote").length, "sentence kept", "sentences kept")}`;
+  const read = rec.steps.filter((s) => s.kind === "judged").length;
+  const shortlist = rec.steps.find((s) => s.kind === "shortlist");
+  const picked = shortlist && shortlist.kind === "shortlist" ? shortlist.aliases.length : 0;
+  return `${count(read, "student read closely", "students read closely")}, ${picked} shortlisted`;
+}
 
 export function ReplayTabs({ profile, search, initial = "profile" }: { profile: Recording; search: Recording; initial?: Tab }) {
   const reduce = useReducedMotion() ?? false;
@@ -86,11 +95,11 @@ export function ReplayTabs({ profile, search, initial = "profile" }: { profile: 
       </div>
       <p className="mt-3 max-w-[66ch] text-small text-ink-3">{now.line}</p>
       <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-tab-${tab}`} className="mt-4">
-        <Panel caption={now.caption}>
+        <Panel caption={captionOf(tab === "profile" ? profile : search)}>
           {tab === "profile" ? (
             <RunPlayer key={`profile-${visit}`} recording={profile} hideNames={false} autoplay={!reduce} loop compact />
           ) : (
-            <RunPlayer key={`search-${visit}`} recording={search} hideNames autoplay={!reduce} loop compact searchView={SearchGraph} searchStage={stages} />
+            <RunPlayer key={`search-${visit}`} recording={search} hideNames autoplay={!reduce} loop compact searchView={SearchGraph} searchStage={stages} searchPace={paceSearchGraph} />
           )}
         </Panel>
       </div>
