@@ -103,11 +103,14 @@ The online copy is shared, so it keeps people's things apart. On a laptop none o
 - **Your profile is yours.** When you make a profile or a startup, Patron gives it a secret key and keeps the key in a cookie in your browser. Everyone else gets the anonymous preview of your profile, which is what a startup sees before you say yes. Nobody else can open your startup.
 - **Your edit link is the way back in.** A box at the top of your profile offers it. Open the link in another browser, or after clearing your cookies, and the profile is yours there too. Anyone with the link can change your profile, so keep it to yourself.
 - **Sample students are shared.** Everyone can read them, and nobody can change them.
-- **A sample startup opens as your own copy.** The first time you open one, Patron copies it and its roles for your browser, and you work there. Your searches, edits, feedback and intro requests stay in your copy, and nobody else sees them. If your copy asks a sample student for an intro, only you see the request, and you can answer it as that student. What Patron learns from your reasons in a copy only changes that copy's searches. Start over, on the copy's home page, deletes the copy with everything you did in it and gives you a fresh one. A copy has no edit link, so clearing your cookies loses it.
+- **A sample startup opens as your own copy.** The first time you open one, Patron copies it and its roles for your browser, and you work there. Your searches, edits, feedback and intro requests stay in your copy, and nobody else sees them. If your copy asks a sample student for an intro, only you see the request, and you can answer it as that student. What Patron learns from your reasons in a copy only changes that copy's searches. Start over, on the copy's home page, deletes the copy with everything you did in it and gives you a fresh one. A copy has no edit link, so clearing your cookies loses it. All of this needs `PATRON_REQUIRE_OWNER=1`. Without it, as on a laptop, Patron makes no copies and everyone works on the samples themselves.
+- **A sample the admin page removed makes no new copies.** Copies people already have still open for them.
 - **"Viewing as" lists the samples and what you made,** since nothing else would open for you. Each sample shows once, and opens your copy.
 - **A search on a copy replays the sample's saved answers,** so it costs nothing, as long as the host has the same `PATRON_JUDGE_*` settings the samples were searched with (the paid-tier lines below).
 - **PDFs can be up to 4 MB,** because Vercel takes at most 4.5 MB in one request. On a laptop the limit stays at 15 MB.
 - **A profile build or a search gets 300 seconds at a time,** which is the most the free Hobby plan allows. On Vercel Pro you can raise `maxDuration` to 800 in `src/app/student/[id]/page.tsx`, `src/app/startup/[id]/roles/[roleId]/page.tsx` and `src/app/api/runs/[runId]/route.ts`.
+- **The admin page has its own passcode.** On a laptop, `/admin` is open to anyone at the keyboard. Online, it only exists when `PATRON_ADMIN_KEY` is set, and without it every admin page is a "not found". A browser types the passcode once and remembers it for 30 days, and changing the key signs every admin browser out. With the owner check on, Open on a student or startup there lets that browser edit it for two hours, and the activity feed logs it.
+- **The privacy page at `/privacy` reads two settings.** It shows `PATRON_PRIVACY_EMAIL` as the contact for questions, and until that's set it says the contact isn't set up yet. Its part on where students' text goes says Google doesn't train on it only when `PATRON_GEMINI_BILLED=1`. Otherwise it says Google's unpaid terms apply.
 
 ### Setting it up
 
@@ -122,6 +125,9 @@ This is done once, in the Vercel dashboard.
    - `GITHUB_TOKEN`, so reading GitHub repos isn't cut off at 60 calls an hour. A fine-grained token with read-only access to public repos is enough.
    - `PATRON_PRIVATE_TERMS`, the same value as on the laptop.
    - `PATRON_REQUIRE_OWNER` set to `1`. This turns on the owner keys described above.
+   - `PATRON_ADMIN_KEY`, a long passcode for the admin page, different from the site's.
+   - `PATRON_PRIVACY_EMAIL`, the address the privacy page gives for questions.
+   - `PATRON_GEMINI_BILLED` set to `1`, but only once you've checked in AI Studio that the key's project is on the paid tier. Google doesn't train on text sent with a paid key, and Patron can't ask Google which kind of key it has, so a person has to say so here.
 6. Create the tables from a laptop. Copy `DATABASE_URL_UNPOOLED` from the Neon page and run the command below. It needs the direct connection, because the push holds a lock that doesn't work through the pooler.
 
 ```bash
