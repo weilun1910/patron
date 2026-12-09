@@ -1,13 +1,8 @@
-import { EmptyState, LinkButton, Page } from "@/components/ui";
+import { PlainPage } from "@/components/kit/plain";
+import { LinkButton } from "@/components/ui";
 
 export default function NotFound() {
   return (
-    <Page narrow>
-      <div className="pt-16">
-        <EmptyState title="That page isn't here" action={<LinkButton href="/">Back to the start</LinkButton>}>
-          The link may be old, or the profile or role behind it was removed.
-        </EmptyState>
-      </div>
-    </Page>
+    <PlainPage title="That page isn't here" lead="The link may be old, or the profile or role behind it was removed." actions={<LinkButton href="/">Back to the start</LinkButton>} />
   );
 }
