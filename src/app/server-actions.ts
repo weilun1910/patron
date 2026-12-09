@@ -83,10 +83,16 @@ export async function listPrivateReposAction(studentId: string) {
     return github.listPickableRepos(studentId);
   });
 }
-export async function addPrivateRepoAction(studentId: string, repoId: string) {
+export async function previewPrivateRepoFilesAction(studentId: string, repoId: string) {
   return guard(async () => {
     await owner.requireStudentEdit(studentId);
-    return github.addPrivateRepo(studentId, String(repoId ?? ""));
+    return github.previewPrivateRepoFiles(studentId, String(repoId ?? ""));
+  });
+}
+export async function addPrivateRepoAction(studentId: string, repoId: string, skipPaths: string[] = []) {
+  return guard(async () => {
+    await owner.requireStudentEdit(studentId);
+    return github.addPrivateRepo(studentId, String(repoId ?? ""), undefined, Array.isArray(skipPaths) ? skipPaths : []);
   });
 }
 export async function checkPrivateSourceAction(sourceId: string) {

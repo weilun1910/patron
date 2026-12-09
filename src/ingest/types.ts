@@ -25,7 +25,13 @@ export interface ReadContext {
    * Set only when reading a private repo the student picked (src/profile/private-repos.ts): a one-hour installation
    * token cut down to this one repo, the GitHub login the student connected (whose commits are theirs) and the repo id.
    */
-  github?: { token: string; login: string; repoId: string };
+  github?: {
+    token: string;
+    login: string;
+    repoId: string;
+    /** Files the student unticked before the first read: never opened or named. */
+    skipPaths?: string[];
+  };
 }
 
 /** A source Patron skips with a plain, student-facing reason (the message is safe to show). */

@@ -36,6 +36,8 @@ export const sources = pgTable(
     access: text("access").notNull().default("public"), // public | private
     /** GitHub's numeric repo id, for a private repo. The name can change on GitHub; the id doesn't. */
     repoId: text("repo_id"),
+    /** Files in a private repo the student unticked before the first read. Patron never opens or names them. */
+    skipPaths: jsonb("skip_paths").$type<string[]>().notNull().default([]),
     contentHash: text("content_hash"),
     lastReadAt: timestamp("last_read_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

@@ -24,6 +24,7 @@ export const startProfileBuildAction = unwrap(server.startProfileBuildAction);
 export const privateRepoStatusAction = unwrap(server.privateRepoStatusAction);
 export const listPrivateReposAction = unwrap(server.listPrivateReposAction);
 export const addPrivateRepoAction = unwrap(server.addPrivateRepoAction);
+export const previewPrivateRepoFilesAction = unwrap(server.previewPrivateRepoFilesAction);
 export const checkPrivateSourceAction = unwrap(server.checkPrivateSourceAction);
 export const getPrivateFindingsAction = unwrap(server.getPrivateFindingsAction);
 export const keepPrivateFindingsAction = unwrap(server.keepPrivateFindingsAction);

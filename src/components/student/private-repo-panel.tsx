@@ -8,10 +8,11 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { IconArrowUpRight, IconCheck, IconLock, IconRepo } from "../icons";
-import { addPrivateRepoAction, checkPrivateSourceAction, disconnectGithubAction, listPrivateReposAction, removeSourceAction } from "@/app/actions";
+import { checkPrivateSourceAction, disconnectGithubAction, listPrivateReposAction, removeSourceAction } from "@/app/actions";
 import type { Source } from "@/core/types";
 import { Button, cx, plural } from "../ui";
 import { Drawer, ErrorNote, Working, useAct } from "../ui-client";
+import { PrivateFileList } from "./private-file-list";
 
 export interface PrivateRepoStatus {
   on: boolean;
@@ -167,6 +168,8 @@ function Picker({ studentId, connection, onDisconnected }: { studentId: string; 
   const [confirm, setConfirm] = useState(false);
   const [act, busy, error] = useAct();
   const paused = connection.status === "suspended";
+  // The file list for a repo the student is adding (private-file-list.tsx): nothing is read until they say so.
+  const [choosing, setChoosing] = useState<PickableRepo | null>(null);
 
   useEffect(() => {
     if (paused) return;
@@ -178,6 +181,21 @@ function Picker({ studentId, connection, onDisconnected }: { studentId: string; 
       live = false;
     };
   }, [studentId, paused]);
+
+  if (choosing && !paused) {
+    return (
+      <PrivateFileList
+        studentId={studentId}
+        repoId={choosing.repoId}
+        fullName={choosing.fullName}
+        onBack={() => setChoosing(null)}
+        onDone={() => {
+          setAdded((s) => new Set(s).add(choosing.repoId));
+          setChoosing(null);
+        }}
+      />
+    );
+  }
 
   return (
     <div className="text-small text-ink-2">
@@ -223,7 +241,7 @@ function Picker({ studentId, connection, onDisconnected }: { studentId: string; 
                           Added
                         </span>
                       ) : (
-                        <Button size="sm" variant="secondary" disabled={busy} onClick={() => act(() => addPrivateRepoAction(studentId, r.repoId), () => setAdded((s) => new Set(s).add(r.repoId)))}>
+                        <Button size="sm" variant="secondary" disabled={busy} onClick={() => setChoosing(r)}>
                           Add
                         </Button>
                       )

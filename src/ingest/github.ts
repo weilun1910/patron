@@ -6,7 +6,7 @@
  */
 import type { FetchedArtifact, ReadContext } from "./types";
 import { SkipSourceError, isBanned } from "./types";
-import { PRIVATE_TREE_MAX, privateSkip } from "./private-files";
+import { PRIVATE_TREE_MAX, privateSkip, privateSkipReason } from "./private-files";
 import { privateReposState } from "./github-app";
 
 const API = "https://api.github.com";
@@ -232,14 +232,14 @@ async function ghPrivateRaw(token: string, fullName: string, path: string, ref: 
  * data (src/ingest/private-files.ts); credits only commits by the connected login; caps the file list at 120 names;
  * and returns no link. The secret scan and the link redaction run when the text is stored (scrubPrivate).
  */
-export async function readPrivateRepo(ctx: ReadContext): Promise<FetchedArtifact[]> {
-  const g = ctx.github;
-  if (!g) throw new SkipSourceError("Patron can't read this private repo yet.");
-  type RepoInfo = {
-    id: number; name: string; full_name: string; private: boolean; description: string | null; default_branch: string; topics?: string[];
-    created_at: string; pushed_at: string; fork: boolean; owner: { login: string; type: string };
-  };
-  const info = await ghPrivate<RepoInfo>(g.token, `/repositories/${encodeURIComponent(g.repoId)}`).catch((e) => {
+type PrivateRepoInfo = {
+  id: number; name: string; full_name: string; private: boolean; description: string | null; default_branch: string; topics?: string[];
+  created_at: string; pushed_at: string; fork: boolean; owner: { login: string; type: string };
+};
+
+/** Opens a picked private repo and checks it's the one picked, private, not a fork and on the connected account. */
+async function openPrivateRepo(g: NonNullable<ReadContext["github"]>): Promise<PrivateRepoInfo> {
+  const info = await ghPrivate<PrivateRepoInfo>(g.token, `/repositories/${encodeURIComponent(g.repoId)}`).catch((e) => {
     if (e instanceof PrivateReadError && (e.status === 401 || e.status === 403)) return null;
     throw e;
   });
@@ -248,17 +248,73 @@ export async function readPrivateRepo(ctx: ReadContext): Promise<FetchedArtifact
   if (!info.private) throw new SkipSourceError("This one's public now, so add it in the box for public repos instead.");
   if (info.fork) throw new SkipSourceError("Patron doesn't read forks, because most of the code in them is someone else's.");
   if (info.owner.type !== "User" || info.owner.login.toLowerCase() !== g.login.toLowerCase()) throw new SkipSourceError("Patron only reads private repos on your own GitHub account.");
+  return info;
+}
+
+const README = /^readme(\.(md|markdown|txt|rst))?$/i;
+
+/**
+ * Which files Patron would open in a private repo, from the file names alone: the README, up to four manifests and a
+ * few telling source files. Files that can hold keys, data or notebooks are never opened or named (`skipped`, with
+ * the reason), and paths the student unticked (`skipPaths`) are left out of everything, the file tree included,
+ * without picking another file in their place.
+ */
+export function planPrivateFiles(all: TreeItem[], skipPaths: string[] = []) {
+  const unticked = new Set(skipPaths);
+  const skipped: Array<{ path: string; reason: string }> = [];
+  const usable: TreeItem[] = [];
+  for (const t of all) {
+    if (isBanned(t.path)) continue; // a private term: never shown, not even greyed
+    const why = t.type === "blob" ? privateSkip(t.path, t.size) : null;
+    if (why) {
+      if (!JUNK_DIR.test(t.path)) skipped.push({ path: t.path, reason: privateSkipReason(why) });
+      continue;
+    }
+    usable.push(t);
+  }
+  const readme = usable.find((t) => t.type === "blob" && README.test(t.path))?.path ?? null;
+  const manifests = usable.filter((t) => t.type === "blob" && MANIFESTS.test(t.path) && !JUNK_DIR.test(t.path)).slice(0, 4).map((t) => t.path);
+  const telling = pickTellingFiles(usable);
+  const wouldRead = [...(readme ? [readme] : []), ...manifests, ...telling];
+  return {
+    /** Every file Patron would open before anything is unticked, in reading order. */
+    wouldRead,
+    readme: readme && !unticked.has(readme) ? readme : null,
+    manifests: manifests.filter((p) => !unticked.has(p)),
+    telling: telling.filter((p) => !unticked.has(p)),
+    tree: usable.filter((t) => !unticked.has(t.path)),
+    skipped: skipped.slice(0, 60),
+  };
+}
+
+/**
+ * The names of the files Patron would read in a private repo the student picked, for them to untick any before
+ * anything is read. Only the repo's details and its file tree are fetched: no file content, and nothing goes to a
+ * model.
+ */
+export async function listPrivateRepoFiles(g: NonNullable<ReadContext["github"]>): Promise<{ wouldRead: string[]; skipped: Array<{ path: string; reason: string }> }> {
+  const info = await openPrivateRepo(g);
+  const treeRes = await ghPrivate<{ tree: TreeItem[]; truncated: boolean }>(g.token, `/repos/${info.full_name}/git/trees/${encodeURIComponent(info.default_branch)}?recursive=1`);
+  const plan = planPrivateFiles(treeRes?.tree ?? []);
+  return { wouldRead: plan.wouldRead, skipped: plan.skipped };
+}
+
+export async function readPrivateRepo(ctx: ReadContext): Promise<FetchedArtifact[]> {
+  const g = ctx.github;
+  if (!g) throw new SkipSourceError("Patron can't read this private repo yet.");
+  const info = await openPrivateRepo(g);
   const full = info.full_name;
   const ref = info.default_branch;
 
-  const [languages, contributors, readme, treeRes] = await Promise.all([
+  const [languages, contributors, treeRes] = await Promise.all([
     ghPrivate<Record<string, number>>(g.token, `/repos/${full}/languages`).then((x) => x ?? {}),
     ghPrivate<Array<{ login: string; contributions: number; type: string }>>(g.token, `/repos/${full}/contributors?per_page=100`).then((x) => x ?? []),
-    ghPrivateRaw(g.token, full, "README.md", ref).then(async (r) => r ?? (await ghPrivateRaw(g.token, full, "readme.md", ref)) ?? (await ghPrivateRaw(g.token, full, "README", ref))),
     ghPrivate<{ tree: TreeItem[]; truncated: boolean }>(g.token, `/repos/${full}/git/trees/${encodeURIComponent(ref)}?recursive=1`),
   ]);
-  // Files Patron never opens or names: private terms, keys and secrets, data, notebooks.
-  const tree = (treeRes?.tree ?? []).filter((t) => !isBanned(t.path) && !(t.type === "blob" && privateSkip(t.path, t.size)));
+  // Files Patron never opens or names (private terms, keys and secrets, data, notebooks) and any the student unticked.
+  const plan = planPrivateFiles(treeRes?.tree ?? [], g.skipPaths);
+  const tree = plan.tree;
+  const readme = plan.readme ? await ghPrivateRaw(g.token, full, plan.readme, ref) : null;
 
   // Only the connected login's commits are the student's: GitHub itself confirmed that login.
   const login = g.login.toLowerCase();
@@ -274,11 +330,9 @@ export async function readPrivateRepo(ctx: ReadContext): Promise<FetchedArtifact
   const langTotal = Object.values(languages).reduce((a, b) => a + b, 0) || 1;
   const langPct = Object.fromEntries(Object.entries(languages).map(([k, v]) => [k, Math.round((v / langTotal) * 100)]).filter(([, v]) => (v as number) > 0));
 
-  const manifests = tree.filter((t) => t.type === "blob" && MANIFESTS.test(t.path) && !JUNK_DIR.test(t.path)).slice(0, 4);
-  const telling = pickTellingFiles(tree);
   const [manifestTexts, sourceTexts] = await Promise.all([
-    Promise.all(manifests.map(async (m) => ({ path: m.path, text: await ghPrivateRaw(g.token, full, m.path, ref) }))),
-    Promise.all(telling.map(async (p) => ({ path: p, text: await ghPrivateRaw(g.token, full, p, ref) }))),
+    Promise.all(plan.manifests.map(async (p) => ({ path: p, text: await ghPrivateRaw(g.token, full, p, ref) }))),
+    Promise.all(plan.telling.map(async (p) => ({ path: p, text: await ghPrivateRaw(g.token, full, p, ref) }))),
   ]);
 
   const filePaths = tree.filter((t) => t.type === "blob" && !JUNK_DIR.test(t.path)).map((t) => t.path);
@@ -295,10 +349,10 @@ export async function readPrivateRepo(ctx: ReadContext): Promise<FetchedArtifact
         : `Contributors: ${humans.length}. The student wrote ${studentCommits} of ${totalCommits} commits (${Math.round((commitShare ?? 0) * 100)}%).`,
     );
   }
-  if (readme) parts.push(`\n## README.md\n${clip(readme.replace(/<img[^>]*>/gi, "").replace(/!\[[^\]]*\]\([^)]*\)/g, ""), 14_000)}`);
+  if (readme) parts.push(`\n## ${plan.readme}\n${clip(readme.replace(/<img[^>]*>/gi, "").replace(/!\[[^\]]*\]\([^)]*\)/g, ""), 14_000)}`);
   if (studentCommitMessages.length) parts.push(`\n## Commits by the student (most recent first)\n${studentCommitMessages.slice(0, 40).map((m) => `- ${m}`).join("\n")}`);
   if (filePaths.length) parts.push(`\n## File tree (${filePaths.length} files)\n${filePaths.slice(0, PRIVATE_TREE_MAX).join("\n")}${filePaths.length > PRIVATE_TREE_MAX ? "\n[...]" : ""}`);
-  const read: string[] = readme ? ["README.md"] : [];
+  const read: string[] = readme && plan.readme ? [plan.readme] : [];
   for (const m of manifestTexts) if (m.text) {
     parts.push(`\n## ${m.path}\n${clip(m.text, 3000)}`);
     read.push(m.path);

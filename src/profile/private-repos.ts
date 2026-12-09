@@ -15,7 +15,7 @@ import { id } from "../core/ids";
 import { toSource } from "./store";
 import type { Source } from "../core/types";
 import { SkipSourceError, isBanned, type FetchedArtifact, type ReadContext } from "../ingest/types";
-import { NoAccessError, readPrivateRepo } from "../ingest/github";
+import { NoAccessError, listPrivateRepoFiles, readPrivateRepo } from "../ingest/github";
 import {
   GithubAppError,
   deleteInstallation,
@@ -247,8 +247,43 @@ export async function listPickableRepos(studentId: string, cfg: GithubAppConfig 
   return out.sort((a, b) => a.fullName.localeCompare(b.fullName));
 }
 
-/** Adds a picked repo as a private source, after checking again that it's in the install and may be read. */
-export async function addPrivateRepo(studentId: string, repoId: string, cfg: GithubAppConfig = requirePrivateRepos()): Promise<Source> {
+/** Paths the student unticked: at most 200 plain relative paths. */
+export function cleanSkipPaths(input: unknown): string[] {
+  if (!Array.isArray(input)) return [];
+  const out = new Set<string>();
+  for (const p of input) {
+    if (typeof p !== "string") continue;
+    const path = p.trim();
+    if (!path || path.length > 300 || path.startsWith("/") || /[\u0000-\u001f]/.test(path) || path.split("/").includes("..")) continue;
+    out.add(path);
+    if (out.size >= 200) break;
+  }
+  return [...out];
+}
+
+/**
+ * The names of the files Patron would read in a repo the student is about to add, with the ones it always skips and
+ * why, so they can untick any first. Only names: no file content is fetched and nothing goes to a model.
+ */
+export async function previewPrivateRepoFiles(
+  studentId: string,
+  repoId: string,
+  cfg: GithubAppConfig = requirePrivateRepos(),
+): Promise<{ fullName: string; wouldRead: string[]; skipped: Array<{ path: string; reason: string }>; unticked: string[] }> {
+  const { c, r } = await addableRepo(studentId, repoId, cfg);
+  let token: string;
+  try {
+    token = await installationToken(cfg, c.installationId, repoId);
+  } catch (e) {
+    if (e instanceof GithubAppError && [401, 403, 404, 422].includes(e.status)) throw new Error("Patron can't see that repo anymore. Pick it again on GitHub.");
+    throw e;
+  }
+  const files = await listPrivateRepoFiles({ token, login: c.githubLogin, repoId });
+  const [had] = await db.select({ skipPaths: sources.skipPaths }).from(sources).where(and(eq(sources.studentId, studentId), eq(sources.repoId, repoId))).limit(1);
+  return { fullName: r.full_name, ...files, unticked: had?.skipPaths ?? [] };
+}
+
+async function addableRepo(studentId: string, repoId: string, cfg: GithubAppConfig) {
   if (!/^\d{1,20}$/.test(repoId)) throw new Error("Patron couldn't find that repo.");
   const c = await getConnection(studentId);
   if (!c) throw new Error("Connect GitHub first.");
@@ -259,11 +294,25 @@ export async function addPrivateRepo(studentId: string, repoId: string, cfg: Git
   if (state === "fork") throw new Error("Patron doesn't read forks, because most of the code in them is someone else's.");
   if (state === "public") throw new Error("This one's public, so add it in the box above.");
   if (state !== "addable") throw new Error("Patron couldn't add that repo.");
+  return { c, r };
+}
+
+/**
+ * Adds a picked repo as a private source, after checking again that it's in the install and may be read. `skipPaths`
+ * are the files the student unticked in the file list; adding a repo that's already there updates them.
+ */
+export async function addPrivateRepo(studentId: string, repoId: string, cfg: GithubAppConfig = requirePrivateRepos(), skipPaths: string[] = []): Promise<Source> {
+  const { r } = await addableRepo(studentId, repoId, cfg);
+  const skip = cleanSkipPaths(skipPaths);
   const [had] = await db.select().from(sources).where(and(eq(sources.studentId, studentId), eq(sources.repoId, repoId))).limit(1);
-  if (had) return toSource(had);
+  if (had) {
+    if (JSON.stringify(had.skipPaths ?? []) === JSON.stringify(skip)) return toSource(had);
+    const [row] = await db.update(sources).set({ skipPaths: skip, status: had.status === "no_access" ? had.status : "pending" }).where(eq(sources.id, had.id)).returning();
+    return toSource(row);
+  }
   const [row] = await db
     .insert(sources)
-    .values({ id: id("src"), studentId, kind: "github_repo", label: r.full_name, locator: r.full_name, access: "private", repoId, readAllowed: true, status: "pending" })
+    .values({ id: id("src"), studentId, kind: "github_repo", label: r.full_name, locator: r.full_name, access: "private", repoId, readAllowed: true, status: "pending", skipPaths: skip })
     .returning();
   return toSource(row);
 }
@@ -346,7 +395,7 @@ export async function disconnectGithub(studentId: string, removeSource: (sourceI
  * can't reach anymore, a paused or removed install, or a missing connection all throw NoAccessError, which marks the
  * source `no_access`.
  */
-export async function readPrivateSource(src: { studentId: string; repoId: string | null }, ctx: ReadContext): Promise<FetchedArtifact[]> {
+export async function readPrivateSource(src: { studentId: string; repoId: string | null; skipPaths?: string[] | null }, ctx: ReadContext): Promise<FetchedArtifact[]> {
   const s = privateReposState();
   if (!s.on) throw new SkipSourceError("Private repos aren't turned on for this copy of Patron yet.");
   const c = await getConnection(src.studentId);
@@ -358,5 +407,5 @@ export async function readPrivateSource(src: { studentId: string; repoId: string
     if (e instanceof GithubAppError && [401, 403, 404, 422].includes(e.status)) throw new NoAccessError();
     throw e;
   }
-  return readPrivateRepo({ ...ctx, github: { token, login: c.githubLogin, repoId: src.repoId } });
+  return readPrivateRepo({ ...ctx, github: { token, login: c.githubLogin, repoId: src.repoId, skipPaths: src.skipPaths ?? [] } });
 }

@@ -106,12 +106,12 @@ export function privateIdentityFor(src: Pick<SourceRow, "kind" | "locator">, f: 
 
 /** Reads one source into fetched artifacts (no model calls). */
 export async function readSource(
-  src: Pick<SourceRow, "kind" | "locator" | "label"> & Partial<Pick<SourceRow, "id" | "studentId" | "access" | "repoId">>,
+  src: Pick<SourceRow, "kind" | "locator" | "label"> & Partial<Pick<SourceRow, "id" | "studentId" | "access" | "repoId" | "skipPaths">>,
   ctx: ReadContext,
   alreadyRead: Set<string>,
 ): Promise<FetchedArtifact[]> {
   if (isBanned(src.locator) || isBanned(src.label)) throw new SkipSourceError("This source is excluded.");
-  if (isPrivateRepoSource(src)) return readPrivateSource({ studentId: src.studentId ?? ctx.studentId, repoId: src.repoId ?? null }, ctx);
+  if (isPrivateRepoSource(src)) return readPrivateSource({ studentId: src.studentId ?? ctx.studentId, repoId: src.repoId ?? null, skipPaths: src.skipPaths ?? [] }, ctx);
   switch (src.kind) {
     case "github_repo":
       return readGithubRepo(src.locator, ctx);

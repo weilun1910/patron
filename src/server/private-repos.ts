@@ -11,12 +11,13 @@ import {
   disconnectGithub,
   getConnection,
   listPickableRepos,
+  previewPrivateRepoFiles,
   privateReposState,
   refreshPrivateAccess,
   type ConnectionView,
 } from "@/profile/private-repos";
 
-export { addPrivateRepo, getPrivateFindings, listPickableRepos, setEvidenceReview, keepPrivateFindings };
+export { addPrivateRepo, getPrivateFindings, listPickableRepos, previewPrivateRepoFiles, setEvidenceReview, keepPrivateFindings };
 
 export interface PrivateRepoStatus {
   on: boolean;
