@@ -1,0 +1,45 @@
+/**
+ * The actions client components call. Each one runs the server action of the same name and, if that
+ * came back with a problem, throws it as an ordinary error so `useAct` can show its message.
+ *
+ * The extra step exists because a production build of Next.js replaces the message of an error thrown
+ * on the server with a generic line. The server actions return the problem as a value instead.
+ */
+import { type Failed, isFailed } from "@/lib/action-result";
+import * as server from "./server-actions";
+
+function unwrap<A extends unknown[], T>(action: (...args: A) => Promise<T | Failed>) {
+  return async (...args: A): Promise<T> => {
+    const value = await action(...args);
+    if (isFailed(value)) throw new Error(value.failed);
+    return value;
+  };
+}
+
+export const createStudentAction = unwrap(server.createStudentAction);
+export const addSourceAction = unwrap(server.addSourceAction);
+export const setSourceReadAllowedAction = unwrap(server.setSourceReadAllowedAction);
+export const removeSourceAction = unwrap(server.removeSourceAction);
+export const startProfileBuildAction = unwrap(server.startProfileBuildAction);
+export const startRecheckAction = unwrap(server.startRecheckAction);
+export const setNodeVisibleAction = unwrap(server.setNodeVisibleAction);
+export const updateNodeAction = unwrap(server.updateNodeAction);
+export const removeNodeAction = unwrap(server.removeNodeAction);
+export const updatePreferencesAction = unwrap(server.updatePreferencesAction);
+export const setPublishedAction = unwrap(server.setPublishedAction);
+export const setAutoApplyAction = unwrap(server.setAutoApplyAction);
+export const resolveSuggestionAction = unwrap(server.resolveSuggestionAction);
+export const getEvidenceDetailAction = unwrap(server.getEvidenceDetailAction);
+export const respondToIntroAction = unwrap(server.respondToIntroAction);
+export const withdrawFromStartupAction = unwrap(server.withdrawFromStartupAction);
+export const submitCheckInAction = unwrap(server.submitCheckInAction);
+export const createStartupAction = unwrap(server.createStartupAction);
+export const verifyStartupAction = unwrap(server.verifyStartupAction);
+export const draftRoleAction = unwrap(server.draftRoleAction);
+export const updateRoleAction = unwrap(server.updateRoleAction);
+export const findPeopleAction = unwrap(server.findPeopleAction);
+export const relaxRequirementAction = unwrap(server.relaxRequirementAction);
+export const submitFeedbackAction = unwrap(server.submitFeedbackAction);
+export const requestIntroAction = unwrap(server.requestIntroAction);
+export const recordOutcomeAction = unwrap(server.recordOutcomeAction);
+export const undoOutcomeAction = unwrap(server.undoOutcomeAction);

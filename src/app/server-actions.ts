@@ -1,0 +1,191 @@
+"use server";
+
+/**
+ * Every write the UI can make. Thin on purpose: each one calls a service function and returns its result.
+ * Student actions only ever touch student-side services; founder actions only return founder views.
+ *
+ * Client components do not import this file. They import src/app/actions.ts, which calls these and puts
+ * the message back on a failure. Each action here returns a problem as a value (see guard below), because
+ * a production build hides the message of anything thrown on the server.
+ */
+import type { Role, StudentPreferences, Intro, FounderFeedback } from "@/core/types";
+import { type Failed, publicMessage } from "@/lib/action-result";
+import * as students from "@/server/students";
+import * as startups from "@/server/startups";
+
+async function guard<T>(fn: () => Promise<T>): Promise<T | Failed> {
+  try {
+    return await fn();
+  } catch (e) {
+    // The person sees a short sentence. The real error goes to the server log, or it would be lost.
+    console.error("[action]", e);
+    return { failed: publicMessage(e) };
+  }
+}
+
+/* ---------- student ---------- */
+
+export async function createStudentAction(input: { name: string; email: string; classYear: number; major: string }) {
+  return guard(async () => {
+    return students.createStudent(input);
+  });
+}
+const PUBLIC_SOURCE_KINDS = ["github_repo", "url", "pdf", "text"] as const;
+export async function addSourceAction(studentId: string, input: { kind: "github_repo" | "url" | "pdf" | "text"; label: string; locator: string }) {
+  return guard(async () => {
+    // The types above vanish at runtime, so check again here: only the four kinds a student can add,
+    // and a PDF only from this student's own upload folder (never any other path on the server).
+    if (!PUBLIC_SOURCE_KINDS.includes(input?.kind)) throw new Error("Patron can't read that kind of source yet.");
+    const locator = String(input.locator ?? "").trim();
+    if (!locator) throw new Error("Add a link, a file or some text first.");
+    if (input.kind === "pdf") {
+      const own = `data/uploads/${studentId}/`;
+      const file = locator.startsWith(own) ? locator.slice(own.length) : "";
+      if (!/^[a-zA-Z0-9_-][a-zA-Z0-9._-]*$/.test(file)) throw new Error("Upload the PDF again. Patron couldn't find that file.");
+    }
+    return students.addSource(studentId, { kind: input.kind, label: String(input.label ?? ""), locator });
+  });
+}
+export async function setSourceReadAllowedAction(sourceId: string, allowed: boolean) {
+  return guard(async () => {
+    await students.setSourceReadAllowed(sourceId, allowed);
+  });
+}
+export async function removeSourceAction(sourceId: string) {
+  return guard(async () => {
+    await students.removeSource(sourceId);
+  });
+}
+export async function startProfileBuildAction(studentId: string) {
+  return guard(async () => {
+    return students.startProfileBuild(studentId);
+  });
+}
+export async function startRecheckAction(studentId: string) {
+  return guard(async () => {
+    return students.startRecheck(studentId);
+  });
+}
+export async function setNodeVisibleAction(nodeId: string, visible: boolean) {
+  return guard(async () => {
+    await students.setNodeVisible(nodeId, visible);
+  });
+}
+export async function updateNodeAction(nodeId: string, patch: { label?: string; summary?: string }) {
+  return guard(async () => {
+    await students.updateNode(nodeId, patch);
+  });
+}
+export async function removeNodeAction(nodeId: string) {
+  return guard(async () => {
+    await students.removeNode(nodeId);
+  });
+}
+export async function updatePreferencesAction(studentId: string, prefs: StudentPreferences) {
+  return guard(async () => {
+    await students.updatePreferences(studentId, prefs);
+  });
+}
+export async function setPublishedAction(studentId: string, published: boolean) {
+  return guard(async () => {
+    await students.setPublished(studentId, published);
+  });
+}
+export async function setAutoApplyAction(studentId: string, on: boolean) {
+  return guard(async () => {
+    await students.setAutoApply(studentId, on);
+  });
+}
+export async function resolveSuggestionAction(suggestionId: string, accept: boolean) {
+  return guard(async () => {
+    await students.resolveSuggestion(suggestionId, accept);
+  });
+}
+export async function getEvidenceDetailAction(evidenceId: string) {
+  return guard(async () => {
+    return students.getEvidenceDetail(evidenceId);
+  });
+}
+export async function respondToIntroAction(introId: string, approve: boolean) {
+  return guard(async () => {
+    const intro = await startups.respondToIntro(introId, approve);
+    return { status: intro.status as Intro["status"] };
+  });
+}
+export async function withdrawFromStartupAction(studentId: string, startupId: string) {
+  return guard(async () => {
+    await startups.withdrawFromStartup(studentId, startupId);
+  });
+}
+
+/* ---------- both sides ---------- */
+
+export async function submitCheckInAction(introId: string, side: "student" | "startup", worthContinuing: boolean, note: string) {
+  return guard(async () => {
+    await startups.submitCheckIn(introId, side, worthContinuing, note);
+  });
+}
+
+/* ---------- startup ---------- */
+
+export async function createStartupAction(input: { name: string; domain: string; oneLiner: string; stage: "pre_seed" | "seed" | "series_a" | "series_b" | "growth"; headcount: number | null; industry: string; website?: string }) {
+  return guard(async () => {
+    return startups.createStartup(input);
+  });
+}
+export async function verifyStartupAction(startupId: string, email: string) {
+  return guard(async () => {
+    return startups.verifyStartup(startupId, email);
+  });
+}
+export async function draftRoleAction(startupId: string, input: { url?: string; text?: string }) {
+  return guard(async () => {
+    const role = await startups.draftRole(startupId, input);
+    return { id: role.id };
+  });
+}
+export async function updateRoleAction(roleId: string, patch: Partial<Pick<Role, "title" | "type" | "location" | "spec" | "shortlistSize">>) {
+  return guard(async () => {
+    const role = await startups.updateRole(roleId, patch);
+    return { id: role.id };
+  });
+}
+export async function findPeopleAction(roleId: string) {
+  return guard(async () => {
+    await startups.openRole(roleId);
+    return startups.startMatch(roleId);
+  });
+}
+/**
+ * Turns one must have into a nice to have and searches again. It works from the saved role, not from what
+ * the founder's tab has, so a tab left open can't undo an edit made somewhere else.
+ */
+export async function relaxRequirementAction(roleId: string, requirementId: string, expectedText: string) {
+  return guard(async () => {
+    // The check, the change and the write happen together under the role's lock, in one place.
+    const { runId } = await startups.relaxRequirement(roleId, requirementId, String(expectedText ?? ""));
+    return { runId };
+  });
+}
+export async function submitFeedbackAction(candidateId: string, verdict: FounderFeedback["verdict"], reason: string, requirementId?: string) {
+  return guard(async () => {
+    return startups.submitFeedback(candidateId, verdict, reason, requirementId);
+  });
+}
+export async function requestIntroAction(candidateId: string, founderNote?: string) {
+  return guard(async () => {
+    const intro = await startups.requestIntro(candidateId, founderNote);
+    return { id: intro.id, status: intro.status };
+  });
+}
+export async function recordOutcomeAction(introId: string, stage: Intro["stage"]) {
+  return guard(async () => {
+    await startups.recordOutcome(introId, stage);
+  });
+}
+/** `stage` and `outcomeId` are what the founder was looking at, so an Undo from a stale tab can't remove a newer outcome. */
+export async function undoOutcomeAction(introId: string, stage?: Intro["stage"], outcomeId?: string | null) {
+  return guard(async () => {
+    await startups.undoOutcome(introId, stage, outcomeId);
+  });
+}
