@@ -103,7 +103,7 @@ The online copy is shared, so it keeps people's things apart. On a laptop none o
 - **Samples are shared.** Everyone can read the sample students, and nobody can change them. The sample startups stay open, so anyone can run a search from one.
 - **"Viewing as" lists the samples and what you made,** since nothing else would open for you.
 - **PDFs can be up to 4 MB,** because Vercel takes at most 4.5 MB in one request. On a laptop the limit stays at 15 MB.
-- **A profile build or a search can run for up to 800 seconds** on Vercel Pro, and 300 on the free Hobby plan.
+- **A profile build or a search gets 300 seconds at a time,** which is the most the free Hobby plan allows. On Vercel Pro you can raise `maxDuration` to 800 in `src/app/student/[id]/page.tsx` and `src/app/startup/[id]/roles/[roleId]/page.tsx`.
 
 ### Setting it up
 
@@ -128,10 +128,10 @@ DATABASE_URL="<the unpooled Neon URL>" npm run db:push
 
 ### On the free Hobby plan
 
-Two things change.
+Two things are different from Pro.
 
 - **Vercel's login can't let the whole team in.** On Hobby it lets in the account owner and only one other person. Set `PATRON_SITE_PASSCODE` to a long passcode instead, like four random words, and send it with the link. Anyone without it lands on a page that asks for it, and their browser remembers it for 90 days. Changing the passcode signs everyone out.
-- **Functions can run for 300 seconds at most.** Change `maxDuration` from 800 to 300 in `src/app/student/[id]/page.tsx` and `src/app/startup/[id]/roles/[roleId]/page.tsx`. Those are the pages whose buttons start builds and searches. A build as big as Felix's (15 sources) can run past 300 seconds and fail. Pressing the button again is faster and cheaper, because Patron reuses every model answer it already has.
+- **Functions can run for 300 seconds at most.** The two pages whose buttons start builds and searches are already set to that. A build as big as Felix's (15 sources) can run past it.
 
 ### A profile made before the keys
 

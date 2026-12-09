@@ -3,7 +3,7 @@ import { IconArrowRight, IconPlus } from "@/components/icons";
 import type { Student } from "@/core/types";
 import { EmptyState, Hint, Page, Pill, SampleTag, Title } from "@/components/ui";
 import { listStudents } from "@/server/students";
-import { visibleIds } from "@/server/ownership";
+import { ownerCheckOn, visibleIds } from "@/server/ownership";
 
 // Reads live data on every request. Without this the production build freezes the page at build time.
 export const dynamic = "force-dynamic";
@@ -21,7 +21,7 @@ export default async function ChooseStudent() {
   return (
     <Page>
       <Title>Choose a student</Title>
-      <p className="mt-1.5 max-w-[620px] text-ink-2">There is no login in this build, so you pick who you are. Each student sees their own work, what startups see, and the intros waiting for them.</p>
+      <p className="mt-1.5 max-w-[620px] text-ink-2">{ownerCheckOn() ? "There is no login yet, so you pick who you are. You'll see the sample students here, plus any profile you made in this browser." : "There is no login in this build, so you pick who you are. Each student sees their own work, what startups see, and the intros waiting for them."}</p>
 
       {failed ? (
         <EmptyState className="mt-10" title="Patron couldn't load the students">

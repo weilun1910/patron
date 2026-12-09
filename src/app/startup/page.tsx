@@ -3,7 +3,7 @@ import { IconArrowRight, IconPlus, IconVerified } from "@/components/icons";
 import type { Startup } from "@/core/types";
 import { EmptyState, Page, Pill, SampleTag, Title, stageWord } from "@/components/ui";
 import { listStartups } from "@/server/startups";
-import { visibleIds } from "@/server/ownership";
+import { ownerCheckOn, visibleIds } from "@/server/ownership";
 
 const people = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "person" : "people"}`;
 
@@ -23,7 +23,7 @@ export default async function ChooseStartup() {
   return (
     <Page>
       <Title>Choose a startup</Title>
-      <p className="mt-1.5 max-w-[620px] text-ink-2">There is no login in this build, so you pick who you are. Each startup here can post roles and get a short list of Yale students back.</p>
+      <p className="mt-1.5 max-w-[620px] text-ink-2">{ownerCheckOn() ? "There is no login yet, so you pick who you are. You'll see the sample startups here, plus any you added in this browser." : "There is no login in this build, so you pick who you are. Each startup here can post roles and get a short list of Yale students back."}</p>
 
       {failed ? (
         <EmptyState className="mt-8" title="Patron couldn't load the startups">
