@@ -139,6 +139,7 @@ A page is an opening and then a short stack of sections inside one `<main>`. Not
 **Things that trip people up**
 
 - There is no class merging. `className` on a kit piece is for spacing and layout only: never a background, a border, a shadow or a text size. If you need another look, add a variant to the kit.
+- A text field (`inputClass`, `<TextInput>`, `<TextArea>`) is its own focus ring: focused, its border turns ink and thickens to 2px, and the page's ring is off for it. Don't add an outline or a ring to one.
 - A field with no border of its own, like a requirement line in the role editor, gives the focus ring to the card it is in: `<Raised on={writing}>`, and `focus-visible:outline-none!` on the field. Otherwise the ring is drawn tight around the words.
 - A note someone only reads, like "You've changed what you're looking for since this search", is a flat `<Card>` on the paper. A `<Well>` is for inside a raised card.
 - The sheet's top edge is drawn once, by the last night block above the paper: the top bar on a page with no opening, a layout's opening for its pages, or the page's own opening. `globals.css` hides the others, so never draw one yourself.

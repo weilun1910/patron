@@ -215,8 +215,12 @@ export function Field({ label, hint, children, className }: { label: string; hin
   );
 }
 
+/**
+ * A text field. Focused, its own border turns ink and thickens to 2px, and that is its focus ring: the page's ring
+ * (globals.css, `:focus-visible`) is switched off here, or the field would wear two frames.
+ */
 export const inputClass =
-  "w-full rounded-control border border-line bg-raised px-3 py-2 text-body text-ink placeholder:text-ink-4 transition-colors focus:border-ink focus:outline-none";
+  "w-full rounded-control border border-line bg-raised px-3 py-2 text-body text-ink placeholder:text-ink-4 transition-[border-color,box-shadow] duration-150 focus:border-ink focus:ring-1 focus:ring-ink focus-visible:rounded-control! focus-visible:outline-none!";
 
 export function TextInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={cx(inputClass, "h-10", props.className)} />;
