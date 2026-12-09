@@ -190,10 +190,14 @@ const FALLBACK_LINE = "Patron read this work in a private repo.";
  * repo away: evidence details become empty (a url becomes null) and any other text becomes a plain line. It never
  * throws at the founder. It returns the cleaned copy and the dotted paths it fixed, which are safe to log.
  */
-export function assertNoPrivate<V>(view: V, id: PrivateIdentity, allowedClaims: string[] = []): { view: V; fixed: string[] } {
+export function assertNoPrivate<V>(view: V, id: PrivateIdentity, allowedClaims: string[] = [], skip: string[] = []): { view: V; fixed: string[] } {
   const fixed: string[] = [];
   if (!id.terms.length && !id.quotes.length) return { view, fixed };
+  // `skip` holds dotted paths the guard leaves alone: details the student consented to share after an intro (their
+  // name and email, which may share a word with their GitHub login) and the founder's own words.
+  const skipped = (path: string) => skip.some((p) => path === p || path.startsWith(`${p}.`) || path.startsWith(`${p}[`));
   const walk = (v: unknown, key: string, path: string): unknown => {
+    if (path && skipped(path)) return v;
     if (typeof v === "string") {
       if (!leaksPrivate(v, id, allowedClaims)) return v;
       fixed.push(path);

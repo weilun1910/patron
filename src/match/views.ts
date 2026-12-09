@@ -55,6 +55,8 @@ export interface RevealedEvidence {
   locator: string;
   quote: string;
   claim: string;
+  /** From a private repo: the title is "Private repo" and the link, file and quote stay empty after an intro too. */
+  privateSource?: boolean;
 }
 
 export interface RevealedIdentity {
@@ -101,6 +103,8 @@ export interface FounderCandidate {
   unavailable?: string | null;
   /** True only for an approved intro whose student is still published: the "See full profile" button. */
   canViewProfile?: boolean;
+  /** Set when lines on this card rested on a private repo the student removed or Patron can't open now. */
+  sourceNote?: string | null;
 }
 
 export interface FounderIntro {
@@ -119,6 +123,8 @@ export interface FounderIntro {
   unavailable?: string | null;
   /** A line for a closed intro whose closing the founder could not otherwise see (a hire undone at the student's cap). */
   closedNote?: string | null;
+  /** Set when lines on this intro rested on a private repo the student removed or Patron can't open now. */
+  sourceNote?: string | null;
   /**
    * The outcome row behind the current stage when the founder can undo it, else null. Pass it to undoOutcome so a
    * stale tab cannot undo a stage someone recorded again after this view was loaded.
@@ -155,6 +161,7 @@ function previewView(roleId: string, evidenceId: string, p: StoredPreview | unde
     description: p.description,
     sourceType: p.sourceType,
     revealed: rev ? { title: rev.title, url: rev.url, locator: rev.locator, quote: rev.quote, claim: rev.claim } : null,
+    ...(p.privateSource || rev?.privateSource ? { privateSource: true } : {}),
   };
 }
 

@@ -11,6 +11,8 @@ import { candidates, checkIns, founderFeedback, intros, outcomeReasons, outcomes
 import { students } from "../db/schema/profile";
 import { isBlocked, type EligibilityStartup } from "../match/eligibility";
 import { identityFor, loadBundles, visibleEvidenceIds, WORK_NODE_TYPES, type StudentBundle } from "../match/store";
+import { assertNoPrivate, PRIVATE_SOURCE_TYPE, storedPrivateIdentity } from "../core/private-evidence";
+import { headlinePrefix } from "../match/preview";
 import {
   assertNoIdentity,
   buildFounderCandidate,
@@ -243,16 +245,58 @@ function minimalIntroView(r: IntroRow, role: { id: string; title: string }, c: C
 
 /* ---------- founder views ---------- */
 
-function revealedEvidenceFor(b: StudentBundle): Map<string, RevealedEvidence> {
+export function revealedEvidenceFor(b: StudentBundle): Map<string, RevealedEvidence> {
   const vis = visibleEvidenceIds(b);
   const art = new Map(b.artifacts.map((a) => [a.id, a]));
   const m = new Map<string, RevealedEvidence>();
   for (const e of b.evidence) {
     if (!vis.has(e.id)) continue;
     const a = art.get(e.artifactId);
-    m.set(e.id, { title: a?.title ?? "", url: a?.url ?? null, locator: e.locator, quote: e.quote, claim: e.claim });
+    // A private repo stays closed after an intro: the founder gets the checked claim and nothing to open.
+    if (e.isPrivate || a?.isPrivate) m.set(e.id, { title: PRIVATE_SOURCE_TYPE, url: null, locator: "", quote: "", claim: e.claim, privateSource: true });
+    else m.set(e.id, { title: a?.title ?? "", url: a?.url ?? null, locator: e.locator, quote: e.quote, claim: e.claim });
   }
   return m;
+}
+
+/** Shown when a card's lines rested on private work the student took back. */
+export const PRIVATE_REMOVED = "The student removed a source some of this relied on, so those lines are gone.";
+/** Shown while Patron can't open a private repo a card's lines rested on. */
+export const PRIVATE_UNREADABLE = "Patron can't open a source some of this relied on right now, so those lines are hidden.";
+
+/**
+ * When a card cited private work that is no longer visible (the student removed the repo, left an item out, or
+ * Patron lost access), the lines citing it are already gone (visibleOnly). The headline was written from everything
+ * at once, so it falls back to the class year and field, and the founder gets a plain line saying why.
+ */
+export function dropRemovedPrivate(c: CandidateRecord, visible: Set<string>, b: StudentBundle | undefined): { record: CandidateRecord; note: string | null } {
+  const record = visibleOnly(c, visible);
+  const gone = Object.entries(c.previews ?? {}).filter(([id, p]) => p.privateSource && !visible.has(id)).map(([id]) => id);
+  if (!gone.length) return { record, note: null };
+  const unreadable =
+    !!b &&
+    gone.every((id) => {
+      const e = b.evidence.find((x) => x.id === id);
+      const a = e && b.artifacts.find((x) => x.id === e.artifactId);
+      const s = a && b.sources.find((x) => x.id === a.sourceId);
+      return !!s && s.status === "no_access" && e!.review !== "hidden";
+    });
+  // Keep the class year and field exactly as the card had them ("Junior, engineering.").
+  const prefix = /^[^.]{3,60}\./.exec(c.headline ?? "")?.[0] ?? (b ? `${headlinePrefix(b.student.classYear, b.student.major)}.` : "");
+  return { record: { ...record, headline: prefix }, note: unreadable ? PRIVATE_UNREADABLE : PRIVATE_REMOVED };
+}
+
+/**
+ * The private repo guard on a founder view, approved or not: any string that would give the student's private repos
+ * away is cleared. The approved private claims are what a founder may read, so their words are allowed. Contact
+ * details the student consented to and the founder's own words are left as they are.
+ */
+const GUARD_SKIP = ["revealed", "founderNote", "checkIns", "feedback", "role", "student.name", "student.email", "student.major"];
+export function guardPrivate<V>(view: V, b: StudentBundle | undefined): V {
+  if (!b || !b.artifacts.some((a) => a.isPrivate)) return view;
+  const id = storedPrivateIdentity(b);
+  const allowed = b.evidence.filter((e) => e.isPrivate && (e.review ?? "approved") === "approved").map((e) => e.claim);
+  return assertNoPrivate(view, id, allowed, GUARD_SKIP).view;
 }
 
 async function founderContextFor(rows: CandidateRow[]): Promise<{
@@ -301,7 +345,7 @@ export async function founderCandidates(rows: CandidateRow[]): Promise<FounderCa
     const intro = ctx.introByCandidate.get(r.id) ?? ctx.introByStudentRole.get(`${r.studentId}:${r.roleId}`) ?? null;
     const view = cardViewFor(toRecord(r), a, b, intro, ctx.feedback.get(r.id) ?? null);
     if (!view) continue;
-    out.push(view.revealed ? view : guardCard(view, await identityGuardStrings(r.studentId)));
+    out.push(guardPrivate(view.revealed ? view : guardCard(view, await identityGuardStrings(r.studentId)), b));
   }
   return out;
 }
@@ -323,7 +367,8 @@ export function cardViewFor(
   // Contact details the student consented to stay; project titles, links, quotes and the full profile only show
   // while the student is published.
   const published = approved && b!.student.published;
-  const view = buildFounderCandidate(visibleOnly(c, a.visible), {
+  const { record, note } = dropRemovedPrivate(c, a.visible, b);
+  const view = buildFounderCandidate(record, {
     approved,
     identity: approved ? identityOf(b!) : null,
     revealedEvidence: published ? revealedEvidenceFor(b!) : null,
@@ -332,6 +377,7 @@ export function cardViewFor(
     unavailable: approved && !published ? PAUSED : null,
   });
   view.canViewProfile = published && intro?.status === "approved";
+  view.sourceNote = note;
   return view;
 }
 
@@ -355,7 +401,8 @@ export function introViewFor(
   const strip = !!a.barred || (!consented && !!consentProblem(c, a));
   const showIdentity = consented && !a.barred && !!b;
   const published = showIdentity && b!.student.published;
-  const record = strip ? withoutReasons(c) : visibleOnly(c, a.visible);
+  const dropped = strip ? { record: withoutReasons(c), note: null } : dropRemovedPrivate(c, a.visible, b);
+  const record = dropped.record;
   const unavailable = strip ? NOT_AVAILABLE : showIdentity && !published ? PAUSED : null;
   // A founder barred from this student gets no free text at all: their own notes could name the student's work.
   const notes = a.barred ? checks.map((x) => ({ ...x, note: "" })) : checks;
@@ -376,6 +423,7 @@ export function introViewFor(
   // Closed intros keep the contact details the student consented to; the profile button is for approved ones.
   if (r.status === "closed" && showIdentity) view.revealed = identityOf(b!);
   view.closedNote = r.status === "closed" && !a.barred && (r.closedReason === HIRE_UNDONE_AT_CAP || r.closedReason === ENDING_UNDONE_AT_CAP) ? HIRE_UNDONE_AT_CAP_LINE : null;
+  view.sourceNote = dropped.note;
   return view;
 }
 
@@ -803,7 +851,7 @@ export async function getRevealedProfile(introId: string): Promise<ProfileGraph>
   // Withdrew, blocked, left, or paused their profile: the full profile is not shown.
   if (!b || a.barred || !b.student.published) throw new Error(NOT_AVAILABLE);
   await db.insert(viewLogs).values({ id: newId("view"), studentId: i.studentId, startupId: i.startupId, roleId: i.roleId, what: "full_profile" });
-  return revealedProfile(b);
+  return guardPrivate(revealedProfile(b), b);
 }
 
 /** Node meta a founder may see on a revealed profile; extraction bookkeeping (ids, trust, source kinds) stays server-side. */
@@ -828,6 +876,16 @@ export function revealedProfile(b: StudentBundle): ProfileGraph {
   const visibleWork = new Set(b.nodes.filter((n) => WORK_NODE_TYPES.includes(n.type) && n.visible && backed.has(n.id)).map((n) => n.id));
   const prefs = b.student.preferences;
   const graph = graphFor(b, visibleWork, vis);
+  // A private repo stays closed on the full profile too: "Private repo" with no address, no title, link, file or
+  // quote, and a work that rests only on private evidence loses its link and organisation.
+  const privateArt = new Set(arts.filter((a) => a.isPrivate).map((a) => a.id));
+  const isPriv = (e: { isPrivate?: boolean | null; artifactId: string }) => !!e.isPrivate || privateArt.has(e.artifactId);
+  const onlyPrivate = new Set(
+    [...visibleWork].filter((nid) => {
+      const ev = visEvidence.filter((e) => e.workNodeId === nid);
+      return ev.length > 0 && ev.every(isPriv);
+    }),
+  );
   return {
     student: {
       id: b.student.id,
@@ -847,8 +905,9 @@ export function revealedProfile(b: StudentBundle): ProfileGraph {
       id: s.id,
       studentId: s.studentId,
       kind: s.kind as ProfileGraph["sources"][number]["kind"],
-      label: s.label,
-      locator: s.kind === "text" ? "" : s.locator,
+      label: s.access === "private" ? PRIVATE_SOURCE_TYPE : s.label,
+      locator: s.kind === "text" || s.access === "private" ? "" : s.locator,
+      ...(s.access === "private" ? { access: "private" as const } : {}),
       readAllowed: true,
       status: "read" as const,
       error: null,
@@ -860,16 +919,24 @@ export function revealedProfile(b: StudentBundle): ProfileGraph {
       studentId: e.studentId,
       artifactId: e.artifactId,
       claim: e.claim,
-      quote: e.quote,
-      locator: e.locator,
+      quote: isPriv(e) ? "" : e.quote,
+      locator: isPriv(e) ? "" : e.locator,
+      ...(isPriv(e) ? { private: true } : {}),
       kind: e.kind as ProfileGraph["evidence"][number]["kind"],
       trust: e.trust as ProfileGraph["evidence"][number]["trust"],
       status: e.status as "done" | "planned" | "unclear",
       actor: e.actor as "student" | "team" | "unclear",
       claimKey: null,
     })),
-    artifacts: arts.map((a) => ({ id: a.id, sourceId: a.sourceId, studentId: a.studentId, kind: a.kind as ProfileGraph["artifacts"][number]["kind"], title: a.title, url: a.url, trust: a.trust as ProfileGraph["artifacts"][number]["trust"], meta: {} })),
-    nodes: graph.nodes.map((n) => ({ ...n, meta: Object.fromEntries(Object.entries(n.meta ?? {}).filter(([k]) => NODE_META_KEYS.includes(k))) })),
+    artifacts: arts.map((a) =>
+      a.isPrivate
+        ? { id: a.id, sourceId: a.sourceId, studentId: a.studentId, kind: "repo" as const, title: PRIVATE_SOURCE_TYPE, url: null, trust: a.trust as ProfileGraph["artifacts"][number]["trust"], meta: { private: true } }
+        : { id: a.id, sourceId: a.sourceId, studentId: a.studentId, kind: a.kind as ProfileGraph["artifacts"][number]["kind"], title: a.title, url: a.url, trust: a.trust as ProfileGraph["artifacts"][number]["trust"], meta: {} },
+    ),
+    nodes: graph.nodes.map((n) => {
+      const meta = Object.fromEntries(Object.entries(n.meta ?? {}).filter(([k]) => NODE_META_KEYS.includes(k) && !(onlyPrivate.has(n.id) && (k === "url" || k === "org"))));
+      return { ...n, meta: onlyPrivate.has(n.id) ? { ...meta, privateOnly: true } : meta };
+    }),
     edges: graph.edges,
   };
 }
@@ -957,7 +1024,7 @@ export async function founderIntroViews(rows: IntroRow[]): Promise<FounderIntro[
     const h = r.stage === "hired" && !access.barred ? hires.get(r.id) : undefined;
     const hr = h ? results.get(`hired:${h.id}`) : undefined;
     view.hire = r.stage === "hired" && !access.barred ? { asked: !!h, reason: h?.reason ?? "", requirementId: h?.requirementId ?? null, notListed: h?.notListed ?? false, line: hr?.line ?? "", notes: hr?.notes ?? [] } : null;
-    out.push(view.revealed ? view : guardIntro(view, await identityGuardStrings(r.studentId)));
+    out.push(guardPrivate(view.revealed ? view : guardIntro(view, await identityGuardStrings(r.studentId)), acc.bundle(r.studentId)));
   }
   return out;
 }
