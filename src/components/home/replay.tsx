@@ -6,13 +6,16 @@
  */
 import { publicRecording } from "@/core/public-recording";
 import { IconPlay } from "../icons";
+import { forGraph } from "../live/search-graph-layout";
 import { ReplayTabs } from "./replay-tabs";
 import savedBuild from "./replay/sample-build.json";
 import savedSearch from "./replay/sample-search.json";
 
 // Checked here, at import, so a file that isn't in its public form fails the build, not the visitor.
 const build = publicRecording(savedBuild);
-const search = publicRecording(savedSearch);
+// The graph reads out two or three sentences. Nothing else the judge cited is sent to the browser.
+const search = forGraph(publicRecording(savedSearch));
+if (build.kind === "search" || search.kind !== "search") throw new Error("The replay band needs a profile build and a search, in that order.");
 
 export function Replay() {
   return (

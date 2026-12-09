@@ -10,7 +10,7 @@
  * Pacing (`paceSearchGraph`) plays two or three people in full and passes the rest quickly, so a search of eleven
  * people still loops in about half a minute. The longest holds go to the sentences a viewer has to read.
  */
-import { pace, type Beat, type RecCited, type Recording, type Timeline } from "@/core/recording";
+import { pace, type Beat, type RecCited, type Recording, type Step, type Timeline } from "@/core/recording";
 import { plain } from "./frame";
 import { spread, textWidth, type Pt, type Stage } from "./layout";
 
@@ -276,6 +276,41 @@ export function planSearch(rec: Recording): GraphPlan {
   const order = byRank.length ? byRank : [...plan.people].sort((a, b) => b.strength - a.strength || a.order - b.order);
   plan.hero = order.map((p) => bestOf(p.alias)).find(Boolean) ?? null;
   return plan;
+}
+
+/* ---------------- what a visitor's browser is sent ---------------- */
+
+/**
+ * The same search, carrying only what the graph draws. A recording holds every passage the judge cited for every
+ * person, with the judge's notes, the titles of their work and where each passage sits. The graph reads out two or
+ * three sentences and draws the rest as lines, so a page that shows it to visitors sends this instead: the sentences
+ * it reads, and for everything else just the level and which unnamed piece of work the line runs through.
+ *
+ * `planSearch` gives the same plan for both, which the tests pin. Change what the graph reads and this has to follow.
+ */
+export function forGraph(rec: Recording): Recording {
+  if (rec.kind !== "search") return rec;
+  const plan = planSearch(rec);
+  const read = new Set(plan.spoken);
+  if (plan.hero) read.add(plan.hero.at);
+  const works = new Map<string, string>();
+  let n = 0;
+  const slim = (alias: string, cited: RecCited[], words: boolean): RecCited[] => {
+    const c = firstCite(cited);
+    if (!c) return [];
+    const key = `${alias}|${c.from || "work"}`;
+    const from = works.get(key) ?? works.set(key, `work-${works.size + 1}`).get(key)!;
+    const kept: RecCited = { evidenceId: `e${++n}`, quote: words && !c.private ? c.quote : "", claim: "", where: "", from, trust: c.trust, code: c.code };
+    if (c.private !== undefined) kept.private = c.private;
+    return [kept];
+  };
+  const steps = rec.steps.map((s, i): Step => {
+    if (s.kind === "level") return { ...s, note: "", cited: slim(s.alias, s.cited, read.has(i)) };
+    if (s.kind === "second_look") return { ...s, lifted: s.lifted.map((l) => ({ ...l, passage: "", cited: slim(s.alias, l.cited, read.has(i)) })) };
+    if (s.kind === "filter") return { ...s, left: [] };
+    return s;
+  });
+  return { ...rec, sources: [], notes: [], steps };
 }
 
 /* ---------------- pacing ---------------- */

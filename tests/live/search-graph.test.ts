@@ -5,7 +5,11 @@
 import { describe, expect, it } from "vitest";
 import type { RecCited, Recording, Step } from "../../src/core/recording";
 import { textWidth } from "../../src/components/live/layout";
-import { GRAPH_WIDE, layoutGraph, paceSearchGraph, personBox, planSearch, searchGraphStages, type Box, type GraphLayout, type Level } from "../../src/components/live/search-graph-layout";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { publicRecording } from "../../src/core/public-recording";
+import { GRAPH_WIDE, forGraph, layoutGraph, paceSearchGraph, personBox, planSearch, searchGraphStages, type Box, type GraphLayout, type Level } from "../../src/components/live/search-graph-layout";
+import savedSearch from "../../src/components/home/replay/sample-search.json";
 
 const QUOTES = [
   "It's now what our consulting club uses whenever a client hands us a folder of PDFs and wants a spreadsheet.",
@@ -167,5 +171,104 @@ describe("the search graph", () => {
     const plan = planSearch(rec);
     expect(plan.shortlist).toEqual([]);
     expect(plan.hero).not.toBeNull();
+  });
+});
+
+/* ---- what a visitor's browser is sent ---- */
+
+/** The plan with everything a trim may rename taken out: evidence ids and the names of pieces of work. */
+function shape(rec: Recording) {
+  const plan = planSearch(rec);
+  const workNo = new Map<string, number>();
+  const work = (id: string | null) => (id === null ? null : (workNo.get(id) ?? workNo.set(id, workNo.size).get(id)!));
+  return {
+    reqs: plan.reqs,
+    people: plan.people.map((p) => ({ ...p, final: [...p.final] })),
+    levels: plan.levels.map((l) => ({ at: l.at, alias: l.alias, reqId: l.reqId, level: l.level, lifted: l.lifted, work: work(l.workId), hasCite: !!l.cite })),
+    works: plan.works.map((w) => ({ work: work(w.id), alias: w.alias, at: w.at, reqs: w.reqs })),
+    shortlist: plan.shortlist,
+    featured: [...plan.featured].sort(),
+    spoken: [...plan.spoken].sort((a, b) => a - b),
+    gaps: [...plan.gaps].sort((a, b) => a - b),
+    read: plan.levels.filter((l) => plan.spoken.has(l.at) || l.at === plan.hero?.at).map((l) => (l.cite && !l.cite.private ? l.cite.quote : "")),
+    hero: plan.hero ? { at: plan.hero.at, alias: plan.hero.alias, reqId: plan.hero.reqId, quote: plan.hero.cite?.quote ?? "" } : null,
+    pace: paceSearchGraph(rec).total,
+  };
+}
+
+/** Every string anywhere in a value. */
+function strings(v: unknown, out: string[] = []): string[] {
+  if (typeof v === "string") out.push(v);
+  else if (Array.isArray(v)) for (const x of v) strings(x, out);
+  else if (v && typeof v === "object") for (const x of Object.values(v)) strings(x, out);
+  return out;
+}
+
+describe("what the homepage sends for the search graph", () => {
+  const full = publicRecording(savedSearch);
+  const sent = forGraph(full);
+
+  it("draws the same graph as the whole recording", () => {
+    expect(shape(sent)).toEqual(shape(full));
+    for (const c of [search(3, 2, 1), search(12, 6, 3), search(5, 3, 0)]) expect(shape(forGraph(c))).toEqual(shape(c));
+  });
+
+  it("trimming twice changes nothing more", () => {
+    expect(forGraph(sent)).toEqual(sent);
+  });
+
+  it("keeps the words of only the sentences it reads out", () => {
+    const plan = planSearch(sent);
+    const read = new Set(plan.spoken);
+    if (plan.hero) read.add(plan.hero.at);
+    let withWords = 0;
+    sent.steps.forEach((s, i) => {
+      const cited = s.kind === "level" ? [s.cited] : s.kind === "second_look" ? s.lifted.map((l) => l.cited) : [];
+      for (const list of cited) {
+        expect(list.length).toBeLessThanOrEqual(1);
+        for (const c of list) {
+          expect(c.claim).toBe("");
+          expect(c.where).toBe("");
+          expect(c.from).toMatch(/^work-\d+$/);
+          expect(c.evidenceId).toMatch(/^e\d+$/);
+          if (c.quote) {
+            withWords++;
+            expect(read.has(i)).toBe(true);
+          }
+        }
+      }
+      if (s.kind === "level") expect(s.note).toBe("");
+      if (s.kind === "second_look") for (const l of s.lifted) expect(l.passage).toBe("");
+      if (s.kind === "filter") expect(s.left).toEqual([]);
+    });
+    expect(withWords).toBeGreaterThan(0);
+    expect(withWords).toBeLessThanOrEqual(4);
+    expect(sent.sources).toEqual([]);
+  });
+
+  it("names no sample student, by name or by handle", () => {
+    const dir = join(__dirname, "../../fixtures/students");
+    const words = new Set<string>();
+    // The real student's folder is never opened. The public form refuses a search with a real student in it anyway.
+    for (const d of readdirSync(dir, { withFileTypes: true })) {
+      if (!d.isDirectory() || d.name === "felix") continue;
+      const student = JSON.parse(readFileSync(join(dir, d.name, "student.json"), "utf8")) as { name: string; email?: string; sources?: Array<{ url?: string }> };
+      const parts = student.name.toLowerCase().split(/\s+/).filter((w) => w.length > 2);
+      for (const w of parts) words.add(w);
+      if (parts.length > 1) {
+        words.add(parts[0][0] + parts[parts.length - 1]);
+        words.add(parts.join(""));
+        words.add(parts.join("-"));
+      }
+      if (student.email) words.add(student.email.split("@")[0].toLowerCase());
+      for (const s of student.sources ?? []) {
+        const handle = /github\.com\/([^/?#]+)/i.exec(s.url ?? "")?.[1];
+        if (handle) words.add(handle.toLowerCase());
+      }
+    }
+    expect(words.size).toBeGreaterThan(20);
+    const text = strings(sent).join("\n").toLowerCase();
+    const found = [...words].filter((w) => new RegExp(`(^|[^a-z0-9])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z0-9]|$)`).test(text));
+    expect(found).toEqual([]);
   });
 });
