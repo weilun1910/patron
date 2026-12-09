@@ -111,6 +111,8 @@ export async function recheckSources(studentId: string, runId: string, opts: { a
       for (const e of existingEv) if (e.workLabel && e.workNodeId) labelToNode.set(slug(e.workLabel), e.workNodeId);
 
       const created: string[] = [];
+      // Suggestions from a private repo never apply on their own: accepting one is the student's check.
+      const createdPrivate = new Set<string>();
       const failures: unknown[] = [];
       const alreadyRead = new Set<string>(allowed.filter((s) => s.kind === "url").map((s) => normUrl(s.locator)));
 
@@ -163,12 +165,14 @@ export async function recheckSources(studentId: string, runId: string, opts: { a
               const sid = newId("sug");
               await db.insert(suggestions).values({ id: sid, studentId, kind, title: title.slice(0, 200), detail: detail.slice(0, 1000), payload: payload as unknown as Record<string, unknown>, status: "open" });
               created.push(sid);
+              if (p.isPrivate) createdPrivate.add(sid);
               const newSkills = (payload.skills ?? []).filter((s) => !skillLabels.has(slug(s)));
               for (const sk of newSkills.slice(0, 2)) {
                 skillLabels.add(slug(sk));
                 const skId = newId("sug");
                 await db.insert(suggestions).values({ id: skId, studentId, kind: "new_skill", title: `New skill seen: ${sk}`, detail: `Shown by: "${items.find((i) => i.skills.includes(sk))?.claim ?? items[0].claim}"`, payload: { ...payload, skills: [sk] } as unknown as Record<string, unknown>, status: "open" });
                 created.push(skId);
+                if (p.isPrivate) createdPrivate.add(skId);
               }
             }
           }
@@ -179,6 +183,7 @@ export async function recheckSources(studentId: string, runId: string, opts: { a
             const sid = newId("sug");
             await db.insert(suggestions).values({ id: sid, studentId, kind: "stale_work", title: `No longer found: ${old.title}`, detail: `Patron could not find "${old.title}" when it re-read ${src.label}. Remove it to take its evidence out of your profile.`, payload: { sourceId: src.id, removeArtifactId: old.id }, status: "open" });
             created.push(sid);
+            if (priv) createdPrivate.add(sid);
           }
           await emit(runId, "source.done", { sourceId: src.id, artifacts: fetched.length, evidence: found });
         } catch (e) {
@@ -207,8 +212,9 @@ export async function recheckSources(studentId: string, runId: string, opts: { a
       }
       if (allowed.length > 0 && failures.length === allowed.length) throw new PlainError(allSourcesFailedMessage(failures));
 
-      if (stu.autoApplyUpdates && created.length) {
-        for (const sid of created) await applySuggestion(sid, { rebuild: false });
+      const autoApply = created.filter((sid) => !createdPrivate.has(sid));
+      if (stu.autoApplyUpdates && autoApply.length) {
+        for (const sid of autoApply) await applySuggestion(sid, { rebuild: false });
         await rebuildGraph(studentId, runId, { ai, log });
       }
       return { suggestions: created.length, autoApplied: stu.autoApplyUpdates, failedSources: failures.length };

@@ -170,9 +170,11 @@ export async function storeEvidence(studentId: string, artifactId: string, trust
       anonClaim: it.anonClaim,
       isPrivate: opts.isPrivate === true,
     };
+    // A private repo's findings wait for the student's check. review is never in the update, so a rebuild keeps
+    // what the student chose (evidence ids are stable).
     await db
       .insert(evidence)
-      .values({ ...row, claimKey: null, workNodeId: null })
+      .values({ ...row, claimKey: null, workNodeId: null, ...(opts.isPrivate ? { review: "pending" } : {}) })
       .onConflictDoUpdate({ target: evidence.id, set: { ...row } });
   }
   return ids;
@@ -362,7 +364,13 @@ export async function rebuildGraph(studentId: string, runId: string | null, opts
   const allowedIds = new Set(allSources.filter((s) => s.readAllowed && s.status !== "no_access").map((s) => s.id));
   const artRows = (await db.select().from(artifacts).where(eq(artifacts.studentId, studentId)).orderBy(asc(artifacts.createdAt), asc(artifacts.id))).filter((a) => allowedIds.has(a.sourceId));
   const artIds = new Set(artRows.map((a) => a.id));
-  const evRows = (await db.select().from(evidence).where(eq(evidence.studentId, studentId)).orderBy(asc(evidence.createdAt), asc(evidence.id))).filter((e) => artIds.has(e.artifactId));
+  const allEvRows = await db.select().from(evidence).where(eq(evidence.studentId, studentId)).orderBy(asc(evidence.createdAt), asc(evidence.id));
+  // Only what the student approved is used: a private repo's findings wait for their check, and hidden ones never come.
+  const evRows = allEvRows.filter((e) => artIds.has(e.artifactId) && e.review === "approved");
+  // Rows left out that way (or from a private repo Patron can't open now) lose their work, so nothing downstream
+  // picks them up from an earlier build. Public rows are never touched here.
+  const parked = allEvRows.filter((e) => e.workNodeId && (e.review !== "approved" || (e.isPrivate && !artIds.has(e.artifactId)))).map((e) => e.id);
+  if (parked.length) await db.update(evidence).set({ workNodeId: null }).where(inArray(evidence.id, parked));
 
   await ev("graph.consolidating", {});
 
@@ -493,7 +501,8 @@ export async function rebuildGraph(studentId: string, runId: string | null, opts
   const graphEv = (await db.select().from(evidence).where(and(eq(evidence.studentId, studentId), isNotNull(evidence.workNodeId))).orderBy(asc(evidence.createdAt), asc(evidence.id))).filter((e) => artIds.has(e.artifactId));
   if (graphEv.length) {
     try {
-      const vecs = await ai.embed(graphEv.map((e) => `${e.claim}\n${e.quote}`.slice(0, 2000)));
+      // A private row is embedded from its claim alone: after the private check, a private quote never goes to a model.
+      const vecs = await ai.embed(graphEv.map((e) => (e.isPrivate ? e.claim : `${e.claim}\n${e.quote}`).slice(0, 2000)));
       for (let i = 0; i < graphEv.length; i++) await db.update(evidence).set({ embedding: vecs[i] }).where(eq(evidence.id, graphEv[i].id));
     } catch (e) {
       // Embeddings only feed retrieval in matching; a quota miss must not lose the graph.
@@ -503,12 +512,13 @@ export async function rebuildGraph(studentId: string, runId: string | null, opts
 
   // Orphan check: every stored, grounded evidence item must be cited by a work node. The only allowed exceptions
   // are items the student removed with their work node, and excluded private terms.
-  const allEv = (await db.select({ id: evidence.id, workNodeId: evidence.workNodeId, claim: evidence.claim, artifactId: evidence.artifactId }).from(evidence).where(eq(evidence.studentId, studentId))).filter((e) => artIds.has(e.artifactId));
+  const allEv = (await db.select({ id: evidence.id, workNodeId: evidence.workNodeId, claim: evidence.claim, artifactId: evidence.artifactId, review: evidence.review }).from(evidence).where(eq(evidence.studentId, studentId))).filter((e) => artIds.has(e.artifactId) && e.review === "approved");
   const liveNodeIds = new Set(nodeRowsOut.filter((n) => !removedByStudent.has(n.id)).map((n) => n.id));
+  const privateArtIds = new Set(artRows.filter((a) => a.isPrivate).map((a) => a.id));
   const orphanRows = allEv.filter((e) => !e.workNodeId || !liveNodeIds.has(e.workNodeId));
   const unexplained = orphanRows.filter((e) => !plan.dropped.has(e.id) && !removedByStudent.has(keyToId.get(plan.evidenceWork.get(e.id) ?? "") ?? ""));
   if (unexplained.length) {
-    log(`  WARNING: ${unexplained.length} grounded evidence item(s) not cited by any work node: ${unexplained.map((e) => e.claim.slice(0, 60)).join(" | ")}`);
+    log(`  WARNING: ${unexplained.length} grounded evidence item(s) not cited by any work node: ${unexplained.map((e) => (privateArtIds.has(e.artifactId) ? "(a private repo item)" : e.claim.slice(0, 60))).join(" | ")}`);
     console.warn(`[profile] ${studentId}: ${unexplained.length} orphaned evidence item(s)`);
   }
 
@@ -521,6 +531,15 @@ export async function rebuildGraph(studentId: string, runId: string | null, opts
 
 /** Lint terms for a student: name, email, handles, personal hosts, work labels, orgs, repo names. */
 export async function studentLintTerms(studentId: string): Promise<string[]> {
+  return (await studentTerms(studentId)).terms;
+}
+
+/**
+ * Lint terms, plus the ones that only name a private repo (its name and parts, paths, file names). Those are linted
+ * like every other term but never put in a prompt: a model writing for founders sees private work only as claims, so
+ * the identifying list is the one place it could learn the repo's name.
+ */
+export async function studentTerms(studentId: string): Promise<{ terms: string[]; privateOnly: Set<string> }> {
   const stu = (await db.select().from(students).where(eq(students.id, studentId)).limit(1))[0];
   const srcs = await db.select().from(sources).where(eq(sources.studentId, studentId)).orderBy(asc(sources.createdAt), asc(sources.id));
   const arts = await db.select({ url: artifacts.url, meta: artifacts.meta, title: artifacts.title, kind: artifacts.kind }).from(artifacts).where(eq(artifacts.studentId, studentId)).orderBy(asc(artifacts.createdAt), asc(artifacts.id));
@@ -530,17 +549,24 @@ export async function studentLintTerms(studentId: string): Promise<string[]> {
   for (const a of arts) if (a.url) try { hosts.add(new URL(a.url).hostname); } catch {}
   const workLabels = nodes.filter((n) => WORK_TYPES.has(n.type)).map((n) => n.label);
   const orgs = nodes.map((n) => (n.meta as Record<string, unknown>)?.org).filter((x): x is string => typeof x === "string" && x.length > 1);
-  const extra = arts.filter((a) => a.kind === "repo").flatMap((a) => [a.title, String((a.meta as Record<string, unknown>)?.repo ?? "")]);
-  // A private repo's distinctive path segments and file names are identifying too.
+  const isPriv = (a: (typeof arts)[number]) => ((a.meta ?? {}) as Record<string, unknown>).private === true;
+  const extra = arts.filter((a) => a.kind === "repo" && !isPriv(a)).flatMap((a) => [a.title, String((a.meta as Record<string, unknown>)?.repo ?? "")]);
+  // A private repo's name, distinctive path segments and file names are identifying too.
+  const privExtra: string[] = [];
   for (const a of arts) {
+    if (!isPriv(a)) continue;
     const m = (a.meta ?? {}) as Record<string, unknown>;
-    if (m.private !== true) continue;
     const marked = Array.isArray(m.identifying) ? (m.identifying as unknown[]).filter((x): x is string => typeof x === "string") : [];
-    extra.push(...privateIdentity({ paths: Array.isArray(m.filesRead) ? (m.filesRead as string[]) : [], extraTerms: marked }).terms);
+    privExtra.push(a.title, ...privateIdentity({ repo: a.title, paths: Array.isArray(m.filesRead) ? (m.filesRead as string[]) : [], extraTerms: marked }).terms);
   }
   const allow = nodes.filter((n) => n.type === "skill").map((n) => n.label);
   // A double major ("Physics and Philosophy") is a term; a single major is not (see majorTerms).
-  return lintTerms({ name: stu?.name ?? "", email: stu?.email ?? "", githubHandles: githubHandlesFromSources(srcs), sourceHosts: [...hosts], workLabels, orgs, extra: [...extra, ...privateTerms(), ...majorTerms(stu?.major ?? "")], allow });
+  const base = { name: stu?.name ?? "", email: stu?.email ?? "", githubHandles: githubHandlesFromSources(srcs), sourceHosts: [...hosts], workLabels, orgs, allow };
+  const publicExtra = [...extra, ...privateTerms(), ...majorTerms(stu?.major ?? "")];
+  const terms = lintTerms({ ...base, extra: [...publicExtra, ...privExtra] });
+  if (!privExtra.length) return { terms, privateOnly: new Set() };
+  const without = new Set(lintTerms({ ...base, extra: publicExtra }).map((t) => t.toLowerCase()));
+  return { terms, privateOnly: new Set(terms.filter((t) => !without.has(t.toLowerCase())).map((t) => t.toLowerCase())) };
 }
 
 /** Students whose consolidation and summary may use scarce models (daily cap under 100). PATRON_SCARCE_STUDENTS, default stu_felix. */
@@ -556,9 +582,9 @@ export async function refreshSummary(studentId: string, opts: { ai?: Ai; log?: (
   const nodes = await db.select().from(graphNodes).where(eq(graphNodes.studentId, studentId)).orderBy(asc(graphNodes.id));
   const visibleWork = nodes.filter((n) => WORK_TYPES.has(n.type) && n.visible);
   const visibleIds = new Set(visibleWork.map((n) => n.id));
-  const evRows = (await db.select().from(evidence).where(eq(evidence.studentId, studentId)).orderBy(asc(evidence.createdAt), asc(evidence.id))).filter((e) => e.workNodeId && visibleIds.has(e.workNodeId));
+  const evRows = (await db.select().from(evidence).where(eq(evidence.studentId, studentId)).orderBy(asc(evidence.createdAt), asc(evidence.id))).filter((e) => e.workNodeId && visibleIds.has(e.workNodeId) && e.review === "approved");
   const arts = new Map((await db.select().from(artifacts).where(eq(artifacts.studentId, studentId))).map((a) => [a.id, a]));
-  const terms = await studentLintTerms(studentId);
+  const { terms, privateOnly } = await studentTerms(studentId);
 
   const trustRank: Record<string, number> = { verified: 3, document: 2, self_reported: 1 };
   const kindRank: Record<string, number> = { measured_result: 5, shipped: 4, built: 3, customer_work: 3, led: 3, researched: 2, designed: 2, wrote: 2, coursework: 1, other: 0 };
@@ -601,7 +627,7 @@ export async function refreshSummary(studentId: string, opts: { ai?: Ai; log?: (
   });
 
   const out = await writeFounderText(ai, { classYear: stu.classYear, major: stu.major, works, skills, signals }, items, terms, {
-    identifying: promptTerms(terms, stu.name, stu.email),
+    identifying: promptTerms(terms, stu.name, stu.email).filter((t) => !privateOnly.has(t.toLowerCase())),
     scarce: scarceFor(studentId),
   });
   if (out.report.fixRounds || out.report.fallbacks.length)

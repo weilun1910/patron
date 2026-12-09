@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { db, ready } from "@/db/client";
 import { sources } from "@/db/schema";
 import { toSource } from "@/profile/store";
-import { removeSource } from "@/profile/service";
+import { getPrivateFindings, privateAccessChanged, removeSource, setEvidenceReview, usePrivateFindings } from "@/profile/service";
 import {
   addPrivateRepo,
   connectionView,
@@ -16,7 +16,7 @@ import {
   type ConnectionView,
 } from "@/profile/private-repos";
 
-export { addPrivateRepo, listPickableRepos };
+export { addPrivateRepo, getPrivateFindings, listPickableRepos, setEvidenceReview, usePrivateFindings };
 
 export interface PrivateRepoStatus {
   on: boolean;
@@ -31,7 +31,7 @@ export async function privateRepoStatus(studentId: string): Promise<PrivateRepoS
   if (!s.on) {
     return { on: false, setupHint: process.env.NODE_ENV !== "production" ? "Set the GitHub App variables and PATRON_GEMINI_BILLED=1 to turn them on." : null, connection: null };
   }
-  await refreshPrivateAccess(studentId, { onlyIfStale: true });
+  if ((await refreshPrivateAccess(studentId, { onlyIfStale: true })).changed) await privateAccessChanged(studentId);
   const c = await getConnection(studentId);
   return { on: true, setupHint: null, connection: c ? connectionView(c) : null };
 }
@@ -41,7 +41,7 @@ export async function checkPrivateSource(sourceId: string) {
   await ready();
   const [src] = await db.select().from(sources).where(eq(sources.id, sourceId)).limit(1);
   if (!src || src.access !== "private") throw new Error("Patron couldn't find that repo.");
-  await refreshPrivateAccess(src.studentId);
+  if ((await refreshPrivateAccess(src.studentId)).changed) await privateAccessChanged(src.studentId);
   const [now] = await db.select().from(sources).where(eq(sources.id, sourceId)).limit(1);
   return toSource(now);
 }

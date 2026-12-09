@@ -278,13 +278,13 @@ const CHECK_EVERY_MS = 10 * 60 * 1000;
  * evidence right away). A source that's back gets `pending` again. Updates a renamed repo's name. Nothing is deleted.
  * With `onlyIfStale`, it does nothing if the last check was under 10 minutes ago.
  */
-export async function refreshPrivateAccess(studentId: string, opts: { onlyIfStale?: boolean; cfg?: GithubAppConfig } = {}): Promise<void> {
+export async function refreshPrivateAccess(studentId: string, opts: { onlyIfStale?: boolean; cfg?: GithubAppConfig } = {}): Promise<{ changed: boolean }> {
   const s = privateReposState();
   const cfg = opts.cfg ?? (s.on ? s.cfg : null);
-  if (!cfg) return;
+  if (!cfg) return { changed: false };
   const c = await getConnection(studentId);
-  if (!c) return;
-  if (opts.onlyIfStale && c.checkedAt && Date.now() - c.checkedAt.getTime() < CHECK_EVERY_MS) return;
+  if (!c) return { changed: false };
+  if (opts.onlyIfStale && c.checkedAt && Date.now() - c.checkedAt.getTime() < CHECK_EVERY_MS) return { changed: false };
   const priv = await db.select().from(sources).where(and(eq(sources.studentId, studentId), eq(sources.access, "private")));
   let status: ConnectionView["status"] = "active";
   let visible = new Map<string, GithubRepo>();
@@ -297,20 +297,25 @@ export async function refreshPrivateAccess(studentId: string, opts: { onlyIfStal
     if (e instanceof GithubAppError && (e.status === 403 || e.status === 404)) status = "gone";
     else {
       console.warn(`[github] access check skipped: ${e instanceof GithubAppError ? e.message : "no answer"}`);
-      return;
+      return { changed: false };
     }
   }
   await db.update(githubConnections).set({ status, checkedAt: new Date() }).where(eq(githubConnections.studentId, studentId));
+  let changed = false;
   for (const src of priv) {
     const r = status === "active" && src.repoId ? visible.get(src.repoId) : undefined;
     const ok = !!r && repoCheck(r, c.githubUserId) === "addable";
     if (!ok && src.status !== "no_access") {
       await db.update(sources).set({ status: "no_access", error: null }).where(eq(sources.id, src.id));
+      changed = true;
     } else if (ok && src.status === "no_access") {
       await db.update(sources).set({ status: "pending", contentHash: null }).where(eq(sources.id, src.id));
+      changed = true;
     }
     if (ok && r && r.full_name !== src.locator) await db.update(sources).set({ locator: r.full_name, label: r.full_name }).where(eq(sources.id, src.id));
   }
+  // The caller rebuilds the profile when something changed, so founders stop (or start again) seeing the work.
+  return { changed };
 }
 
 /** Marks one private source `no_access` (a 403 or 404 while reading a repo Patron could read before). */

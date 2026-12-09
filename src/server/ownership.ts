@@ -162,6 +162,11 @@ export async function requireEvidenceRead(evidenceId: string) {
   const s = await studentOf("evidence", evidenceId);
   if (s) await requireStudentRead(s);
 }
+export async function requireEvidenceEdit(evidenceId: string) {
+  if (!ownerCheckOn()) return;
+  const s = await studentOf("evidence", evidenceId);
+  if (s) await requireStudentEdit(s);
+}
 
 export async function requireRoleEdit(roleId: string) {
   if (!ownerCheckOn()) return;

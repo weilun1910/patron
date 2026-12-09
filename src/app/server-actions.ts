@@ -95,6 +95,24 @@ export async function checkPrivateSourceAction(sourceId: string) {
     return github.checkPrivateSource(sourceId);
   });
 }
+export async function getPrivateFindingsAction(sourceId: string) {
+  return guard(async () => {
+    await owner.requireSourceEdit(sourceId);
+    return github.getPrivateFindings(sourceId);
+  });
+}
+export async function usePrivateFindingsAction(sourceId: string, leaveOut: string[]) {
+  return guard(async () => {
+    await owner.requireSourceEdit(sourceId);
+    return github.usePrivateFindings(sourceId, Array.isArray(leaveOut) ? leaveOut.map(String) : []);
+  });
+}
+export async function setEvidenceReviewAction(evidenceId: string, review: "approved" | "hidden") {
+  return guard(async () => {
+    await owner.requireEvidenceEdit(evidenceId);
+    await github.setEvidenceReview(evidenceId, review === "hidden" ? "hidden" : "approved");
+  });
+}
 export async function disconnectGithubAction(studentId: string) {
   return guard(async () => {
     await owner.requireStudentEdit(studentId);

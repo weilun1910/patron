@@ -4,7 +4,7 @@
  */
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
 import { db, ready } from "../db/client";
-import { artifacts, evidence, graphEdges, graphNodes, profileRuns, sources, students, suggestions } from "../db/schema";
+import { artifacts, evidence, graphEdges, graphNodes, llmCache, profileRuns, sources, students, suggestions } from "../db/schema";
 import { id } from "../core/ids";
 import { SourceKind, StudentPreferences, type Artifact, type Evidence, type EvidencePreview, type ProfileGraph, type Source, type Student, type Suggestion } from "../core/types";
 import { buildProfile, rebuildGraph, refreshSummary } from "./build";
@@ -161,6 +161,18 @@ export async function addSource(studentId: string, input: { kind: Source["kind"]
   return toSource(r);
 }
 
+/**
+ * What Patron keeps about a private repo outside its artifacts and evidence: cached model answers (an extraction
+ * answer holds the quotes) and suggestions from a recheck, open or not (their payloads hold the quotes too). Both go
+ * when the repo goes or is turned off.
+ */
+async function forgetPrivateSource(sourceId: string, studentId: string): Promise<void> {
+  await db.delete(llmCache).where(eq(llmCache.sourceId, sourceId));
+  const rows = await db.select({ id: suggestions.id, payload: suggestions.payload }).from(suggestions).where(eq(suggestions.studentId, studentId));
+  const mine = rows.filter((x) => (x.payload as Record<string, unknown> | null)?.sourceId === sourceId).map((x) => x.id);
+  if (mine.length) await db.delete(suggestions).where(inArray(suggestions.id, mine));
+}
+
 export async function setSourceReadAllowed(sourceId: string, allowed: boolean): Promise<void> {
   await ready();
   const s = (await db.select().from(sources).where(eq(sources.id, sourceId)).limit(1))[0];
@@ -169,6 +181,7 @@ export async function setSourceReadAllowed(sourceId: string, allowed: boolean): 
   if (!allowed) {
     // Patron must stop using it right away: its evidence leaves the profile now.
     const arts = await db.select({ id: artifacts.id }).from(artifacts).where(eq(artifacts.sourceId, sourceId));
+    if (s.access === "private") await forgetPrivateSource(sourceId, s.studentId);
     if (arts.length) {
       await db.delete(evidence).where(inArray(evidence.artifactId, arts.map((a) => a.id)));
       await db.delete(artifacts).where(eq(artifacts.sourceId, sourceId));
@@ -190,8 +203,58 @@ export async function removeSource(sourceId: string): Promise<void> {
   const arts = await db.select({ id: artifacts.id }).from(artifacts).where(eq(artifacts.sourceId, sourceId));
   if (arts.length) await db.delete(evidence).where(inArray(evidence.artifactId, arts.map((a) => a.id)));
   await db.delete(artifacts).where(eq(artifacts.sourceId, sourceId));
+  if (s.access === "private") await forgetPrivateSource(sourceId, s.studentId);
   await db.delete(sources).where(eq(sources.id, sourceId));
   if (arts.length) await scheduleGraphRebuild(s.studentId);
+}
+
+/* ---------------- the student's check of a private repo ---------------- */
+
+/** A private repo was lost or came back: rebuild, so its work leaves (or rejoins) what founders see. */
+export async function privateAccessChanged(studentId: string): Promise<void> {
+  await scheduleGraphRebuild(studentId);
+}
+
+/** What Patron found in one private repo, for the student's check: claims, quotes and paths, never shown to founders. */
+export async function getPrivateFindings(sourceId: string): Promise<{ source: Source; items: Evidence[]; filesRead: string[] }> {
+  await ready();
+  const s = (await db.select().from(sources).where(eq(sources.id, sourceId)).limit(1))[0];
+  if (!s || s.access !== "private") throw new Error("Source not found");
+  const arts = await db.select({ id: artifacts.id, meta: artifacts.meta }).from(artifacts).where(eq(artifacts.sourceId, sourceId));
+  const rows = arts.length ? await db.select().from(evidence).where(inArray(evidence.artifactId, arts.map((a) => a.id))).orderBy(asc(evidence.createdAt), asc(evidence.id)) : [];
+  const filesRead = [...new Set(arts.flatMap((a) => ((a.meta as Record<string, unknown>)?.filesRead as string[] | undefined) ?? []))];
+  return { source: toSource(s), items: rows.map(toEvidence), filesRead };
+}
+
+/**
+ * "Use these in my profile": approves the source's pending items, except the ones the student left out, which are
+ * hidden. Then the profile rebuilds in the background.
+ */
+export async function usePrivateFindings(sourceId: string, leaveOut: string[] = []): Promise<{ approved: number; hidden: number }> {
+  await ready();
+  const s = (await db.select().from(sources).where(eq(sources.id, sourceId)).limit(1))[0];
+  if (!s || s.access !== "private") throw new Error("Source not found");
+  const arts = await db.select({ id: artifacts.id }).from(artifacts).where(eq(artifacts.sourceId, sourceId));
+  if (!arts.length) return { approved: 0, hidden: 0 };
+  const rows = await db.select({ id: evidence.id, review: evidence.review }).from(evidence).where(inArray(evidence.artifactId, arts.map((a) => a.id)));
+  const out = new Set(leaveOut);
+  const hide = rows.filter((r) => out.has(r.id)).map((r) => r.id);
+  const approve = rows.filter((r) => r.review === "pending" && !out.has(r.id)).map((r) => r.id);
+  if (hide.length) await db.update(evidence).set({ review: "hidden" }).where(inArray(evidence.id, hide));
+  if (approve.length) await db.update(evidence).set({ review: "approved" }).where(inArray(evidence.id, approve));
+  if (hide.length || approve.length) await scheduleGraphRebuild(s.studentId);
+  return { approved: approve.length, hidden: hide.length };
+}
+
+/** "Leave this out" and "Put it back" on one private item. A public item can't be hidden this way. */
+export async function setEvidenceReview(evidenceId: string, review: "approved" | "hidden"): Promise<void> {
+  await ready();
+  const e = (await db.select({ id: evidence.id, studentId: evidence.studentId, isPrivate: evidence.isPrivate, review: evidence.review }).from(evidence).where(eq(evidence.id, evidenceId)).limit(1))[0];
+  if (!e) throw new Error("Evidence not found");
+  if (!e.isPrivate) throw new Error("Only items from a private repo can be left out this way.");
+  if (e.review === review) return;
+  await db.update(evidence).set({ review }).where(eq(evidence.id, evidenceId));
+  await scheduleGraphRebuild(e.studentId);
 }
 
 /* ---------------- builds ---------------- */
@@ -340,7 +403,17 @@ export async function getAnonymizedPreview(studentId: string): Promise<{ headlin
   const ids = previews.map((p) => p.evidenceId);
   let visibleIds = new Set<string>();
   if (ids.length) {
-    const rows = await db.select({ id: evidence.id, workNodeId: evidence.workNodeId }).from(evidence).where(inArray(evidence.id, ids));
+    const all = await db.select({ id: evidence.id, workNodeId: evidence.workNodeId, review: evidence.review, artifactId: evidence.artifactId, isPrivate: evidence.isPrivate }).from(evidence).where(inArray(evidence.id, ids));
+    // A private repo Patron can't open anymore drops out at once, before the rebuild catches up.
+    const privArts = [...new Set(all.filter((r) => r.isPrivate).map((r) => r.artifactId))];
+    const lost = new Set<string>();
+    if (privArts.length) {
+      const arts = await db.select({ id: artifacts.id, sourceId: artifacts.sourceId }).from(artifacts).where(inArray(artifacts.id, privArts));
+      const srcs = await db.select({ id: sources.id, status: sources.status, readAllowed: sources.readAllowed }).from(sources).where(inArray(sources.id, [...new Set(arts.map((a) => a.sourceId))]));
+      const gone = new Set(srcs.filter((x) => x.status === "no_access" || !x.readAllowed).map((x) => x.id));
+      for (const a of arts) if (gone.has(a.sourceId)) lost.add(a.id);
+    }
+    const rows = all.filter((r) => r.review === "approved" && !lost.has(r.artifactId));
     const nodeIds = [...new Set(rows.map((r) => r.workNodeId).filter(Boolean) as string[])];
     const nodes = nodeIds.length ? await db.select({ id: graphNodes.id, visible: graphNodes.visible }).from(graphNodes).where(inArray(graphNodes.id, nodeIds)) : [];
     const vis = new Set(nodes.filter((n) => n.visible).map((n) => n.id));
@@ -395,7 +468,8 @@ export async function getEvidenceDetail(evidenceId: string): Promise<{ evidence:
   if (!e) throw new Error("Evidence not found");
   const a = (await db.select().from(artifacts).where(eq(artifacts.id, e.artifactId)).limit(1))[0];
   if (!a) throw new Error("Artifact not found");
-  return { evidence: toEvidence(e), artifact: { ...toArtifactNoText(a), meta: stripInternalMeta(a.meta ?? {}) }, context: quoteContext(a.text, e.quote) };
+  // Patron keeps no copy of a private repo's code, so there is nothing around the quote to show.
+  return { evidence: toEvidence(e), artifact: { ...toArtifactNoText(a), meta: stripInternalMeta(a.meta ?? {}) }, context: e.isPrivate ? "" : quoteContext(a.text, e.quote) };
 }
 
 /* ---------------- strengthening tips ---------------- */
