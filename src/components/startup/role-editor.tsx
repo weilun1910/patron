@@ -12,6 +12,7 @@ import type { Requirement, Role, RoleSpec } from "@/core/types";
 import type { FounderNoteView } from "@/learning/lines";
 import { Button, Card, Heading, Hint, TextArea, TextInput, cx, roleTypeWord } from "../ui";
 import { ErrorNote, Segmented, arrive, useAct } from "../ui-client";
+import { Arrive, Raised, SectionHeading } from "../kit";
 
 const DEFAULT_QUESTIONS = [
   "Think of the best person you've worked with in a role like this. What had they already done?",
@@ -91,6 +92,8 @@ export function RoleEditor({
   // A handed-back draft had its unanswered questions dropped when it was sent, so those come back from the saved role.
   const [draft, setDraft] = useState<RoleDraft>(() => (restore ? { ...restore, spec: { ...restore.spec, greatLooksLike: restore.spec.greatLooksLike.length ? restore.spec.greatLooksLike : initial.spec.greatLooksLike } } : initial));
   const [details, setDetails] = useState(false);
+  // The line being written. Its card takes the focus ring, so the ring isn't drawn tight around the words inside it.
+  const [writing, setWriting] = useState<string | null>(null);
   // The posting is context, so it stays short until asked for. The requirements below are the thing to edit.
   const [posting, setPosting] = useState(false);
   const dirty = JSON.stringify(clean(draft)) !== JSON.stringify(clean(initial));
@@ -114,219 +117,236 @@ export function RoleEditor({
   else if (musts === 0) blocked = "Mark at least one requirement as a must have. That is what sets the bar.";
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <div className="min-w-0">
-        <section>
-          <div className="flex items-baseline justify-between gap-4">
-            <Heading>What Patron read in the posting</Heading>
-            <button type="button" onClick={() => setDetails((v) => !v)} className="shrink-0 text-small font-medium text-ink-2 underline decoration-line underline-offset-2 hover:text-ink">
-              {details ? "Done" : "Edit title and details"}
-            </button>
-          </div>
-          <AnimatePresence initial={false}>
-            {details ? (
-              <motion.div key="details" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={arrive} className="overflow-hidden">
-                <div className="grid gap-3 pb-1 pt-3 sm:grid-cols-[1fr_1fr_auto]">
-                  <TextInput value={draft.title} onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))} placeholder="Role title" aria-label="Role title" />
-                  <TextInput value={draft.location} onChange={(e) => setDraft((d) => ({ ...d, location: e.target.value }))} placeholder="Location" aria-label="Location" />
-                  <Segmented
-                    value={draft.type}
-                    onChange={(type) => setDraft((d) => ({ ...d, type }))}
-                    options={[
-                      { value: "full_time", label: roleTypeWord("full_time") },
-                      { value: "internship", label: roleTypeWord("internship") },
-                    ]}
-                  />
-                </div>
-              </motion.div>
-            ) : null}
-          </AnimatePresence>
-          <p className={cx("mt-2 max-w-[68ch] text-ink-2", !posting && "line-clamp-2")}>{draft.spec.summary}</p>
-          <AnimatePresence initial={false}>
-            {posting && draft.spec.outcomes.length ? (
-              <motion.ul key="outcomes" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={arrive} className="space-y-1.5 overflow-hidden">
-                {draft.spec.outcomes.map((o, i) => (
-                  <li key={i} className={cx("flex gap-2.5 text-small text-ink-2", i === 0 && "pt-3")}>
-                    <span className="mt-[9px] h-px w-3 shrink-0 bg-line" />
-                    <span>{o}</span>
-                  </li>
-                ))}
-              </motion.ul>
-            ) : null}
-          </AnimatePresence>
-          <div className="mt-2.5 flex items-center gap-4">
-            <button type="button" onClick={() => setPosting((v) => !v)} aria-expanded={posting} className="text-small font-medium text-ink-2 underline decoration-line underline-offset-2 hover:text-ink">
-              {posting ? "Show less" : "Show everything Patron read"}
-            </button>
-            {role.sourceUrl ? (
-              <a href={role.sourceUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-small font-medium text-ink-2 underline decoration-line underline-offset-2 hover:text-ink">
-                Open the posting
-                <IconArrowUpRight className="size-3.5" />
-              </a>
-            ) : null}
-          </div>
-        </section>
+    <>
+      <SectionHeading
+        lead="Each line is something a person has done, so Patron can check it against real work. Rewrite them until they sound like you."
+        aside={
+          <Button aria-expanded={details} onClick={() => setDetails((v) => !v)}>
+            {details ? "Done" : "Edit title and details"}
+          </Button>
+        }
+      >
+        What you&apos;re looking for
+      </SectionHeading>
+      <AnimatePresence initial={false}>
+        {details ? (
+          // The padding keeps the fields' focus borders inside the box that clips the unfolding.
+          <motion.div key="details" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={arrive} className="-mx-1 overflow-hidden px-1">
+            <div className="grid max-w-[784px] gap-3 pb-1 pt-7 sm:grid-cols-[1fr_1fr_auto]">
+              <TextInput value={draft.title} onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))} placeholder="Role title" aria-label="Role title" />
+              <TextInput value={draft.location} onChange={(e) => setDraft((d) => ({ ...d, location: e.target.value }))} placeholder="Location" aria-label="Location" />
+              <Segmented
+                label="Kind of role"
+                value={draft.type}
+                onChange={(type) => setDraft((d) => ({ ...d, type }))}
+                options={[
+                  { value: "full_time", label: roleTypeWord("full_time") },
+                  { value: "internship", label: roleTypeWord("internship") },
+                ]}
+              />
+            </div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
 
-        <section className="mt-10">
-          <Heading>What you&apos;re looking for</Heading>
-          <Hint className="mt-1 max-w-[62ch]">Each line is something a person has done, so Patron can check it against real work. Rewrite them until they sound like you.</Hint>
-          <div className="mt-4 space-y-2.5">
+      <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="min-w-0">
+          {/* The lines themselves: each one a card the founder rewrites, weighs or removes. */}
+          <Arrive i={2} className="space-y-3">
             <AnimatePresence initial={false}>
               {reqs.map((r) => (
                 <motion.div key={r.id} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.98 }} transition={arrive}>
-                  <Card className="p-3.5">
+                  <Raised on={writing === r.id} className="p-4 md:p-5">
                     <TextArea
                       bare
                       value={r.text}
                       autoFocus={r.id.startsWith("new-") && !r.text}
                       onChange={(e) => setReqText(r.id, e.target.value)}
+                      onFocus={() => setWriting(r.id)}
+                      onBlur={() => setWriting((id) => (id === r.id ? null : id))}
                       placeholder="Has built and shipped something real people used"
                       aria-label="Requirement"
-                      className="font-medium leading-snug"
+                      className="font-medium leading-snug focus-visible:outline-none!"
                     />
                     {r.evidenceHint ? <p className="mt-1.5 text-label text-ink-3">Shown by {r.evidenceHint.replace(/\.$/, "")}</p> : null}
-                    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-                      <Segmented
-                        size="sm"
-                        value={r.kind}
-                        onChange={(kind) => setReq(r.id, { kind })}
-                        options={[
-                          { value: "must", label: "Must have" },
-                          { value: "nice", label: "Nice to have" },
-                        ]}
-                      />
+                    {/* On a phone the choice takes the first row, so how much it matters and the bin always share the second. */}
+                    <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-2">
+                      <span className="basis-full sm:basis-auto">
+                        <Segmented
+                          size="sm"
+                          label="How firm this is"
+                          value={r.kind}
+                          onChange={(kind) => setReq(r.id, { kind })}
+                          options={[
+                            { value: "must", label: "Must have" },
+                            { value: "nice", label: "Nice to have" },
+                          ]}
+                        />
+                      </span>
                       <Weight value={r.weight} onChange={(weight) => setReq(r.id, { weight })} />
                       <span className="flex-1" />
-                      <button type="button" aria-label="Remove this requirement" onClick={() => setSpec({ requirements: reqs.filter((x) => x.id !== r.id) })} className="grid size-7 place-items-center rounded-full text-ink-3 transition-colors hover:bg-sunken hover:text-rust">
+                      <button type="button" aria-label="Remove this requirement" onClick={() => setSpec({ requirements: reqs.filter((x) => x.id !== r.id) })} className="grid size-8 place-items-center rounded-full text-ink-3 transition-colors hover:bg-sunken hover:text-rust">
                         <IconTrash className="size-3.5" />
                       </button>
                     </div>
-                  </Card>
+                  </Raised>
                 </motion.div>
               ))}
             </AnimatePresence>
             {reqs.length < 8 ? (
-              <button type="button" onClick={addReq} className="flex h-11 w-full items-center gap-2 rounded-card border border-dashed border-line px-3.5 text-small font-medium text-ink-2 transition-colors hover:border-ink-3 hover:text-ink">
+              <button type="button" onClick={addReq} className="flex h-12 w-full items-center gap-2 rounded-card border border-dashed border-line px-4 text-small font-medium text-ink-2 transition-colors hover:border-ink-3 hover:bg-raised hover:text-ink md:px-5">
                 <IconPlus className="size-4" />
                 Add a requirement
               </button>
             ) : null}
-          </div>
-        </section>
+          </Arrive>
 
-        <section className="mt-10">
-          <Heading>What does great look like?</Heading>
-          <Hint className="mt-1 max-w-[62ch]">Answer any of these in a sentence or two. Patron folds your answers into the requirements when you search.</Hint>
-          <div className="mt-4 space-y-4">
-            {draft.spec.greatLooksLike.map((q, i) => (
-              <label key={i} className="block">
-                <span className="text-small font-medium text-ink">{q.question}</span>
-                <TextArea
-                  value={q.answer}
-                  rows={2}
-                  onChange={(e) => setSpec({ greatLooksLike: draft.spec.greatLooksLike.map((x, j) => (j === i ? { ...x, answer: e.target.value } : x)) })}
-                  placeholder="Optional"
-                  className="mt-1.5 min-h-[68px] text-small"
-                />
-              </label>
-            ))}
-          </div>
-        </section>
-      </div>
-
-      <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
-        <Card className="p-4">
-          <p className="text-small font-semibold text-ink">How many people do you want to meet?</p>
-          <div className="mt-2.5">
-            <Segmented
-              value={String(draft.shortlistSize) as "1" | "2" | "3"}
-              onChange={(v) => setDraft((d) => ({ ...d, shortlistSize: Number(v) }))}
-              options={[
-                { value: "1", label: "One" },
-                { value: "2", label: "Up to two" },
-                { value: "3", label: "Up to three" },
-              ]}
-            />
-          </div>
-          <p className="mt-2.5 text-label text-ink-3">Your shortlist can be shorter than this, or empty, if fewer people clear the bar.</p>
-          <div className="mt-4 flex flex-col gap-2">
-            <Button variant="primary" size="lg" disabled={busy || !!blocked} onClick={() => onFind(clean(draft), dirty)}>
-              {hasShortlist ? "Search again" : "Find people"}
-            </Button>
-            {dirty ? (
-              <Button variant="secondary" disabled={busy} onClick={() => onSave(clean(draft))}>
-                {busy ? "Saving" : "Save without searching"}
-              </Button>
-            ) : null}
-            {onCancel ? (
-              <Button variant="quiet" disabled={busy} onClick={onCancel}>
-                Back to the shortlist
-              </Button>
-            ) : null}
-          </div>
-          {blocked ? (
-            <p className="mt-3 text-label text-ink-2">
-              {blocked}{" "}
-              {!verified ? (
-                <a href={startupHref} className="font-medium underline decoration-line underline-offset-2 hover:text-ink">
-                  Verify now
-                </a>
-              ) : null}
-            </p>
-          ) : null}
-          <ErrorNote>{error}</ErrorNote>
-        </Card>
-
-        {suggestions.length ? (
-          <Card className="p-4">
-            <p className="flex items-center gap-1.5 text-small font-semibold text-ink">
-              <IconLightbulb className="size-3.5 text-ink-3" />
-              Suggested from your feedback
-            </p>
-            <p className="mt-1 text-label text-ink-3">These came from reasons you gave about people for this role. Nothing changes until you add one.</p>
-            <ul className="mt-3 space-y-3.5">
-              {suggestions.map((n) => (
-                <Suggestion key={n.id} note={n} requirements={reqs} onAdd={(text) => setSpec({ requirements: [...reqs, { id: `new-${Date.now().toString(36)}`, text, kind: "nice", weight: 2, evidenceHint: "" }] })} onChange={setReq} />
+          <Arrive as="section" i={3} className="mt-12 border-t border-hairline pt-9">
+            <Heading as="h3">What does great look like?</Heading>
+            <Hint className="mt-1.5 max-w-[62ch]">Answer any of these in a sentence or two. Patron folds your answers into the requirements when you search.</Hint>
+            <div className="mt-6 space-y-5">
+              {draft.spec.greatLooksLike.map((q, i) => (
+                <label key={i} className="block">
+                  <span className="text-small font-medium text-ink">{q.question}</span>
+                  <TextArea
+                    value={q.answer}
+                    rows={2}
+                    onChange={(e) => setSpec({ greatLooksLike: draft.spec.greatLooksLike.map((x, j) => (j === i ? { ...x, answer: e.target.value } : x)) })}
+                    placeholder="Optional"
+                    className="mt-2 min-h-[68px] text-small"
+                  />
+                </label>
               ))}
-            </ul>
-          </Card>
-        ) : null}
+            </div>
+          </Arrive>
 
-        <AnimatePresence initial={false}>
-          {draft.spec.notUsed.length ? (
-            <motion.div key="not-used" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={arrive}>
-              <Card className="p-4">
-                <p className="flex items-center gap-1.5 text-small font-semibold text-ink">
-                  <IconEyeOff className="size-3.5 text-ink-3" />
-                  Left out of matching
-                </p>
-                <p className="mt-1 text-label text-ink-3">Patron only matches on work a person has done, so it set these lines from the posting aside. Each one says why.</p>
-                <ul className="mt-3 space-y-3">
-                  {draft.spec.notUsed.map((n, i) => (
-                    <li key={i}>
-                      <p className="text-small text-ink-2 line-through decoration-line">{n.text}</p>
-                      <p className="mt-0.5 text-label text-ink-3">{n.why}</p>
+          {/* Where the lines came from. It is context, so it comes after the things to edit and stays short until asked for. */}
+          <Arrive as="section" i={4} className="mt-12 border-t border-hairline pt-9">
+            <Heading as="h3">What Patron read in the posting</Heading>
+            <p className={cx("mt-2 max-w-[68ch] text-ink-2", !posting && "line-clamp-2")}>{draft.spec.summary}</p>
+            <AnimatePresence initial={false}>
+              {posting && draft.spec.outcomes.length ? (
+                <motion.ul key="outcomes" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={arrive} className="space-y-1.5 overflow-hidden">
+                  {draft.spec.outcomes.map((o, i) => (
+                    <li key={i} className={cx("flex gap-2.5 text-small text-ink-2", i === 0 && "pt-3")}>
+                      <span className="mt-[9px] h-px w-3 shrink-0 bg-line" />
+                      <span>{o}</span>
                     </li>
                   ))}
-                </ul>
-              </Card>
-            </motion.div>
-          ) : null}
-        </AnimatePresence>
-
-        <div className="space-y-3 px-1 pt-1">
-          <How icon={<IconBothSides className="size-3.5" />} title="Both sides are checked first">
-            A student who isn&apos;t open to this kind of role, or to a company like yours, is never shown.
-          </How>
-          <How icon={<IconQuote className="size-3.5" />} title="Patron checks claims against real work">
-            Patron checks each requirement against repos, live products, papers and the exact words in them. A line on a resume can&apos;t clear a must have on its own.
-          </How>
-          <How icon={<IconLock className="size-3.5" />} title="Names come after a yes">
-            You see the reasons and the evidence first. A student&apos;s name appears only when they approve your intro.
-          </How>
+                </motion.ul>
+              ) : null}
+            </AnimatePresence>
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+              <button type="button" onClick={() => setPosting((v) => !v)} aria-expanded={posting} className="rounded-sm text-small font-medium text-ink-2 underline decoration-line underline-offset-2 hover:text-ink">
+                {posting ? "Show less" : "Show everything Patron read"}
+              </button>
+              {role.sourceUrl ? (
+                <a href={role.sourceUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 rounded-sm text-small font-medium text-ink-2 underline decoration-line underline-offset-2 hover:text-ink">
+                  Open the posting
+                  <IconArrowUpRight className="size-3.5" />
+                </a>
+              ) : null}
+            </div>
+          </Arrive>
         </div>
-      </aside>
-    </div>
+
+        <Arrive as="aside" i={3} className="space-y-4 lg:sticky lg:top-20 lg:self-start">
+          {/* The one thing to do on this page, kept beside the lines while they are edited. */}
+          <Raised className="p-5">
+            <p className="font-semibold leading-snug text-ink">How many people do you want to meet?</p>
+            <div className="mt-3">
+              <Segmented
+                label="How many people"
+                value={String(draft.shortlistSize) as "1" | "2" | "3"}
+                onChange={(v) => setDraft((d) => ({ ...d, shortlistSize: Number(v) }))}
+                options={[
+                  { value: "1", label: "One" },
+                  { value: "2", label: "Up to two" },
+                  { value: "3", label: "Up to three" },
+                ]}
+              />
+            </div>
+            <p className="mt-3 text-label text-ink-3">Your shortlist can be shorter than this, or empty, if fewer people clear the bar.</p>
+            <div className="mt-5 flex flex-col gap-2">
+              <Button variant="primary" size="lg" disabled={busy || !!blocked} onClick={() => onFind(clean(draft), dirty)}>
+                {hasShortlist ? "Search again" : "Find people"}
+              </Button>
+              {dirty ? (
+                <Button variant="secondary" disabled={busy} onClick={() => onSave(clean(draft))}>
+                  {busy ? "Saving" : "Save without searching"}
+                </Button>
+              ) : null}
+              {onCancel ? (
+                <Button variant="quiet" disabled={busy} onClick={onCancel}>
+                  Back to the shortlist
+                </Button>
+              ) : null}
+            </div>
+            {blocked ? (
+              <p className="mt-3 text-label text-ink-2">
+                {blocked}{" "}
+                {!verified ? (
+                  <a href={startupHref} className="rounded-sm font-medium underline decoration-line underline-offset-2 hover:text-ink">
+                    Verify now
+                  </a>
+                ) : null}
+              </p>
+            ) : null}
+            <ErrorNote>{error}</ErrorNote>
+          </Raised>
+
+          {suggestions.length ? (
+            <Raised className="p-5">
+              <p className="flex items-center gap-1.5 text-small font-semibold text-ink">
+                <IconLightbulb className="size-3.5 text-ink-3" />
+                Suggested from your feedback
+              </p>
+              <p className="mt-1 text-label text-ink-3">These came from reasons you gave about people for this role. Nothing changes until you add one.</p>
+              <ul className="mt-4 space-y-4">
+                {suggestions.map((n) => (
+                  <Suggestion key={n.id} note={n} requirements={reqs} onAdd={(text) => setSpec({ requirements: [...reqs, { id: `new-${Date.now().toString(36)}`, text, kind: "nice", weight: 2, evidenceHint: "" }] })} onChange={setReq} />
+                ))}
+              </ul>
+            </Raised>
+          ) : null}
+
+          {/* A record to read, not something to act on, so it is a flat card. */}
+          <AnimatePresence initial={false}>
+            {draft.spec.notUsed.length ? (
+              <motion.div key="not-used" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={arrive}>
+                <Card className="p-5">
+                  <p className="flex items-center gap-1.5 text-small font-semibold text-ink">
+                    <IconEyeOff className="size-3.5 text-ink-3" />
+                    Left out of matching
+                  </p>
+                  <p className="mt-1 text-label text-ink-3">Patron only matches on work a person has done, so it set these lines from the posting aside. Each one says why.</p>
+                  <ul className="mt-4 space-y-3">
+                    {draft.spec.notUsed.map((n, i) => (
+                      <li key={i}>
+                        <p className="text-small text-ink-2 line-through decoration-line">{n.text}</p>
+                        <p className="mt-0.5 text-label text-ink-3">{n.why}</p>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
+
+          <div className="space-y-3.5 px-1 pt-2">
+            <How icon={<IconBothSides className="size-3.5" />} title="Both sides are checked first">
+              A student who isn&apos;t open to this kind of role, or to a company like yours, is never shown.
+            </How>
+            <How icon={<IconQuote className="size-3.5" />} title="Patron checks claims against real work">
+              Patron checks each requirement against repos, live products, papers and the exact words in them. A line on a resume can&apos;t clear a must have on its own.
+            </How>
+            <How icon={<IconLock className="size-3.5" />} title="Names come after a yes">
+              You see the reasons and the evidence first. A student&apos;s name appears only when they approve your intro.
+            </How>
+          </div>
+        </Arrive>
+      </div>
+    </>
   );
 }
 
