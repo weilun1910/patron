@@ -80,7 +80,7 @@ export function LiveRoom({ initialRuns, initialRecording, pinned: startPinned = 
   }, []);
 
   // A run going now: rebuild its recording as it goes. When it finishes, the player's key changes (playerKey), so a
-  // fresh player replays the finished run from the start, with the levels and cited evidence a search only saves then.
+  // fresh player replays the finished run from the start, with the ranks and the shortlist a search only saves then.
   const followId = rec?.status === "running" ? rec.runId : null;
   useEffect(() => {
     if (!followId) return;
