@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Hanken_Grotesk, JetBrains_Mono, Newsreader } from "next/font/google";
 import "./globals.css";
+import { EntryNotice } from "@/components/entry-notice";
 import { TopBar } from "@/components/top-bar";
 import { loadDirectory } from "@/lib/directory";
 
@@ -19,6 +20,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en" className={`${hanken.variable} ${newsreader.variable} ${jetbrains.variable} h-full`}>
       <body className="min-h-full bg-paper text-ink">
         <TopBar startups={directory.startups} />
+        <EntryNotice />
         {directory.error ? (
           <div className="mx-auto mt-10 max-w-[720px] rounded-card border border-hairline bg-surface p-6">
             <p className="text-heading font-medium">Patron can&apos;t reach its database.</p>

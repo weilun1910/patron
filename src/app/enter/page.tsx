@@ -12,6 +12,7 @@ export default async function EnterPage({ searchParams }: { searchParams: Promis
     <Page narrow>
       <Title>Patron is open to our team for now</Title>
       <p className="mt-1.5 text-ink-2">Type the passcode you were sent with the link. Your browser remembers it for 90 days.</p>
+      <p className="mt-1.5 text-small text-ink-3">It&apos;s a student project, not a real hiring service. The sample startups are real companies that aren&apos;t involved.</p>
       <form method="post" action="/api/enter" className="mt-6 max-w-[360px] space-y-4">
         <input type="hidden" name="next" value={next} />
         <Field label="Passcode">
