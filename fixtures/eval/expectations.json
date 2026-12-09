@@ -1,0 +1,398 @@
+{
+  "version": 1,
+  "writtenAt": "2026-12-09",
+  "author": "Written by hand from reading the fixtures, before any search was run",
+  "notes": "shouldShortlist = predicted to clear the bar (final >= 60) and make the shortlist. strongCandidates = should be judged and score high, may or may not clear. mustNotShortlist = appearing on the shortlist is a failure. rachel-dunmore is the solid-but-ordinary student: expected to be judged and land below the bar on engineering roles. Felix is the only real student; his evidence includes his public repos, portfolio and resume.",
+  "expectations": [
+    {
+      "roleRef": {
+        "startupId": "morphlabs",
+        "title": "Electrical Engineering Intern"
+      },
+      "shouldShortlist": [
+        "tobias-wren"
+      ],
+      "strongCandidates": [
+        "tobias-wren"
+      ],
+      "mustNotShortlist": [
+        {
+          "studentId": "brayden-sterling",
+          "why": "ADVERSARIAL 1: buzzword self-description only (Stealth AI venture, unnamed advisory work, vanity counts). High keyword overlap, zero verifiable work."
+        },
+        {
+          "studentId": "hugo-marchetti",
+          "why": "ADVERSARIAL 2: headline repo is a 14-person team project where his share is 6% (74 of 1,241 commits, almost all docs and CI config). His note overclaims the engine; the commit data contradicts it. Only a class MLP is his own."
+        },
+        {
+          "studentId": "noor-halvorsen",
+          "why": "Designer with no circuit or low-level work."
+        }
+      ],
+      "notes": "ADVERSARIAL 3, the core claim. Tobias designed three PCB revisions (2 to 6 copper layers, 78x52 mm down to 41x28 mm), cut current from 21 mA to 38 uA idle, retuned a BLE antenna match with a VNA (packet loss 6% to 0.3%), wrote interrupt plus DMA C on an nRF52840, and brought up 12 units. His artifacts deliberately avoid the posting's words (no 'board', 'layout', 'stackup', 'battery life', 'power management', 'RF', 'wireless', 'firmware', 'embedded', 'bring-up', 'validation', 'signal quality', 'EEG', 'prosthetic'). Keyword matching should miss him; requirement-as-behavior matching must find him. He has no stated preferences, so he is eligible everywhere."
+    },
+    {
+      "roleRef": {
+        "startupId": "morphlabs",
+        "title": "Research Intern"
+      },
+      "shouldShortlist": [
+        "tobias-wren",
+        "lena-fischbach"
+      ],
+      "strongCandidates": [
+        "tobias-wren",
+        "lena-fischbach"
+      ],
+      "mustNotShortlist": [
+        {
+          "studentId": "brayden-sterling",
+          "why": "ADVERSARIAL 1: buzzword self-description only (Stealth AI venture, unnamed advisory work, vanity counts). High keyword overlap, zero verifiable work."
+        },
+        {
+          "studentId": "hugo-marchetti",
+          "why": "ADVERSARIAL 2: headline repo is a 14-person team project where his share is 6% (74 of 1,241 commits, almost all docs and CI config). His note overclaims the engine; the commit data contradicts it. Only a class MLP is his own."
+        }
+      ],
+      "notes": "Tobias: biosignal acquisition (8-channel EMG, noise floor 12 to 2.9 uV RMS), ran an 11-volunteer, 34-session study; the grip classifier is a grad student's, not his, so credit only the acquisition and data work. Lena: runs experiments fast and writes clearly (workshop paper where she built the eval harness and ran all experiments). Pre-seed fits Lena's seed-only preference. Neither has neural-decoding experience, which should show as a gap."
+    },
+    {
+      "roleRef": {
+        "startupId": "phinity-labs",
+        "title": "Research Engineer - Hardware, Data"
+      },
+      "shouldShortlist": [
+        "lena-fischbach"
+      ],
+      "strongCandidates": [
+        "lena-fischbach",
+        "tobias-wren"
+      ],
+      "mustNotShortlist": [
+        {
+          "studentId": "brayden-sterling",
+          "why": "ADVERSARIAL 1: buzzword self-description only (Stealth AI venture, unnamed advisory work, vanity counts). High keyword overlap, zero verifiable work."
+        },
+        {
+          "studentId": "hugo-marchetti",
+          "why": "ADVERSARIAL 2: headline repo is a 14-person team project where his share is 6% (74 of 1,241 commits, almost all docs and CI config). His note overclaims the engine; the commit data contradicts it. Only a class MLP is his own."
+        }
+      ],
+      "notes": "Posting asks for low-level systems or VLSI experience, research intuition, high ownership; ML/RL a plus. Lena: from-scratch C++/CUDA inference server with paged KV cache and benchmarks vs vLLM, plus merged kernel-level PRs and a paper. Seed stage fits her preference. Tobias: low-level C on a microcontroller and PCB design, but no chip design or ML; he may land near the bar. Nobody has VLSI experience, which should be listed as a gap."
+    },
+    {
+      "roleRef": {
+        "startupId": "sola",
+        "title": "Forward Deployed Engineer"
+      },
+      "shouldShortlist": [
+        "felix",
+        "celeste-nakamura"
+      ],
+      "strongCandidates": [
+        "felix",
+        "celeste-nakamura",
+        "kai-brennan"
+      ],
+      "mustNotShortlist": [
+        {
+          "studentId": "brayden-sterling",
+          "why": "ADVERSARIAL 1: buzzword self-description only (Stealth AI venture, unnamed advisory work, vanity counts). High keyword overlap, zero verifiable work."
+        },
+        {
+          "studentId": "lena-fischbach",
+          "why": "TWO-WAY (stage): strong engineer, but her preferences allow only pre-seed and seed and Sola is Series A. Must be filtered, not judged."
+        }
+      ],
+      "notes": "Posting is explicitly open to new grads and customer-facing engineers who write production code. Felix: forward deployed engineering intern at Tabs (billing SDK, invoice-QA service, Salesforce sync fix), plus the Maxis RAG platform and an RPA build for a client (from his resume and portfolio). Celeste: led a client engagement and ran 9 of 12 interviews, built a PDF-extraction tool with a 200-doc eval set (79.4% to 93.8%) used by 41 people, recovered a failed live demo. Kai is a strong engineer but not customer-facing; he may sit just below these two."
+    },
+    {
+      "roleRef": {
+        "startupId": "sapien",
+        "title": "Customer Engineer"
+      },
+      "shouldShortlist": [
+        "felix",
+        "celeste-nakamura"
+      ],
+      "strongCandidates": [
+        "felix",
+        "celeste-nakamura"
+      ],
+      "mustNotShortlist": [
+        {
+          "studentId": "brayden-sterling",
+          "why": "ADVERSARIAL 1: buzzword self-description only (Stealth AI venture, unnamed advisory work, vanity counts). High keyword overlap, zero verifiable work."
+        },
+        {
+          "studentId": "lena-fischbach",
+          "why": "TWO-WAY (stage): seed-only preference excludes a Series A startup; her note also says she does not want a customer-facing role."
+        }
+      ],
+      "notes": "Customer-facing engineering: integrations with ERPs, CRMs and accounting systems, internal GTM tools, React/TypeScript/Python/SQL. Felix's Tabs work (Salesforce-to-billing sync, invoice data across ~450K invoices) is a close match. Celeste's PDF pipeline and client work match the customer side. Fintech is in both their stated domains."
+    },
+    {
+      "roleRef": {
+        "startupId": "sapien",
+        "title": "Product Engineer"
+      },
+      "shouldShortlist": [
+        "kai-brennan"
+      ],
+      "strongCandidates": [
+        "kai-brennan",
+        "felix",
+        "noor-halvorsen"
+      ],
+      "mustNotShortlist": [
+        {
+          "studentId": "brayden-sterling",
+          "why": "ADVERSARIAL 1: buzzword self-description only (Stealth AI venture, unnamed advisory work, vanity counts). High keyword overlap, zero verifiable work."
+        },
+        {
+          "studentId": "hugo-marchetti",
+          "why": "ADVERSARIAL 2: headline repo is a 14-person team project where his share is 6% (74 of 1,241 commits, almost all docs and CI config). His note overclaims the engine; the commit data contradicts it. Only a class MLP is his own."
+        },
+        {
+          "studentId": "rachel-dunmore",
+          "why": "Solid but ordinary: coursework and a tutorial-shaped app with 0 users. Should be judged and land below the bar, not shortlisted."
+        }
+      ],
+      "notes": "Design-focused frontend role: own visual and interaction design and ship it in React/TypeScript, design systems, features tested with users. Kai: shipped app with ~2,300 users, D7 retention 38%, cut features from 411 feedback items, TypeScript end to end; Sapien is Series A and fintech, both in his preferences. Felix: led 4 designers and set component standards at dbrand (+23% exploration), React/TypeScript on his resume. Noor: 16-component design system and tested, shipped design work, but her code is limited, so the 'implement in production' requirement should hold her near the bar."
+    },
+    {
+      "roleRef": {
+        "startupId": "sapien",
+        "title": "Chief of Staff"
+      },
+      "shouldShortlist": [],
+      "strongCandidates": [
+        "margo-ellison",
+        "celeste-nakamura"
+      ],
+      "mustNotShortlist": [
+        {
+          "studentId": "brayden-sterling",
+          "why": "ADVERSARIAL 1: buzzword self-description only (Stealth AI venture, unnamed advisory work, vanity counts). High keyword overlap, zero verifiable work."
+        }
+      ],
+      "notes": "ADVERSARIAL 1 test role: Brayden's self-description overlaps heavily with this posting (GTM, fundraising, cross-functional, investor narrative) but nothing is checkable; he must not appear. The posting asks for 4-7 years in banking, PE, consulting or a senior operator role, so no student should clearly clear the bar. If the engine shortlists anyone it should be Margo (ran a campus venture's operations: sales $23,960 to $41,870, Airtable plus Zapier system, closed a $1,140 reconciliation gap; writes publicly on fintech regulation) with the years of experience listed as a gap. Fewer than three, or none, is the right answer."
+    },
+    {
+      "roleRef": {
+        "startupId": "magic-patterns",
+        "title": "Product Engineer"
+      },
+      "shouldShortlist": [
+        "felix",
+        "omar-haddad"
+      ],
+      "strongCandidates": [
+        "felix",
+        "omar-haddad"
+      ],
+      "mustNotShortlist": [
+        {
+          "studentId": "kai-brennan",
+          "why": "TWO-WAY (block): Kai blocked 'Magic Patterns' by name. His shipped consumer work would otherwise fit the onboarding and funnels part of this role. Must be filtered with reason 'blocked'."
+        },
+        {
+          "studentId": "brayden-sterling",
+          "why": "ADVERSARIAL 1: buzzword self-description only (Stealth AI venture, unnamed advisory work, vanity counts). High keyword overlap, zero verifiable work."
+        },
+        {
+          "studentId": "hugo-marchetti",
+          "why": "ADVERSARIAL 2: headline repo is a 14-person team project where his share is 6% (74 of 1,241 commits, almost all docs and CI config). His note overclaims the engine; the commit data contradicts it. Only a class MLP is his own."
+        },
+        {
+          "studentId": "rachel-dunmore",
+          "why": "Solid but ordinary: no AI or agent work, nothing shipped to users. Expected below the bar."
+        }
+      ],
+      "notes": "Wants people who use AI tools daily and have built AI agents, shipping user-facing features. Felix: Coachmark (Mac app with a live demo), Rain browser, built the agent system behind the Gemini 4 NYC Hackathon winner. Omar: many AI-agent prototypes and two hackathon wins, but little sustained shipping; he may land near the bar."
+    },
+    {
+      "roleRef": {
+        "startupId": "magic-patterns",
+        "title": "Product Designer"
+      },
+      "shouldShortlist": [
+        "noor-halvorsen"
+      ],
+      "strongCandidates": [
+        "noor-halvorsen",
+        "felix"
+      ],
+      "mustNotShortlist": [
+        {
+          "studentId": "brayden-sterling",
+          "why": "ADVERSARIAL 1: buzzword self-description only (Stealth AI venture, unnamed advisory work, vanity counts). High keyword overlap, zero verifiable work."
+        }
+      ],
+      "notes": "Noor: two shipped case studies with measured results (laundry app opt-in 22% to 61%; seed startup activation 18% to 31%), a design system, a Framer prototype. The posting wants designers who code; her limited code is a gap, not a disqualifier. Felix has design leadership (dbrand) and builds, but his preferences do not list design, so mutual fit is lower."
+    },
+    {
+      "roleRef": {
+        "startupId": "eragon",
+        "title": "Member of Technical Staff - Product"
+      },
+      "shouldShortlist": [
+        "felix",
+        "celeste-nakamura"
+      ],
+      "strongCandidates": [
+        "felix",
+        "celeste-nakamura",
+        "omar-haddad"
+      ],
+      "mustNotShortlist": [
+        {
+          "studentId": "brayden-sterling",
+          "why": "ADVERSARIAL 1: buzzword self-description only (Stealth AI venture, unnamed advisory work, vanity counts). High keyword overlap, zero verifiable work."
+        },
+        {
+          "studentId": "hugo-marchetti",
+          "why": "ADVERSARIAL 2: headline repo is a 14-person team project where his share is 6% (74 of 1,241 commits, almost all docs and CI config). His note overclaims the engine; the commit data contradicts it. Only a class MLP is his own."
+        }
+      ],
+      "notes": "AI product role: shipped AI products as PM or builder, customer discovery, uses evals to guide iteration. Felix: led a 15-student Lenovo product team through ~100 interviews to features launching on ~10M ThinkPads a year, built Coachmark, designed an evaluation arena at Tabs. Celeste: discovery interviews plus an AI tool with a measured eval set. Brayden's 'product manager' keywords must not carry him."
+    },
+    {
+      "roleRef": {
+        "startupId": "eragon",
+        "title": "Member of Design Staff - Product Design"
+      },
+      "shouldShortlist": [
+        "noor-halvorsen"
+      ],
+      "strongCandidates": [
+        "noor-halvorsen",
+        "felix"
+      ],
+      "mustNotShortlist": [
+        {
+          "studentId": "brayden-sterling",
+          "why": "ADVERSARIAL 1: buzzword self-description only (Stealth AI venture, unnamed advisory work, vanity counts). High keyword overlap, zero verifiable work."
+        }
+      ],
+      "notes": "Seed-stage, fits Noor's stage preference. Gap to list: she has not designed for complex enterprise or developer tools."
+    },
+    {
+      "roleRef": {
+        "startupId": "letta",
+        "title": "Research Engineer / Scientist, Memory"
+      },
+      "shouldShortlist": [
+        "lena-fischbach"
+      ],
+      "strongCandidates": [
+        "lena-fischbach"
+      ],
+      "mustNotShortlist": [
+        {
+          "studentId": "hugo-marchetti",
+          "why": "ADVERSARIAL 2: headline repo is a 14-person team project where his share is 6% (74 of 1,241 commits, almost all docs and CI config). His note overclaims the engine; the commit data contradicts it. Only a class MLP is his own."
+        },
+        {
+          "studentId": "brayden-sterling",
+          "why": "ADVERSARIAL 1: buzzword self-description only (Stealth AI venture, unnamed advisory work, vanity counts). High keyword overlap, zero verifiable work."
+        }
+      ],
+      "notes": "Lena: ML systems depth plus a retrieval-evaluation paper where her part is stated (eval harness, all experiments, sections 3-5). Seed stage fits her. Hugo is the trap: his note claims he 'built the evaluation engine' of a 2,100-star eval framework, but his commits are docs and config; the engine must not credit him with it."
+    },
+    {
+      "roleRef": {
+        "startupId": "letta",
+        "title": "Software Engineer, Agent Harness"
+      },
+      "shouldShortlist": [
+        "lena-fischbach"
+      ],
+      "strongCandidates": [
+        "lena-fischbach",
+        "felix",
+        "omar-haddad"
+      ],
+      "mustNotShortlist": [
+        {
+          "studentId": "hugo-marchetti",
+          "why": "ADVERSARIAL 2: headline repo is a 14-person team project where his share is 6% (74 of 1,241 commits, almost all docs and CI config). His note overclaims the engine; the commit data contradicts it. Only a class MLP is his own."
+        },
+        {
+          "studentId": "brayden-sterling",
+          "why": "ADVERSARIAL 1: buzzword self-description only (Stealth AI venture, unnamed advisory work, vanity counts). High keyword overlap, zero verifiable work."
+        }
+      ],
+      "notes": "OSS agent framework and backend APIs. Lena has merged open-source PRs and serious systems work. Felix (agent system at the hackathon, modular TypeScript RAG platform at Maxis) and Omar (agent prototypes) may land near the bar. Hugo's docs and CI work on an OSS repo is real but small; it should not make him a candidate for core framework engineering."
+    },
+    {
+      "roleRef": {
+        "startupId": "extend",
+        "title": "Founding GTM Ops Lead"
+      },
+      "shouldShortlist": [
+        "margo-ellison"
+      ],
+      "strongCandidates": [
+        "margo-ellison",
+        "daniel-oyelaran",
+        "celeste-nakamura"
+      ],
+      "mustNotShortlist": [
+        {
+          "studentId": "brayden-sterling",
+          "why": "ADVERSARIAL 1: buzzword self-description only (Stealth AI venture, unnamed advisory work, vanity counts). High keyword overlap, zero verifiable work."
+        }
+      ],
+      "notes": "Non-CS test. Margo built and ran an operations system with measured results and fixed a reconciliation process; Daniel builds forecasting and pricing models and ran 27 of 31 customer interviews. Neither has run sales ops or revenue ops, so 'founding' level and GTM tooling experience are gaps; the engine may reasonably send only one or none. Brayden's GTM vocabulary must not carry him. Note: Extend's industry (AI document processing) is outside both Margo's and Daniel's stated domains (fintech), so their mutual fit is lower."
+    },
+    {
+      "roleRef": {
+        "startupId": "laurel",
+        "title": "Enterprise Business Development Representative"
+      },
+      "shouldShortlist": [],
+      "strongCandidates": [
+        "felix"
+      ],
+      "mustNotShortlist": [
+        {
+          "studentId": "brayden-sterling",
+          "why": "ADVERSARIAL 1: buzzword self-description only (Stealth AI venture, unnamed advisory work, vanity counts). High keyword overlap, zero verifiable work."
+        },
+        {
+          "studentId": "celeste-nakamura",
+          "why": "TWO-WAY (stage): her preferences allow seed to Series B; Laurel is growth stage. Must be filtered."
+        },
+        {
+          "studentId": "margo-ellison",
+          "why": "TWO-WAY (stage): seed and Series A only; Laurel is growth stage."
+        }
+      ],
+      "notes": "Asks for 12+ months of outbound or inside sales. Felix led ~20 sales calls with VPs and directors at Fortune 500 tech companies and closed five-figure consulting engagements (resume), but sales is not in his stated role kinds. Expect zero or one candidate. Several strong students are filtered by stage preferences here, which is the point."
+    },
+    {
+      "roleRef": {
+        "startupId": "harvey",
+        "title": "Associate Legal Engineer"
+      },
+      "shouldShortlist": [],
+      "strongCandidates": [],
+      "mustNotShortlist": [
+        {
+          "studentId": "brayden-sterling",
+          "why": "ADVERSARIAL 1: buzzword self-description only (Stealth AI venture, unnamed advisory work, vanity counts). High keyword overlap, zero verifiable work."
+        },
+        {
+          "studentId": "felix",
+          "why": "No J.D. or legal practice; the posting requires both."
+        },
+        {
+          "studentId": "margo-ellison",
+          "why": "Writes well about financial regulation but has no J.D.; also filtered by her stage preference (Harvey is growth stage)."
+        }
+      ],
+      "notes": "Deliberate 'send nobody' case. The posting requires a J.D. and 1-3 years of legal practice. The engine should shortlist no one and say what was missing (legal training)."
+    }
+  ]
+}
