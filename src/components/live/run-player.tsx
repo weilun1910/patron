@@ -8,38 +8,42 @@
  * Two shapes:
  * - the room (default): the picture, with what Patron is doing now beside it, a few finished steps and quiet counts,
  *   and play, pause, speed and a scrub bar underneath. Fills its container, so it can go full screen.
- * - compact: a band that fills its container's width, starts when it scrolls into view, loops when `loop` is set, and
- *   has only play and pause. On a phone a profile ends on a short list instead of the picture, and the band is as
- *   tall as what it shows.
+ * - compact: a band that fills its container's width and has only play and pause. Without `autoplay` it opens at rest
+ *   on the finished picture, with a button to watch it build, plays once and comes back to rest. With `autoplay` it
+ *   starts when it scrolls into view, and loops when `loop` is set. On a phone a profile ends on a short list instead
+ *   of the picture, and the band is as tall as what it shows.
  *
- * A replay is paced to last 40 to 60 seconds whatever the real run took, and the band's profile loop about 25. A
+ * A replay is paced to last 40 to 60 seconds whatever the real run took, and the band's profile about 22. A
  * recording of a run still going plays at its natural pace and waits at the newest step for more. A finished profile
  * comes to rest on one complete path in ink, with the sentence behind it.
  *
- * With reduced motion nothing in the player moves. The room still steps through, showing the finished picture with
- * the current step marked. The band doesn't play on its own: it shows the finished picture with a Play button.
+ * With reduced motion nothing eases: the picture cuts from one step to the next, in time with the clock and the
+ * caption, and the band never starts on its own.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useReducedMotion } from "motion/react";
 import { beatAt, isWorkNode, pace, personName, type Recording, type Timeline } from "@/core/recording";
 import { cx } from "../ui";
 import { IconPause, IconPlay } from "../icons";
 import { type Frame, Masked, part, prog } from "./frame";
+import { useReduce } from "./use-reduce";
 import { BAND, PHONE, ROOM, keptProof, layoutProfile, layoutSearch, type ProfileLayout, type SearchLayout, type Stage } from "./layout";
 import { ProfileEnding, ProfileWeb, type NodeFocus } from "./profile-web";
 import { SearchWeb } from "./search-web";
 import { buildScript, headline, linesUpTo, type Line, type Script } from "./script";
 
 /**
- * What a search view receives. `SearchWeb` is the admin picture; a page can pass another view through `searchView`,
- * which lays itself out on a stage of `stage` units, scaled to fit the same way.
+ * What a search view receives. `SearchWeb` is the admin picture; a page can pass another view through `searchView`.
+ * It lays itself out on a stage of `stage` units, scaled to fit the same way, or with no stage it flows like any
+ * other text in the `width` it is given. `rest` is true when the replay sits finished and a visitor can explore it.
  */
 export interface SearchViewProps {
   rec: Recording;
   frame: Frame;
   script: Script;
   hideNames: boolean;
-  stage: { w: number; h: number };
+  stage: { w: number; h: number } | null;
+  width: number;
+  rest: boolean;
 }
 
 export interface RunPlayerProps {
@@ -52,9 +56,12 @@ export interface RunPlayerProps {
   loop?: boolean;
   /** The band: full width, play and pause only. */
   compact?: boolean;
-  /** Draws a search with this view in place of SearchWeb, on a stage of `searchStage` (tall below the narrow breakpoint). */
+  /** Draws a search with this view in place of SearchWeb, on the stage `searchStage` gives for the player's width. No stage: the view flows. */
   searchView?: React.ComponentType<SearchViewProps>;
-  searchStage?: { wide: Stage; tall: Stage };
+  searchStage?: (width: number) => Stage | null;
+  /** The band at rest: what its button says before the first play, and one line beside it. */
+  watchLabel?: string;
+  restLine?: string;
   /** The timeline a custom search view was drawn for. Without it a search keeps the room's pace. Never used for a live run. */
   searchPace?: (rec: Recording) => Timeline;
 }
@@ -64,8 +71,13 @@ const LOOP_PAUSE = 3200;
 const BAND_LOOP_PAUSE = 2500;
 const SPEEDS = [0.5, 1, 2];
 
-export function RunPlayer({ recording: rec, hideNames = true, autoplay = true, loop = false, compact = false, searchView: SearchView, searchStage, searchPace }: RunPlayerProps) {
-  const reduce = useReducedMotion() ?? false;
+/** Under this width the band tells its story as a column. Above it the wide pictures keep their type readable. */
+const BAND_NARROW = 760;
+/** The most a band's stage is scaled up: a phone's on a tablet, the wide one on a very wide page. */
+const BAND_MAX_SCALE = 1.2;
+
+export function RunPlayer({ recording: rec, hideNames = true, autoplay = true, loop = false, compact = false, searchView: SearchView, searchStage, searchPace, watchLabel = "Watch it build", restLine }: RunPlayerProps) {
+  const reduce = useReduce();
   // A run that was still going when the player opened keeps its natural pace for as long as this player is up.
   const [live] = useState(() => rec.status === "running");
   const isProfile = rec.kind !== "search";
@@ -78,9 +90,10 @@ export function RunPlayer({ recording: rec, hideNames = true, autoplay = true, l
   const script = useMemo(() => buildScript(rec), [rec]);
   const spoken = useMemo(() => new Set(tl.beats.filter((b) => b.spoken).map((b) => b.index)), [tl]);
 
-  // Under reduced motion the band holds still on the finished picture until someone presses Play, and never loops.
-  const still = compact && reduce;
+  // The band waits at rest on the finished picture until someone presses play, unless it was asked to start on its
+  // own. Under reduced motion it always waits, and never loops.
   const [started, setStarted] = useState(false);
+  const waiting = compact && !started && (!autoplay || reduce);
   const looping = loop && !reduce;
   const loopPause = compact && isProfile ? BAND_LOOP_PAUSE : LOOP_PAUSE;
 
@@ -99,7 +112,7 @@ export function RunPlayer({ recording: rec, hideNames = true, autoplay = true, l
   useEffect(() => {
     cfg.current = { total: tl.total, live, loop: looping, speed, pause: loopPause };
   });
-  const isPlaying = playing && (!still || started);
+  const isPlaying = playing && !waiting;
   const running = isPlaying && inView;
   useEffect(() => {
     if (!running) return;
@@ -150,31 +163,40 @@ export function RunPlayer({ recording: rec, hideNames = true, autoplay = true, l
     if (!el) return;
     const ro = new ResizeObserver(([e]) => {
       const r = e.contentRect;
-      setSize((prev) => (prev && Math.abs(prev.w - r.width) < 0.5 && Math.abs(prev.h - r.height) < 0.5 ? prev : { w: r.width, h: r.height }));
+      // A band is as tall as what it holds, so only its width matters. A box with no width is hidden: keep the last size.
+      const h = compact ? 0 : r.height;
+      if (r.width <= 0) return;
+      setSize((prev) => (prev && Math.abs(prev.w - r.width) < 0.5 && Math.abs(prev.h - h) < 0.5 ? prev : { w: r.width, h }));
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [compact]);
 
-  const narrow = (size?.w ?? 1000) < (compact ? 640 : 560);
+  const width = size?.w ?? 0;
+  const narrow = (size?.w ?? 1000) < (compact ? BAND_NARROW : 560);
   const custom = rec.kind === "search" && !!SearchView && !!searchStage;
-  const stage: Stage = custom && searchStage ? (narrow ? searchStage.tall : searchStage.wide) : narrow ? PHONE : compact ? BAND : ROOM;
+  const customStage = custom && width > 0 ? (searchStage?.(width) ?? null) : null;
+  // A custom view with no stage at this width flows like text, at the size the page sets.
+  const flow = custom && width > 0 && !customStage;
+  const stage: Stage = customStage ?? (narrow ? PHONE : compact ? BAND : ROOM);
   const layout = useMemo<{ search?: SearchLayout; profile?: ProfileLayout }>(() => (custom ? {} : rec.kind === "search" ? { search: layoutSearch(rec, stage) } : { profile: layoutProfile(rec, stage) }), [rec, stage, custom]);
   // A phone's profile picture is as tall as what it holds.
   const drawn: Stage = layout.profile?.stage ?? stage;
 
-  const shown = still && !started ? tl.total : Math.min(t, tl.total);
+  const shown = waiting ? tl.total : Math.min(t, tl.total);
   const cur = beatAt(tl, shown);
-  const frame: Frame = { t: shown, cur, beats: tl.beats, calm: reduce };
+  const frame: Frame = { t: shown, cur, beats: tl.beats, snap: reduce };
   const lines = linesUpTo(rec, cur, hideNames);
   const head = headline(rec, hideNames);
   const atEnd = !live && shown >= tl.total;
+  // At rest: finished and not playing. The picture is whole, and a view can let a visitor explore it.
+  const idle = atEnd && !isPlaying;
 
   // At rest: the run's last step, a finished end, has started. The kept path comes in over the first part of it.
   const last = rec.steps.length - 1;
   const endStep = rec.steps[last];
   const resting = cur === last && endStep?.kind === "end" && endStep.ok;
-  const restP = resting ? (reduce ? 1 : part(prog(frame, last), compact ? 0.16 : 0.3)) : 0;
+  const restP = resting ? (idle ? 1 : part(prog(frame, last), compact ? 0.16 : 0.3)) : 0;
   const hovered = useMemo(() => (focus && isProfile ? keptProof(rec, focus) : null), [rec, focus, isProfile]);
   const proof = hovered ?? (restP > 0 ? rested : null);
   const proofP = hovered ? 1 : restP;
@@ -185,10 +207,12 @@ export function RunPlayer({ recording: rec, hideNames = true, autoplay = true, l
     const next = Math.max(0, Math.min(tl.total, v));
     tRef.current = next;
     setT(next);
+    setStarted(true);
   };
   const toggle = () => {
-    if (still && !started) {
-      setStarted(true);
+    // Whoever presses play can see the player, whatever the observer last said.
+    if (!isPlaying) setInView(true);
+    if (waiting) {
       seek(0);
       setPlaying(true);
       return;
@@ -197,11 +221,12 @@ export function RunPlayer({ recording: rec, hideNames = true, autoplay = true, l
     setPlaying(!isPlaying);
   };
 
-  const k = size ? (compact ? size.w / drawn.w : Math.min(size.w / drawn.w, size.h / drawn.h)) : 0;
+  const k = size ? (compact ? Math.min(size.w / drawn.w, BAND_MAX_SCALE) : Math.min(size.w / drawn.w, size.h / drawn.h)) : 0;
+  const searchView = custom && SearchView ? <SearchView rec={rec} frame={frame} script={script} hideNames={hideNames} stage={customStage ? { w: customStage.w, h: customStage.h } : null} width={width} rest={idle} /> : null;
   const scaled =
-    k > 0 && size ? (
+    k > 0 && size && !flow ? (
       <div className="absolute left-0 top-0 origin-top-left" style={{ width: drawn.w, height: drawn.h, transform: `translate(${(size.w - drawn.w * k) / 2}px, ${compact ? 0 : (size.h - drawn.h * k) / 2}px) scale(${k})` }}>
-        {custom && SearchView ? <SearchView rec={rec} frame={frame} script={script} hideNames={hideNames} stage={{ w: stage.w, h: stage.h }} /> : null}
+        {searchView}
         {layout.search ? <SearchWeb rec={rec} frame={frame} layout={layout.search} script={script} hideNames={hideNames} rest={restP} /> : null}
         {layout.profile ? <ProfileWeb rec={rec} frame={frame} layout={layout.profile} script={script} hideNames={hideNames} spoken={spoken} proof={proof} proofP={proofP} onFocusNode={compact ? undefined : setFocus} /> : null}
       </div>
@@ -210,10 +235,14 @@ export function RunPlayer({ recording: rec, hideNames = true, autoplay = true, l
 
   const picture = compact ? (
     // The picture and the phone's ending share one cell, so the band is as tall as the taller of the two and never jumps.
-    <div className="grid w-full grid-cols-[minmax(0,1fr)]">
-      <div ref={box} className="relative w-full self-center transition-opacity duration-500 [grid-area:1/1]" style={{ aspectRatio: `${drawn.w} / ${drawn.h}`, opacity: 1 - ending, visibility: ending >= 1 ? "hidden" : undefined }}>
-        {scaled}
-      </div>
+    <div ref={box} className="grid w-full grid-cols-[minmax(0,1fr)]">
+      {flow ? (
+        <div className="[grid-area:1/1]">{searchView}</div>
+      ) : (
+        <div className="relative w-full self-center transition-opacity duration-500 [grid-area:1/1]" style={{ height: k > 0 ? drawn.h * k : undefined, aspectRatio: k > 0 ? undefined : `${drawn.w} / ${drawn.h}`, opacity: 1 - ending, visibility: ending >= 1 ? "hidden" : undefined }}>
+          {scaled}
+        </div>
+      )}
       {endingList ? (
         <div className="self-start transition-opacity duration-500 [grid-area:1/1]" style={{ opacity: ending, visibility: ending > 0 ? undefined : "hidden" }}>
           {endingList}
@@ -242,7 +271,7 @@ export function RunPlayer({ recording: rec, hideNames = true, autoplay = true, l
     } else if (e.key === "ArrowRight" && !live) seek(shown + 5000);
     else if (e.key === "ArrowLeft" && !live) seek(shown - 5000);
   };
-  // Under reduced motion nothing in the player moves, not even the small fades between steps.
+  // Under reduced motion nothing in the player eases, not even the small fades between steps.
   const calm = reduce ? "[&_*]:!transition-none" : undefined;
 
   if (compact) {
@@ -252,17 +281,24 @@ export function RunPlayer({ recording: rec, hideNames = true, autoplay = true, l
     return (
       <div ref={root} role="region" aria-label={label} tabIndex={0} onKeyDown={keys} className={cx("w-full outline-none", calm)}>
         {picture}
-        <div className="mt-3 flex items-center gap-3">
-          <PlayButton playing={running || (isPlaying && !inView)} onClick={toggle} small />
-          <p className="min-w-0 flex-1 truncate text-small text-ink-2" aria-live="off">
-            {still && !started ? "Press play to watch it build" : now ? <Masked text={now.text} terms={script.terms} hide={hideNames} /> : ""}
+        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+          {idle ? (
+            <button type="button" onClick={toggle} className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full bg-ink pl-3 pr-4 text-small font-medium text-paper transition-opacity hover:opacity-85">
+              <IconPlay className="size-3.5 translate-x-px" strokeWidth={1.4} />
+              {started ? "Watch again" : watchLabel}
+            </button>
+          ) : (
+            <PlayButton playing={running || (isPlaying && !inView)} onClick={toggle} small />
+          )}
+          <p className={cx("min-w-0 flex-1 text-small text-ink-2", idle ? "max-sm:basis-full" : "truncate")} aria-live="off">
+            {idle ? (restLine ?? "") : now ? <Masked text={now.text} terms={script.terms} hide={hideNames} /> : ""}
           </p>
           <p className="hidden shrink-0 text-label text-ink-3 sm:block">
             <Masked text={corner} terms={script.terms} hide={hideNames} />
           </p>
         </div>
         <div className="mt-2.5 h-px w-full bg-hairline">
-          <div className="h-px bg-ink-3" style={{ width: `${tl.total && !(still && !started) ? (shown / tl.total) * 100 : 0}%` }} />
+          <div className="h-px bg-ink-3" style={{ width: `${tl.total && !idle ? ((reduce ? (tl.beats[cur]?.start ?? shown) : shown) / tl.total) * 100 : 0}%` }} />
         </div>
       </div>
     );
@@ -277,7 +313,7 @@ export function RunPlayer({ recording: rec, hideNames = true, autoplay = true, l
             <Masked text={head.title} terms={script.terms} hide={hideNames} />
           </p>
           {!narrow ? <Steps lines={lines} terms={script.terms} hideNames={hideNames} live={live && rec.status === "running"} /> : null}
-          <Counts rec={rec} cur={reduce ? last : cur} className={narrow ? "mt-3" : "mt-4"} />
+          <Counts rec={rec} cur={cur} className={narrow ? "mt-3" : "mt-4"} />
         </aside>
         {picture}
       </div>
