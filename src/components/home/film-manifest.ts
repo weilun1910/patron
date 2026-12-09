@@ -6,15 +6,23 @@
  *     "dissolve": 200,
  *     "scenes": {
  *       "campus": { "file": "campus.mp4", "still": "campus.jpg" },
- *       "coffee-wide": { "file": null }
+ *       "golden-gate": { "file": "golden-gate.mp4" },
+ *       "coffee-wide": { "file": "coffee-wide.mp4" },
+ *       "table": { "file": "table.mp4" },
+ *       "rooftop": { "file": null }
  *     },
  *     "shots": [
- *       { "scene": "campus", "start": 0.3, "length": 3, "focus": [0.5, 0.45] },
- *       { "scene": "campus", "start": 4.2, "length": 3.2, "focus": [0.36, 0.4], "zoom": 1.2 },
- *       { "scene": "coffee-wide", "start": 0.3, "length": 3, "focus": [0.5, 0.35] },
- *       { "scene": "table", "start": 3.1, "length": 2.4, "focus": [0.6, 0.4], "until": "coffee-wide" }
+ *       { "scene": "campus", "start": 0.3, "length": 3.4, "focus": [0.3, 0.45] },
+ *       { "scene": "golden-gate", "start": 0.3, "length": 3.2, "focus": [0.3, 0.45], "zoom": 1.5 },
+ *       { "scene": "coffee-wide", "start": 0.3, "length": 3.2, "focus": [0.5, 0.35], "zoom": 1.3 },
+ *       { "scene": "rooftop", "start": 0.3, "length": 3, "focus": [0.5, 0.35] },
+ *       { "scene": "table", "start": 0.2, "length": 2.8, "focus": [0.55, 0.4], "until": "rooftop" },
+ *       { "scene": "golden-gate", "start": 0.8, "length": 2.6, "focus": [0.7, 0.5], "zoom": 1.6 }
  *     ]
  *   }
+ *
+ * The real list has no slot at the moment, so "rooftop" and the `until` on the table shot are made up here to show
+ * how one works.
  *
  * A scene is one file in public/film. A shot is a few seconds of a scene: `start` and `length` are seconds into its
  * file, `focus` is the point of the picture to keep in view (across then down, each from 0 to 1), and `zoom` pushes
