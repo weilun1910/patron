@@ -687,7 +687,8 @@ async function recordSearch(run: MatchRunRow): Promise<Recording | null> {
     for (const c of judged) judgeSteps(c.alias, null);
     if (status !== "running") {
       steps.push({ kind: "shortlist", at: null, aliases: judged.filter((c) => c.verdict === "shortlisted").map((c) => c.alias) });
-      steps.push({ kind: "end", at: at(run.finishedAt), ok: status === "done", message: status === "failed" ? run.error ?? "This search stopped before it finished." : run.note ?? null });
+      // A failed search keeps its raw error in `error` for the log and a plain reason in `note`. Only the note is shown.
+      steps.push({ kind: "end", at: at(run.finishedAt), ok: status === "done", message: status === "failed" ? run.note || "This search stopped before it finished." : (run.note ?? null) });
     }
   }
   if (status === "running") notes.push("A search saves the levels and the evidence its judge cited when it finishes, so those fill in at the end.");

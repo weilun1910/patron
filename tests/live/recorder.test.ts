@@ -307,6 +307,16 @@ describe.skipIf(!ok)("recorder (test database)", () => {
     expect(JSON.stringify(r)).not.toMatch(/Rowan|Alder/);
   });
 
+  it("shows a failed search's plain reason, never its raw error", async () => {
+    const RAW = "TypeError: cannot read judgeTier of undefined at pipeline.ts:812";
+    await db.insert(S.matchRuns).values({ id: `${P}fsearch`, roleId: `${P}role`, status: "failed", pool: 2, eligible: 0, judged: 0, shortlisted: 0, filteredBy: {}, error: RAW, note: "Matching failed. Try again.", startedAt: new Date("2026-12-02T16:00:00Z"), finishedAt: new Date("2026-12-02T16:00:02Z") } as never);
+    const r = (await rec.recordRun(`${P}fsearch`))!;
+    expect(r.status).toBe("failed");
+    const end = r.steps.at(-1);
+    expect(end?.kind === "end" && { ok: end.ok, message: end.message }).toEqual({ ok: false, message: "Matching failed. Try again." });
+    expect(JSON.stringify(r)).not.toMatch(/TypeError|pipeline\.ts|judgeTier/);
+  });
+
   it("names a search in a visitor's copy the way the admin feed does", async () => {
     const r = (await rec.recordRun(`${P}csearch`))!;
     expect(r.startup).toMatchObject({ name: "Ledgerline", copy: true });
