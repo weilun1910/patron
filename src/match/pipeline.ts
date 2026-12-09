@@ -538,7 +538,7 @@ const RESULT_KINDS = new Set<string>(["measured_result", "shipped", "customer_wo
  * Why the rest is included: a requirement's wording sits closest to a plain "Built X" row, while the proof of how well
  * X worked ("reached 78% of the reference server's throughput") is a different row about the same work. With only the
  * top four per requirement, the deciding row ranked 9th to 17th in 5 of 14 cases a blind grader checked
- * (tmp/judge-bakeoff/results.md, 9 Dec 2026), so no model could see it.
+ * (docs/eval/2026-12-09-judge-models.md), so no model could see it.
  */
 export function buildJudgeInput(ctx: Pick<MatchContext, "role" | "feedback">, s: PoolStudent, r: StudentRetrieval) {
   const reqs = ctx.role.spec.requirements;
