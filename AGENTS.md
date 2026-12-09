@@ -53,6 +53,7 @@ Checks: `npm run typecheck`, `npx eslint src`, `npm test`. `npm run spend` shows
 - There is no login. The "Viewing as" picker stands in for one, and actions trust the id they are given. Read "Known limits" in docs/architecture.md before adding anything a real user would touch.
 - `/dev` replays a recorded search with no model calls. Use it for animation and layout work.
 - Commit feature by feature with a message that names the feature. Do not push or deploy unless asked.
+- A feature change is done only when the team's FigJam board says what the app now does. Each part of the product has a section there with its functional requirements, non-functional requirements and flow. Update the bullets and flow boxes the change touches in the same pass, and update [docs/product-spec.md](docs/product-spec.md) and [docs/architecture.md](docs/architecture.md) with them. Leave anything a teammate wrote on the board alone.
 - The model key may be on a free tier with small daily limits. All calls go through the limiter in `src/ai/gemini.ts`; do not call the API any other way, and do not tune prompts against the live API when a cached result will do.
 
 <!-- BEGIN:nextjs-agent-rules -->
