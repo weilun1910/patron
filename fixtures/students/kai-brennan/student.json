@@ -44,6 +44,13 @@
       "kind": "sample_pack",
       "label": "kbrennan/halves (GitHub)",
       "locator": "artifacts/halves.md"
+    },
+    {
+      "kind": "sample_pack",
+      "label": "kbrennan/tidewater (private repo)",
+      "locator": "artifacts/tidewater-private.md",
+      "access": "private",
+      "review": "pending"
     }
   ]
 }

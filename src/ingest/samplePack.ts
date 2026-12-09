@@ -90,7 +90,8 @@ export function packToArtifact(parsed: ParsedPack, fallbackTitle: string): Fetch
     url: typeof f.url === "string" && /^https?:\/\//.test(f.url) ? f.url : null,
     text: parsed.body,
     trust: trustParsed.success ? trustParsed.data : "document",
-    meta: { ...meta, samplePack: true },
+    // `private: true` in the front matter: a sample private repo, read and shown exactly like a real one after reading.
+    meta: { ...meta, samplePack: true, ...(f.private === true ? { private: true } : {}) },
   };
 }
 

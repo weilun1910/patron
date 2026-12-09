@@ -40,6 +40,11 @@ export interface BuildOptions {
   log?: (s: string) => void;
   /** Seed scripts only: allow reading fixture files (sample packs, fixture PDFs). See src/ingest/paths.ts. */
   allowFixtures?: boolean;
+  /**
+   * Seed scripts only: sample private repos (source ids) whose items go in approved, as if the student had checked
+   * them. Every other private item waits as pending for the student's check.
+   */
+  approvePrivate?: string[];
 }
 
 /**
@@ -146,7 +151,7 @@ export async function storeArtifact(studentId: string, sourceId: string, f: Fetc
   return { id, text, title, contentHash, isPrivate };
 }
 
-export async function storeEvidence(studentId: string, artifactId: string, trust: Trust, res: ExtractResult, opts: { isPrivate?: boolean } = {}): Promise<string[]> {
+export async function storeEvidence(studentId: string, artifactId: string, trust: Trust, res: ExtractResult, opts: { isPrivate?: boolean; approved?: boolean } = {}): Promise<string[]> {
   const ids: string[] = [];
   for (const it of res.items) {
     const id = stableId.evidence(studentId, artifactId, it.quote);
@@ -174,7 +179,7 @@ export async function storeEvidence(studentId: string, artifactId: string, trust
     // what the student chose (evidence ids are stable).
     await db
       .insert(evidence)
-      .values({ ...row, claimKey: null, workNodeId: null, ...(opts.isPrivate ? { review: "pending" } : {}) })
+      .values({ ...row, claimKey: null, workNodeId: null, ...(opts.isPrivate && !opts.approved ? { review: "pending" } : {}) })
       .onConflictDoUpdate({ target: evidence.id, set: { ...row } });
   }
   return ids;
@@ -251,7 +256,7 @@ export async function buildProfile(studentId: string, runId: string, opts: Build
             // A private repo's log line gives counts only: no name, no error text (it can quote the model's answer).
             log(priv ? `  ${PRIVATE_SOURCE_PHRASE}: ${res.items.length} items (${res.grounded}/${res.proposed} grounded)` : `  ${src.label} / ${stored.title}: ${res.items.length} items (${res.grounded}/${res.proposed} grounded)${reaskNote(res.reasks)}`);
             await db.update(artifacts).set({ meta: { ...(stored.isPrivate ? { ...f.meta, words: (stored.text.match(/\S+/g) ?? []).length } : f.meta), _works: res.works } }).where(eq(artifacts.id, stored.id));
-            const ids = await storeEvidence(studentId, stored.id, f.trust, res, { isPrivate: stored.isPrivate });
+            const ids = await storeEvidence(studentId, stored.id, f.trust, res, { isPrivate: stored.isPrivate, approved: opts.approvePrivate?.includes(src.id) === true });
             touchedEvidence.push(...ids);
             evCount += ids.length;
             for (let i = 0; i < res.items.length; i++) {

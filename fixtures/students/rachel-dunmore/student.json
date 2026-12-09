@@ -16,6 +16,7 @@
   "sources": [
     { "kind": "sample_pack", "label": "course-planner-db (GitHub, CPSC 437 team project)", "locator": "artifacts/course-planner-db.md" },
     { "kind": "sample_pack", "label": "streaky (GitHub)", "locator": "artifacts/streaky-habit-tracker.md" },
-    { "kind": "sample_pack", "label": "QA intern at Harborline Mutual, summer 2026 (self-described)", "locator": "artifacts/harborline-qa-internship.md" }
+    { "kind": "sample_pack", "label": "QA intern at Harborline Mutual, summer 2026 (self-described)", "locator": "artifacts/harborline-qa-internship.md" },
+    { "kind": "sample_pack", "label": "quillfeather (private repo)", "locator": "artifacts/quillfeather-private.md", "access": "private", "review": "approved" }
   ]
 }

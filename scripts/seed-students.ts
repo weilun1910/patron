@@ -32,7 +32,11 @@ interface FixtureStudent {
   major: string;
   isSample: boolean;
   preferences?: Partial<StudentPreferences>;
-  sources: Array<{ kind: SourceKind; label: string; locator: string }>;
+  /**
+   * `access: "private"` marks a sample private repo (its pack has `private: true` in the front matter). `review` says
+   * whether its items go straight in as approved, or wait as pending so the check screen can be seen.
+   */
+  sources: Array<{ kind: SourceKind; label: string; locator: string; access?: "private"; review?: "approved" | "pending" }>;
 }
 
 function loadFixtures(only: string[]): FixtureStudent[] {
@@ -72,12 +76,13 @@ async function upsertStudent(f: FixtureStudent): Promise<string> {
   const keep: string[] = [];
   for (const s of want) {
     const match = existing.find((e) => e.kind === s.kind && e.locator === s.locator);
+    const access = s.access === "private" ? "private" : "public";
     if (match) {
       keep.push(match.id);
-      if (match.label !== s.label) await db.update(sources).set({ label: s.label }).where(eq(sources.id, match.id));
+      if (match.label !== s.label || match.access !== access) await db.update(sources).set({ label: s.label, access }).where(eq(sources.id, match.id));
     } else {
       const nid = id("src");
-      await db.insert(sources).values({ id: nid, studentId: sid, kind: s.kind, label: s.label, locator: s.locator, readAllowed: true, status: "pending" });
+      await db.insert(sources).values({ id: nid, studentId: sid, kind: s.kind, label: s.label, locator: s.locator, readAllowed: true, status: "pending", access });
       keep.push(nid);
     }
   }
@@ -157,7 +162,10 @@ async function main() {
         const runId = id("run");
         const lines: string[] = [];
         try {
-          const stats = await buildProfile(sid, runId, { log: (s) => lines.push(s), allowFixtures: true });
+          // Sample private repos marked "approved" skip the check screen (sample profiles can't be changed online).
+          const approve = f.sources.filter((s) => s.access === "private" && s.review === "approved").map((s) => resolveLocator(f.id, s.kind, s.locator));
+          const approvePrivate = approve.length ? (await db.select({ id: sources.id, locator: sources.locator }).from(sources).where(eq(sources.studentId, sid))).filter((r) => approve.includes(r.locator)).map((r) => r.id) : [];
+          const stats = await buildProfile(sid, runId, { log: (s) => lines.push(s), allowFixtures: true, approvePrivate });
           console.log(`\n[${f.id}] done: ${stats.nodes} nodes, ${stats.edges} edges, ${stats.evidence} evidence, grounding ${(stats.groundingRate * 100).toFixed(1)}%, $${stats.costUsd}, ${(stats.ms / 1000).toFixed(0)}s\n${lines.join("\n")}`);
           results.push({ id: f.id, ok: true, stats });
         } catch (e) {
