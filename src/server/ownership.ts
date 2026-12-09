@@ -7,10 +7,14 @@
  *
  * - A student's pages and writes need that student's key. Anyone else sees only the anonymous preview.
  * - Sample students can be read by everyone and changed by nobody.
- * - A startup's pages and writes need its key. Sample startups stay open to everyone.
+ * - A startup's pages and writes need its key.
+ * - Nobody works on a sample startup directly. Opening one gives the visitor their own copy, which this browser owns
+ *   like a startup it made (src/core/sample-copies.ts). Someone else's copy opens the visitor's own copy instead.
+ * - A sample student's intro from a copy belongs to the copy's owner, who may answer it as the student.
  * - A profile or startup the admin page removed has no pages and takes no changes, whether the check is on or off.
  * - Online, the admin can open one workspace at a time with edit rights from the admin page, which logs each open
- *   (src/server/admin-access.ts). That counts as edit access, never as owning it, so no edit link is offered.
+ *   (src/server/admin-access.ts). That counts as edit access, never as owning it, so no edit link is offered. A
+ *   visitor's copy can be opened that way too, and a sample can't.
  */
 import "server-only";
 import { eq, inArray } from "drizzle-orm";
@@ -26,11 +30,15 @@ import {
   ownerKeyMatches,
   startupAccessFor,
   studentAccessFor,
+  subjectOfCookie,
   type StartupAccess,
   type StudentAccess,
 } from "@/core/owner-keys";
+import { isCopy, mayAnswerAsSample, openPath, roleWithTitle, sampleIdOf } from "@/core/sample-copies";
 import { db, ready } from "@/db/client";
+import type { Seer } from "@/intros/sandbox";
 import { adminOpened } from "@/server/admin-access";
+import { copiesAmong, copyIsSearching, copySample, deleteCopy } from "@/server/copies";
 import { candidates, evidence, founderFeedback, graphNodes, intros, learningNotes, outcomeReasons, ownerKeys, roles, sources, startups, students, suggestions } from "@/db/schema";
 
 export { ownerCheckOn };
@@ -47,6 +55,7 @@ const NOT_YOURS_STUDENT = "Only the student who made this profile can change it.
 const NOT_YOURS_STUDENT_READ = "Only the student who made this profile can see this.";
 const SAMPLE_STUDENT = "Sample profiles can't be changed here. Make your own profile to try this.";
 const NOT_YOURS_STARTUP = "Only the person who added this startup can change it.";
+const SAMPLE_STARTUP = "Sample startups can't be changed here. Open it from the list of startups to work in your own copy.";
 
 /** A year. Chrome keeps a cookie for at most 400 days. */
 const COOKIE_MAX_AGE = 365 * 24 * 60 * 60;
@@ -100,15 +109,111 @@ export async function studentAccess(studentId: string): Promise<StudentAccess> {
 export async function startupAccess(startupId: string): Promise<StartupAccess> {
   if (!ownerCheckOn()) return "edit";
   await ready();
-  const [s] = await db.select({ isSample: startups.isSample }).from(startups).where(eq(startups.id, startupId)).limit(1);
-  return startupAccessFor({ checkOn: true, exists: !!s, isSample: !!s?.isSample, owns: !!s && !s.isSample && (await mayEdit(startupId)) });
+  const [s] = await db.select({ isSample: startups.isSample, sampleOf: startups.sampleOf }).from(startups).where(eq(startups.id, startupId)).limit(1);
+  return startupAccessFor({ checkOn: true, exists: !!s, isSample: !!s?.isSample, isCopy: isCopy(s), owns: !!s && !s.isSample && (await mayEdit(startupId)) });
 }
 
-/** Ids from a list the visitor may open: their own, plus samples. Everything when the check is off. */
-export async function visibleIds<T extends { id: string; isSample: boolean }>(rows: T[]): Promise<T[]> {
-  if (!ownerCheckOn()) return rows;
-  const mine = await ownedOf(rows.filter((r) => !r.isSample).map((r) => r.id));
-  return rows.filter((r) => r.isSample || mine.has(r.id));
+/**
+ * Ids from a list the visitor may open: their own, plus samples. Everything when the check is off. A copy of a sample
+ * is never a row of its own: the sample's row opens the visitor's copy (see `copyBySample`).
+ */
+export async function visibleIds<T extends { id: string; isSample: boolean; sampleOf?: string | null }>(rows: T[]): Promise<T[]> {
+  const listed = rows.filter((r) => !isCopy(r));
+  if (!ownerCheckOn()) return listed;
+  const mine = await ownedOf(listed.filter((r) => !r.isSample).map((r) => r.id));
+  return listed.filter((r) => r.isSample || mine.has(r.id));
+}
+
+/* ---------------- copies of sample startups ---------------- */
+
+/** The copies of sample startups this browser owns, each with the sample it was made from, newest first. */
+export async function myCopies(): Promise<Map<string, string>> {
+  if (!ownerCheckOn()) return new Map();
+  const held = (await jar())
+    .getAll()
+    .map((c) => subjectOfCookie(c.name))
+    .filter((id): id is string => !!id && id.startsWith("su_"));
+  const copies = await copiesAmong(held);
+  const owned = await ownedOf([...copies.keys()]);
+  return new Map([...copies].filter(([id]) => owned.has(id)));
+}
+
+/** This browser's copy of each sample it has opened: sample id to copy id. Empty with the check off. */
+export async function copyBySample(): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  for (const [copy, sample] of await myCopies()) if (!out.has(sample)) out.set(sample, copy);
+  return out;
+}
+
+/** Whose intros a page shows: this browser's copies, or null (everything) with the check off. See src/intros/sandbox.ts. */
+export async function introSeer(): Promise<Seer> {
+  if (!ownerCheckOn()) return null;
+  return new Set((await myCopies()).keys());
+}
+
+/**
+ * The key every copy this browser opens shares: the one it already holds for another copy, or a new one. Copies that
+ * share a key are one visitor's sandbox (src/intros/sandbox.ts), so a search on one copy sees the intros of the others.
+ */
+async function sandboxKey(mine: Map<string, string>): Promise<string> {
+  const c = await jar();
+  for (const id of mine.keys()) {
+    const key = c.get(ownerCookieName(id))?.value;
+    if (key) return key;
+  }
+  return newOwnerKey();
+}
+
+/** Makes a copy of a sample for this browser and puts its key in the browser. Only in a route or a server action. */
+async function makeCopy(sampleId: string, key: string): Promise<string> {
+  const copyId = await copySample(sampleId, hashOwnerKey(key));
+  (await jar()).set(ownerCookieName(copyId), key, cookieOptions());
+  return copyId;
+}
+
+/** The copy's role with the same title as `roleId`, a role of the sample or of anyone's copy of it. */
+async function matchingRole(roleId: string | null | undefined, copyId: string): Promise<string | null> {
+  if (!roleId) return null;
+  const [from] = await db.select({ title: roles.title, startupId: roles.startupId }).from(roles).where(eq(roles.id, roleId)).limit(1);
+  if (!from) return null;
+  if (from.startupId === copyId) return roleId;
+  const mine = await db.select({ id: roles.id, title: roles.title }).from(roles).where(eq(roles.startupId, copyId));
+  return roleWithTitle(from.title, mine);
+}
+
+/**
+ * Where opening a startup takes this browser (GET /startup/[id]/open). A sample, or someone else's copy of one, opens
+ * this browser's own copy, made on the spot the first time. `roleId` lands on the copy's role with the same title.
+ * null when there is no such startup. With the check off, the startup itself.
+ */
+export async function openStartup(startupId: string, roleId?: string | null): Promise<string | null> {
+  await ready();
+  const [s] = await db.select({ id: startups.id, isSample: startups.isSample, sampleOf: startups.sampleOf }).from(startups).where(eq(startups.id, startupId)).limit(1);
+  if (!s) return null;
+  const sampleId = sampleIdOf(s);
+  if (!ownerCheckOn() || !sampleId) return `/startup/${s.id}${roleId ? `/roles/${encodeURIComponent(roleId)}` : ""}`;
+  const mine = await myCopies();
+  let copyId = mine.has(s.id) ? s.id : null;
+  if (!copyId) for (const [copy, sample] of mine) if (sample === sampleId) (copyId ??= copy);
+  copyId ??= await makeCopy(sampleId, await sandboxKey(mine));
+  const role = await matchingRole(roleId, copyId);
+  return `/startup/${copyId}${role ? `/roles/${role}` : ""}`;
+}
+
+/**
+ * Start over: deletes this browser's copy with everything done in it, and opens a fresh copy of the same sample.
+ * Returns the fresh copy's home. Refused while a search in the copy is still going.
+ */
+export async function startOverCopy(copyId: string): Promise<string> {
+  if (!ownerCheckOn()) throw new NotOwnerError("Start over is only for copies of sample startups.");
+  const mine = await myCopies();
+  const sampleId = mine.get(copyId);
+  if (!sampleId) throw new NotOwnerError(NOT_YOURS_STARTUP);
+  if (await copyIsSearching(copyId)) throw new NotOwnerError("A search is still running here. Start over once it finishes.");
+  const key = await sandboxKey(mine);
+  await deleteCopy(copyId);
+  (await jar()).set(ownerCookieName(copyId), "", { ...cookieOptions(), maxAge: 0 });
+  return `/startup/${await makeCopy(sampleId, key)}`;
 }
 
 /* ---------------- writes ---------------- */
@@ -131,7 +236,8 @@ export async function requireStudentRead(studentId: string): Promise<void> {
 export async function requireStartupEdit(startupId: string): Promise<void> {
   if (await removed("startup", startupId)) throw new NotOwnerError("This startup was removed from Patron.");
   if (!ownerCheckOn()) return;
-  if ((await startupAccess(startupId)) !== "edit") throw new NotOwnerError(NOT_YOURS_STARTUP);
+  const a = await startupAccess(startupId);
+  if (a !== "edit") throw new NotOwnerError(a === "copy" ? SAMPLE_STARTUP : NOT_YOURS_STARTUP);
 }
 
 /** Looks up whose a row is, then checks that. A row that doesn't exist is left to the service, which says so. */
@@ -186,8 +292,19 @@ export async function requireIntroEdit(introId: string, side: "student" | "start
   await ready();
   const [i] = await db.select({ studentId: intros.studentId, startupId: intros.startupId }).from(intros).where(eq(intros.id, introId)).limit(1);
   if (!i) return;
-  if (side === "student") await requireStudentEdit(i.studentId);
-  else await requireStartupEdit(i.startupId);
+  if (side === "student") {
+    if (await answersAsSample(i)) return;
+    await requireStudentEdit(i.studentId);
+  } else await requireStartupEdit(i.startupId);
+}
+
+/** True when this browser may answer an intro as the sample student it went to: it came from this browser's copy. */
+async function answersAsSample(i: { studentId: string; startupId: string }): Promise<boolean> {
+  const [stu] = await db.select({ isSample: students.isSample }).from(students).where(eq(students.id, i.studentId)).limit(1);
+  if (!stu?.isSample) return false;
+  const [su] = await db.select({ sampleOf: startups.sampleOf }).from(startups).where(eq(startups.id, i.startupId)).limit(1);
+  if (!isCopy(su) || (await removed("startup", i.startupId))) return false;
+  return mayAnswerAsSample({ startupId: i.startupId, fromCopy: true }, true, await ownedOf([i.startupId]));
 }
 
 /** A note Patron learned belongs to its startup. */
@@ -247,14 +364,20 @@ export async function studentPreviewAccess(studentId: string): Promise<StudentAc
   return studentAccess(studentId);
 }
 
-/** For every page under /startup/[id]. Someone else's startup sends the visitor back to the list of startups. */
-export async function startupPage(startupId: string): Promise<void> {
+/**
+ * For every page under /startup/[id]. Someone else's startup sends the visitor back to the list of startups. A sample,
+ * or someone else's copy of one, opens the visitor's own copy, on the role with the same title when `roleId` is given.
+ */
+export async function startupPage(startupId: string, roleId?: string): Promise<void> {
   if (await removed("startup", startupId)) notFound();
   if (!ownerCheckOn()) return;
-  if ((await startupAccess(startupId)) === "edit") return;
+  const a = await startupAccess(startupId);
+  if (a === "edit") return;
   await ready();
-  const [s] = await db.select({ id: startups.id }).from(startups).where(eq(startups.id, startupId)).limit(1);
+  const [s] = await db.select({ id: startups.id, isSample: startups.isSample, sampleOf: startups.sampleOf }).from(startups).where(eq(startups.id, startupId)).limit(1);
   if (!s) notFound();
+  const sampleId = sampleIdOf(s);
+  if (a === "copy" && sampleId) redirect(openPath(sampleId, roleId));
   redirect("/startup");
 }
 
@@ -268,14 +391,17 @@ export async function studentView(studentId: string): Promise<{ access: StudentA
   return { access, owner: access === "edit" && (await owns(studentId)) };
 }
 
-/** The same for a startup's pages, plus whether it is a shared sample. */
-export async function startupView(startupId: string): Promise<{ access: StartupAccess; owner: boolean; sharedSample: boolean }> {
-  if (!ownerCheckOn()) return { access: "edit", owner: false, sharedSample: false };
+/** The same for a startup's pages, plus whether it is the visitor's own copy of a sample, which has no edit link. */
+export async function startupView(startupId: string): Promise<{ access: StartupAccess; owner: boolean; copy: boolean }> {
+  if (!ownerCheckOn()) return { access: "edit", owner: false, copy: false };
   await ready();
-  const [s] = await db.select({ isSample: startups.isSample }).from(startups).where(eq(startups.id, startupId)).limit(1);
+  const [s] = await db.select({ isSample: startups.isSample, sampleOf: startups.sampleOf }).from(startups).where(eq(startups.id, startupId)).limit(1);
   const mine = !!s && !s.isSample && (await owns(startupId));
+  const copy = isCopy(s);
+  // The admin page can open a startup (a visitor's copy included) with edit rights, never a sample, and never as its
+  // owner, so it gets no edit link and no Start over.
   const edit = mine || (!!s && !s.isSample && (await adminOpened(startupId)));
-  return { access: startupAccessFor({ checkOn: true, exists: !!s, isSample: !!s?.isSample, owns: edit }), owner: mine, sharedSample: !!s?.isSample };
+  return { access: startupAccessFor({ checkOn: true, exists: !!s, isSample: !!s?.isSample, isCopy: copy, owns: edit }), owner: mine && !copy, copy: mine && copy };
 }
 
 /* ---------------- keys ---------------- */
@@ -311,6 +437,8 @@ export async function claimOwnership(subjectId: string, key: string): Promise<st
 /** The full edit link, for the owner to copy. Read from their own cookie, so only a browser that holds the key gets it. */
 export async function ownerLink(subjectId: string): Promise<string> {
   if (!ownerCheckOn() || !(await owns(subjectId))) throw new NotOwnerError("Only the owner can see this edit link.");
+  // A copy of a sample belongs to the browser that opened it. Its key opens every copy that browser made.
+  if ((await copiesAmong([subjectId])).size) throw new NotOwnerError("A copy of a sample startup has no edit link.");
   const key = (await jar()).get(ownerCookieName(subjectId))!.value;
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";

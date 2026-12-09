@@ -105,6 +105,7 @@ export async function createStartup(input: {
     isSample: input.isSample ?? false,
     sourceNote: input.sourceNote ?? null,
     fixtureKey: input.fixtureKey ?? null,
+    sampleOf: null,
   };
   await db.insert(startups).values(row);
   return toStartup({ ...row, createdAt: new Date(), removedAt: null });

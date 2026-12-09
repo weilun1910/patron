@@ -30,6 +30,13 @@ export function ownerCookieName(subjectId: string): string {
   return `${COOKIE_PREFIX}${subjectId}`;
 }
 
+/** The profile or startup id a cookie holds the key for, or null for any other cookie. */
+export function subjectOfCookie(name: string): string | null {
+  if (!name.startsWith(COOKIE_PREFIX)) return null;
+  const id = name.slice(COOKIE_PREFIX.length);
+  return isSubjectId(id) ? id : null;
+}
+
 /** 32 random bytes, base64url: 43 characters that are safe in a cookie and a URL fragment. */
 export function newOwnerKey(): string {
   return randomBytes(32).toString("base64url");
@@ -64,12 +71,20 @@ export function studentAccessFor(o: { checkOn: boolean; exists: boolean; isSampl
   return o.owns ? "edit" : "preview";
 }
 
-/** Startups have no public view. Sample startups stay open to everyone so teammates can run searches on them. */
-export type StartupAccess = "edit" | "none";
+/**
+ * What a visitor may do with a startup. Startups have no public view.
+ * - edit: everything, as the founder.
+ * - copy: open the visitor's own copy instead (src/core/sample-copies.ts). With the check on, that is what a sample
+ *   startup, or someone else's copy of one, gives.
+ * - none: someone else's startup, or no such startup.
+ */
+export type StartupAccess = "edit" | "copy" | "none";
 
-export function startupAccessFor(o: { checkOn: boolean; exists: boolean; isSample: boolean; owns: boolean }): StartupAccess {
+export function startupAccessFor(o: { checkOn: boolean; exists: boolean; isSample: boolean; owns: boolean; isCopy?: boolean }): StartupAccess {
   if (!o.exists) return "none";
-  if (!o.checkOn || o.isSample) return "edit";
+  if (!o.checkOn) return "edit";
+  if (o.isSample) return "copy";
+  if (o.isCopy) return o.owns ? "edit" : "copy";
   return o.owns ? "edit" : "none";
 }
 

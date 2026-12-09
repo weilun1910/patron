@@ -12,7 +12,8 @@
  * unless PATRON_REQUIRE_OWNER=1.
  */
 import type { Role, StudentPreferences, Intro, FounderFeedback } from "@/core/types";
-import { type Failed, publicMessage } from "@/lib/action-result";
+import { redirect, RedirectType } from "next/navigation";
+import { type Failed, isFailed, publicMessage } from "@/lib/action-result";
 import * as students from "@/server/students";
 import * as startups from "@/server/startups";
 import * as owner from "@/server/ownership";
@@ -352,6 +353,17 @@ export async function claimOwnershipAction(subjectId: string, key: string) {
   return guard(async () => {
     return { href: await owner.claimOwnership(String(subjectId ?? ""), String(key ?? "")) };
   });
+}
+/**
+ * Deletes this browser's copy of a sample startup with everything done in it, and opens a fresh copy. It ends in a
+ * redirect: an action that sets a cookie re-renders the page it was called from, and that page (the deleted copy)
+ * would show "not found" until the next one loaded. A redirect renders only the fresh copy, with its new cookie.
+ * `replace`, so Back doesn't lead to the deleted copy.
+ */
+export async function startOverAction(startupId: string): Promise<Failed> {
+  const done = await guard(async () => ({ path: await owner.startOverCopy(String(startupId ?? "")) }));
+  if (isFailed(done)) return done;
+  redirect(done.path, RedirectType.replace);
 }
 /** The owner's edit link, read from their own cookie, so they can copy it again. */
 export async function getOwnerLinkAction(subjectId: string) {

@@ -5,6 +5,7 @@ import type { Role } from "@/core/types";
 import { Button, EmptyState, Heading, LinkButton, Pill, SampleTag, Title, plural, roleTypeWord, stageWord, timeAgo } from "@/components/ui";
 import { Working } from "@/components/ui-client";
 import { VerifyCard } from "@/components/startup/home-verify";
+import { CopyNote } from "@/components/startup/copy-note";
 import { type MatchRunView, getShortlist, getStartup } from "@/server/startups";
 import { startupPage } from "@/server/ownership";
 
@@ -42,7 +43,7 @@ export default async function StartupHome({ params }: { params: Promise<{ id: st
       <div className="max-w-[720px]">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <Title>{startup.name}</Title>
-          {startup.isSample ? <SampleTag className="mt-1.5" /> : null}
+          {startup.isSample || startup.sampleOf ? <SampleTag className="mt-1.5" /> : null}
         </div>
         <p className="mt-1.5 text-ink-2">{startup.oneLiner}</p>
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
@@ -66,6 +67,7 @@ export default async function StartupHome({ params }: { params: Promise<{ id: st
         </div>
       </div>
 
+      {startup.sampleOf ? <CopyNote startupId={startup.id} name={startup.name} /> : null}
       {startup.verified ? null : <VerifyCard startupId={startup.id} name={startup.name} domain={startup.domain} />}
 
       <section className="mt-12">

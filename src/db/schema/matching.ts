@@ -16,10 +16,16 @@ export const startups = pgTable("startups", {
   sourceNote: text("source_note"),
   /** Fixture folder name, so seeding is idempotent. */
   fixtureKey: text("fixture_key"),
+  /**
+   * Set on a visitor's own copy of a sample startup, made on a shared copy of Patron (PATRON_REQUIRE_OWNER=1): the
+   * sample's id. A copy is not a sample itself (isSample false) and belongs to the browser that opened it.
+   * src/core/sample-copies.ts holds the rules.
+   */
+  sampleOf: text("sample_of"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   /** Set when the admin page removes the startup: it leaves every list and its roles can't be searched until put back. */
   removedAt: timestamp("removed_at", { withTimezone: true }),
-});
+}, (t) => [index("startups_sample_of_idx").on(t.sampleOf)]);
 
 export const roles = pgTable(
   "roles",

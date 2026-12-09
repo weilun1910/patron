@@ -179,6 +179,8 @@ export const Startup = z.object({
   verified: z.boolean(),
   isSample: z.boolean(),
   sourceNote: z.string().nullable(), // where the public facts came from
+  /** A visitor's own copy of a sample startup: the sample's id (src/core/sample-copies.ts). */
+  sampleOf: z.string().nullable().optional(),
 });
 export type Startup = z.infer<typeof Startup>;
 

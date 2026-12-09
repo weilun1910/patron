@@ -1,7 +1,8 @@
 import "server-only";
 import { listStudents } from "@/server/students";
 import { listStartups } from "@/server/startups";
-import { visibleIds } from "@/server/ownership";
+import { startupLink } from "@/core/sample-copies";
+import { copyBySample, ownerCheckOn, visibleIds } from "@/server/ownership";
 import { sitePassed } from "@/server/site-pass";
 
 export interface DirectoryEntry {
@@ -9,6 +10,12 @@ export interface DirectoryEntry {
   name: string;
   detail: string;
   isSample: boolean;
+  /** Where the row leads, when it isn't /<side>/<id>: a sample startup opens the visitor's own copy (src/core/sample-copies.ts). */
+  href?: string;
+  /** Open `href` with a full page load: the route that makes a copy must never be prefetched. */
+  fullLoad?: boolean;
+  /** The visitor's copy of this sample, so the picker shows the sample as current while they work in the copy. */
+  copyId?: string | null;
 }
 
 /**
@@ -24,11 +31,12 @@ export async function loadDirectory(): Promise<{ startups: DirectoryEntry[]; err
     // Before the team passcode (src/core/site-pass.ts), the top bar on /enter lists nobody.
     if (!(await sitePassed())) return { startups: [], error: null };
     const startups = await visibleIds(await listStartups());
+    const copies = await copyBySample();
     return {
       startups: startups
         .slice()
         .sort((a, b) => a.name.localeCompare(b.name))
-        .map((s) => ({ id: s.id, name: s.name, detail: s.oneLiner, isSample: s.isSample })),
+        .map((s) => ({ id: s.id, name: s.name, detail: s.oneLiner, isSample: s.isSample, ...startupLink(s, copies, ownerCheckOn()) })),
       error: null,
     };
   } catch (e) {

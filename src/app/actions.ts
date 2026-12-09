@@ -63,3 +63,4 @@ export const applySuggestionAction = unwrap(server.applySuggestionAction);
 export const dismissSuggestionAction = unwrap(server.dismissSuggestionAction);
 export const claimOwnershipAction = unwrap(server.claimOwnershipAction);
 export const getOwnerLinkAction = unwrap(server.getOwnerLinkAction);
+export const startOverAction = unwrap(server.startOverAction);

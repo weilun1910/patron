@@ -110,10 +110,13 @@ describe("who may do what", () => {
     expect(studentAccessFor({ ...base, isSample: true, owns: true })).toBe("view");
   });
 
-  it("a startup is its owner's alone, and sample startups stay open", () => {
+  it("a startup is its owner's alone, and a sample startup opens the visitor's own copy", () => {
     expect(startupAccessFor({ ...base, owns: true })).toBe("edit");
     expect(startupAccessFor(base)).toBe("none");
-    expect(startupAccessFor({ ...base, isSample: true })).toBe("edit");
+    expect(startupAccessFor({ ...base, isSample: true })).toBe("copy");
+    expect(startupAccessFor({ ...base, isCopy: true, owns: true })).toBe("edit");
+    expect(startupAccessFor({ ...base, isCopy: true })).toBe("copy");
+    expect(startupAccessFor({ ...base, checkOn: false, isSample: true })).toBe("edit");
   });
 
   it("nothing is open on something that doesn't exist", () => {

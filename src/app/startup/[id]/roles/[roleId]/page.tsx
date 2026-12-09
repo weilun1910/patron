@@ -11,7 +11,7 @@ export const maxDuration = 300;
 
 export default async function RolePage({ params, searchParams }: { params: Promise<{ id: string; roleId: string }>; searchParams: Promise<{ edit?: string }> }) {
   const { id, roleId } = await params;
-  await startupPage(id);
+  await startupPage(id, roleId);
   // ?edit=1 opens the page on the role's requirements instead of its latest search.
   const { edit } = await searchParams;
   const startup = await getStartup(id).catch(() => null);

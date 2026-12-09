@@ -2,8 +2,9 @@ import Link from "next/link";
 import { IconArrowRight, IconPlus, IconVerified } from "@/components/icons";
 import type { Startup } from "@/core/types";
 import { EmptyState, Page, Pill, SampleTag, Title, stageWord } from "@/components/ui";
+import { startupLink } from "@/core/sample-copies";
 import { listStartups } from "@/server/startups";
-import { ownerCheckOn, visibleIds } from "@/server/ownership";
+import { copyBySample, ownerCheckOn, visibleIds } from "@/server/ownership";
 
 const people = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "person" : "people"}`;
 
@@ -12,10 +13,12 @@ export const dynamic = "force-dynamic";
 
 export default async function ChooseStartup() {
   let startups: Startup[] = [];
+  let copies = new Map<string, string>();
   let failed = false;
   try {
-    // With the owner check on, only the samples and the startups this browser added (src/server/ownership.ts).
-    startups = await visibleIds(await listStartups());
+    // With the owner check on, only the samples and the startups this browser added (src/server/ownership.ts). A sample
+    // opens this browser's own copy of it (src/core/sample-copies.ts).
+    [startups, copies] = await Promise.all([listStartups().then(visibleIds), copyBySample()]);
   } catch {
     failed = true;
   }
@@ -23,7 +26,7 @@ export default async function ChooseStartup() {
   return (
     <Page>
       <Title>Choose a startup</Title>
-      <p className="mt-1.5 max-w-[620px] text-ink-2">{ownerCheckOn() ? "There is no login yet, so you pick who you are. You'll see the sample startups here, plus any you added in this browser." : "There is no login in this build, so you pick who you are. Each startup here can post roles and get a short list of Yale students back."}</p>
+      <p className="mt-1.5 max-w-[620px] text-ink-2">{ownerCheckOn() ? "There is no login yet, so you pick who you are. You'll see the sample startups here, plus any you added in this browser. Opening a sample gives you your own copy of it, so nobody else sees what you do there." : "There is no login in this build, so you pick who you are. Each startup here can post roles and get a short list of Yale students back."}</p>
 
       {failed ? (
         <EmptyState className="mt-8" title="Patron couldn't load the startups">
@@ -33,10 +36,7 @@ export default async function ChooseStartup() {
         <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {startups.map((s) => (
             <li key={s.id}>
-              <Link
-                href={`/startup/${s.id}`}
-                className="group flex h-full flex-col rounded-card border border-hairline bg-surface p-4 transition-colors hover:border-line hover:bg-raised"
-              >
+              <StartupCardLink {...startupLink(s, copies, ownerCheckOn())}>
                 <div className="flex items-start justify-between gap-3">
                   <span className="flex min-w-0 items-center gap-2">
                     <span className="truncate text-heading font-semibold text-ink">{s.name}</span>
@@ -56,7 +56,7 @@ export default async function ChooseStartup() {
                     </Pill>
                   ) : null}
                 </div>
-              </Link>
+              </StartupCardLink>
             </li>
           ))}
           <li>
@@ -74,5 +74,19 @@ export default async function ChooseStartup() {
         </ul>
       )}
     </Page>
+  );
+}
+
+/** A plain link for the route that makes a copy of a sample (src/core/sample-copies.ts), so it is never prefetched. */
+function StartupCardLink({ href, fullLoad, children }: { href: string; fullLoad: boolean; children: React.ReactNode }) {
+  const className = "group flex h-full flex-col rounded-card border border-hairline bg-surface p-4 transition-colors hover:border-line hover:bg-raised";
+  return fullLoad ? (
+    <a href={href} className={className}>
+      {children}
+    </a>
+  ) : (
+    <Link href={href} className={className}>
+      {children}
+    </Link>
   );
 }

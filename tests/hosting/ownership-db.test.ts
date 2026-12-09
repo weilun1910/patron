@@ -32,6 +32,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("next/headers", () => ({
   cookies: async () => ({
     get: (name: string) => (browser.jar.has(name) ? { name, value: browser.jar.get(name)! } : undefined),
+    getAll: () => [...browser.jar].map(([name, value]) => ({ name, value })),
     set: (name: string, value: string, opts: Record<string, unknown>) => {
       browser.jar.set(name, value);
       browser.sets.push({ name, value, opts });
@@ -40,6 +41,7 @@ vi.mock("next/headers", () => ({
   headers: async () => new Headers({ host: "patron.example", "x-forwarded-proto": "https" }),
 }));
 vi.mock("next/navigation", () => ({
+  RedirectType: { push: "push", replace: "replace" },
   redirect: (url: string) => {
     throw new Error(`REDIRECT ${url}`);
   },
@@ -305,7 +307,7 @@ describe.skipIf(!ok)("owner keys (test database)", () => {
     expect(await m.owner.studentView(id)).toEqual({ access: "preview", owner: false });
   });
 
-  it("startups: the owner's alone, sample startups open to all, and roles and candidates follow their startup", async () => {
+  it("startups: the owner's alone, sample startups open as the visitor's copy, and roles and candidates follow their startup", async () => {
     const owner = newBrowser();
     owner.use();
     const su = await makeStartup("Brightpath");
@@ -321,8 +323,11 @@ describe.skipIf(!ok)("owner keys (test database)", () => {
     const sample = `su_${P}sample${Date.now().toString(36)}`;
     await m.db.insert(m.schema.startups).values({ id: sample, name: `${P}Sample Co`, domain: `${sample}.example`, oneLiner: "x", stage: "seed", industry: "x", verified: true, isSample: true });
     made.startups.add(sample);
-    expect(await m.owner.startupAccess(sample)).toBe("edit");
-    expect(await m.owner.startupView(sample)).toEqual({ access: "edit", owner: false, sharedSample: true });
+    // Nobody works on a sample directly: its pages open the visitor's own copy (tests/hosting/sample-copies-db.test.ts).
+    expect(await m.owner.startupAccess(sample)).toBe("copy");
+    expect(await m.owner.startupView(sample)).toEqual({ access: "copy", owner: false, copy: false });
+    expect(await fails(m.owner.startupPage(sample))).toBe(`REDIRECT /startup/${sample}/open`);
+    expect(failed(await m.actions.verifyStartupAction(sample, "x@sample.example"))).toBe("Sample startups can't be changed here. Open it from the list of startups to work in your own copy.");
   });
 
   it("the run progress route shows a run only to someone who may watch it", async () => {

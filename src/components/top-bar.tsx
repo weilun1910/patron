@@ -73,7 +73,8 @@ export function TopBar({ startups }: { startups: DirectoryEntry[] }) {
 
   const loading = persona === "student" && students === null;
   const list = persona === "student" ? (students ?? []) : persona === "startup" ? startups : [];
-  const current = list.find((e) => e.id === currentId);
+  // In the visitor's own copy of a sample startup, the sample's row is the current one.
+  const current = list.find((e) => e.id === currentId || (!!currentId && e.copyId === currentId));
 
   useEffect(() => {
     if (current && persona) window.localStorage.setItem(LAST(persona), current.id);
@@ -91,7 +92,10 @@ export function TopBar({ startups }: { startups: DirectoryEntry[] }) {
     // Going back to the student side never asks for the list of students from a startup or OCS page:
     // it goes straight to the remembered profile, and the student side loads its own list there.
     const known = !last ? false : p === "student" ? true : startups.some((e) => e.id === last);
-    router.push(known ? `/${p}/${last}` : `/${p}`);
+    const entry = p === "startup" ? startups.find((e) => e.id === last) : undefined;
+    // The route that makes a copy of a sample is opened with a full page load, never by the router.
+    if (entry?.fullLoad && entry.href) return window.location.assign(entry.href);
+    router.push(known ? (entry?.href ?? `/${p}/${last}`) : `/${p}`);
   };
 
   return (
@@ -137,18 +141,31 @@ export function TopBar({ startups }: { startups: DirectoryEntry[] }) {
             {(close) => (
               <div>
                 <p className="px-2.5 pb-1 pt-1.5 text-label font-medium text-ink-3">{persona === "student" ? "Students" : "Startups"}</p>
-                {list.map((e) => (
-                  <Link key={e.id} href={`/${persona}/${e.id}`} onClick={close} className="flex items-center gap-3 rounded-control px-2.5 py-2 hover:bg-sunken">
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-1.5">
-                        <span className="truncate text-small font-medium text-ink">{e.name}</span>
-                        {e.isSample ? <SampleTag /> : null}
+                {list.map((e) => {
+                  const row = (
+                    <>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-1.5">
+                          <span className="truncate text-small font-medium text-ink">{e.name}</span>
+                          {e.isSample ? <SampleTag /> : null}
+                        </span>
+                        <span className="block truncate text-label text-ink-3">{e.detail}</span>
                       </span>
-                      <span className="block truncate text-label text-ink-3">{e.detail}</span>
-                    </span>
-                    {e.id === currentId ? <IconCheck className="size-4 text-ink" /> : null}
-                  </Link>
-                ))}
+                      {e === current ? <IconCheck className="size-4 text-ink" /> : null}
+                    </>
+                  );
+                  const rowClass = "flex items-center gap-3 rounded-control px-2.5 py-2 hover:bg-sunken";
+                  // A plain link for the route that makes a copy of a sample, so it is never prefetched.
+                  return e.fullLoad && e.href ? (
+                    <a key={e.id} href={e.href} onClick={close} className={rowClass}>
+                      {row}
+                    </a>
+                  ) : (
+                    <Link key={e.id} href={e.href ?? `/${persona}/${e.id}`} onClick={close} className={rowClass}>
+                      {row}
+                    </Link>
+                  );
+                })}
                 <div className="my-1.5 h-px bg-hairline" />
                 <Link href={persona === "student" ? "/student/new" : "/startup/new"} onClick={close} className="flex items-center gap-2 rounded-control px-2.5 py-2 text-small font-medium text-ink hover:bg-sunken">
                   <IconPlus className="size-4" />
