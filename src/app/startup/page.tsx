@@ -39,7 +39,7 @@ export default async function ChooseStartup() {
           startups.length ? (
             <Count
               value={startups.length}
-              label={startups.length === 1 ? "startup" : "startups"}
+              label={startups.length === 1 ? "Startup" : "Startups"}
               hint={
                 allVerified ? (
                   <span className="mt-1 flex items-center gap-1.5">
