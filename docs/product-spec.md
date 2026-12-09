@@ -62,6 +62,8 @@ A startup or a person is easier to place with a face next to the name. Each samp
 
 A student's photo goes wherever their name already shows, and nowhere else. That's the student chooser, the picker, the top of their own pages, the "after you approve" side of their preview, and the admin page. A founder sees the photo only once the student approves an intro, next to the name on the shortlist, the intro and the full profile, and it goes away with the name if the student withdraws or blocks them. The anonymous card, a shortlist before an intro, the career office page, the home page and the Live tab never show one. A student with no photo shows their initials.
 
+The sample students are made up, so each one carries a placeholder photo of a well-known tech founder, like Mark Zuckerberg or Alexandr Wang, taken from Wikimedia Commons under a free licence. The founders have nothing to do with Patron, and `public/people/CREDITS.md` names each photo's author and licence. Real students, Felix included, show their initials until they have a photo of their own.
+
 ## What Patron learns from founders
 
 - Patron learns from the reasons a founder gives about someone's work, on the shortlist (either way), when an intro doesn't go further, and when they hire someone. It never learns from counts of interviews, offers or hires.

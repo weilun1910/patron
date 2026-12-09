@@ -12,7 +12,21 @@
  * To add a photo: save it as public/people/<random>.jpg (or .webp), add a line here, and credit it in
  * public/people/CREDITS.md.
  */
-const PHOTOS: Record<string, string> = {};
+// The made-up sample students. Each picture is a placeholder photo of a well-known founder, credited in
+// public/people/CREDITS.md. Real students, including stu_felix, have no photo and show their initials.
+const PHOTOS: Record<string, string> = {
+  "stu_brayden-sterling": "ietr5a09.jpg",
+  "stu_celeste-nakamura": "yy61dppg.jpg",
+  "stu_daniel-oyelaran": "wv97mvig.jpg",
+  "stu_hugo-marchetti": "12ejm0d7.jpg",
+  "stu_kai-brennan": "286fi6cf.jpg",
+  "stu_lena-fischbach": "fkclr8bu.jpg",
+  "stu_margo-ellison": "iwxincq6.jpg",
+  "stu_noor-halvorsen": "8jovdxev.jpg",
+  "stu_omar-haddad": "1fiw3bxo.jpg",
+  "stu_rachel-dunmore": "2ai6k8co.jpg",
+  "stu_tobias-wren": "zu7l8wwz.jpg",
+};
 
 /** The student's photo as a path under /people, or null for the monogram. */
 export function photoOf(studentId: string): string | null {
