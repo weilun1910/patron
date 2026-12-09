@@ -43,9 +43,13 @@ import {
   requestIntro,
   respondToIntro,
   submitCheckIn,
+  endIntro,
+  saveHireReason,
   submitFeedback,
   updateRole,
 } from "../src/server/startups";
+import type { RoleSpec } from "../src/core/types";
+import { loadSampleNotes, sampleTag, type SampleReason } from "../src/learning/samples";
 
 const ROOT = process.cwd();
 /** One role stays open and unmatched so the UI can show a founder starting a first match. */
@@ -175,9 +179,10 @@ async function main() {
     if (existing.length < want) console.warn(`  note: ${want - existing.length} fixture roles are not seeded; run with --reparse to parse them all again.`);
     snapshot = await snapshotIntros(existing.map((r) => r.id));
     await clearMatching(existing.map((r) => r.id));
+    await clearNotes(existing.map((r) => r.id));
     for (const r of existing) if (r.status === "matched") await db.update(roles).set({ status: "open" }).where(eq(roles.id, r.id));
     parsed = existing.map((r) => ({ key: r.fixtureKey!, startupId: r.startupId, roleId: r.id }));
-    console.log(`Reusing ${parsed.length} parsed roles (no parse calls); their runs were cleared. ${snapshot.intros.length} intros and ${snapshot.feedback.length} feedback rows are put back after matching where the student is still shortlisted.`);
+    console.log(`Reusing ${parsed.length} parsed roles (no parse calls); their runs were cleared. ${snapshot.intros.length} intros, ${snapshot.feedback.length} feedback rows and ${snapshot.notes?.length ?? 0} notes are put back after matching where the student is still shortlisted.`);
   } else {
     parsed = await seedRoles();
   }
@@ -263,16 +268,34 @@ type Snapshot = {
   outcomeReasons?: Array<typeof outcomeReasons.$inferSelect>;
   feedback: Array<typeof founderFeedback.$inferSelect>;
   fullViews: Array<typeof viewLogs.$inferSelect>;
+  /** What Patron learned from these startups. Older snapshot files have none. */
+  notes?: Array<typeof learningNotes.$inferSelect>;
 };
 
 /**
  * Everything a re-run would otherwise lose: intros with their check-ins and outcomes, feedback, full-profile views.
  * Also written to tmp/ so a crash between clearing and restoring loses nothing.
  */
+/** The startups these roles belong to. */
+async function startupsOf(rIds: string[]): Promise<string[]> {
+  if (!rIds.length) return [];
+  return [...new Set((await db.select({ s: roles.startupId }).from(roles).where(inArray(roles.id, rIds))).map((r) => r.s))];
+}
+
+/**
+ * Takes what Patron learned from these roles' startups off before their searches run again, so a re-run searches
+ * on the same clean slate as the first seed and its answers come from the cache. restoreSnapshot puts them back.
+ */
+async function clearNotes(rIds: string[]) {
+  const sIds = await startupsOf(rIds);
+  if (sIds.length) await db.delete(learningNotes).where(inArray(learningNotes.startupId, sIds));
+}
+
 async function snapshotIntros(rIds: string[]): Promise<Snapshot> {
-  if (!rIds.length) return { intros: [], checkIns: [], outcomes: [], outcomeReasons: [], feedback: [], fullViews: [] };
+  if (!rIds.length) return { intros: [], checkIns: [], outcomes: [], outcomeReasons: [], feedback: [], fullViews: [], notes: [] };
   const ins = await db.select().from(intros).where(inArray(intros.roleId, rIds));
   const iIds = ins.map((i) => i.id);
+  const sIds = await startupsOf(rIds);
   const snap: Snapshot = {
     intros: ins,
     checkIns: iIds.length ? await db.select().from(checkIns).where(inArray(checkIns.introId, iIds)) : [],
@@ -280,6 +303,7 @@ async function snapshotIntros(rIds: string[]): Promise<Snapshot> {
     outcomeReasons: iIds.length ? await db.select().from(outcomeReasons).where(inArray(outcomeReasons.introId, iIds)) : [],
     feedback: await db.select().from(founderFeedback).where(inArray(founderFeedback.roleId, rIds)),
     fullViews: await db.select().from(viewLogs).where(and(inArray(viewLogs.roleId, rIds), eq(viewLogs.what, "full_profile"))),
+    notes: sIds.length ? await db.select().from(learningNotes).where(inArray(learningNotes.startupId, sIds)) : [],
   };
   const file = path.join(ROOT, "tmp", `seed-snapshot-${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -308,6 +332,7 @@ async function rehearseRestore(existing: Array<typeof roles.$inferSelect>, keyOf
   await db.delete(intros).where(inArray(intros.roleId, rIds));
   await db.delete(founderFeedback).where(inArray(founderFeedback.roleId, rIds));
   await db.delete(viewLogs).where(and(inArray(viewLogs.roleId, rIds), eq(viewLogs.what, "full_profile")));
+  await clearNotes(rIds);
   const log: string[] = [];
   const kept = await restoreSnapshot(snap, runs, keyOf, log);
   await fillIntroStates(runs, kept, { keyOf, isReal, log });
@@ -322,6 +347,8 @@ async function restoreSnapshot(snap: Snapshot, runs: Array<{ key: string; roleId
   const roleKey = new Map(runs.map((r) => [r.roleId, r.key]));
   const newCand = (roleId: string, studentId: string) => runs.find((r) => r.roleId === roleId)?.shortlisted.find((c) => c.studentId === studentId) ?? null;
   const kept: Array<typeof intros.$inferSelect> = [];
+  // The ids of the reasons that came back, so the notes keep only those.
+  const back = new Set<string>();
   for (const i of [...snap.intros].sort((a, b) => a.requestedAt.getTime() - b.requestedAt.getTime())) {
     const label = `${roleKey.get(i.roleId) ?? i.roleId} -> ${keyOf(i.studentId)} (${i.id}, ${i.status}${i.stage !== "none" ? `, ${i.stage}` : ""})`;
     const c = newCand(i.roleId, i.studentId);
@@ -336,6 +363,7 @@ async function restoreSnapshot(snap: Snapshot, runs: Array<{ key: string; roleId
     if (out.length) await db.insert(outcomes).values(out);
     const why = (snap.outcomeReasons ?? []).filter((x) => x.introId === i.id);
     if (why.length) await db.insert(outcomeReasons).values(why);
+    for (const w of why) back.add(w.id);
     const views = snap.fullViews.filter((v) => v.roleId === i.roleId && v.studentId === i.studentId);
     if (views.length) await db.insert(viewLogs).values(views);
     kept.push({ ...i, candidateId: c.id });
@@ -349,9 +377,104 @@ async function restoreSnapshot(snap: Snapshot, runs: Array<{ key: string; roleId
       continue;
     }
     await db.insert(founderFeedback).values({ ...f, candidateId: c.id });
+    back.add(f.id);
     log.push(`kept       feedback ${label}`);
   }
+  // A note keeps the reasons that came back. One left with none goes, as it would if the founder took the reason
+  // back, unless the founder edited it.
+  let notesKept = 0;
+  for (const n of snap.notes ?? []) {
+    const left = (n.sources ?? []).filter((x) => back.has(x.id));
+    if (!left.length && !n.edited) {
+      log.push(`dropped    note "${n.text.slice(0, 60)}...": the reasons behind it are gone`);
+      continue;
+    }
+    await db
+      .insert(learningNotes)
+      .values({ ...n, sources: left, createdAt: new Date(n.createdAt), updatedAt: new Date(n.updatedAt) })
+      .onConflictDoUpdate({ target: learningNotes.id, set: { sources: left } });
+    notesKept++;
+  }
+  if (snap.notes?.length) log.push(`kept       ${notesKept} of ${snap.notes.length} notes`);
   return kept;
+}
+
+/**
+ * Sample notes for one sample startup: an intro its founder ended after the interview, a hire, and a "yes" on the
+ * shortlist, each with a made-up reason from fixtures/learning/sample-notes.json, so the "What Patron learned" page and
+ * the lines under each reason have something to show. It runs after every search has finished, so no seeded search
+ * reads them. Every reason is about a sample student and every note is marked as a sample, so a real student's results
+ * never depend on them. The writer is never called. The guard screens each reason, and a re-run answers that from the
+ * cache. Skipped when an ending's sample note is already there, so a re-run makes no call here at all.
+ */
+async function seedSampleNotes(runs: MatchedRun[], o: { keyOf: (id: string) => string; isReal: (id: string) => boolean; log: string[]; prefer: string | null }) {
+  const { keyOf, isReal, log } = o;
+  const roleIds = runs.map((r) => r.roleId);
+  const sIds = await startupsOf(roleIds);
+  if (!sIds.length) return;
+  const notes = await db.select({ sources: learningNotes.sources }).from(learningNotes).where(inArray(learningNotes.startupId, sIds));
+  if (notes.some((n) => (n.sources ?? []).some((x) => x.kind === "seed") && (n.sources ?? []).some((x) => x.kind === "ended"))) {
+    log.push("note       sample notes are already there, so none were added (no model calls)");
+    return;
+  }
+  const fx = loadSampleNotes(ROOT);
+  const roleRows = await db.select({ id: roles.id, startupId: roles.startupId, spec: roles.spec }).from(roles).where(inArray(roles.id, roleIds));
+  const startupOf = new Map(roleRows.map((r) => [r.id, r.startupId]));
+  const reqsOf = (roleId: string) => ((roleRows.find((r) => r.id === roleId)?.spec as RoleSpec | undefined)?.requirements ?? []);
+  // Shortlisted sample students with no intro and no feedback yet, on roles that already have intros, so the roles
+  // kept fresh for the demo stay fresh.
+  const introRows = await db.select({ roleId: intros.roleId, candidateId: intros.candidateId }).from(intros).where(inArray(intros.roleId, roleIds));
+  const fbRows = await db.select({ candidateId: founderFeedback.candidateId }).from(founderFeedback).where(inArray(founderFeedback.roleId, roleIds));
+  const withIntro = new Set(introRows.map((r) => r.roleId));
+  const used = new Set([...introRows.map((r) => r.candidateId), ...fbRows.map((r) => r.candidateId)]);
+  const free = runs
+    .filter((r) => r.key !== REAL_STUDENT_ROLE && withIntro.has(r.roleId))
+    .flatMap((r) => r.shortlisted.filter((c) => !isReal(c.studentId) && !used.has(c.id)).map((c) => ({ r, c })));
+  if (!free.length) {
+    log.push("note       no free sample student on a role with intros, so no sample notes were added");
+    return;
+  }
+  // The startup with the most free students, the intro-states role's first.
+  const preferred = o.prefer ? startupOf.get(o.prefer) : undefined;
+  const bySu = new Map<string, typeof free>();
+  for (const f of free) bySu.set(startupOf.get(f.r.roleId)!, [...(bySu.get(startupOf.get(f.r.roleId)!) ?? []), f]);
+  const [, pool] = [...bySu.entries()].sort((a, b) => Math.min(3, b[1].length) - Math.min(3, a[1].length) || Number(b[0] === preferred) - Number(a[0] === preferred))[0];
+  const take = (avoid: { students: Set<string>; roles?: Set<string> }) => {
+    const pick = pool.find((f) => !avoid.students.has(f.c.studentId) && !avoid.roles?.has(f.r.roleId)) ?? pool.find((f) => !avoid.students.has(f.c.studentId));
+    if (pick) pool.splice(pool.indexOf(pick), 1);
+    return pick;
+  };
+  const seed = (x: SampleReason) => ({ canned: x.answer, sample: true });
+  const said = (r: { usedInMatching: boolean; notes?: unknown[]; why?: string }) => `usedInMatching=${r.usedInMatching}, ${r.notes?.length ?? 0} notes${r.why ? ` (${r.why})` : ""}`;
+  const students = new Set<string>();
+  const roleSet = new Set<string>();
+  const step = async (what: string, f: (typeof free)[number] | undefined, run: (f: (typeof free)[number]) => Promise<string>) => {
+    if (!f) return log.push(`note       no free sample student left for the sample ${what}`);
+    students.add(f.c.studentId);
+    roleSet.add(f.r.roleId);
+    try {
+      log.push(`${what.padEnd(10)} ${f.r.key} -> ${keyOf(f.c.studentId)}: ${await run(f)}`);
+    } catch (e) {
+      log.push(`note       the sample ${what} on ${f.r.key} didn't go in: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  };
+  await step("ended", take({ students }), async (f) => {
+    const fi = await requestIntro(f.c.id, "Your work looked close to what we need. Up for a short call?");
+    await respondToIntro(fi.id, true);
+    await submitCheckIn(fi.id, "student", true, "");
+    await submitCheckIn(fi.id, "startup", true, "");
+    await recordOutcome(fi.id, "interviewed");
+    return `after the interview, ${said(await endIntro(fi.id, "startup", fx.ended.reason, { requirementId: sampleTag(fx.ended.about, reqsOf(f.r.roleId)) }, BATCH, seed(fx.ended)))}`;
+  });
+  await step("hired", take({ students }), async (f) => {
+    const fi = await requestIntro(f.c.id, "We'd like to talk about the role.");
+    await respondToIntro(fi.id, true);
+    await submitCheckIn(fi.id, "student", true, "");
+    await submitCheckIn(fi.id, "startup", true, "");
+    for (const stage of ["interviewed", "offer", "hired"] as const) await recordOutcome(fi.id, stage);
+    return said(await saveHireReason(fi.id, fx.hired.reason, { requirementId: sampleTag(fx.hired.about, reqsOf(f.r.roleId)) }, BATCH, seed(fx.hired)));
+  });
+  await step("yes", take({ students, roles: roleSet }), async (f) => `would interview, ${said(await submitFeedback(f.c.id, "would_interview", fx.yes.reason, sampleTag(fx.yes.about, reqsOf(f.r.roleId)), BATCH, seed(fx.yes)))}`);
 }
 
 async function clearMatching(rIds: string[]) {
@@ -462,6 +585,7 @@ async function matchAndIntros(parsed: Parsed[], ctx: { t0: number; spend0: numbe
     // A re-run: keep what was there, then fill in only the intro states the demo still lacks.
     const kept = await restoreSnapshot(snapshot, runs, keyOf, log);
     await fillIntroStates(runs, kept, { keyOf, isReal, log });
+    await seedSampleNotes(runs, { keyOf, isReal, log, prefer: statesRole?.r.roleId ?? null });
     await printSummary({ runs, notMatched, log, keyOf, isReal, t0, spend0, since });
     return;
   }
@@ -534,16 +658,14 @@ async function matchAndIntros(parsed: Parsed[], ctx: { t0: number; spend0: numbe
 
   // Founder feedback on a few shortlisted sample candidates with no intro, including one reason that is not about the work.
   const fbTargets = others.filter((s) => !touched.has(s.c.id)).concat(capUsed.slice(0, 1));
-  const fbPlan: Array<{ verdict: "would_interview" | "not_a_fit"; reason: string }> = [
-    { verdict: "would_interview", reason: "Exactly the kind of shipped work we look for." },
-    { verdict: "not_a_fit", reason: "Their work is research prototypes; we need someone who has run code in production for real users." },
-    { verdict: "not_a_fit", reason: "Feels too young for our team, and probably not a culture fit." },
-  ];
+  // The notes Patron keeps from them are fixed in fixtures/learning/sample-notes.json and marked as samples.
+  const fbPlan = loadSampleNotes(ROOT).shortlist;
   for (let i = 0; i < fbPlan.length && i < fbTargets.length; i++) {
     const t = fbTargets[i];
-    const r = await submitFeedback(t.c.id, fbPlan[i].verdict, fbPlan[i].reason, null, BATCH);
-    log.push(`feedback   ${t.roleKey} -> ${keyOf(t.c.studentId)}: ${fbPlan[i].verdict}, usedInMatching=${r.usedInMatching}${r.why ? ` (${r.why})` : ""}`);
+    const r = await submitFeedback(t.c.id, fbPlan[i].verdict, fbPlan[i].reason, null, BATCH, { canned: fbPlan[i].answer, sample: true });
+    log.push(`feedback   ${t.roleKey} -> ${keyOf(t.c.studentId)}: ${fbPlan[i].verdict}, usedInMatching=${r.usedInMatching}, ${r.notes?.length ?? 0} notes${r.why ? ` (${r.why})` : ""}`);
   }
+  await seedSampleNotes(runs, { keyOf, isReal, log, prefer: statesRole?.r.roleId ?? null });
   await printSummary({ runs, notMatched, log, keyOf, isReal, t0, spend0, since, fresh });
 }
 

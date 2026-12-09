@@ -141,3 +141,27 @@ describe("the line under a saved reason", () => {
     expect(all).not.toMatch(/[‐-―·]/);
   });
 });
+
+describe("the seed's sample notes", () => {
+  it("every fixed note passes the writer's own checks, and every reason has the words to tag it", async () => {
+    const { loadSampleNotes, sampleTag } = await import("../../src/learning/samples");
+    const fx = loadSampleNotes();
+    const reqs = [
+      { id: "r1", text: "Has shipped software that real users relied on", kind: "must" as const, weight: 3, evidenceHint: "" },
+      { id: "r2", text: "Has owned a production system and kept it running", kind: "nice" as const, weight: 2, evidenceHint: "" },
+    ];
+    const none = { phrases: [], exactTokens: [], looseTokens: [] };
+    const all = [...fx.shortlist, fx.ended, fx.hired, fx.yes];
+    for (const x of all) {
+      expect(x.reason).toMatch(/^[\x20-\x7e]+$/);
+      for (const n of x.answer.notes) {
+        const r = checkNote({ ...n, appliesTo: n.appliesTo ?? "" } as never, { requirements: reqs, tag: { requirementId: sampleTag(x.about, reqs) }, terms: none, existingIds: new Set() });
+        expect(r.ok ? null : r.problem).toBeNull();
+      }
+    }
+    expect(fx.shortlist.map((x) => x.verdict)).toEqual(["would_interview", "not_a_fit", "not_a_fit"]);
+    expect(sampleTag(fx.ended.about, reqs)).toBe("r1");
+    expect(sampleTag(fx.hired.about, reqs)).toBe("r2");
+    expect(sampleTag(undefined, reqs)).toBeNull();
+  });
+});

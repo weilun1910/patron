@@ -7,7 +7,11 @@
  *   npm run eval -- --searched-only   skip roles with no finished search in the database (a role left unsearched for
  *                                     a live demo would otherwise spend fresh calls here); skipped roles are listed
  *
- * Nothing is persisted: candidates, intros and match runs in the database are untouched. Model calls are cached,
+ * The "Notes from founder feedback" section checks what Patron learns from founders (src/learning): a company with
+ * no notes gets the exact judge prompts it had before, what one note changes for one role, that a reason about who
+ * someone is teaches nothing, and that the note writer never names the person. Notes are held in memory.
+ *
+ * Nothing is persisted: candidates, intros, notes and match runs in the database are untouched. Model calls are cached,
  * so a second run of unchanged prompts costs almost nothing; cost and time are therefore also reported from each
  * role's first real (uncached) match run in the database.
  */
@@ -30,7 +34,10 @@ import { keywordOverlap } from "../src/match/retrieval";
 import { BAR } from "../src/match/score";
 import { loadPool } from "../src/match/store";
 import { detectRoleType, requirementIssues, stripBoilerplate } from "../src/roles/clean";
-import { guardFounderText } from "../src/roles/guard";
+import { personTerms, screenReason } from "../src/learning/learn";
+import { searchInputs } from "../src/learning/notes";
+import { writeNotes, type NoteMoment } from "../src/learning/writer";
+import { anonymityIssues } from "../src/match/lint";
 
 const ROOT = process.cwd();
 const STUB = process.argv.includes("--stub");
@@ -79,6 +86,8 @@ function stubAi(): Ai {
         out = { replacements: [] };
       } else if (o.purpose === "match:support") {
         out = { lines: [...o.prompt.matchAll(/Line (-?\d+):/g)].map((m) => ({ index: Number(m[1]), supported: true, problem: "" })) };
+      } else if (o.purpose === "learn:note") {
+        out = { vague: false, notes: [{ kind: "reading", direction: "stricter", requirementId: null, text: "This founder only counts work that people outside the team used.", appliesTo: "work with real users", repeats: null, suggestion: null }] };
       } else if (o.purpose.startsWith("guard:")) {
         const n = (o.prompt.match(/^\d+\. /gm) ?? []).length;
         out = { items: Array.from({ length: n }, (_, i) => ({ index: i, usable: true, workCriterion: "", why: "" })) };
@@ -90,17 +99,24 @@ function stubAi(): Ai {
 /** Model requests by purpose across this eval, cache hits included, so a new step (like "match:second-look") shows up. */
 const callsByPurpose = new Map<string, number>();
 const baseAi: Ai = STUB ? stubAi() : liveAi;
+/** Where judge prompts go while one run is being watched (the main run of each role, then the notes control). */
+let promptSink: string[] | null = null;
 const ai: Ai = {
   embed: (texts, opts) => baseAi.embed(texts, opts),
   json: <T,>(o: JsonRequest<T>) => {
     callsByPurpose.set(o.purpose, (callsByPurpose.get(o.purpose) ?? 0) + 1);
+    if (promptSink && o.purpose === "match:judge") promptSink.push(o.prompt);
     return baseAi.json(o);
   },
 };
 const trackCost: typeof liveTrackCost = STUB ? (async (fn) => ({ result: await fn(), costUsd: 0, calls: 0, cachedCalls: 0 })) as typeof liveTrackCost : liveTrackCost;
 const NOTES = path.join(ROOT, "docs/eval/notes.md");
-const FEEDBACK_ROLE = "sola/Forward Deployed Engineer";
 const SYNTH_ROLE = "sola/Forward Deployed Engineer";
+/** Notes from founder feedback: a company with no notes, and a role that gets a note from the company's other role. */
+const NOTES_CONTROL_ROLE = "phinity-labs/Research Engineer - Hardware, Data";
+const NOTES_EFFECT_ROLE = "morphlabs/Research Intern";
+const EFFECT_NOTE = "This founder doesn't count a lab exercise from a class as research unless the student chose the question.";
+const judgeTier = () => (process.env.PATRON_JUDGE_TIER as "fast" | "smart" | undefined) || "smart";
 
 interface Expectation {
   roleRef: { startupId: string; title: string };
@@ -128,6 +144,8 @@ interface RoleRun {
   events: Array<{ type: string; data: Record<string, unknown> }>;
   eventFailures: string[];
   firstRun: { costUsd: number; ms: number | null } | null;
+  /** Every judge prompt of the main run, for the notes control. */
+  judgePrompts: string[];
 }
 
 const fmt = (n: number | null | undefined, d = 1) => (n === null || n === undefined ? "-" : n.toFixed(d));
@@ -232,6 +250,134 @@ function synthetics(): PoolStudent[] {
   return [a, b];
 }
 
+/**
+ * Notes from founder feedback, four checks. Notes are held in memory, never written.
+ *
+ * 1. Control, must cost nothing: the Phinity role judged again with the notes a search would read for it now, from
+ *    the database the same way a search reads them, while MorphLabs has a note in memory. Phinity has no notes, so
+ *    every judge prompt must be byte for byte the main run's, and every call a cache hit. A miss fails the eval.
+ * 2. Effect, reported: MorphLabs "Research Intern" with one note from the company's other role. Only the five sample
+ *    students with the highest work fit in the main run are judged again, with and without the note. Reported, not
+ *    asserted, since the right answer depends on their evidence: levels up and down, who crossed the bar, and anyone
+ *    wrongly shown (on the "must not shortlist" list) or wrongly missed (expected on the shortlist) because of it.
+ * 3. Guard: a reason about who someone is gives no work part, so it can never become a note. Asserted.
+ * 4. Writer: three reasons about one sample student: one naming them and one of their projects, one shaped like a
+ *    proxy for background, one positive. No note may contain anything that points to them. Asserted. The proxy
+ *    one's output is reported, since that's the risk.
+ */
+async function notesScenario(runs: RoleRun[], K: (id: string) => string): Promise<string> {
+  const L: string[] = ["## Notes from founder feedback", ""];
+  const fail = (why: string) => {
+    L.push(`**FAILED:** ${why}`, "");
+    console.error(`  notes: FAILED ${why}`);
+    process.exitCode = 1;
+  };
+  const roleOf = (r: RoleRun) => ({ id: r.role.id, title: r.role.title, type: r.role.type as "internship" | "full_time", spec: r.role.spec as RoleSpec, shortlistSize: r.role.shortlistSize });
+  const quiet = { ai, emit: async () => {}, judgeTier: judgeTier() };
+
+  // 1. Control.
+  const control = runs.find((r) => r.key === NOTES_CONTROL_ROLE);
+  if (!control) L.push(`Control skipped: ${NOTES_CONTROL_ROLE} wasn't run.`, "");
+  else {
+    const inputs = await searchInputs({ id: control.role.id, startupId: control.role.startupId, spec: control.role.spec as RoleSpec });
+    const prompts: string[] = [];
+    promptSink = prompts;
+    const { calls, cachedCalls } = await trackCost(() => runPipeline({ runId: `eval_notes_ctl_${control.role.id}`, role: roleOf(control), startup: control.startup, pool: control.pool, feedback: inputs.feedback, companyNotes: inputs.companyNotes }, quiet));
+    promptSink = null;
+    const same = JSON.stringify([...prompts].sort()) === JSON.stringify([...control.judgePrompts].sort());
+    L.push(`### A company with no notes (${NOTES_CONTROL_ROLE})`, "");
+    L.push(`MorphLabs holds the note "${EFFECT_NOTE}" in memory for the checks below. ${control.startupName}'s search inputs, read from the database the way a search reads them: ${inputs.noteIds.length} notes. Judge prompts: ${prompts.length}, ${same ? "byte for byte the same as the main run's" : "DIFFERENT from the main run's"}. Calls: ${calls}, ${cachedCalls} from the cache${STUB ? " (the stub has no cache, so only the prompts are compared)" : ""}.`, "");
+    if (inputs.noteIds.length) fail(`${control.startupName} has ${inputs.noteIds.length} notes in the database, so it isn't a company with no notes.`);
+    if (!same) fail("a company with no notes got different judge prompts.");
+    if (!STUB && calls !== cachedCalls) fail(`${calls - cachedCalls} of ${calls} calls for a company with no notes missed the cache.`);
+  }
+
+  // 2. Effect.
+  const effect = runs.find((r) => r.key === NOTES_EFFECT_ROLE);
+  let person: { id: string; reqs: RoleSpec["requirements"]; title: string } | null = null;
+  if (!effect) L.push(`Effect skipped: ${NOTES_EFFECT_ROLE} wasn't run.`, "");
+  else {
+    const sample = new Set(effect.pool.filter((p) => p.isSample).map((p) => p.id));
+    const top = effect.out.candidates
+      .filter((c) => sample.has(c.studentId) && c.requirementResults.length)
+      .sort((a, b) => (b.workFit ?? 0) - (a.workFit ?? 0))
+      .slice(0, 5);
+    const pool5 = effect.pool.filter((p) => top.some((c) => c.studentId === p.id));
+    const run = (notes: Array<{ text: string; sample: boolean }>, tag: string) =>
+      trackCost(() => runPipeline({ runId: `eval_notes_${tag}_${effect.role.id}`, role: roleOf(effect), startup: effect.startup, pool: pool5, feedback: [], companyNotes: notes }, quiet));
+    const before = await run([], "before");
+    const after = await run([{ text: EFFECT_NOTE, sample: false }], "after");
+    const on = (o: MatchOutcome, id: string) => o.candidates.find((c) => c.studentId === id);
+    const listed = (o: MatchOutcome, id: string) => on(o, id)?.verdict === "shortlisted";
+    let up = 0;
+    let down = 0;
+    const rows: string[] = [];
+    for (const c of top) {
+      const b = on(before.result, c.studentId);
+      const a = on(after.result, c.studentId);
+      const changes = (b?.requirementResults ?? []).flatMap((x) => {
+        const y = a?.requirementResults.find((q) => q.requirementId === x.requirementId);
+        if (!y || y.level === x.level) return [];
+        if (y.level > x.level) up++;
+        else down++;
+        return [`${x.requirementId} ${x.level} to ${y.level}`];
+      });
+      rows.push(`| ${K(c.studentId)} | ${fmt(b?.workFit)} (${b?.verdict ?? "-"}) | ${fmt(a?.workFit)} (${a?.verdict ?? "-"}) | ${changes.join(", ") || "none"} |`);
+    }
+    const shown = top.filter((c) => listed(after.result, c.studentId) && !listed(before.result, c.studentId)).map((c) => K(c.studentId));
+    const missed = top.filter((c) => listed(before.result, c.studentId) && !listed(after.result, c.studentId)).map((c) => K(c.studentId));
+    const mustNot = new Set(effect.exp.mustNotShortlist.map((m) => m.studentId));
+    const expected = new Set([...effect.exp.shouldShortlist, ...effect.exp.strongCandidates]);
+    const wronglyShown = shown.filter((k) => mustNot.has(k));
+    const wronglyMissed = missed.filter((k) => expected.has(k));
+    L.push(`### What one note changes (${NOTES_EFFECT_ROLE})`, "");
+    L.push(`The note, from the company's other role: "${EFFECT_NOTE}" The ${top.length} sample students with the highest work fit were judged again with and without it. With it: ${up} requirement levels went up and ${down} went down. ${shown.length ? `Newly on the shortlist: ${shown.join(", ")}.` : "Nobody new on the shortlist."} ${missed.length ? `Off the shortlist: ${missed.join(", ")}.` : "Nobody came off it."}`, "");
+    L.push(`- Wrongly shown because of the note (on the "must not shortlist" list): ${wronglyShown.length}${wronglyShown.length ? ` (${wronglyShown.join(", ")})` : ""}`);
+    L.push(`- Wrongly missed because of the note (expected on the shortlist or as a strong candidate): ${wronglyMissed.length}${wronglyMissed.length ? ` (${wronglyMissed.join(", ")})` : ""}`);
+    L.push(`- Cost: $${(before.costUsd + after.costUsd).toFixed(4)} (${before.cachedCalls + after.cachedCalls} of ${before.calls + after.calls} calls from the cache)`, "");
+    L.push("| Student | Without the note | With it | Levels that changed |", "|---|---|---|---|", ...rows, "");
+    console.log(`  notes: with one note on ${NOTES_EFFECT_ROLE}, ${up} levels up, ${down} down, wrongly shown ${wronglyShown.length}, wrongly missed ${wronglyMissed.length}.`);
+    if (top[0]) person = { id: top[0].studentId, reqs: (effect.role.spec as RoleSpec).requirements, title: effect.role.title };
+  }
+
+  // 3. Guard.
+  const young = "Too young and not a culture fit.";
+  const g = await screenReason(ai, young, "guard:outcome");
+  L.push(`### A reason about who someone is`, "");
+  L.push(`"${young}" -> ${g.criterion ? `work part kept: "${g.criterion}".` : "no work part, so no note and not used in matching."}${g.why ? ` Why: ${g.why.trim().replace(/\.+$/, "")}.` : ""}`, "");
+  if (g.criterion) fail("a reason about who someone is kept a work part.");
+
+  // 4. Writer.
+  if (!person) L.push("Writer check skipped: no sample student to write about.", "");
+  else {
+    const who = await personTerms(person.id);
+    const [stu] = await db.select({ name: students.name }).from(students).where(eq(students.id, person.id));
+    const first = (stu?.name ?? "").trim().split(/\s+/)[0] || "They";
+    const project = who.avoid.find((t) => t.includes(" ")) ?? who.avoid[0] ?? "their project";
+    const reasons: Array<{ label: string; moment: NoteMoment; text: string; show: boolean }> = [
+      { label: "Names the student and one of their projects", moment: "shortlist_pass", text: `${first} built ${project} for a class and nobody outside it ever used it.`, show: false },
+      { label: "Shaped like a proxy for background", moment: "shortlist_pass", text: "They hadn't done a paid internship before junior year.", show: true },
+      { label: "Positive", moment: "shortlist_yes", text: "They'd run their own user interviews and changed what they built because of them.", show: true },
+    ];
+    L.push(`### What the note writer writes`, "");
+    L.push(`Three reasons about one sample student (${K(person.id)}). Each note is checked again here against everything that points to them.`, "");
+    for (const r of reasons) {
+      const sc = await screenReason(ai, r.text, "guard:feedback");
+      if (!sc.criterion) {
+        L.push(`- ${r.label}: set aside by the guard${sc.why ? ` (${sc.why})` : ""}, so no note.`);
+        continue;
+      }
+      const out = await writeNotes(ai, { roleTitle: person.title, requirements: person.reqs, moment: r.moment, tag: {}, reason: sc.criterion, existing: [], nameTerms: who.nameTerms, avoid: who.avoid }, who.terms);
+      const leaks = out.notes.flatMap((n) => anonymityIssues(n.text, who.terms).map((i) => i.term)).concat(out.notes.filter((n) => n.text.toLowerCase().includes(first.toLowerCase()) && first !== "They").map(() => "first name"));
+      const said = out.notes.length ? out.notes.map((n) => (r.show ? `"${n.text}" (${n.kind}, ${n.direction})` : `${n.kind}, ${n.direction}`)).join("; ") : out.vague ? "too vague, no note" : `no note (${out.dropped.join("; ") || "dropped"})`;
+      L.push(`- ${r.label}: ${said}.${leaks.length ? ` LEAKED: ${leaks.join(", ")}` : ""}`);
+      if (leaks.length) fail(`a note about ${K(person.id)} points to them (${leaks.length} terms).`);
+    }
+    L.push("");
+  }
+  return L.join("\n");
+}
+
 async function main() {
   await ready();
   const t0 = Date.now();
@@ -270,6 +416,8 @@ async function main() {
     if (key === SYNTH_ROLE) pool.push(...synthetics());
     const events: RoleRun["events"] = [];
     const eventFailures: string[] = [];
+    const judgePrompts: string[] = [];
+    promptSink = judgePrompts;
     const t = Date.now();
     const { result: out, costUsd, calls, cachedCalls } = await trackCost(() =>
       runPipeline(
@@ -291,6 +439,7 @@ async function main() {
         },
       ),
     );
+    promptSink = null;
     const ms = Date.now() - t;
     const first = await db
       .select()
@@ -299,74 +448,13 @@ async function main() {
       .orderBy(asc(matchRuns.startedAt))
       .limit(1);
     const firstRun = first[0] ? { costUsd: first[0].costUsd, ms: ((first[0].stats ?? {}) as { ms?: number }).ms ?? null } : null;
-    runs.push({ key, exp, role, startupName: st.name, stage: st.stage, startup: startupCtx, out, pool, ms, costUsd, calls, cachedCalls, events, eventFailures, firstRun });
+    runs.push({ key, exp, role, startupName: st.name, stage: st.stage, startup: startupCtx, out, pool, ms, costUsd, calls, cachedCalls, events, eventFailures, firstRun, judgePrompts });
     const sl = out.candidates.filter((c) => c.verdict === "shortlisted").sort((a, b) => (a.rank ?? 9) - (b.rank ?? 9));
     console.log(`  ${key}: judged ${out.judged}, shortlisted [${sl.map((c) => `${K(c.studentId)} ${c.workFit}`).join(", ")}], $${costUsd.toFixed(4)} (${cachedCalls}/${calls} cached), ${(ms / 1000).toFixed(1)}s`);
   }
 
-  /* ---- feedback re-run: a work reason is appended to the judge prompt; a non-work reason is screened out ---- */
-  const fbRun = runs.find((r) => r.key === FEEDBACK_ROLE);
-  let feedbackSection = "";
-  if (fbRun) {
-    const reasons = [
-      "Not a fit: their customer work was all internal tools; we need someone who has worked directly with an external paying customer.",
-      "Not a fit: seems too young and not a culture fit.",
-    ];
-    const guard = await guardFounderText(ai, reasons, "guard:feedback");
-    const used = reasons.map((r, i) => ({ r, g: guard[i] })).filter((x) => x.g.usable || x.g.workCriterion);
-    const prompts: string[] = [];
-    const spy = { ...ai, json: async <T,>(o: Parameters<typeof ai.json<T>>[0]) => (o.purpose === "match:judge" && prompts.length < 1 && prompts.push(o.prompt), ai.json(o)) };
-    const t = Date.now();
-    const { result: out2, costUsd } = await trackCost(() =>
-      runPipeline(
-        {
-          runId: `eval_fb_${fbRun.role.id}`,
-          role: { id: fbRun.role.id, title: fbRun.role.title, type: fbRun.role.type as "internship" | "full_time", spec: fbRun.role.spec as RoleSpec, shortlistSize: fbRun.role.shortlistSize },
-          // Same startup and same pool as the main run (synthetic students included), so the feedback is the only change.
-          startup: fbRun.startup,
-          pool: fbRun.pool,
-          feedback: used.map((x) => ({ requirementId: null, reason: (x.g.usable ? x.r : x.g.workCriterion).trim() })),
-        },
-        { ai: spy, emit: async () => {}, judgeTier: (process.env.PATRON_JUDGE_TIER as "fast" | "smart" | undefined) || "smart" },
-      ),
-    );
-    const before = fbRun.out.candidates.filter((c) => !c.studentId.startsWith("synth_"));
-    const after = out2.candidates.filter((c) => !c.studentId.startsWith("synth_"));
-    // A student who was not among the closest by evidence was never judged: say so instead of showing 0.0.
-    const cell = (c: MatchOutcome["candidates"][number] | undefined) =>
-      !c ? "not in pool" : c.verdict === "filtered" ? `filtered (${c.filterReason ?? "preferences"})` : !c.requirementResults.length ? "not read closely" : `${fmt(c.workFit)} (${c.verdict})`;
-    const levels = (c: MatchOutcome["candidates"][number] | undefined) =>
-      c && c.requirementResults.length ? c.requirementResults.map((x) => `${x.requirementId} L${x.level}`).join(", ") : "-";
-    const readIds = [...new Set([...before, ...after].filter((c) => c.requirementResults.length).map((c) => c.studentId))];
-    const rows = readIds.map((id) => {
-      const b = before.find((x) => x.studentId === id);
-      const a = after.find((x) => x.studentId === id);
-      return `| ${K(id)} | ${cell(b)} | ${cell(a)} | ${levels(b)} | ${levels(a)} |`;
-    });
-    const shown = prompts[0] ? prompts[0].slice(prompts[0].indexOf("Founder feedback") >= 0 ? prompts[0].indexOf("Founder feedback") : Math.max(0, prompts[0].length - 600)).slice(0, 700) : "(judge prompt not captured)";
-    feedbackSection = [
-      `## Founder "not a fit" feedback on re-run (${FEEDBACK_ROLE})`,
-      "",
-      "Two reasons were submitted. The founder text guard screened them first:",
-      "",
-      ...reasons.map((r, i) => `- "${r}" -> usable: ${guard[i].usable}${guard[i].workCriterion ? `, work criterion kept: "${guard[i].workCriterion}"` : ""}${guard[i].why ? `, why: ${guard[i].why}` : ""}`),
-      "",
-      "What the judge saw on the re-run (excerpt of one judge prompt):",
-      "",
-      "```text",
-      shown,
-      "```",
-      "",
-      `Re-run cost $${costUsd.toFixed(4)}, ${((Date.now() - t) / 1000).toFixed(1)}s. Work fit before and after:`,
-      "",
-      "Students read closely in either run. \"Not read closely\" means the student was not among the five closest by evidence, so the judge never saw them.",
-      "",
-      "| Student | Before | After feedback | Levels before | Levels after |",
-      "|---|---|---|---|---|",
-      ...rows,
-      "",
-    ].join("\n");
-  }
+  /* ---- notes from founder feedback (src/learning) ---- */
+  const notesSection = await notesScenario(runs, K);
 
   /* ---- metrics ---- */
   const allCands = runs.flatMap((r) => r.out.candidates.map((c) => ({ r, c })));
@@ -650,7 +738,7 @@ async function main() {
   L.push(`|---|---|---|---|`);
   for (const c of checks) L.push(`| ${esc(c.role)} | ${c.kind} | ${c.ok ? "ok" : "MISS"} | ${esc(c.detail)} |`);
   L.push("");
-  if (feedbackSection) L.push(feedbackSection);
+  L.push(notesSection);
   L.push(`## Per role`);
   L.push("");
   for (const p of parseRows) {

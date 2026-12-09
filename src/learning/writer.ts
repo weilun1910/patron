@@ -49,6 +49,19 @@ export const NoteOut = z.object({
   ),
 });
 export type NoteDraft = z.infer<typeof NoteOut>["notes"][number];
+/** What the writer returns, before its schema fills in defaults. Fixtures write this shape. */
+export type NoteAnswer = z.input<typeof NoteOut>;
+
+/**
+ * A stand-in for the model that always gives this answer to the writer, so fixed notes (the seed's sample notes) go
+ * through exactly the checks the writer's own notes do, with no writer call. Any other call goes to the real client.
+ */
+export function cannedWriter(ai: Ai, answer: NoteAnswer): Ai {
+  return {
+    embed: (texts, opts) => ai.embed(texts, opts),
+    json: async (o) => (o.purpose === "learn:note" ? o.schema.parse(answer) : ai.json(o)),
+  };
+}
 
 /** When the founder said it, which the writer reads to know how much they'd seen. */
 export type NoteMoment = "shortlist_pass" | "shortlist_yes" | "ended" | "hired";

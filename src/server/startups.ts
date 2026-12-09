@@ -28,7 +28,7 @@ import {
   toStartup,
   withdrawFromStartup as withdraw,
 } from "../intros/intros";
-import { answerSuggestion, deleteNote as learnDelete, editNote as learnEdit, learnFrom, setNoteOn as learnSetOn, settleSuggestions, suggestionChange, type ReasonSource } from "../learning/learn";
+import { answerSuggestion, deleteNote as learnDelete, editNote as learnEdit, learnFrom, setNoteOn as learnSetOn, settleSuggestions, suggestionChange, type LearnOpts, type ReasonSource } from "../learning/learn";
 import { learnedFor, roleNotesFor, roleSuggestionsFor, type Learned, type RoleNote } from "../learning/learned";
 import type { FounderNoteView, NoteResult } from "../learning/lines";
 import { hostOf } from "../match/eligibility";
@@ -327,9 +327,13 @@ export async function submitFeedback(
   reason: string,
   requirementId?: Parameters<typeof feedback>[4],
   mode?: CallMode,
+  seed?: SeedLearn,
 ): Promise<NoteResult> {
-  return feedback(aiClient, candidateId, verdict, reason, requirementId, live(mode));
+  return feedback(aiClient, candidateId, verdict, reason, requirementId, { ...live(mode), ...seed });
 }
+
+/** For the seed only: fixed notes in place of the writer's, marked as samples (see LearnOpts). */
+export type SeedLearn = Pick<LearnOpts, "canned" | "sample">;
 
 export async function requestIntro(candidateId: string, founderNote?: string): Promise<FounderIntro> {
   return request(candidateId, founderNote);
@@ -368,13 +372,13 @@ export async function undoOutcome(introId: string, stage?: Parameters<typeof und
 }
 
 /** The founder says an intro under way didn't go further, and optionally why. See endIntro. */
-export async function endIntro(introId: string, endedBy: Parameters<typeof end>[2], reason: string, tag: Parameters<typeof end>[4] = {}, mode?: CallMode): Promise<NoteResult> {
-  return end(aiClient, introId, endedBy, reason, tag, live(mode));
+export async function endIntro(introId: string, endedBy: Parameters<typeof end>[2], reason: string, tag: Parameters<typeof end>[4] = {}, mode?: CallMode, seed?: SeedLearn): Promise<NoteResult> {
+  return end(aiClient, introId, endedBy, reason, tag, { ...live(mode), ...seed });
 }
 
 /** What made a hire the right one. See saveHireReason. */
-export async function saveHireReason(introId: string, reason: string, tag: Parameters<typeof hireReason>[3] = {}, mode?: CallMode): Promise<NoteResult> {
-  return hireReason(aiClient, introId, reason, tag, live(mode));
+export async function saveHireReason(introId: string, reason: string, tag: Parameters<typeof hireReason>[3] = {}, mode?: CallMode, seed?: SeedLearn): Promise<NoteResult> {
+  return hireReason(aiClient, introId, reason, tag, { ...live(mode), ...seed });
 }
 
 /* ---------- what Patron learned (src/learning/learn.ts) ---------- */

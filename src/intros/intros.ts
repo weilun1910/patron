@@ -25,7 +25,7 @@ import {
 } from "../match/views";
 import { citedEvidenceIds, NOT_AVAILABLE, studentAccess, visibleOnly, withoutReasons, type StudentAccess } from "./access";
 import { ENDED_BY, ENDED_REASON, isEndedReason, type EndedBy, type IntroEnding } from "./lines";
-import { detachSource, learnFrom, reasonResults, type ReasonItem } from "../learning/learn";
+import { detachSource, learnFrom, reasonResults, type LearnOpts, type ReasonItem } from "../learning/learn";
 import type { NoteResult } from "../learning/lines";
 import { assertApproved, assertCanApprove, furthest, INTRO_CAP, introMessage } from "./rules";
 
@@ -428,7 +428,7 @@ export async function submitFeedback(
   verdict: "would_interview" | "not_a_fit",
   reason: string,
   tag?: string | null | { requirementId?: string | null; notListed?: boolean },
-  opts: { interactive?: boolean } = {},
+  opts: LearnOpts = {},
 ): Promise<NoteResult> {
   await ready();
   const [c] = await db.select().from(candidates).where(eq(candidates.id, candidateId));
@@ -686,7 +686,7 @@ export async function endIntro(
   endedBy: EndedBy,
   reason: string,
   tag: { requirementId?: string | null; notListed?: boolean } = {},
-  opts: { interactive?: boolean } = {},
+  opts: LearnOpts = {},
 ): Promise<NoteResult> {
   await ready();
   if (!ENDED_BY.includes(endedBy)) throw new Error("Say how the intro ended");
@@ -733,7 +733,7 @@ export async function saveHireReason(
   introId: string,
   reason: string,
   tag: { requirementId?: string | null; notListed?: boolean } = {},
-  opts: { interactive?: boolean } = {},
+  opts: LearnOpts = {},
 ): Promise<NoteResult> {
   await ready();
   const text = (reason ?? "").trim().slice(0, 1000);

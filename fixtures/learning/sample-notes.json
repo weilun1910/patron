@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "writtenAt": "2026-12-09",
+  "about": "Made-up founder reasons for the sample data, each with the notes Patron keeps from it. The seed (scripts/seed-startups.ts) gives these reasons about sample students only, and every note is marked as a sample, so Patron only reads them when judging sample students. The notes go through the same checks as the writer's own notes (src/learning/writer.ts), and the writer is never called for them. The guard still screens each reason. 'about' picks the requirement a reason is tagged to: the first requirement on that role whose text matches it, or none.",
+  "shortlist": [
+    {
+      "verdict": "would_interview",
+      "reason": "Exactly the kind of shipped work we look for.",
+      "answer": { "vague": true, "notes": [] }
+    },
+    {
+      "verdict": "not_a_fit",
+      "reason": "Their work is research prototypes; we need someone who has run code in production for real users.",
+      "answer": {
+        "vague": false,
+        "notes": [
+          {
+            "kind": "reading",
+            "direction": "stricter",
+            "requirementId": null,
+            "text": "This founder doesn't count a research prototype as production work unless real users ran the code.",
+            "appliesTo": "running code for real users",
+            "repeats": null,
+            "suggestion": null
+          }
+        ]
+      }
+    },
+    {
+      "verdict": "not_a_fit",
+      "reason": "Feels too young for our team, and probably not a culture fit.",
+      "answer": { "vague": true, "notes": [] }
+    }
+  ],
+  "ended": {
+    "reason": "They'd only built things for class, and nothing they made had been used by people outside the course.",
+    "about": "user|customer|ship|launch|production",
+    "answer": {
+      "vague": false,
+      "notes": [
+        {
+          "kind": "reading",
+          "direction": "stricter",
+          "requirementId": null,
+          "text": "This founder doesn't count work built for a class as shipped unless people outside the class used it.",
+          "appliesTo": "shipping software to real users",
+          "repeats": null,
+          "suggestion": null
+        },
+        {
+          "kind": "missing",
+          "direction": "stricter",
+          "requirementId": null,
+          "text": "This founder wants people who have talked to the users of something they built.",
+          "appliesTo": "talking to users",
+          "repeats": null,
+          "suggestion": { "action": "add", "text": "Has talked to the users of something they built" }
+        }
+      ]
+    }
+  },
+  "hired": {
+    "reason": "They'd kept a scheduling tool running for a student group for a year and fixed it every time it broke.",
+    "about": "own|maintain|production|reliab|run",
+    "answer": {
+      "vague": false,
+      "notes": [
+        {
+          "kind": "reading",
+          "direction": "broader",
+          "requirementId": null,
+          "text": "This founder counts keeping a tool running for a real group over months as owning production software.",
+          "appliesTo": "running software for real users",
+          "repeats": null,
+          "suggestion": null
+        }
+      ]
+    }
+  },
+  "yes": {
+    "reason": "They'd interviewed the people using their app and changed it because of what they heard.",
+    "about": "user|customer|product",
+    "answer": {
+      "vague": false,
+      "notes": [
+        {
+          "kind": "reading",
+          "direction": "broader",
+          "requirementId": null,
+          "text": "This founder counts changing a product because of what its users said as real product work.",
+          "appliesTo": "product work with users",
+          "repeats": null,
+          "suggestion": null
+        }
+      ]
+    }
+  }
+}

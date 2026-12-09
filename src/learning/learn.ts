@@ -19,10 +19,21 @@ import { identityFor, loadBundles } from "../match/store";
 import { guardFounderText } from "../roles/guard";
 import { BUSY_WHY, DROPPED_WHY, GRADES_WHY, reasonLine, VAGUE_WHY, type FounderNoteView, type NoteResult, type ReasonMoment } from "./lines";
 import { isSampleNote, type NoteRow, type NoteSource } from "./notes";
-import { textProblem, writeNotes, type NoteMoment, type NoteTag } from "./writer";
+import { cannedWriter, textProblem, writeNotes, type NoteAnswer, type NoteMoment, type NoteTag } from "./writer";
 
 /** A reason Patron can learn from: a shortlist answer, an intro the founder ended, or a hire. */
 export type ReasonSource = { kind: "feedback" | "ended" | "hired"; id: string };
+
+export interface LearnOpts {
+  interactive?: boolean;
+  /** Fixed notes in place of the writer's answer, checked exactly like the writer's own. The seed uses this. */
+  canned?: NoteAnswer;
+  /**
+   * Made up for the demo (the seed): the notes are marked as samples, so they're only read when judging sample
+   * students, and they never merge into a real note or take one over.
+   */
+  sample?: boolean;
+}
 
 /**
  * Not about who someone is, but not about their work either: Patron never learns a company's reading of grades, test
@@ -106,14 +117,15 @@ const sameSource = (a: { kind: string; id: string }, b: { kind: string; id: stri
 export async function detachSource(src: ReasonSource): Promise<void> {
   const rows = await db.select().from(learningNotes).where(sql`${learningNotes.sources} @> ${JSON.stringify([{ kind: src.kind, id: src.id }])}::jsonb`);
   for (const n of rows) {
-    const left = (n.sources ?? []).filter((s) => !sameSource(s, src));
+    // A sample note's marker goes with the made-up reason that made it.
+    const left = (n.sources ?? []).filter((s) => !sameSource(s, src) && !(s.kind === "seed" && s.id === src.id));
     if (!left.length && !n.edited) await db.delete(learningNotes).where(eq(learningNotes.id, n.id));
     else await db.update(learningNotes).set({ sources: left, updatedAt: new Date() }).where(eq(learningNotes.id, n.id));
   }
 }
 
 /** Identifying words for the person a reason was about, for the writer's avoid list and the checks. */
-async function personTerms(studentId: string): Promise<{ terms: IdentityTerms; nameTerms: string[]; avoid: string[] }> {
+export async function personTerms(studentId: string): Promise<{ terms: IdentityTerms; nameTerms: string[]; avoid: string[] }> {
   const [b] = await loadBundles([studentId]);
   if (!b) return { terms: EMPTY_TERMS, nameTerms: [], avoid: [] };
   const idn = identityFor(b);
@@ -158,7 +170,7 @@ export async function noteViews(notes: NoteRow[]): Promise<FounderNoteView[]> {
     requirementId: n.requirementId,
     requirementText: n.requirementText,
     suggestion: n.suggestion ?? null,
-    timesSaid: Math.max(1, (n.sources ?? []).length),
+    timesSaid: Math.max(1, (n.sources ?? []).filter((x) => x.kind !== "seed").length),
     sample: isSampleNote(n),
     edited: n.edited,
     roleId: n.roleId,
@@ -214,7 +226,7 @@ function resultOf(moment: ReasonMoment, row: ReasonItem["row"], notes: FounderNo
  * screens it and writes notes. Returns what happened, for the line under the reason. A busy model saves the reason
  * unused; the learned page offers to try again.
  */
-export async function learnFrom(ai: Ai, src: ReasonSource, opts: { interactive?: boolean } = {}): Promise<NoteResult> {
+export async function learnFrom(ai: Ai, src: ReasonSource, opts: LearnOpts = {}): Promise<NoteResult> {
   const ctx = await reasonContext(src);
   if (!ctx) return { usedInMatching: false, line: "Saved." };
   await detachSource(src);
@@ -225,30 +237,28 @@ export async function learnFrom(ai: Ai, src: ReasonSource, opts: { interactive?:
   };
   if (!text) return done(false, null, null);
 
-  let g;
-  try {
-    [g] = await guardFounderText(ai, [text], src.kind === "feedback" ? "guard:feedback" : "guard:outcome", opts);
-  } catch {
-    return done(false, null, BUSY_WHY);
-  }
-  // A mixed reason keeps its work part, and the founder is told what was set aside.
-  const criterion = (g.usable ? g.workCriterion || text : g.workCriterion).trim();
-  if (!criterion) return done(false, null, g.why ?? "Patron only learns from reasons about the work.");
-  // Only reasons the model actually screened are learned from; the pattern check alone is not enough.
-  if (g.checked === false) return done(false, null, BUSY_WHY);
-  if (NOT_WORK.test(criterion)) return done(false, null, GRADES_WHY);
+  const screened = await screenReason(ai, text, src.kind === "feedback" ? "guard:feedback" : "guard:outcome", opts);
+  if (!screened.criterion) return done(false, null, screened.why);
+  const criterion = screened.criterion;
 
   const person = await personTerms(ctx.studentId);
-  const existing = await db
-    .select()
-    .from(learningNotes)
-    .where(and(eq(learningNotes.startupId, ctx.startupId), inArray(learningNotes.status, ["on", "open"])))
-    .orderBy(desc(learningNotes.createdAt))
-    .limit(20);
+  // A real reason can repeat a real note, never a sample one, and a sample reason repeats nothing.
+  const existing = opts.sample
+    ? []
+    : (
+        await db
+          .select()
+          .from(learningNotes)
+          .where(and(eq(learningNotes.startupId, ctx.startupId), inArray(learningNotes.status, ["on", "open"])))
+          .orderBy(desc(learningNotes.createdAt))
+          .limit(40)
+      )
+        .filter((n) => !isSampleNote(n))
+        .slice(0, 20);
   let written;
   try {
     written = await writeNotes(
-      ai,
+      opts.canned ? cannedWriter(ai, opts.canned) : ai,
       { roleTitle: ctx.roleTitle, requirements: ctx.requirements, moment: ctx.moment, stage: ctx.stage, tag: ctx.tag, reason: criterion, existing: existing.map((n) => ({ id: n.id, text: n.text })), nameTerms: person.nameTerms, avoid: person.avoid },
       person.terms,
       opts,
@@ -287,12 +297,36 @@ export async function learnFrom(ai: Ai, src: ReasonSource, opts: { interactive?:
         appliesTo: n.appliesTo,
         suggestion: n.suggestion,
         status: n.kind === "reading" ? "on" : "open",
-        sources: [{ kind: src.kind, id: src.id }],
+        sources: opts.sample ? [{ kind: src.kind, id: src.id }, { kind: "seed", id: src.id }] : [{ kind: src.kind, id: src.id }],
       })
       .returning();
     saved.push(row);
   }
-  return done(true, criterion, g.usable ? null : g.why, await noteViews(saved), repeated);
+  return done(true, criterion, screened.why, await noteViews(saved), repeated);
+}
+
+/**
+ * What Patron may learn from a reason: its work part, after the founder text guard, or why there's none. A mixed
+ * reason keeps its work part and says what was set aside. Reads and writes nothing. The eval runs it too.
+ */
+export async function screenReason(
+  ai: Ai,
+  text: string,
+  purpose: "guard:feedback" | "guard:outcome",
+  opts: { interactive?: boolean } = {},
+): Promise<{ criterion: string | null; why: string | null }> {
+  let g;
+  try {
+    [g] = await guardFounderText(ai, [text], purpose, opts);
+  } catch {
+    return { criterion: null, why: BUSY_WHY };
+  }
+  const criterion = (g.usable ? g.workCriterion || text : g.workCriterion).trim();
+  if (!criterion) return { criterion: null, why: g.why ?? "Patron only learns from reasons about the work." };
+  // Only reasons the model actually screened are learned from; the pattern check alone is not enough.
+  if (g.checked === false) return { criterion: null, why: BUSY_WHY };
+  if (NOT_WORK.test(criterion)) return { criterion: null, why: GRADES_WHY };
+  return { criterion, why: g.usable ? null : g.why };
 }
 
 /* ---------- the founder's changes to a note ---------- */

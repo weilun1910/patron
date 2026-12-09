@@ -531,4 +531,43 @@ describe.skipIf(!ok)("learning from founders (test database)", () => {
     const [role] = await m.db.select().from(m.s.roles).where(m.eq(m.s.roles.id, roleId));
     expect((role.spec as typeof spec).requirements.map((q) => q.text)).not.toContain("Has worked only with women");
   });
+
+  it("the seed's sample notes come from the fixture with no writer call, are read only for sample students, and stay apart from real notes", async () => {
+    const { loadSampleNotes } = await import("../../src/learning/samples");
+    const fx = loadSampleNotes();
+    const su = await seedStartup("sample", 2);
+    const stu = await seedStudent("sample1");
+    const other = await seedStudent("sample2");
+    // The writer, if asked, says the real reason repeats the sample note. It must not be offered that note at all.
+    let sampleId = "";
+    const { ai, count, calls } = learnStub(() => ({ vague: false, notes: [draft({ text: fx.ended.answer.notes[0].text, repeats: sampleId })] }));
+    const introId = await seedIntro(su.roleIds[0], su.startupId, stu, "approved", "interviewed");
+    const r = await m.intros.endIntro(ai, introId, "startup", fx.ended.reason, { requirementId: "r1" }, { canned: fx.ended.answer, sample: true });
+    expect(count("learn:note")).toBe(0);
+    expect(r.notes?.map((n) => [n.kind, n.sample, n.timesSaid])).toEqual([
+      ["reading", true, 1],
+      ["missing", true, 1],
+    ]);
+    const [why] = await m.db.select().from(m.s.outcomeReasons).where(m.eq(m.s.outcomeReasons.introId, introId));
+    const reading = (await notesOf(su.startupId)).find((n) => n.kind === "reading")!;
+    expect(reading.sources).toEqual([
+      { kind: "ended", id: why.id },
+      { kind: "seed", id: why.id },
+    ]);
+    expect(reading.requirementId).toBe("r1");
+    sampleId = reading.id;
+    const read = await m.notes.searchInputs({ id: su.roleIds[0], startupId: su.startupId, spec: spec as never });
+    expect(read.feedback).toEqual([{ requirementId: "r1", reason: fx.ended.answer.notes[0].text, sample: true }]);
+
+    // A real founder saying the same thing gets a real note of their own, and the sample note doesn't take it over.
+    await m.intros.submitFeedback(ai, await seedCard(su.roleIds[1], other), "not_a_fit", fx.ended.reason);
+    expect(count("learn:note")).toBe(1);
+    expect(calls.find((c) => c.purpose === "learn:note")?.prompt).not.toContain(sampleId);
+    const all = await notesOf(su.startupId);
+    expect(all.filter((n) => n.text === fx.ended.answer.notes[0].text).map((n) => m.notes.isSampleNote(n)).sort()).toEqual([false, true]);
+
+    // Taking the made-up reason back takes its sample notes with it.
+    await m.intros.undoEnding(introId);
+    expect((await notesOf(su.startupId)).map((n) => m.notes.isSampleNote(n))).toEqual([false]);
+  });
 });

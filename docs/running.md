@@ -43,6 +43,8 @@ This builds the sample students (and Felix's real profile, if his private fixtur
 
 Running it again searches every sample role from scratch. Each sample role ends with one search, and an intro on a sample role is kept only if that student is still on the new shortlist (the seed prints the ones it drops). Roles and startups you added yourself are left alone.
 
+The seed also gives a few made-up founder reasons about sample students, so "What Patron learned" has something to show. Their notes are fixed in `fixtures/learning/sample-notes.json`, carry the Sample tag, and are only used when judging sample students. A fresh seed makes three more fast calls for them, to screen each new reason, and a re-run makes none.
+
 ## Who am I?
 
 There is no login. Pick a side in the top bar (Student, Startup, Yale OCS), then pick who you are in "Viewing as". The app remembers your choice in the browser. The online copy works a little differently, and "What changes online" below explains how.
