@@ -7,11 +7,11 @@
  * have until RunPlayer can take a view's pacing.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useReducedMotion } from "motion/react";
 import { beatAt, type Recording } from "@/core/recording";
 import { RunPlayer } from "@/components/live/run-player";
 import { SearchGraph } from "@/components/live/search-graph";
-import { paceSearchGraph, searchGraphStages } from "@/components/live/search-graph-layout";
+import { useReduce } from "@/components/live/use-reduce";
+import { paceSearchGraph, searchGraphStage } from "@/components/live/search-graph-layout";
 import { buildScript } from "@/components/live/script";
 import { Segmented } from "@/components/ui-client";
 
@@ -19,7 +19,7 @@ const LOOP_PAUSE = 3200;
 
 export function GraphCheck({ recording }: { recording: Recording }) {
   const [pacing, setPacing] = useState<"own" | "player">("own");
-  const stages = useMemo(() => searchGraphStages(recording), [recording]);
+  const stages = useMemo(() => searchGraphStage(recording), [recording]);
   const key = pacing;
   return (
     <div className="space-y-6">
@@ -48,10 +48,10 @@ export function GraphCheck({ recording }: { recording: Recording }) {
 
 /** A bare player on the graph's own timeline: play, pause, a scrub bar and a loop with a pause at the end. */
 function OwnPacing({ recording: rec }: { recording: Recording }) {
-  const reduce = useReducedMotion() ?? false;
+  const reduce = useReduce();
   const tl = useMemo(() => paceSearchGraph(rec), [rec]);
   const script = useMemo(() => buildScript(rec), [rec]);
-  const stages = useMemo(() => searchGraphStages(rec), [rec]);
+  const stages = useMemo(() => searchGraphStage(rec), [rec]);
   const [t, setT] = useState(0);
   const tRef = useRef(0);
   const [playing, setPlaying] = useState(!reduce);
@@ -83,8 +83,7 @@ function OwnPacing({ recording: rec }: { recording: Recording }) {
     return () => ro.disconnect();
   }, []);
 
-  const stage = w < 640 ? stages.tall : stages.wide;
-  const k = w ? w / stage.w : 0;
+  const stage = w ? stages(w) : null;
   const shown = Math.min(t, tl.total);
   const seek = (v: number) => {
     tRef.current = v;
@@ -92,12 +91,8 @@ function OwnPacing({ recording: rec }: { recording: Recording }) {
   };
   return (
     <div>
-      <div ref={box} className="relative w-full" style={{ aspectRatio: `${stage.w} / ${stage.h}` }}>
-        {k > 0 ? (
-          <div className="absolute left-0 top-0 origin-top-left" style={{ width: stage.w, height: stage.h, transform: `scale(${k})` }}>
-            <SearchGraph rec={rec} frame={{ t: shown, cur: beatAt(tl, shown), beats: tl.beats, calm: reduce && !playing }} script={script} hideNames stage={{ w: stage.w, h: stage.h }} />
-          </div>
-        ) : null}
+      <div ref={box} className="relative w-full" style={{ height: stage ? stage.h : undefined }}>
+        {w > 0 ? <SearchGraph rec={rec} frame={{ t: shown, cur: beatAt(tl, shown), beats: tl.beats, snap: reduce }} script={script} hideNames stage={stage ? { w: stage.w, h: stage.h } : null} width={w} rest={!playing && shown >= tl.total} /> : null}
       </div>
       <div className="mt-3 flex items-center gap-3">
         <button type="button" onClick={() => setPlaying(!playing)} className="h-8 shrink-0 rounded-full bg-ink px-3 text-label font-medium text-paper">
