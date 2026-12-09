@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * The top of the homepage with a film behind it, for the test page at /home-film. The words and the two doors are
- * the same as in hero.tsx, and so is the picture of a README sentence becoming a reason on a card.
+ * The top of the homepage, with a film behind it. The words and the two doors are the ones the first hero had
+ * (hero.tsx), and so is the picture of a README sentence becoming a reason on a card.
  *
  * The film runs edge to edge behind the whole hero and up under the top bar, dark and out of focus. It is there for
  * atmosphere: the headline, the two doors and the picture are what the eye should land on. The words are white on

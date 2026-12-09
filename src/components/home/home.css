@@ -86,8 +86,8 @@
 }
 
 /* ==========================================================================================================
- * Hero film (test page /home-film). Everything from here to the end of the file belongs to the film hero
- * and the bands under it, and nothing above it was changed.
+ * Hero film. Everything from here to the end of the file belongs to the homepage with the film hero
+ * (home-page.tsx): the hero, then the bands under it. Nothing above it was changed.
  * ========================================================================================================== */
 
 /*
@@ -408,8 +408,8 @@ html:has(.hv2-full)[data-bar="night"] body > header {
 }
 
 /* ==========================================================================================================
- * Bands (test page /home-film). The rest of the page, built to go with the film hero. All of it applies only
- * inside `.hv2-page`, so the real homepage, which uses the same section components, is unchanged.
+ * Bands. The rest of the page, built to go with the film hero. All of it applies only inside `.hv2-page`
+ * (home-page.tsx), so the same section components rendered without it look as they did.
  *
  * Each section is a band the full width of the window with its own ground, paper or night (bands.tsx). A band
  * comes up over the one before it as a sheet with round corners, so the page reads as a stack of places and not
