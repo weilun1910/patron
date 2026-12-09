@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { StudentWorkspace } from "@/components/student/workspace";
-import { getProfile, getStrengtheningTips, listSuggestions } from "@/server/students";
+import { getLatestProfileRun, getProfile, getStrengtheningTips, listSuggestions } from "@/server/students";
 import { studentPage } from "@/server/ownership";
 
 // How long the actions on this page may keep running on a host (seconds). A profile build runs in the background of the
@@ -14,6 +14,10 @@ export default async function StudentHome({ params }: { params: Promise<{ id: st
   const access = await studentPage(id);
   const graph = await getProfile(id).catch(() => null);
   if (!graph) notFound();
-  const [suggestions, tips] = await Promise.all([listSuggestions(id).catch(() => []), getStrengtheningTips(id).catch(() => [])]);
-  return <StudentWorkspace graph={graph} suggestions={suggestions.filter((s) => s.status === "open")} tips={tips} readOnly={access === "view"} />;
+  const [suggestions, tips, latest] = await Promise.all([listSuggestions(id).catch(() => []), getStrengtheningTips(id).catch(() => []), getLatestProfileRun(id).catch(() => null)]);
+  // A build still going from an earlier visit, so the page can follow it (and pick it back up if it was cut off) even
+  // in a new tab. Older than 45 minutes is a job that died for good: six passes of five minutes is the most one gets.
+  const fresh = latest && latest.status === "running" && Date.now() - new Date(latest.startedAt).getTime() < 45 * 60_000;
+  const running = fresh && access !== "view" ? { id: latest.runId, kind: latest.kind === "recheck" ? ("recheck" as const) : ("build" as const) } : null;
+  return <StudentWorkspace graph={graph} suggestions={suggestions.filter((s) => s.status === "open")} tips={tips} readOnly={access === "view"} running={running} />;
 }

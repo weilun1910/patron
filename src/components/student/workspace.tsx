@@ -147,7 +147,8 @@ function reduceRun(events: RunEvent[]) {
 }
 
 /** `readOnly`: a sample profile on a shared copy of Patron. Everything shows, and nothing can be changed or started. */
-export function StudentWorkspace({ graph, suggestions, tips, readOnly = false }: { graph: ProfileGraph; suggestions: Suggestion[]; tips: Tip[]; readOnly?: boolean }) {
+/** `running`: a build or re-check the server says is still going, for a visit that has no memory of starting it. */
+export function StudentWorkspace({ graph, suggestions, tips, readOnly = false, running = null }: { graph: ProfileGraph; suggestions: Suggestion[]; tips: Tip[]; readOnly?: boolean; running?: { id: string; kind: "build" | "recheck" } | null }) {
   const router = useRouter();
   const studentId = graph.student.id;
   const [act, busy, error] = useAct();
@@ -200,13 +201,16 @@ export function StudentWorkspace({ graph, suggestions, tips, readOnly = false }:
     try {
       saved = window.sessionStorage.getItem(storeKey);
     } catch {}
-    if (!saved) return;
+    // This tab didn't start one, but the server may know of one from another tab or an earlier visit.
+    if (!saved && !running) return;
     const t = setTimeout(() => {
       try {
-        setRun({ ...JSON.parse(saved), restored: true });
+        setRun({ ...(saved ? JSON.parse(saved) : running), restored: true });
       } catch {}
     }, 0);
     return () => clearTimeout(t);
+    // `running` is read once, when the page opens. A refresh after the run ends must not start following it again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storeKey]);
   const clearTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const { events } = useRun(run?.id ?? null, {
