@@ -8,14 +8,15 @@ import { id as newId } from "../core/ids";
 import type { MatchRun, Requirement, RoleSpec } from "../core/types";
 import { db, ready } from "../db/client";
 import { candidates, matchRuns, roles, startups, viewLogs } from "../db/schema/matching";
+import { runLeases } from "../db/schema/leases";
 import { searchInputs } from "../learning/notes";
 import { strictMatchEmitter } from "./events";
-import { runPipeline, type MatchOutcome } from "./pipeline";
+import { runPipeline, type LiveJudgement, type MatchOutcome } from "./pipeline";
 import { runIsStalled } from "./activity";
 import type { Shortfall } from "./score";
 import { loadPool } from "./store";
 import { keepAlive } from "../core/keep-alive";
-import { leased, leaseHeld, openLease } from "../server/run-lease";
+import { leased, leaseWorker, openLease } from "../server/run-lease";
 
 type Jobs = Map<string, Promise<MatchRunRecord>>;
 const g = globalThis as unknown as { __patronMatchJobs?: Jobs };
@@ -142,6 +143,7 @@ async function execute(runId: string, role: typeof roles.$inferSelect, startup: 
     // The founder's feedback for this role and the company's notes (src/learning/notes.ts). Never another company's.
     const inputs = await searchInputs({ id: role.id, startupId: startup.id, spec: role.spec as RoleSpec });
     const pool = await loadPool(role.id);
+    let shortlistReady: Record<string, unknown> | undefined;
     const { result, costUsd } = await deps.trackCost(() =>
       runPipeline(
         {
@@ -152,12 +154,22 @@ async function execute(runId: string, role: typeof roles.$inferSelect, startup: 
           feedback: inputs.feedback,
           companyNotes: inputs.companyNotes,
         },
-        { ai: deps.ai, emit, judgeTier: deps.judgeTier, judgeConcurrency: Number(process.env.PATRON_JUDGE_CONCURRENCY || 6) },
+        {
+          ai: deps.ai, judgeTier: deps.judgeTier, judgeConcurrency: Number(process.env.PATRON_JUDGE_CONCURRENCY || 6),
+          emit: async (type, data) => {
+            // The founder can use these card ids as soon as the event arrives.
+            if (type === "shortlist.ready") shortlistReady = data;
+            else await emit(type, data);
+          },
+          saveJudgement: (j) => saveJudgement(runId, role.id, j),
+        },
       ),
     );
     const saved = await persist(runId, role, startup.id, result, costUsd, Date.now() - t0, inputs.noteIds);
-    if (saved) await emit("run.finished", { shortlisted: result.shortlisted, judged: result.judged, costUsd: Math.round(costUsd * 10000) / 10000, ms: Date.now() - t0 });
-    else console.warn(`[match] run ${runId} was closed while it worked (replaced or superseded); its results were not saved`);
+    if (saved) {
+      if (shortlistReady) await emit("shortlist.ready", shortlistReady);
+      await emit("run.finished", { shortlisted: result.shortlisted, judged: result.judged, costUsd: Math.round(costUsd * 10000) / 10000, ms: Date.now() - t0 });
+    } else console.warn(`[match] run ${runId} was closed while it worked (replaced or superseded); its results were not saved`);
     await deps.flush(runId);
     const [row] = await db.select().from(matchRuns).where(eq(matchRuns.id, runId));
     return toMatchRun(row);
@@ -165,12 +177,14 @@ async function execute(runId: string, role: typeof roles.$inferSelect, startup: 
     const message = e instanceof Error ? e.message : String(e);
     console.error(`[match] run ${runId} failed:`, message);
     // The person-readable reason goes in note, so a reload still says why; the raw error stays in error.
-    const failed = await db
-      .update(matchRuns)
-      .set({ status: "failed", error: message.slice(0, 2000), note: publicMessage(message), finishedAt: new Date() })
-      .where(and(eq(matchRuns.id, runId), eq(matchRuns.status, "running"), leaseHeld(runId)))
-      .returning({ id: matchRuns.id });
-    if (failed.length) await emit("run.failed", { message: publicMessage(message) });
+    const failed = await db.transaction(async (tx) => {
+      if (!await lockRunningPass(tx, runId)) return false;
+      await tx.update(matchRuns)
+        .set({ status: "failed", error: message.slice(0, 2000), note: publicMessage(message), finishedAt: new Date() })
+        .where(eq(matchRuns.id, runId));
+      return true;
+    });
+    if (failed) await emit("run.failed", { message: publicMessage(message) });
     await deps.flush(runId);
     const [row] = await db.select().from(matchRuns).where(eq(matchRuns.id, runId));
     return toMatchRun(row);
@@ -184,6 +198,33 @@ function publicMessage(m: string): string {
   return "Matching failed. Try again.";
 }
 
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** Serialize this run's writes and hold off a lease takeover until the transaction commits. */
+async function lockRunningPass(tx: Tx, runId: string): Promise<boolean> {
+  const [run] = await tx.select({ status: matchRuns.status }).from(matchRuns).where(eq(matchRuns.id, runId)).for("update");
+  if (run?.status !== "running") return false;
+  const worker = leaseWorker(runId);
+  if (!worker) return true;
+  const [lease] = await tx.select({ worker: runLeases.worker }).from(runLeases).where(eq(runLeases.runId, runId)).for("share");
+  return lease?.worker === worker;
+}
+
+async function saveJudgement(runId: string, roleId: string, j: LiveJudgement): Promise<string | undefined> {
+  return db.transaction(async (tx) => {
+    if (!await lockRunningPass(tx, runId)) return;
+    const { qualified, secondLook, studentId, ...scores } = j;
+    const values = { ...scores, verdict: qualified ? "qualified_not_selected" : "below_bar", debug: secondLook ? { secondLook } : null };
+    // Both a second look and a replay update the same card. It cannot be requested before the final ranking.
+    const [saved] = await tx.update(candidates).set(values)
+      .where(and(eq(candidates.matchRunId, runId), eq(candidates.studentId, studentId))).returning({ id: candidates.id });
+    if (saved) return saved.id;
+    const id = newId("cand");
+    await tx.insert(candidates).values({ ...values, id, matchRunId: runId, roleId, studentId, rank: 0 });
+    return id;
+  });
+}
+
 /**
  * Saves a finished run in one transaction, only while the run is still "running". A worker that went silent and
  * was replaced (or whose list was superseded) finds its run closed and writes nothing. Returns false then. So does a
@@ -191,8 +232,10 @@ function publicMessage(m: string): string {
  */
 async function persist(runId: string, role: typeof roles.$inferSelect, startupId: string, r: MatchOutcome, costUsd: number, ms: number, noteIds: string[] = []): Promise<boolean> {
   return db.transaction(async (db) => {
-    const [live] = await db.select({ status: matchRuns.status }).from(matchRuns).where(and(eq(matchRuns.id, runId), leaseHeld(runId))).for("update");
-    if (live?.status !== "running") return false;
+    if (!await lockRunningPass(db, runId)) return false;
+    // Replace the live rows atomically with exactly this pass's complete result. This also clears rows
+    // for students who left the pool between passes, even when the resumed search has no candidates.
+    await db.delete(candidates).where(eq(candidates.matchRunId, runId));
     if (r.candidates.length) {
       await db.insert(candidates).values(
         r.candidates.map((c) => ({

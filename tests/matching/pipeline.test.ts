@@ -4,7 +4,7 @@ import type { Ai, JsonRequest } from "../../src/ai/gemini";
 import type { RoleSpec } from "../../src/core/types";
 import { validateMatchEvent } from "../../src/match/events";
 import { buildIdentityTerms } from "../../src/match/lint";
-import { buildJudgeInput, runPipeline, type PoolEvidence, type PoolStudent } from "../../src/match/pipeline";
+import { buildJudgeInput, runPipeline, type LiveJudgement, type MatchContext, type PoolEvidence, type PoolStudent } from "../../src/match/pipeline";
 import { JUDGE_MAX_BRIEF, JUDGE_MAX_EVIDENCE } from "../../src/match/retrieval";
 import { EXPLAIN_SYSTEM, JUDGE_SYSTEM, SUPPORT_SYSTEM } from "../../src/match/prompts";
 import { assertNoIdentity, buildFounderCandidate, identifyingStrings, IdentityLeakError } from "../../src/match/views";
@@ -177,6 +177,30 @@ function pool(): PoolStudent[] {
 }
 
 describe("matching pipeline with a stubbed model", () => {
+  it.each([true, false])("keeps the same final rows with live judgements (qualified student present: %s)", async (hasQualified) => {
+    const ctx: MatchContext = {
+      runId: "run_compare",
+      role: { id: "role_x", title: "Data Engineer", type: "full_time", spec, shortlistSize: 3 },
+      startup: { id: "su_1", name: "Ledgerline", domain: "ledgerline.com", website: null, stage: "seed", industry: "Fintech", oneLiner: "Bookkeeping" },
+      pool: pool().filter((s) => hasQualified || s.id !== "stu_strong"), feedback: [], now: new Date("2026-12-09"),
+    };
+    const expected = await runPipeline(structuredClone(ctx), { ai: makeStub([]), emit: async () => {} });
+    const saved = new Map<string, LiveJudgement>();
+    const actual = await runPipeline(ctx, {
+      ai: makeStub([]), saveJudgement: async (j) => {
+        saved.set(j.alias, j);
+        return expected.candidates.find((c) => c.studentId === j.studentId)!.id;
+      },
+      emit: async (type, data) => {
+        if (type === "candidate.judged") expect(saved.has(String(data.alias))).toBe(true);
+      },
+    });
+    expect(saved.size).toBe(expected.judged);
+    // Unjudged rows still get a fresh, unrelated id on each execution.
+    const normalize = (rows: typeof actual.candidates) => rows.map((c) => c.alias ? c : { ...c, id: "" });
+    expect({ ...actual, candidates: normalize(actual.candidates) }).toEqual({ ...expected, candidates: normalize(expected.candidates) });
+  });
+
   it("shortlists only the qualified, enforces caps, grounds and lints every line, never pads", async () => {
     const log: string[] = [];
     const events: Array<{ type: string; data: Record<string, unknown> }> = [];
@@ -791,7 +815,12 @@ describe("a second look at near misses", () => {
   it("lifts a near miss on an exact passage, and the person is shortlisted", async () => {
     const { ai, log, judgePrompts, lookPrompts } = lookStub(nearMissScript("teal"), lookYes("tokens"));
     const events: Array<{ type: string; data: Record<string, unknown> }> = [];
-    const out = await runPipeline(ctxFor([designer("stu_tok", "Tess Arden", "teal")]), { ai, emit: async (type, data) => void events.push({ type, data }) });
+    const saved: LiveJudgement[] = [];
+    const out = await runPipeline(ctxFor([designer("stu_tok", "Tess Arden", "teal")]), {
+      ai,
+      emit: async (type, data) => void events.push({ type, data }),
+      saveJudgement: async (j) => { saved.push(j); return "cand_live"; },
+    });
     const c = out.candidates.find((x) => x.studentId === "stu_tok")!;
     const tokensRow = c.requirementResults.find((r) => r.requirementId === "d2")!;
     expect(log.filter((p) => p === "match:second-look")).toHaveLength(1);
@@ -800,6 +829,9 @@ describe("a second look at near misses", () => {
     expect(tokensRow.level).toBe(2);
     expect(tokensRow.evidenceIds).toHaveLength(1);
     expect(tokensRow.note).toBe(LOOK_NOTE);
+    expect(c.id).toBe("cand_live");
+    expect(saved.map((j) => j.requirementResults.find((r) => r.requirementId === "d2")?.level)).toEqual([1, 2]);
+    expect(saved[1].requirementResults.find((r) => r.requirementId === "d2")).toEqual(tokensRow);
     // The other requirements are untouched.
     expect(c.requirementResults.map((r) => r.level)).toEqual([2, 2, 1]);
     expect(out.secondLook).toEqual({ ran: 1, failed: 0, lifted: 1, qualified: 1 });

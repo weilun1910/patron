@@ -16,12 +16,12 @@
  *
  * Fencing. A host may freeze a function instead of killing it, so the old pass (A) can wake up later next to the new one
  * (B). Inside `leased`, the job runs with its worker id in an AsyncLocalStorage context, so code deep in a pipeline can
- * tell which pass is writing without anything being passed down. Three writes check that the pass still holds the
- * lease, in the same SQL statement as the write: every event (`emit`), the profile run's final status (`finishRun` in
- * src/profile/build.ts), and a search's final status (`persist` and the failure update in src/match/run.ts). A pass
- * that finds the lease gone, at a write or at a renewal, is fenced: its later events are dropped in this process
+ * tell which pass is writing without anything being passed down. Events (`emit`) and a profile run's final status
+ * (`finishRun`) check the lease in the write. Search judgements and the final result lock and check the lease in
+ * their write transaction (src/match/run.ts). A pass that loses the lease at an event write or a renewal is fenced:
+ * its later events are dropped in this process
  * without asking the database. Fencing is by worker id, so when A and B run in the same process, A's late renewal
- * fences only A. Nothing else is stopped: A keeps running until its pipeline ends, and its other writes land.
+ * fences only A. A can keep computing until its pipeline ends.
  *
  * What A's final status write does once B has taken over, by kind of job:
  *
@@ -30,20 +30,17 @@
  *   while the pass still holds the lease. If A writes before the takeover, A is still the owner, the run ends with A's
  *   result and nothing is resumed, because a resume needs a "running" row. If A writes after the takeover, before or
  *   after B's ending, the lease is B's (or gone, once B ends and deletes it), so nothing is written. B's ending stands.
- * - Search (`execute` in src/match/run.ts). Candidates are only written by `persist`, inside a transaction that already
- *   required the run to be "running". It now also requires the lease, so after the takeover only B can save a
- *   shortlist. The failure update had the same "running" condition, so A failing late could mark the run failed while
- *   B was still working, and B's results were then thrown away. It now needs the lease too.
+ * - Search (`execute` in src/match/run.ts). A must still own a running run to save a judgement, publish the final
+ *   shortlist or mark the search failed. After takeover, only B can make those writes.
  * - In every kind, a write that races the takeover itself (the same instant, in another connection) can still land
  *   first: then the run ends with A's result, which is a complete answer. If the poll sees that before starting B, B
  *   never starts. If B had already started, a search's B finds the run closed and saves nothing, and a profile run's B
  *   writes its own ending over A's, built from the same cached answers. A's ending event can be dropped by then, and the
  *   screen still ends a few polls after the row stops saying "running".
  *
- * What is not fenced, on purpose: A's other writes while both passes run. For a profile build these are the same rows B
+ * Profile writes outside the fence: for a profile build these are the same rows B
  * writes (artifacts, evidence and nodes have stable ids, and both passes replay the same cached answers), so the last
- * write wins with the same content. For a re-check, A can still add suggestions B doesn't know about, which can show up
- * twice. Searches write nothing until `persist`.
+ * write wins with the same content. Re-checks serialize suggestion checks and inserts per student.
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 import { and, eq, sql, type SQL } from "drizzle-orm";

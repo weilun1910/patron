@@ -5,7 +5,8 @@
  */
 import "../../src/core/env";
 import postgres from "postgres";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { Ai, JsonRequest } from "../../src/ai/gemini";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const TEST_URL = process.env.TEST_DATABASE_URL;
 const DEV_URL = process.env.DATABASE_URL;
@@ -217,6 +218,127 @@ describe.skipIf(!ok)("database flows (test database)", () => {
     expect(run.shortlistSize).toBe(roleRow.shortlistSize);
     await m.db.update(m.s.roles).set({ shortlistSize: roleRow.shortlistSize + 2 }).where(m.eq(m.s.roles.id, c.roleId));
     expect((await m.startups.getMatchRun(run.id)).shortlistSize).toBe(roleRow.shortlistSize);
+  });
+
+  it("saves citations mid-judge and publishes exactly the uninterrupted rows after lease takeover", async () => {
+    const { roleId } = await seedStartup("stream", true);
+    const ids = [await seedStudent("streama"), await seedStudent("streamb")];
+    await m.db.update(m.p.evidence).set({ claim: "Built an hourly export of invoices" }).where(m.eq(m.p.evidence.studentId, ids[1]));
+    const store = await import("../../src/match/store");
+    const pool = (await store.loadPool(roleId)).filter((s) => ids.includes(s.id));
+    const load = vi.spyOn(store, "loadPool").mockImplementation(async () => structuredClone(pool));
+    vi.stubEnv("PATRON_JUDGE_CONCURRENCY", "1");
+    const { takeOverLease } = await import("../../src/server/run-lease");
+    const { recordRun } = await import("../../src/server/recorder");
+    const { sql } = await import("drizzle-orm");
+    const rows = (runId: string) => m.db.select().from(m.s.candidates).where(m.eq(m.s.candidates.matchRunId, runId)).orderBy(m.s.candidates.studentId);
+    const views = () => m.db.select().from(m.s.viewLogs).where(m.eq(m.s.viewLogs.roleId, roleId));
+    const answers = new Map<string, unknown>();
+    let cacheHits = 0;
+    type Pass = "first" | "resume" | "uninterrupted" | "failure";
+    const interrupted = Promise.withResolvers<void>();
+    const resumeBlocked = Promise.withResolvers<void>();
+    const releaseFirst = Promise.withResolvers<void>();
+    const releaseResume = Promise.withResolvers<void>();
+    const model = (pass: Pass): Ai => {
+      let judges = 0;
+      return {
+        embed: async (texts) => texts.map(() => [1, 0]),
+        async json<T>(req: JsonRequest<T>): Promise<T> {
+          if (req.purpose === "match:judge") {
+            judges++;
+            if (pass === "resume" && answers.has(req.prompt)) {
+              cacheHits++;
+              return req.schema.parse(answers.get(req.prompt));
+            }
+            if (judges === 2) {
+              if (pass === "failure") throw new Error("test judge stopped");
+              if (pass === "first") {
+                interrupted.resolve();
+                await releaseFirst.promise;
+                // This worker woke after takeover. Its different answer must never become visible.
+                return req.schema.parse({ results: [{ requirementId: "r1", level: 0, evidence: [], note: "Old pass" }] });
+              }
+              if (pass === "resume") {
+                resumeBlocked.resolve();
+                await releaseResume.promise;
+              }
+            }
+            const answer = { results: [{ requirementId: "r1", level: 2, evidence: ["E1"], note: "Built the export jobs." }] };
+            if (pass === "first") answers.set(req.prompt, answer);
+            return req.schema.parse(answer);
+          }
+          if (req.purpose === "match:explain") return req.schema.parse({
+            headline: "Built export jobs that run every night",
+            why: [{ text: "Built the export jobs that run every night.", evidence: ["E1"] }], gaps: [], about: [],
+          });
+          if (req.purpose === "match:support") return req.schema.parse({ lines: [1, 2].map((index) => ({ index, supported: true, problem: "" })) });
+          if (req.purpose === "match:explain-fix") return req.schema.parse({ replacements: [] });
+          throw new Error("Unexpected call: " + req.purpose);
+        },
+      };
+    };
+    let first: ReturnType<typeof m.run.waitForRun> | undefined;
+    let resumed: ReturnType<typeof m.run.waitForRun> | undefined;
+    try {
+      const { runId } = await m.run.startMatch(roleId, { ai: model("first") });
+      first = m.run.waitForRun(runId);
+      expect(await Promise.race([interrupted.promise.then(() => "judging"), first.then((r) => r?.status)])).toBe("judging");
+      const partial = await rows(runId);
+      expect(partial).toHaveLength(1);
+      const [card] = partial;
+      expect(card.requirementResults).toEqual([{ requirementId: "r1", level: 2, evidenceIds: [card.studentId + "_ev"], note: "Built the export jobs." }]);
+      const recording = await recordRun(runId);
+      expect(recording?.status).toBe("running");
+      expect(recording?.steps).toContainEqual(expect.objectContaining({
+        kind: "level", alias: card.alias, level: 2, cited: [expect.objectContaining({ evidenceId: card.studentId + "_ev" })],
+      }));
+      expect(await m.startups.getShortlist(roleId)).toMatchObject({ shortlistRun: null, candidates: [] });
+      expect(await views()).toHaveLength(0);
+
+      await m.db.execute(sql`update run_leases set beat_at = now() - interval '1 minute' where run_id = ${runId}`);
+      const takeover = await takeOverLease(runId);
+      if (typeof takeover !== "object") throw new Error("Expected a lease takeover, got " + takeover);
+      await m.run.resumeMatch(runId, takeover.worker, { ai: model("resume") });
+      resumed = m.run.waitForRun(runId);
+      expect(await Promise.race([resumeBlocked.promise.then(() => "judging"), resumed.then((r) => r?.status)])).toBe("judging");
+      expect(cacheHits).toBe(1);
+      releaseFirst.resolve();
+      await first;
+      expect(await rows(runId)).toEqual(partial);
+      expect(await m.startups.getMatchRun(runId)).toMatchObject({ status: "running" });
+      releaseResume.resolve();
+      expect(await resumed).toMatchObject({ status: "done", judged: 2, shortlisted: 2 });
+      const final = await rows(runId);
+      expect(final.map((c) => c.studentId)).toEqual(ids);
+      expect(final.find((c) => c.studentId === card.studentId)?.id).toBe(card.id);
+      expect((await views()).map((v) => v.studentId).sort()).toEqual(ids);
+
+      const announced: string[] = [];
+      const reference = await m.run.runMatch(roleId, {
+        ai: model("uninterrupted"),
+        emit: async (id, type) => {
+          if (type === "shortlist.ready") announced.push((await m.startups.getMatchRun(id)).status);
+        },
+      });
+      expect(announced).toEqual(["done"]);
+      // Independent searches generate their own ids and timestamps. Compare every other stored column.
+      const contents = (cs: typeof final) => cs.map((c) => ({ ...c, id: null, matchRunId: null, createdAt: null }));
+      expect(contents(final)).toEqual(contents(await rows(reference.id)));
+      const shortlist = await m.startups.getShortlist(roleId);
+      expect(shortlist.candidates).toHaveLength(2);
+      const failed = await m.run.runMatch(roleId, { ai: model("failure") });
+      expect(failed.status).toBe("failed");
+      expect(await rows(failed.id)).toHaveLength(1);
+      expect(await m.startups.getShortlist(roleId)).toMatchObject({ shortlistRun: { id: reference.id }, candidates: shortlist.candidates });
+      expect(await views()).toHaveLength(4);
+    } finally {
+      releaseFirst.resolve();
+      releaseResume.resolve();
+      await Promise.allSettled([first, resumed]);
+      load.mockRestore();
+      vi.unstubAllEnvs();
+    }
   });
 
   it("1, 2c, 2d: withdrawal, blocking and unpublishing stop what founders see, on real rows", async () => {

@@ -107,9 +107,16 @@ export function feedbackFor(ctx: Pick<MatchContext, "feedback" | "companyNotes">
 
 export type MatchEventSink = (type: string, data: Record<string, unknown>) => Promise<void>;
 
+/** Stored for the admin player before ranking. The event stream carries only the alias and scores. */
+export type LiveJudgement = Pick<CandidateRecord, "studentId" | "alias" | "workFit" | "mutualFit" | "score" | "requirementResults"> & {
+  qualified: boolean;
+  secondLook?: SecondLookDebug;
+};
+
 export interface MatchDeps {
   ai: Ai;
   emit: MatchEventSink;
+  saveJudgement?: (judgement: LiveJudgement) => Promise<string | undefined>;
   judgeConcurrency?: number;
   explainConcurrency?: number;
   judgeTier?: "fast" | "smart";
@@ -387,6 +394,7 @@ export async function runPipeline(ctx: MatchContext, deps: MatchDeps): Promise<M
 
   // 3-4. Judge each selected student (aliases follow retrieval order), enforce levels, score.
   type Judged = {
+    candidateId?: string;
     s: PoolStudent;
     r: StudentRetrieval;
     alias: string;
@@ -401,6 +409,14 @@ export async function runPipeline(ctx: MatchContext, deps: MatchDeps): Promise<M
     key: string;
     strong: number;
     secondLook?: SecondLookDebug;
+  };
+  const reportJudgement = async (j: Judged) => {
+    const { alias, workFit, mutualFit, score } = j;
+    j.candidateId = await deps.saveJudgement?.({
+      studentId: j.s.id, alias, workFit, mutualFit, score, qualified: j.qualified,
+      requirementResults: cleanNotes(reqs, j.results, j.s.identity), secondLook: j.secondLook,
+    });
+    await deps.emit("candidate.judged", { alias, workFit, mutualFit, score });
   };
   const judged: Judged[] = await mapLimit(selected, deps.judgeConcurrency ?? 6, async (r, i) => {
     const s = byId.get(r.key)!;
@@ -417,12 +433,13 @@ export async function runPipeline(ctx: MatchContext, deps: MatchDeps): Promise<M
       noteSimilarity: noteText ? cosine(noteVec.get(noteText) ?? [], roleVec) : null,
     });
     const score = orderingScore(q.workFit, mf);
-    await deps.emit("candidate.judged", { alias, workFit: q.workFit, mutualFit: mf, score });
-    return {
+    const j: Judged = {
       s, r, alias, results: out.results, workFit: q.workFit, mutualFit: mf, score, qualified: q.qualified,
       missingMusts: q.missingMusts, adjustments: out.adjustments, droppedRefs: out.droppedRefs, key: s.id,
       strong: out.results.filter((x) => x.level === 3).length,
     };
+    await reportJudgement(j);
+    return j;
   });
 
   // 4b. A second look at near misses: people about to be left off over one or two requirements at level 1. One call
@@ -457,7 +474,7 @@ export async function runPipeline(ctx: MatchContext, deps: MatchDeps): Promise<M
       secondLook.lifted += look.lifted;
       if (q.qualified) secondLook.qualified++;
       // The live picture shows each person's work fit; send the new one so it matches what happens next.
-      await deps.emit("candidate.judged", { alias: j.alias, workFit: j.workFit, mutualFit: j.mutualFit, score: j.score });
+      await reportJudgement(j);
     });
   }
 
@@ -467,7 +484,7 @@ export async function runPipeline(ctx: MatchContext, deps: MatchDeps): Promise<M
   const explainStats: ExplainStats[] = [];
   const records = new Map<string, MatchCandidate>();
   for (const j of ranked) {
-    const c = blankCandidate(ctx, j.s.id, j.alias, j.verdict, null);
+    const c = blankCandidate(ctx, j.s.id, j.alias, j.verdict, null, j.candidateId);
     c.rank = j.rank;
     c.workFit = j.workFit;
     c.mutualFit = j.mutualFit;
@@ -562,9 +579,9 @@ function hitsDebug(r: StudentRetrieval) {
   return out;
 }
 
-function blankCandidate(ctx: MatchContext, studentId: string, alias: string, verdict: CandidateRecord["verdict"], filterReason: string | null): MatchCandidate {
+function blankCandidate(ctx: MatchContext, studentId: string, alias: string, verdict: CandidateRecord["verdict"], filterReason: string | null, id = newId("cand")): MatchCandidate {
   return {
-    id: newId("cand"),
+    id,
     matchRunId: ctx.runId,
     roleId: ctx.role.id,
     studentId,
