@@ -17,8 +17,8 @@ import { cx, Pill, Redacted, SampleTag, TrustChip } from "../ui";
 import { arrive } from "../ui-client";
 import { Film } from "./film";
 import type { Film as FilmList } from "./film-manifest";
-import { useCalm, useSequence } from "./motion";
-import { Door, FillLevel } from "./parts";
+import { useCalm, useReplay, useSequence, useSettled } from "./motion";
+import { Door, FillLevel, ReplayButton } from "./parts";
 
 interface FilmProps {
   film: FilmList;
@@ -96,10 +96,19 @@ export function HeroPicture({ className }: { className?: string }) {
  * The picture from hero.tsx, unchanged in what it says. On the film it is glass: one smoked panel holds both cards
  * and the line between them, and the night tones turn the type light, the highlight to ember on dark and the
  * redaction bars to light bars.
+ *
+ * Once it has played, a replay button shows at the end of the line between the two cards, which is the picture's
+ * own caption. Pressing it plays the highlight, the line, the founder's card and the level bars again from the top.
+ * The pieces that move are keyed on the play, so each one starts over from its first frame.
  */
 function Picture({ glass }: { glass?: boolean }) {
   const calm = useCalm();
-  const step = useSequence(true, BEATS, calm);
+  const replay = useReplay();
+  const { run, leaving } = replay;
+  const step = useSequence(true, BEATS, calm, run);
+  // The level bars are the last thing to move.
+  const done = useSettled(step >= BEATS.length, 700, calm, run);
+  const out = leaving && "hv2-leave";
   return (
     <div className={cx("mx-auto w-full", glass ? "hv2-glass flex h-full flex-col p-2.5" : "max-w-[540px]")}>
       <div className={cx("border border-hairline bg-surface px-4 py-3.5", glass ? "rounded-[10px]" : "rounded-card")}>
@@ -110,7 +119,7 @@ function Picture({ glass }: { glass?: boolean }) {
           <span className="shrink-0 whitespace-nowrap text-label text-ink-3">What a student wrote</span>
         </div>
         <p className="mt-2.5 font-mono text-[12px] leading-[1.75] text-ink-3">
-          <span className="hv2-mark" data-on={step >= 1}>
+          <span key={run} className="hv2-mark" data-on={step >= 1 && !leaving}>
             Three clinics have run every shift on it since September 2025.
           </span>{" "}
           It handled 4,100 patient visits in its first year.
@@ -118,14 +127,15 @@ function Picture({ glass }: { glass?: boolean }) {
       </div>
 
       {/* On glass the line between the two cards takes up whatever height the left half adds. */}
-      <div className={cx("relative ml-8 flex items-center", glass ? "min-h-12 flex-1" : "h-14")}>
-        <motion.span className="absolute inset-y-0 left-0 w-px origin-top bg-ember" initial={false} animate={{ scaleY: step >= 2 ? 1 : 0 }} transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }} />
-        <motion.span className={cx("pl-4 text-label", glass ? "text-ink-2" : "text-ink-3")} initial={false} animate={{ opacity: step >= 2 ? 1 : 0 }} transition={{ duration: 0.3, delay: step >= 2 ? 0.2 : 0 }}>
+      <div className={cx("relative ml-8 flex items-center gap-2", glass ? "min-h-12 flex-1" : "h-14")}>
+        <motion.span key={`line-${run}`} className={cx("absolute inset-y-0 left-0 w-px origin-top bg-ember", out)} initial={false} animate={{ scaleY: step >= 2 ? 1 : 0 }} transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }} />
+        <motion.span key={`words-${run}`} className={cx("min-w-0 flex-1 pl-4 text-label", glass ? "text-ink-2" : "text-ink-3", out)} initial={false} animate={{ opacity: step >= 2 ? 1 : 0 }} transition={{ duration: 0.3, delay: step >= 2 ? 0.2 : 0 }}>
           Patron keeps the exact words and leaves the name off
         </motion.span>
+        <ReplayButton shown={done && !leaving} onClick={replay.again} strong={glass} className="mr-2" />
       </div>
 
-      <motion.div className={cx("border border-hairline bg-surface p-5", glass ? "rounded-[10px]" : "rounded-card shadow-lift")} initial={false} animate={step >= 3 ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }} transition={arrive}>
+      <motion.div key={`card-${run}`} className={cx("border border-hairline bg-surface p-5", glass ? "rounded-[10px]" : "rounded-card shadow-lift", out)} initial={false} animate={step >= 3 ? { opacity: 1, y: 0 } : { opacity: 0, y: 10 }} transition={arrive}>
         <div className="flex items-center justify-between gap-3">
           <p className="text-label font-medium text-ink-3">Candidate A</p>
           <span className="flex items-center gap-2">
