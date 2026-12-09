@@ -52,7 +52,7 @@ describe.skipIf(!ok)("losing access to a private repo (test database)", () => {
     src = await seedPrivateStudent(m, SID, PUBLIC_TEXT);
     await build.buildProfile(SID, `${SID}_run1`, { ai: script.ai });
     const [row] = await privRows();
-    await service.usePrivateFindings(src.priv, []);
+    await service.keepPrivateFindings(src.priv, []);
     await settleJobs();
     expect((await privRows())[0].workNodeId).not.toBeNull();
     expect(await shown()).toContain(row.id);

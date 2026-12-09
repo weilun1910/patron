@@ -25,6 +25,8 @@ import { Button, Card, Pill, TextArea, TextInput, Title, cx, plural } from "../u
 import { ErrorNote, Segmented, Working, arrive, useAct } from "../ui-client";
 import { useRun } from "../use-run";
 import { EvidenceDrawer } from "./evidence-drawer";
+import { type GithubNotice, type PrivateRepoStatus, PrivateRepoPanel, PrivateRepoTabLine, PrivateSourceNote } from "./private-repo-panel";
+import { PrivateReview } from "./private-review";
 import { type FlowTarget, type LiveSource, ProfileFlow } from "./profile-flow";
 import { type ArtifactLite, type EvidenceLite, buildModel } from "./profile-model";
 
@@ -148,11 +150,38 @@ function reduceRun(events: RunEvent[]) {
 
 /** `readOnly`: a sample profile on a shared copy of Patron. Everything shows, and nothing can be changed or started. */
 /** `running`: a build or re-check the server says is still going, for a visit that has no memory of starting it. */
-export function StudentWorkspace({ graph, suggestions, tips, readOnly = false, running = null }: { graph: ProfileGraph; suggestions: Suggestion[]; tips: Tip[]; readOnly?: boolean; running?: { id: string; kind: "build" | "recheck" } | null }) {
+export function StudentWorkspace({
+  graph,
+  suggestions,
+  tips,
+  readOnly = false,
+  running = null,
+  privateRepos = null,
+  githubNotice = null,
+}: {
+  graph: ProfileGraph;
+  suggestions: Suggestion[];
+  tips: Tip[];
+  readOnly?: boolean;
+  running?: { id: string; kind: "build" | "recheck" } | null;
+  /** Whether private repos are on here, and the student's GitHub connection. Null on a read-only profile. */
+  privateRepos?: PrivateRepoStatus | null;
+  /** What the GitHub callback sent back, which opens the private repo panel. */
+  githubNotice?: GithubNotice;
+}) {
   const router = useRouter();
   const studentId = graph.student.id;
   const [act, busy, error] = useAct();
   const [target, setTarget] = useState<FlowTarget | null>(null);
+  // Coming back from GitHub opens the panel once (the picker, or what went wrong), then the address is cleaned up.
+  // With private repos off (the GitHub App isn't set up here), none of this shows and the page is as it always was.
+  const privateOn = !readOnly && !!privateRepos?.on;
+  const [privateOpen, setPrivateOpen] = useState(() => !!githubNotice && privateOn);
+  const [notice] = useState(githubNotice);
+  useEffect(() => {
+    if (githubNotice && privateOn) router.replace(`/student/${studentId}`, { scroll: false });
+  }, [githubNotice, privateOn, router, studentId]);
+  const [reviewing, setReviewing] = useState<string | null>(null);
 
   // Optimistic copies, so a toggle moves the moment it is pressed.
   const [workOverride, setWorkOverride] = useState<Map<string, boolean>>(new Map());
@@ -353,10 +382,14 @@ export function StudentWorkspace({ graph, suggestions, tips, readOnly = false, r
           onOpen={setTarget}
           onToggleWork={(id, visible) => toggle(id, visible, setWorkOverride, () => setNodeVisibleAction(id, visible))}
           onToggleSource={(id, allowed) => toggle(id, allowed, setSourceOverride, () => setSourceReadAllowedAction(id, allowed))}
+          waitingCheck={(s) => s.access === "private" && (graph.privateReview?.[s.id]?.pending ?? 0) > 0}
+          sourceExtra={(s) =>
+            s.access === "private" && !readOnly && !run ? <PrivateSourceNote source={s} counts={graph.privateReview?.[s.id]} connection={privateRepos?.connection ?? null} onCheck={() => setReviewing(s.id)} /> : null
+          }
           sourcesFooter={
             run || readOnly ? null : (
               <>
-                <SourceComposer studentId={studentId} empty={sources.length === 0} />
+                <SourceComposer studentId={studentId} empty={sources.length === 0} privateRepos={privateOn ? privateRepos : null} onPrivate={() => setPrivateOpen(true)} />
                 {hasWork ? (
                   <button type="button" disabled={busy || !readable} onClick={() => begin("build")} className="mt-2.5 px-1 text-label font-medium text-ink-3 underline decoration-line underline-offset-2 transition-colors hover:text-ink disabled:opacity-40">
                     Read everything again from scratch
@@ -413,6 +446,8 @@ export function StudentWorkspace({ graph, suggestions, tips, readOnly = false, r
           act(() => removeSourceAction(id));
         }}
       />
+      {privateOn ? <PrivateRepoPanel studentId={studentId} status={privateRepos!} notice={notice} open={privateOpen} onClose={() => setPrivateOpen(false)} /> : null}
+      {!readOnly ? <PrivateReview sourceId={reviewing} label={graph.sources.find((s) => s.id === reviewing)?.label ?? "this repo"} onClose={() => setReviewing(null)} /> : null}
     </div>
   );
 }
@@ -474,7 +509,7 @@ function RunBanner({ kind, live, onDismiss }: { kind: RunKind; live: ReturnType<
 
 type Kind = "github_repo" | "url" | "pdf" | "text";
 
-function SourceComposer({ studentId, empty }: { studentId: string; empty: boolean }) {
+function SourceComposer({ studentId, empty, privateRepos, onPrivate }: { studentId: string; empty: boolean; privateRepos: PrivateRepoStatus | null; onPrivate: () => void }) {
   const [open, setOpen] = useState(empty);
   const [kind, setKind] = useState<Kind>("github_repo");
   const [value, setValue] = useState("");
@@ -558,7 +593,12 @@ function SourceComposer({ studentId, empty }: { studentId: string; empty: boolea
         ]}
       />
       <div className="mt-2.5 space-y-2">
-        {kind === "github_repo" ? <TextInput autoFocus value={value} onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()} placeholder="owner/repo" className="font-mono text-small" /> : null}
+        {kind === "github_repo" ? (
+          <>
+            <TextInput autoFocus value={value} onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()} placeholder="owner/repo" className="font-mono text-small" />
+            <PrivateRepoTabLine status={privateRepos} onOpen={onPrivate} />
+          </>
+        ) : null}
         {kind === "url" ? (
           <>
             <TextInput autoFocus value={value} onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()} placeholder="A portfolio, a live product, a post" />

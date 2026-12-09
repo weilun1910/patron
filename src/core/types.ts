@@ -148,6 +148,8 @@ export const ProfileGraph = z.object({
   edges: z.array(GraphEdge),
   evidence: z.array(Evidence),
   artifacts: z.array(Artifact.omit({ text: true })),
+  /** For each private repo source: how many of its findings wait for the student's check, are in use, or were left out. */
+  privateReview: z.record(z.string(), z.object({ pending: z.number(), approved: z.number(), hidden: z.number() })).optional(),
 });
 export type ProfileGraph = z.infer<typeof ProfileGraph>;
 

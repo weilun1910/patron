@@ -91,7 +91,7 @@ describe.skipIf(!ok)("the student's check of a private repo (test database)", ()
     expect(leave.quote).toBe(Q1);
     script.calls.length = 0;
     script.embedded.length = 0;
-    expect(await service.usePrivateFindings(privSrc, [leave.id])).toEqual({ approved: 1, hidden: 1 });
+    expect(await service.keepPrivateFindings(privSrc, [leave.id])).toEqual({ approved: 1, hidden: 1 });
     await settleJobs();
 
     let ev = await rows();

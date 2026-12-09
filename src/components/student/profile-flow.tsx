@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { type IconComponent, IconAlert, IconBook, IconBriefcase, IconChevronRight, IconDocument, IconFolder, IconGlobe, IconLayers, IconPen, IconRepo } from "../icons";
+import { type IconComponent, IconAlert, IconBook, IconBriefcase, IconChevronRight, IconDocument, IconFolder, IconGlobe, IconLayers, IconLock, IconPen, IconRepo } from "../icons";
 import type { GraphNode, Source } from "@/core/types";
 import { TrustDot, cx, timeAgo } from "../ui";
 import { Toggle, arrive } from "../ui-client";
@@ -46,6 +46,7 @@ const ARTIFACT_ICON: Record<string, IconComponent> = { repo: IconRepo, page: Ico
 
 /** A sample pack stands in for a real repo, page or paper, so it shows the icon of what it stands for. */
 function sourceIcon(source: Source, model: FlowModel): IconComponent {
+  if (source.access === "private") return IconLock;
   if (source.kind !== "sample_pack") return SOURCE_ICON[source.kind] ?? IconGlobe;
   for (const a of model.artifacts.values()) if (a.sourceId === source.id && a.kind && ARTIFACT_ICON[a.kind]) return ARTIFACT_ICON[a.kind];
   return IconLayers;
@@ -63,6 +64,8 @@ export function ProfileFlow({
   onToggleSource,
   onOpen,
   sourcesFooter,
+  sourceExtra,
+  waitingCheck,
   emptyWork,
 }: {
   model: FlowModel;
@@ -76,6 +79,10 @@ export function ProfileFlow({
   onToggleSource?: (id: string, allowed: boolean) => void;
   onOpen?: (target: FlowTarget) => void;
   sourcesFooter?: React.ReactNode;
+  /** More under one source's row: a private repo's findings waiting for a check, or lost access. */
+  sourceExtra?: (source: Source) => React.ReactNode;
+  /** Private repos whose findings wait for the student's check, so their row doesn't say "nothing to cite". */
+  waitingCheck?: (source: Source) => boolean;
   emptyWork?: React.ReactNode;
 }) {
   const reduce = useReducedMotion();
@@ -258,6 +265,8 @@ export function ProfileFlow({
               open={open({ kind: "source", id: s.id })}
               onToggle={(allowed) => onToggleSource?.(s.id, allowed)}
               works={model.sourceWork.get(s.id)?.size ?? 0}
+              extra={sourceExtra?.(s)}
+              waiting={waitingCheck?.(s) ?? false}
             />
           ))}
           {sourcesFooter}
@@ -399,6 +408,8 @@ function SourceRow({
   open,
   onToggle,
   works,
+  extra,
+  waiting,
 }: {
   source: Source;
   icon: IconComponent;
@@ -410,6 +421,8 @@ function SourceRow({
   open: object;
   onToggle: (allowed: boolean) => void;
   works: number;
+  extra?: React.ReactNode;
+  waiting?: boolean;
 }) {
   const reading = live?.state === "reading";
   const failed = live?.state === "failed" || (!live && source.status === "error");
@@ -419,13 +432,15 @@ function SourceRow({
   else if (live?.state === "waiting") status = "Next up";
   else if (live?.state === "done") status = live.evidence ? `Found ${live.evidence} ${live.evidence === 1 ? "quote" : "quotes"}` : "Read, nothing to cite";
   else if (failed) status = live?.message ?? source.error ?? "Couldn't read this";
+  else if (source.status === "read" && waiting) status = "Read, waiting for your check";
   else if (source.status === "read") status = works ? `Read ${timeAgo(source.lastReadAt)}` : "Read, nothing to cite";
+  else if (source.status === "no_access") status = "Can't open it now";
   else status = "Not read yet";
 
   // A repo reads better as its name, with where it lives underneath.
   const repo = source.kind === "github_repo" ? source.locator.replace(/^https?:\/\/github\.com\//, "").replace(/\/+$/, "") : null;
   const title = repo ? repo.split("/").pop() || source.label : source.label;
-  if (repo && typeof status === "string" && !failed) status = `GitHub, ${status.charAt(0).toLowerCase()}${status.slice(1)}`;
+  if (repo && typeof status === "string" && !failed) status = `${source.access === "private" ? "Private repo" : "GitHub"}, ${status.charAt(0).toLowerCase()}${status.slice(1)}`;
 
   return (
     <div ref={refFn} className={cx("transition-opacity duration-200", dim && "opacity-35")} {...hover}>
@@ -450,6 +465,12 @@ function SourceRow({
           </div>
           {!readOnly ? <Toggle size="sm" on={source.readAllowed} onChange={onToggle} label={source.readAllowed ? "Patron may read this. Turning it off also removes what Patron found in it." : "Patron won't read or use this. Turn it on, then check for updates, to bring it back."} /> : null}
         </div>
+        {extra && !reading ? (
+          // Buttons in here act on their own: a click doesn't also open the source's drawer.
+          <div className="mt-2 border-t border-hairline pt-2" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+            {extra}
+          </div>
+        ) : null}
         <AnimatePresence initial={false}>
           {reading && live?.lines.length ? (
             <motion.ul className="mt-2 space-y-1 overflow-hidden border-t border-hairline pt-2" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2 }}>

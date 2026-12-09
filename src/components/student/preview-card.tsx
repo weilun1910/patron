@@ -11,12 +11,15 @@ import type { EvidencePreview } from "@/core/types";
 import { Card, Divider, Pill, TRUST_LABEL, TrustChip } from "../ui";
 import { Reveal, Segmented, arrive, fade, rise, settle } from "../ui-client";
 
-export type PreviewLink = { title: string; url: string | null } | null;
+/** `private`: from a private repo, so there is never a link or a title to show, before or after an intro. */
+export type PreviewLink = { title: string; url: string | null; private?: boolean } | null;
 export interface PreviewWork {
   id: string;
   type: string;
   label: string;
   url: string | null;
+  /** The work rests only on private repos. */
+  private?: boolean;
 }
 
 type Mode = "before" | "after";
@@ -140,10 +143,17 @@ export function PreviewCard({
               <li key={`${e.evidenceId}-${i}`} className="py-3.5 first:pt-1 last:pb-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <TrustChip trust={e.trust} />
-                  {e.sourceType && !TRUST_LABEL[e.trust].toLowerCase().includes(e.sourceType.toLowerCase()) ? <span className="text-label text-ink-3">{e.sourceType}</span> : null}
+                  {e.privateSource ? (
+                    <span className="inline-flex items-center gap-1 text-label text-ink-3">
+                      <IconLock className="size-3" />
+                      Private repo
+                    </span>
+                  ) : e.sourceType && !TRUST_LABEL[e.trust].toLowerCase().includes(e.sourceType.toLowerCase()) ? (
+                    <span className="text-label text-ink-3">{e.sourceType}</span>
+                  ) : null}
                 </div>
                 <p className="mt-1.5 text-small leading-relaxed text-ink">{e.description}</p>
-                <LinkSlot locked={before} link={links[i] ?? null} selfDescribed={e.sourceType === "Self-described"} delay={delayAt(i + 2)} />
+                <LinkSlot locked={before} link={e.privateSource ? { title: "", url: null, private: true } : (links[i] ?? null)} selfDescribed={e.sourceType === "Self-described"} delay={delayAt(i + 2)} />
               </li>
             ))}
           </ul>
@@ -176,7 +186,7 @@ export function PreviewCard({
                     <>
                       <Icon className="size-3.5 shrink-0 text-ink-3" />
                       <span className="min-w-0 flex-1 truncate text-small text-ink">{w.label}</span>
-                      <span className="shrink-0 text-label text-ink-3">{WORK_WORD[w.type] ?? "Work"}</span>
+                      <span className="shrink-0 text-label text-ink-3">{w.private ? "From a private repo" : (WORK_WORD[w.type] ?? "Work")}</span>
                       {w.url ? <IconArrowUpRight className="size-3 shrink-0 text-ink-3" /> : null}
                     </>
                   );
@@ -203,6 +213,8 @@ export function PreviewCard({
 
 /** The link for one piece of evidence: a locked bar before approval, the work itself after. */
 function LinkSlot({ locked, link, selfDescribed, delay }: { locked: boolean; link: PreviewLink; selfDescribed: boolean; delay: number }) {
+  // A private repo has nothing to lock or open, before or after an intro: say so in both states.
+  if (link?.private) return <div className="mt-2 flex min-h-5 items-center text-small text-ink-3">Private repo, so there&apos;s no link.</div>;
   let opened: React.ReactNode;
   if (link?.url) {
     opened = (

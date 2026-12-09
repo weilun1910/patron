@@ -43,7 +43,7 @@ describe.skipIf(!ok)("removing a private repo (test database)", () => {
     // A second private repo, so disconnecting has two to remove.
     await m.db.insert(m.p.sources).values({ id: `${SID}_priv2`, studentId: SID, kind: "github_repo", label: `${FULL_NAME}-two`, locator: `${FULL_NAME}-two`, access: "private", repoId: "5151" });
     await build.buildProfile(SID, `${SID}_run_${Date.now()}`, { ai: script.ai });
-    await service.usePrivateFindings(src.priv, []);
+    await service.keepPrivateFindings(src.priv, []);
     await settleJobs();
     for (const s of [src.priv, `${SID}_priv2`, src.pub]) {
       await m.db.insert(m.core.llmCache).values({ key: `${SID}_cache_${s}`, model: "test", purpose: "extract", response: { note: s }, sourceId: s === src.pub ? null : s });

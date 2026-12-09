@@ -28,15 +28,17 @@ export default async function PreviewPage({ params }: { params: Promise<{ id: st
   const artifactById = new Map(graph.artifacts.map((a) => [a.id, a]));
   const evidence: EvidencePreview[] = preview?.evidence ?? [];
   const links: PreviewLink[] = evidence.map((p) => {
-    if (p.revealed) return { title: p.revealed.title, url: p.revealed.url };
     const ev = evidenceById.get(p.evidenceId);
+    // A private repo never has a link or a title to show, even after an intro.
+    if (p.privateSource || ev?.private) return { title: "", url: null, private: true };
+    if (p.revealed) return { title: p.revealed.title, url: p.revealed.url };
     const art = ev ? artifactById.get(ev.artifactId) : undefined;
     return art ? { title: art.title, url: art.url } : null;
   });
 
   const work: PreviewWork[] = graph.nodes
     .filter((n) => WORK_TYPES.has(n.type) && n.visible)
-    .map((n) => ({ id: n.id, type: n.type, label: n.label, url: typeof n.meta?.url === "string" && /^https?:\/\//.test(n.meta.url) ? n.meta.url : null }));
+    .map((n) => ({ id: n.id, type: n.type, label: n.label, url: typeof n.meta?.url === "string" && /^https?:\/\//.test(n.meta.url) ? n.meta.url : null, ...(n.meta?.private === true ? { private: true } : {}) }));
 
   // One group per startup, newest first. Repeat reads of the same thing collapse to the latest.
   const blocked = new Set((student.preferences?.blockedCompanies ?? []).map((b) => b.trim().toLowerCase()));

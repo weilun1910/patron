@@ -6,10 +6,10 @@
  */
 import { useState } from "react";
 import { stripMarkup, tidyQuote } from "@/lib/quote";
-import { IconArrowUpRight, IconTrash } from "../icons";
-import { getEvidenceDetailAction } from "@/app/actions";
+import { IconArrowUpRight, IconLock, IconTrash } from "../icons";
+import { getEvidenceDetailAction, setEvidenceReviewAction } from "@/app/actions";
 import { Button, Pill, TrustChip, cx, plural } from "../ui";
-import { Drawer, ErrorNote } from "../ui-client";
+import { Drawer, ErrorNote, useAct } from "../ui-client";
 import type { FlowTarget } from "./profile-flow";
 import { type EvidenceLite, type FlowModel, SIGNAL_WORD, WORK_WORD } from "./profile-model";
 
@@ -48,7 +48,7 @@ export function EvidenceDrawer({
     eyebrow = target!.kind === "work" ? WORK_WORD[node.type] ?? "Work" : node.type === "signal" ? "Strength" : node.type === "interest" ? "Keeps coming back to" : "Skill";
     title = (node.signalKey && SIGNAL_WORD[node.signalKey]) || node.label;
   } else if (source) {
-    eyebrow = SOURCE_KIND_WORD[source.kind] ?? "Source";
+    eyebrow = source.access === "private" ? "Private repo" : SOURCE_KIND_WORD[source.kind] ?? "Source";
     title = source.label;
   }
 
@@ -224,7 +224,7 @@ function SourceBody({ model, id, readOnly, busy, onRemove }: { model: FlowModel;
           )
         ) : null}
       </div>
-      {confirm ? <p className="mt-2 text-small text-ink-3">Removing a source also removes the work and quotes that only came from it.</p> : null}
+      {confirm ? <p className="mt-2 text-small text-ink-3">{source.access === "private" ? "Remove this repo? Patron deletes everything it found in it, and founders stop seeing it." : "Removing a source also removes the work and quotes that only came from it."}</p> : null}
 
       <SectionLabel>What Patron read here</SectionLabel>
       {artifacts.length ? (
@@ -259,6 +259,10 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 }
 
 function EvidenceCard({ ev, model, shows, readOnly }: { ev: EvidenceLite; model: FlowModel; shows?: string[]; readOnly?: boolean }) {
+  return ev.private ? <PrivateEvidenceCard ev={ev} shows={shows} readOnly={readOnly} /> : <PublicEvidenceCard ev={ev} model={model} shows={shows} readOnly={readOnly} />;
+}
+
+function PublicEvidenceCard({ ev, model, shows, readOnly }: { ev: EvidenceLite; model: FlowModel; shows?: string[]; readOnly?: boolean }) {
   const artifact = model.artifacts.get(ev.artifactId);
   const [context, setContext] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -322,6 +326,43 @@ function EvidenceCard({ ev, model, shows, readOnly }: { ev: EvidenceLite; model:
           </a>
         ) : null}
       </div>
+    </article>
+  );
+}
+
+/** An item from a private repo: the quote is only for the student, and Patron keeps nothing around it. */
+function PrivateEvidenceCard({ ev, shows, readOnly }: { ev: EvidenceLite; shows?: string[]; readOnly?: boolean }) {
+  const [act, busy, error] = useAct();
+  return (
+    <article className="rounded-card border border-hairline bg-surface p-3.5">
+      <p className="text-small font-medium leading-snug text-ink">{ev.claim}</p>
+      {ev.quote ? <blockquote className="mt-2 border-l-2 border-line pl-3 text-small leading-relaxed text-ink-3">{tidyQuote(ev.quote)}</blockquote> : null}
+      <p className="mt-2 text-label leading-snug text-ink-3">Founders see the line above with a private repo label. They never see this quote, the file or the repo, even after an intro.</p>
+      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+        <Pill>
+          <IconLock className="-ml-0.5 size-3" />
+          Private repo
+        </Pill>
+        <TrustChip trust={ev.trust} />
+        {ev.actor === "team" ? <Pill>Team work</Pill> : null}
+        {(shows ?? []).slice(0, 4).map((s) => (
+          <Pill key={s} tone="neutral">
+            {s}
+          </Pill>
+        ))}
+      </div>
+      <div className="mt-2 flex items-center gap-3 text-label text-ink-3">
+        <span className="min-w-0 flex-1">
+          {ev.locator ? <span className="font-mono text-[11px]">In {ev.locator}. </span> : null}
+          Patron doesn&apos;t keep a copy of your code, so there&apos;s nothing around this quote to show.
+        </span>
+        {!readOnly ? (
+          <button type="button" disabled={busy} onClick={() => act(() => setEvidenceReviewAction(ev.id, "hidden"))} className="shrink-0 font-medium text-ink-2 underline decoration-line underline-offset-2 hover:text-ink">
+            {busy ? "Leaving it out" : "Leave this out"}
+          </button>
+        ) : null}
+      </div>
+      <ErrorNote>{error}</ErrorNote>
     </article>
   );
 }

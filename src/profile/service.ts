@@ -103,6 +103,18 @@ export async function getProfile(studentId: string): Promise<ProfileGraph> {
   const order = ["project", "experience", "writing", "course", "skill", "signal", "interest"];
   nodes.sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type) || Number((b.meta as Record<string, number>)?.strength ?? 0) - Number((a.meta as Record<string, number>)?.strength ?? 0));
   const ev = evRows.filter((e) => nodeIds.has(e.workNodeId!));
+  // Private repos: counts by the student's check, so each one's row can say what waits for them.
+  const privSources = srcRows.filter((s) => s.access === "private");
+  let privateReview: ProfileGraph["privateReview"];
+  if (privSources.length) {
+    privateReview = Object.fromEntries(privSources.map((s) => [s.id, { pending: 0, approved: 0, hidden: 0 }]));
+    const artSource = new Map(artRows.filter((a) => a.isPrivate).map((a) => [a.id, a.sourceId]));
+    const rows = artSource.size ? await db.select({ artifactId: evidence.artifactId, review: evidence.review }).from(evidence).where(inArray(evidence.artifactId, [...artSource.keys()])) : [];
+    for (const r of rows) {
+      const c = privateReview[artSource.get(r.artifactId) ?? ""];
+      if (c && (r.review === "pending" || r.review === "approved" || r.review === "hidden")) c[r.review] += 1;
+    }
+  }
   return {
     student: toStudent(stu),
     sources: srcRows.map(toSource),
@@ -111,6 +123,7 @@ export async function getProfile(studentId: string): Promise<ProfileGraph> {
     evidence: ev.map(toEvidence),
     // Every artifact, including ones no evidence came from: the student sees everything Patron read.
     artifacts: artRows.map((a) => ({ ...toArtifactNoText(a), meta: stripInternalMeta(a.meta ?? {}) })),
+    ...(privateReview ? { privateReview } : {}),
   };
 }
 
@@ -230,7 +243,7 @@ export async function getPrivateFindings(sourceId: string): Promise<{ source: So
  * "Use these in my profile": approves the source's pending items, except the ones the student left out, which are
  * hidden. Then the profile rebuilds in the background.
  */
-export async function usePrivateFindings(sourceId: string, leaveOut: string[] = []): Promise<{ approved: number; hidden: number }> {
+export async function keepPrivateFindings(sourceId: string, leaveOut: string[] = []): Promise<{ approved: number; hidden: number }> {
   await ready();
   const s = (await db.select().from(sources).where(eq(sources.id, sourceId)).limit(1))[0];
   if (!s || s.access !== "private") throw new Error("Source not found");
@@ -239,7 +252,8 @@ export async function usePrivateFindings(sourceId: string, leaveOut: string[] = 
   const rows = await db.select({ id: evidence.id, review: evidence.review }).from(evidence).where(inArray(evidence.artifactId, arts.map((a) => a.id)));
   const out = new Set(leaveOut);
   const hide = rows.filter((r) => out.has(r.id)).map((r) => r.id);
-  const approve = rows.filter((r) => r.review === "pending" && !out.has(r.id)).map((r) => r.id);
+  // Everything not left out is used, including an item put back after an earlier "Leave this out".
+  const approve = rows.filter((r) => r.review !== "approved" && !out.has(r.id)).map((r) => r.id);
   if (hide.length) await db.update(evidence).set({ review: "hidden" }).where(inArray(evidence.id, hide));
   if (approve.length) await db.update(evidence).set({ review: "approved" }).where(inArray(evidence.id, approve));
   if (hide.length || approve.length) await scheduleGraphRebuild(s.studentId);

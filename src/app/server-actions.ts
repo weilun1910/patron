@@ -101,10 +101,10 @@ export async function getPrivateFindingsAction(sourceId: string) {
     return github.getPrivateFindings(sourceId);
   });
 }
-export async function usePrivateFindingsAction(sourceId: string, leaveOut: string[]) {
+export async function keepPrivateFindingsAction(sourceId: string, leaveOut: string[]) {
   return guard(async () => {
     await owner.requireSourceEdit(sourceId);
-    return github.usePrivateFindings(sourceId, Array.isArray(leaveOut) ? leaveOut.map(String) : []);
+    return github.keepPrivateFindings(sourceId, Array.isArray(leaveOut) ? leaveOut.map(String) : []);
   });
 }
 export async function setEvidenceReviewAction(evidenceId: string, review: "approved" | "hidden") {

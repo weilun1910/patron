@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { db, ready } from "@/db/client";
 import { sources } from "@/db/schema";
 import { toSource } from "@/profile/store";
-import { getPrivateFindings, privateAccessChanged, removeSource, setEvidenceReview, usePrivateFindings } from "@/profile/service";
+import { getPrivateFindings, privateAccessChanged, removeSource, setEvidenceReview, keepPrivateFindings } from "@/profile/service";
 import {
   addPrivateRepo,
   connectionView,
@@ -16,7 +16,7 @@ import {
   type ConnectionView,
 } from "@/profile/private-repos";
 
-export { addPrivateRepo, getPrivateFindings, listPickableRepos, setEvidenceReview, usePrivateFindings };
+export { addPrivateRepo, getPrivateFindings, listPickableRepos, setEvidenceReview, keepPrivateFindings };
 
 export interface PrivateRepoStatus {
   on: boolean;

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { StudentWorkspace } from "@/components/student/workspace";
 import { getLatestProfileRun, getProfile, getStrengtheningTips, listSuggestions } from "@/server/students";
 import { studentPage } from "@/server/ownership";
+import { privateRepoStatus } from "@/server/private-repos";
 
 // How long the actions on this page may keep running on a host (seconds). A profile build runs in the background of the
 // click that starts it. 300 is the most Vercel's free Hobby plan allows. A build still going at 300 seconds gets cut
@@ -19,12 +20,34 @@ function stillRunning(latest: { runId: string; kind: string; status: string; sta
   return { id: latest.runId, kind: latest.kind === "recheck" ? "recheck" : "build" };
 }
 
-export default async function StudentHome({ params }: { params: Promise<{ id: string }> }) {
+export default async function StudentHome({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { id } = await params;
   const access = await studentPage(id);
   const graph = await getProfile(id).catch(() => null);
   if (!graph) notFound();
-  const [suggestions, tips, latest] = await Promise.all([listSuggestions(id).catch(() => []), getStrengtheningTips(id).catch(() => []), getLatestProfileRun(id).catch(() => null)]);
-  const running = access === "view" ? null : stillRunning(latest);
-  return <StudentWorkspace graph={graph} suggestions={suggestions.filter((s) => s.status === "open")} tips={tips} readOnly={access === "view"} running={running} />;
+  const readOnly = access === "view";
+  const [suggestions, tips, latest, privateRepos] = await Promise.all([
+    listSuggestions(id).catch(() => []),
+    getStrengtheningTips(id).catch(() => []),
+    getLatestProfileRun(id).catch(() => null),
+    // Off unless the GitHub App is set up here (src/ingest/github-app.ts, privateReposState). GitHub is asked at most
+    // every 10 minutes whether the install and its repos are still there.
+    readOnly ? null : privateRepoStatus(id).catch(() => null),
+  ]);
+  const running = readOnly ? null : stillRunning(latest);
+  // Back from GitHub: ?github=connected, or what went wrong (src/server/github.ts).
+  const q = await searchParams;
+  const code = typeof q.github === "string" && /^[a-z_]{1,20}$/.test(q.github) ? q.github : null;
+  const githubNotice = code ? { code, installation: typeof q.installation === "string" ? q.installation : null } : null;
+  return (
+    <StudentWorkspace
+      graph={graph}
+      suggestions={suggestions.filter((s) => s.status === "open")}
+      tips={tips}
+      readOnly={readOnly}
+      running={running}
+      privateRepos={privateRepos}
+      githubNotice={githubNotice}
+    />
+  );
 }
