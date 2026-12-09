@@ -1,4 +1,5 @@
 import { Page, Title } from "@/components/ui";
+import { ownerCheckOn } from "@/core/owner-keys";
 import { OnboardingForm } from "@/components/student/onboarding-form";
 
 const STEPS = [
@@ -31,6 +32,7 @@ export default function NewStudent() {
           </ol>
           <p className="mt-6 border-t border-hairline pt-4 text-small text-ink-3">
             Nothing is visible to any startup until you publish. Even then, a startup never sees your name until you approve an intro.
+            {ownerCheckOn() ? " Anyone with the team passcode can look at your profile in the list of students." : ""}
           </p>
         </aside>
       </div>

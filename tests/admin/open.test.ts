@@ -104,10 +104,10 @@ describe.skipIf(!ok)("opening a workspace from the admin page (test database)", 
   const opens = async (id: string) => (await m.admin.adminActionsFor(id)).filter((a) => a.action === "open_workspace").length;
 
   it("gives edit rights to the one workspace opened, logs it, and never makes the admin the owner", async () => {
-    expect(await m.owner.studentAccess(A)).toBe("preview");
+    expect(await m.owner.studentAccess(A)).toBe("shown");
     jar.set(m.key.ADMIN_COOKIE, m.key.adminToken(KEY));
     // The admin cookie alone opens nothing.
-    expect(await m.owner.studentAccess(A)).toBe("preview");
+    expect(await m.owner.studentAccess(A)).toBe("shown");
 
     expect(await m.actions.openWorkspaceAction(A)).toEqual({ path: `/student/${A}`, granted: true });
     expect(await opens(A)).toBe(1);
@@ -116,13 +116,13 @@ describe.skipIf(!ok)("opening a workspace from the admin page (test database)", 
     await expect(m.owner.studentPage(A)).resolves.toBe("edit");
     expect(await m.owner.studentView(A)).toEqual({ access: "edit", owner: false });
     await expect(m.owner.ownerLink(A)).rejects.toThrow("Only the owner");
-    expect(await m.owner.studentAccess(B)).toBe("preview");
+    expect(await m.owner.studentAccess(B)).toBe("shown");
 
     // Opening the startup replaces the grant.
     expect(await m.actions.openWorkspaceAction(SU)).toEqual({ path: `/startup/${SU}`, granted: true });
     expect(await m.owner.startupAccess(SU)).toBe("edit");
     expect((await m.owner.startupView(SU)).owner).toBe(false);
-    expect(await m.owner.studentAccess(A)).toBe("preview");
+    expect(await m.owner.studentAccess(A)).toBe("shown");
     expect(await opens(SU)).toBe(1);
   });
 
@@ -131,14 +131,14 @@ describe.skipIf(!ok)("opening a workspace from the admin page (test database)", 
     await m.actions.openWorkspaceAction(B);
     expect(await m.owner.studentAccess(B)).toBe("edit");
     vi.stubEnv("PATRON_ADMIN_KEY", "a-new-made-up-key");
-    expect(await m.owner.studentAccess(B)).toBe("preview");
+    expect(await m.owner.studentAccess(B)).toBe("shown");
     vi.stubEnv("PATRON_ADMIN_KEY", KEY);
     jar.delete(m.key.ADMIN_COOKIE);
-    expect(await m.owner.studentAccess(B)).toBe("preview");
+    expect(await m.owner.studentAccess(B)).toBe("shown");
     // A grant copied onto another id doesn't count.
     jar.set(m.key.ADMIN_COOKIE, m.key.adminToken(KEY));
     jar.set(m.key.ADMIN_OPEN_COOKIE, m.key.openGrant(KEY, B).replace(B, A));
-    expect(await m.owner.studentAccess(A)).toBe("preview");
+    expect(await m.owner.studentAccess(A)).toBe("shown");
   });
 
   it("refuses without the admin cookie, and only goes there for samples, removed rows and laptops", async () => {
@@ -156,6 +156,6 @@ describe.skipIf(!ok)("opening a workspace from the admin page (test database)", 
     expect(await m.actions.openWorkspaceAction(A)).toEqual({ path: `/student/${A}`, granted: false });
     expect(jar.size).toBe(0);
     expect(await opens(A)).toBe(before);
-    expect(await m.owner.studentAccess(A)).toBe("preview");
+    expect(await m.owner.studentAccess(A)).toBe("shown");
   });
 });

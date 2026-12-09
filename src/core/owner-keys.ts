@@ -59,35 +59,31 @@ export function ownerKeyMatches(key: string | null | undefined, storedHash: stri
  * What a visitor may do with a student profile.
  * - edit: everything, as the student.
  * - view: every page, nothing changes (sample students, with the check on).
- * - shown: a real student's work and the card founders get, and nothing changes. Their intros and preferences stay
- *   theirs (a real profile its owner shows to everyone, with the check on).
- * - preview: only the anonymous card a founder would see (someone else's profile).
+ * - shown: a real student's work and the card founders get, and nothing changes. Their intros, preferences and
+ *   anything they hid stay theirs (someone else's real profile, with the check on: src/core/shared-profile.ts).
+ * - preview: only the anonymous card a founder would see. Nothing gives this any more: it is kept so a profile can be
+ *   taken out of the shared list again without touching the pages.
  * - none: no such profile.
  */
 export type StudentAccess = "edit" | "view" | "shown" | "preview" | "none";
 
 /**
- * Real profiles whose owner asked for everyone on a shared copy of Patron to see them, so the team has one real
- * profile to look at next to the samples. Everyone can read their work. Only the owner changes it, and only the owner
- * sees their intros and preferences.
+ * On a shared copy of Patron everyone sees every real profile, so the team works from one list. Anyone can read a
+ * profile's work. Only its owner changes it, and only its owner sees its intros and preferences.
  */
-const SHOWN_PROFILES: ReadonlySet<string> = new Set(["stu_felix"]);
-
-export function isShownProfile(studentId: string): boolean {
-  return SHOWN_PROFILES.has(studentId);
-}
-
-export function studentAccessFor(o: { checkOn: boolean; exists: boolean; isSample: boolean; owns: boolean; shown?: boolean }): StudentAccess {
+export function studentAccessFor(o: { checkOn: boolean; exists: boolean; isSample: boolean; owns: boolean }): StudentAccess {
   if (!o.exists) return "none";
   if (!o.checkOn) return "edit";
   if (o.isSample) return "view";
-  if (o.owns) return "edit";
-  return o.shown ? "shown" : "preview";
+  return o.owns ? "edit" : "shown";
 }
 
-/** The order of a list of students to choose from: shown real profiles, then the visitor's own, then the samples, each by name. */
+/** The profile at the top of every list of students: the most complete real one. */
+const FIRST_PROFILE = "stu_felix";
+
+/** The order of a list of students to choose from: the first profile, then the other real ones, then the samples, each by name. */
 export function byWhoToChoose(a: { id: string; name: string; isSample: boolean }, b: { id: string; name: string; isSample: boolean }): number {
-  const rank = (s: { id: string; isSample: boolean }) => (isShownProfile(s.id) ? 0 : s.isSample ? 2 : 1);
+  const rank = (s: { id: string; isSample: boolean }) => (s.id === FIRST_PROFILE ? 0 : s.isSample ? 2 : 1);
   return rank(a) - rank(b) || a.name.localeCompare(b.name);
 }
 

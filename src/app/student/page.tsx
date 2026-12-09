@@ -5,26 +5,30 @@ import { EmptyState, Hint, Page, Pill, SampleTag, Title } from "@/components/ui"
 import { Avatar } from "@/components/faces";
 import { photoOf } from "@/core/photos";
 import { listStudents } from "@/server/students";
-import { ownerCheckOn, visibleIds } from "@/server/ownership";
-import { byWhoToChoose, isShownProfile } from "@/core/owner-keys";
+import { myStudents, ownerCheckOn } from "@/server/ownership";
+import { byWhoToChoose } from "@/core/owner-keys";
 
 // Reads live data on every request. Without this the production build freezes the page at build time.
 export const dynamic = "force-dynamic";
 
 export default async function ChooseStudent() {
   let students: Student[] = [];
+  let mine = new Set<string>();
   let failed = false;
   try {
-    // With the owner check on, only the samples and the profiles this browser made (src/server/ownership.ts).
-    students = (await visibleIds(await listStudents())).slice().sort(byWhoToChoose);
+    // Everyone sees every profile. With the owner check on, a real one opens read-only unless this browser made it
+    // (src/server/ownership.ts).
+    students = (await listStudents()).slice().sort(byWhoToChoose);
+    mine = await myStudents(students);
   } catch {
     failed = true;
   }
 
+  const checkOn = ownerCheckOn();
   return (
     <Page>
       <Title>Choose a student</Title>
-      <p className="mt-1.5 max-w-[620px] text-ink-2">{ownerCheckOn() ? "There is no login yet, so you pick who you are. You'll see one real profile and the sample students here, plus any profile you made in this browser." : "There is no login in this build, so you pick who you are. Each student sees their own work, what startups see, and the intros waiting for them."}</p>
+      <p className="mt-1.5 max-w-[620px] text-ink-2">{ownerCheckOn() ? "There is no login yet, so you pick who you are. You'll see everyone's real profiles and the sample students here. Anyone can look at a profile's work, and only the person who made it can change it." : "There is no login in this build, so you pick who you are. Each student sees their own work, what startups see, and the intros waiting for them."}</p>
 
       {failed ? (
         <EmptyState className="mt-10" title="Patron couldn't load the students">
@@ -59,7 +63,7 @@ export default async function ChooseStudent() {
                     <Pill>Not published</Pill>
                   )}
                   {s.isSample ? <SampleTag /> : null}
-                  {isShownProfile(s.id) ? <Pill>Real profile</Pill> : null}
+                  {s.isSample ? null : mine.has(s.id) ? <Pill>Yours</Pill> : checkOn ? <Pill>Real profile</Pill> : null}
                 </div>
               </Link>
             </li>
@@ -73,7 +77,7 @@ export default async function ChooseStudent() {
                 <IconPlus className="size-4" />
                 Start a new profile
               </span>
-              <span className="mt-1 text-small text-ink-3">Link your work and see what Patron finds. Nothing is shown to startups until you publish.</span>
+              <span className="mt-1 text-small text-ink-3">{checkOn ? "Link your work and see what Patron finds. Anyone with the team passcode can look at your profile here. Startups see nothing until you publish." : "Link your work and see what Patron finds. Nothing is shown to startups until you publish."}</span>
             </Link>
           </li>
         </ul>

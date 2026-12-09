@@ -57,7 +57,7 @@ export default async function StudentLayout({ children, params }: { children: Re
         notes={
           access === "view" || access === "shown" || owner ? (
             <>
-              {access === "shown" ? <ViewOnlyNote>This is a real student&apos;s profile, built from their own work. You can look around but not change it, and their intros and preferences stay theirs.</ViewOnlyNote> : null}
+              {access === "shown" ? <ViewOnlyNote>This is a real student&apos;s profile, built from their own work. You can look around but not change it. Their intros, their preferences and anything they hid stay theirs.</ViewOnlyNote> : null}
               {access === "view" ? <ViewOnlyNote>This is a sample profile, so you can look around but not change it. If your copy of a sample startup asks this student for an intro, you can answer that request as them on Intros.</ViewOnlyNote> : null}
               {owner ? <OwnerLink subjectId={id} what="profile" /> : null}
             </>

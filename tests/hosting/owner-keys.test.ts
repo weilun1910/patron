@@ -24,7 +24,6 @@ import {
   startupAccessFor,
   studentAccessFor,
   byWhoToChoose,
-  isShownProfile,
 } from "../../src/core/owner-keys";
 
 describe("the switch", () => {
@@ -102,17 +101,12 @@ describe("who may do what", () => {
     expect(startupAccessFor({ ...base, checkOn: false })).toBe("edit");
   });
 
-  it("a student's own profile is theirs to edit; anyone else gets the anonymous preview", () => {
+  it("a student's own profile is theirs to edit; anyone else can read what it shows", () => {
     expect(studentAccessFor({ ...base, owns: true })).toBe("edit");
-    expect(studentAccessFor(base)).toBe("preview");
+    expect(studentAccessFor(base)).toBe("shown");
   });
 
-  it("a real profile shown to everyone is read-only for everyone but its owner, and first to choose", () => {
-    expect(studentAccessFor({ ...base, shown: true })).toBe("shown");
-    expect(studentAccessFor({ ...base, shown: true, owns: true })).toBe("edit");
-    expect(studentAccessFor({ ...base, shown: true, checkOn: false })).toBe("edit");
-    expect(isShownProfile("stu_felix")).toBe(true);
-    expect(isShownProfile("stu_c9l17kezew4y")).toBe(false);
+  it("lists the first profile, then the other real ones, then the samples", () => {
     const list = [
       { id: "stu_s1", name: "Brayden", isSample: true },
       { id: "stu_mine", name: "Zed", isSample: false },

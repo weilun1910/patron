@@ -176,7 +176,7 @@ describe.skipIf(!ok)("owner keys (test database)", () => {
 
     for (const other of [newBrowser(), newBrowser()]) {
       other.use();
-      expect(await m.owner.studentAccess(id)).toBe("preview");
+      expect(await m.owner.studentAccess(id)).toBe("shown");
       expect(failed(await m.actions.setPublishedAction(id, false))).toBe("Only the student who made this profile can change it.");
       expect(failed(await m.actions.addSourceAction(id, { kind: "url", label: "x", locator: "https://example.com" }))).toBe("Only the student who made this profile can change it.");
       expect(failed(await m.actions.startProfileBuildAction(id))).toBe("Only the student who made this profile can change it.");
@@ -218,14 +218,13 @@ describe.skipIf(!ok)("owner keys (test database)", () => {
     const theirs = newBrowser();
     theirs.use();
     const c = await makeStudent("Finley");
-    expect(await m.owner.studentAccess(a)).toBe("preview");
+    expect(await m.owner.studentAccess(a)).toBe("shown");
 
     mine.use();
-    expect(await m.owner.studentAccess(c)).toBe("preview");
-    // Lists show the samples and what this browser made, and nothing else.
+    expect(await m.owner.studentAccess(c)).toBe("shown");
+    // The list of students shows everyone's profile. The list of startups shows the samples and what this browser made.
     const listed = (await m.directory.loadStudentDirectory()).map((e) => e.id);
-    expect(listed).toEqual(expect.arrayContaining([a, b]));
-    expect(listed).not.toContain(c);
+    expect(listed).toEqual(expect.arrayContaining([a, b, c]));
     const startups = (await m.directory.loadDirectory()).startups.map((e) => e.id);
     expect(startups).toContain(su);
     theirs.use();
@@ -240,7 +239,7 @@ describe.skipIf(!ok)("owner keys (test database)", () => {
     const key = owner.jar.get(`patron_owner_${id}`)!;
 
     owner.jar.clear();
-    expect(await m.owner.studentAccess(id)).toBe("preview");
+    expect(await m.owner.studentAccess(id)).toBe("shown");
     expect(failed(await m.actions.claimOwnershipAction(id, m.keys.newOwnerKey()))).toMatch(/^This edit link doesn't work/);
     expect(failed(await m.actions.claimOwnershipAction(other, key))).toMatch(/^This edit link doesn't work/);
     expect(failed(await m.actions.claimOwnershipAction("role_x", key))).toMatch(/^This edit link doesn't work/);
@@ -269,7 +268,7 @@ describe.skipIf(!ok)("owner keys (test database)", () => {
     newBrowser().use();
     const id = `stu_${P}old${Date.now().toString(36)}`;
     await insertStudent(id, false);
-    expect(await m.owner.studentAccess(id)).toBe("preview");
+    expect(await m.owner.studentAccess(id)).toBe("shown");
     expect(failed(await m.actions.setPublishedAction(id, false))).toBe("Only the student who made this profile can change it.");
     // What scripts/owner-link.ts does, then the owner opens the link.
     const key = m.keys.newOwnerKey();
@@ -290,7 +289,7 @@ describe.skipIf(!ok)("owner keys (test database)", () => {
     await expect(m.owner.requireStudentRead(id)).resolves.toBeUndefined();
   });
 
-  it("pages: someone else's profile opens its anonymous preview, someone else's startup goes back to the list", async () => {
+  it("pages: someone else's profile opens read-only without its intros and preferences, someone else's startup goes back to the list", async () => {
     const owner = newBrowser();
     owner.use();
     const id = await makeStudent("Jules");
@@ -299,12 +298,13 @@ describe.skipIf(!ok)("owner keys (test database)", () => {
     await expect(m.owner.startupPage(su)).resolves.toBeUndefined();
 
     newBrowser().use();
-    expect(await fails(m.owner.studentPage(id))).toBe(`REDIRECT /student/${id}/preview`);
-    expect(await m.owner.studentPreviewAccess(id)).toBe("preview");
+    expect(await m.owner.studentPage(id)).toBe("shown");
+    expect(await fails(m.owner.studentPage(id, "own"))).toBe(`REDIRECT /student/${id}`);
+    expect(await m.owner.studentPreviewAccess(id)).toBe("shown");
     expect(await fails(m.owner.startupPage(su))).toBe("REDIRECT /startup");
     expect(await fails(m.owner.studentPage("stu_nobody_here"))).toBe("NOT_FOUND");
     expect(await fails(m.owner.startupPage("su_nobody_here"))).toBe("NOT_FOUND");
-    expect(await m.owner.studentView(id)).toEqual({ access: "preview", owner: false });
+    expect(await m.owner.studentView(id)).toEqual({ access: "shown", owner: false });
   });
 
   it("startups: the owner's alone, sample startups open as the visitor's copy, and roles and candidates follow their startup", async () => {

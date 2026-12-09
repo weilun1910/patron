@@ -5,9 +5,9 @@
  * them to pages, server actions and routes. Every check returns straight away when the check is off, without reading
  * a cookie or the database, so a laptop copy behaves exactly as it did before.
  *
- * - A student's pages and writes need that student's key. Anyone else sees only the anonymous preview.
- * - A real profile its owner shows to everyone (src/core/owner-keys.ts, `isShownProfile`) is listed for everyone, and
- *   everyone can read its work and the card founders get. Its intros and preferences stay the owner's.
+ * - A student's writes need that student's key. Everyone sees every real profile in the list and can read its work
+ *   and the card founders get (src/core/shared-profile.ts says what is left out). Its intros and preferences, and
+ *   every other read of it, stay the owner's.
  * - Sample students can be read by everyone and changed by nobody.
  * - A startup's pages and writes need its key.
  * - Nobody works on a sample startup directly. Opening one gives the visitor their own copy, which this browser owns
@@ -25,7 +25,6 @@ import { notFound, redirect } from "next/navigation";
 import {
   claimPath,
   hashOwnerKey,
-  isShownProfile,
   isSubjectId,
   newOwnerKey,
   ownerCheckOn,
@@ -55,7 +54,6 @@ export class NotOwnerError extends Error {
 }
 
 const NOT_YOURS_STUDENT = "Only the student who made this profile can change it.";
-const SHOWN_STUDENT = "This is a real student's profile, so only they can change it. Make your own profile to try this.";
 const NOT_YOURS_STUDENT_READ = "Only the student who made this profile can see this.";
 const SAMPLE_STUDENT = "Sample profiles can't be changed here. Make your own profile to try this.";
 const NOT_YOURS_STARTUP = "Only the person who added this startup can change it.";
@@ -107,7 +105,7 @@ export async function studentAccess(studentId: string): Promise<StudentAccess> {
   if (!ownerCheckOn()) return "edit";
   await ready();
   const [s] = await db.select({ isSample: students.isSample }).from(students).where(eq(students.id, studentId)).limit(1);
-  return studentAccessFor({ checkOn: true, exists: !!s, isSample: !!s?.isSample, owns: !!s && !s.isSample && (await mayEdit(studentId)), shown: isShownProfile(studentId) });
+  return studentAccessFor({ checkOn: true, exists: !!s, isSample: !!s?.isSample, owns: !!s && !s.isSample && (await mayEdit(studentId)) });
 }
 
 export async function startupAccess(startupId: string): Promise<StartupAccess> {
@@ -118,14 +116,20 @@ export async function startupAccess(startupId: string): Promise<StartupAccess> {
 }
 
 /**
- * Ids from a list the visitor may open: their own, plus samples and the real profiles shown to everyone. Everything when the check is off. A copy of a sample
- * is never a row of its own: the sample's row opens the visitor's copy (see `copyBySample`).
+ * Startups from a list the visitor may open: their own, plus samples. Everything when the check is off. A copy of a
+ * sample is never a row of its own: the sample's row opens the visitor's copy (see `copyBySample`).
  */
 export async function visibleIds<T extends { id: string; isSample: boolean; sampleOf?: string | null }>(rows: T[]): Promise<T[]> {
   const listed = rows.filter((r) => !isCopy(r));
   if (!ownerCheckOn()) return listed;
   const mine = await ownedOf(listed.filter((r) => !r.isSample).map((r) => r.id));
-  return listed.filter((r) => r.isSample || mine.has(r.id) || isShownProfile(r.id));
+  return listed.filter((r) => r.isSample || mine.has(r.id));
+}
+
+/** Which of these real profiles this browser made. Empty with the check off, where nobody owns anything. */
+export async function myStudents(rows: { id: string; isSample: boolean }[]): Promise<Set<string>> {
+  if (!ownerCheckOn()) return new Set();
+  return ownedOf(rows.filter((r) => !r.isSample).map((r) => r.id));
 }
 
 /* ---------------- copies of sample startups ---------------- */
@@ -235,14 +239,14 @@ export async function requireStudentEdit(studentId: string): Promise<void> {
   if (!ownerCheckOn()) return;
   const a = await studentAccess(studentId);
   if (a === "edit") return;
-  throw new NotOwnerError(a === "view" ? SAMPLE_STUDENT : a === "shown" ? SHOWN_STUDENT : NOT_YOURS_STUDENT);
+  throw new NotOwnerError(a === "view" ? SAMPLE_STUDENT : NOT_YOURS_STUDENT);
 }
 
-/** Reads that only the student (or anyone, for a sample or a shown profile) may make, like the lines around a quote. */
+/** Reads that only the student (or anyone, for a sample) may make, like the lines around a quote or a run as it happens. */
 export async function requireStudentRead(studentId: string): Promise<void> {
   if (!ownerCheckOn()) return;
   const a = await studentAccess(studentId);
-  if (a !== "edit" && a !== "view" && a !== "shown") throw new NotOwnerError(NOT_YOURS_STUDENT_READ);
+  if (a !== "edit" && a !== "view") throw new NotOwnerError(NOT_YOURS_STUDENT_READ);
 }
 
 export async function requireStartupEdit(startupId: string): Promise<void> {
@@ -358,10 +362,11 @@ export async function canFollowRun(owner: { studentId?: string; roleId?: string 
 
 /**
  * For every page under /student/[id] except the preview. Someone else's profile sends the visitor to its anonymous
- * preview, and an id that doesn't exist is a 404, as before. A shown real profile opens its work read-only for
- * everyone. Its `own` pages (intros, preferences) send anyone but the owner back to the work.
+ * preview, and an id that doesn't exist is a 404, as before. Someone else's real profile opens its work read-only
+ * ("shown": the page must cut the graph with sharedGraph). Its `own` pages (intros, preferences) send anyone but the
+ * owner back to the work.
  */
-export async function studentPage(studentId: string, part: "work" | "own" = "work"): Promise<"edit" | "view"> {
+export async function studentPage(studentId: string, part: "work" | "own" = "work"): Promise<"edit" | "view" | "shown"> {
   if (await removed("student", studentId)) notFound();
   if (!ownerCheckOn()) return "edit";
   const a = await studentAccess(studentId);
@@ -369,7 +374,7 @@ export async function studentPage(studentId: string, part: "work" | "own" = "wor
   if (a === "preview") redirect(`/student/${studentId}/preview`);
   if (a === "shown") {
     if (part === "own") redirect(`/student/${studentId}`);
-    return "view";
+    return "shown";
   }
   return a;
 }

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Arrive, Opening, Rule, Section, SectionHeading, Seen } from "@/components/kit";
 import { privateReposState } from "@/ingest/github-app";
+import { ownerCheckOn } from "@/core/owner-keys";
 
 export const metadata: Metadata = { title: "How Patron handles your data" };
 export const dynamic = "force-dynamic";
@@ -15,6 +16,7 @@ export default function PrivacyPage() {
   const email = process.env.PATRON_PRIVACY_EMAIL?.trim() || null;
   const billed = process.env.PATRON_GEMINI_BILLED === "1";
   const privateOn = privateReposState().on;
+  const shared = ownerCheckOn();
   return (
     <main>
       <Opening title="How Patron handles your data" />
@@ -44,6 +46,11 @@ export default function PrivacyPage() {
             Before you say yes to an intro, a founder sees your work described without your name, your school email or anything that would identify you. After you say yes, they see your name, your Yale email and your full profile.
             {privateOn ? " From a private repo, a founder only ever sees the general line and a label saying it came from a private repo. They never see the code, a quote, a file name, the repo's name or a link." : ""}
           </Part>
+          {shared ? (
+            <Part title="What your team sees">
+              This copy of Patron is a class project behind a team passcode, with no login. Anyone with the passcode can open the list of students and read the work on your profile, with your name on it. They can&apos;t change anything. They don&apos;t see your email, your preferences, your intros, work you hid, or anything from a private repo.
+            </Part>
+          ) : null}
           <Part title="Taking things back">
             You can remove any source, and Patron deletes everything it found in it.
             {privateOn ? " Disconnecting GitHub removes all your private repos and uninstalls Patron from your GitHub account. You can also remove Patron on GitHub under Settings, then Applications." : ""} You can withdraw from any startup in one click.

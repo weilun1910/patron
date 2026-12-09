@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { StudentWorkspace } from "@/components/student/workspace";
 import { getLatestProfileRun, getProfile, getStrengtheningTips, listSuggestions } from "@/server/students";
 import { studentPage } from "@/server/ownership";
+import { sharedGraph } from "@/core/shared-profile";
 import { privateRepoStatus } from "@/server/private-repos";
 
 // How long the actions on this page may keep running on a host (seconds). A profile build runs in the background of the
@@ -23,13 +24,16 @@ function stillRunning(latest: { runId: string; kind: string; status: string; sta
 export default async function StudentHome({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { id } = await params;
   const access = await studentPage(id);
-  const graph = await getProfile(id).catch(() => null);
-  if (!graph) notFound();
-  const readOnly = access === "view";
+  const whole = await getProfile(id).catch(() => null);
+  if (!whole) notFound();
+  // Someone else's real profile: only what its owner left visible (src/core/shared-profile.ts), and none of their to-dos.
+  const shown = access === "shown";
+  const graph = shown ? sharedGraph(whole) : whole;
+  const readOnly = access !== "edit";
   const [suggestions, tips, latest, privateRepos] = await Promise.all([
-    listSuggestions(id).catch(() => []),
-    getStrengtheningTips(id).catch(() => []),
-    getLatestProfileRun(id).catch(() => null),
+    shown ? [] : listSuggestions(id).catch(() => []),
+    shown ? [] : getStrengtheningTips(id).catch(() => []),
+    shown ? null : getLatestProfileRun(id).catch(() => null),
     // Off unless the GitHub App is set up here (src/ingest/github-app.ts, privateReposState). GitHub is asked at most
     // every 10 minutes whether the install and its repos are still there.
     readOnly ? null : privateRepoStatus(id).catch(() => null),

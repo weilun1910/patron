@@ -54,7 +54,8 @@ export async function loadDirectory(): Promise<{ startups: DirectoryEntry[]; err
 /** Who a student can sign in as. Only the student side of the app asks for this. */
 export async function loadStudentDirectory(): Promise<DirectoryEntry[]> {
   if (!(await sitePassed())) return [];
-  const students = await visibleIds(await listStudents());
+  // Everyone sees every profile (src/server/ownership.ts).
+  const students = await listStudents();
   return students
     .slice()
     .sort(byWhoToChoose)
