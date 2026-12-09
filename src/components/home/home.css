@@ -1,5 +1,5 @@
 /*
- * The long homepage at /home-v2. Every class here starts with hv2- so nothing leaks into the app.
+ * The homepage. Every class here starts with hv2- so nothing leaks into the app.
  * Colours come from the design tokens in globals.css; the fallbacks are the same values.
  */
 

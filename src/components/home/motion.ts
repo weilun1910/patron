@@ -1,6 +1,6 @@
 "use client";
 
-/** Small hooks the long homepage shares: one for media queries, one for playing a vignette step by step. */
+/** Small hooks the homepage shares: one for media queries, one for playing a vignette step by step. */
 import { type RefObject, useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { useInView } from "motion/react";
 
@@ -26,7 +26,7 @@ export function useCalm(): boolean {
   return useMediaQuery("(prefers-reduced-motion: reduce)");
 }
 
-/** The window is wide and tall enough for the reading step to pin. Matches the rule in home-v2.css. */
+/** The window is wide and tall enough for the reading step to pin. Matches the rule in home.css. */
 export function usePinned(): boolean {
   return useMediaQuery("(min-width: 1180px) and (min-height: 760px) and (prefers-reduced-motion: no-preference)");
 }

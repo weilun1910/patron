@@ -1,6 +1,6 @@
 "use client";
 
-/** Pieces every chapter of the long homepage shares: the numbered header, the sample panel and the handoff between steps. */
+/** Pieces every chapter of the homepage shares: the numbered header, the sample panel and the handoff between steps. */
 import { type RefObject, useRef } from "react";
 import Link from "next/link";
 import { motion, useInView, useScroll, useTransform } from "motion/react";

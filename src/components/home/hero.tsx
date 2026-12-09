@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The top of the long homepage. The picture on the right is the whole idea in one move: a sentence from a
+ * The top of the homepage. The picture on the right is the whole idea in one move: a sentence from a
  * student's own README becomes a reason on a card that has no name on it.
  */
 import Link from "next/link";

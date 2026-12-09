@@ -1,5 +1,5 @@
 /**
- * Everything the long homepage shows is made up for it: one student, one startup and one job post,
+ * Everything the homepage shows is made up for it: one student, one startup and one job post,
  * followed from a repo to an intro. Nothing here is read from the database, so the page keeps working
  * while the data is rebuilt.
  */
