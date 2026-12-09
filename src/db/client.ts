@@ -17,9 +17,18 @@ function url(): string {
   return u;
 }
 
+/**
+ * Pool size and how long an unused connection stays open. On Vercel (which sets VERCEL=1) a function can be paused
+ * between requests, and a connection left open across a pause may be dead when it wakes up, so idle connections
+ * close after 5 seconds and fewer are kept. The hosted database also sits behind a pooler of its own.
+ */
+export function poolOptions(env: Record<string, string | undefined> = process.env): { max: number; idle_timeout: number } {
+  return env.VERCEL ? { max: 5, idle_timeout: 5 } : { max: 10, idle_timeout: 30 };
+}
+
 export function sqlClient(): postgres.Sql {
   if (!g.__patronSql) {
-    g.__patronSql = postgres(url(), { max: 10, idle_timeout: 30, onnotice: () => {} });
+    g.__patronSql = postgres(url(), { ...poolOptions(), onnotice: () => {} });
   }
   return g.__patronSql;
 }
