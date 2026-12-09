@@ -609,6 +609,7 @@ export function createGeminiAi(): Ai {
     jsonSchema: Record<string, unknown>,
     temperature: number | undefined,
     timeoutMs: number,
+    quiet = false,
   ): Promise<string> {
     const gemma = isGemma(model);
     const thinking = thinkingFor(model, tier);
@@ -648,7 +649,8 @@ export function createGeminiAi(): Ai {
     } catch (e) {
       const info = classify(e);
       if (!(e as { recorded?: boolean }).recorded) {
-        await record({ purpose, model, tier, ms: Date.now() - t0, ok: false, error: `${info.status} ${info.message}` });
+        // A call about a private repo records the status only: an error message can carry words from the request.
+        await record({ purpose, model, tier, ms: Date.now() - t0, ok: false, error: quiet ? `${info.status}` : `${info.status} ${info.message}` });
       }
       // A 400 about the schema ("too many states", unsupported keyword) or the thinking config: drop it and retry now.
       if (info.status === 400 && useSchema && /schema|too many states|response_json|responseJsonSchema|\$ref|additionalProperties/i.test(info.message)) {
@@ -673,6 +675,7 @@ export function createGeminiAi(): Ai {
     temperature: number | undefined,
     deadline: number | null,
     scarce: ScarceMode,
+    quiet = false,
   ): Promise<{ text: string; model: string }> {
     let lastErr: unknown = null;
     const promptChars = (system?.length ?? 0) + prompt.length + JSON.stringify(jsonSchema).length;
@@ -701,7 +704,7 @@ export function createGeminiAi(): Ai {
           if (slot === "deadline") break;
           const timeoutMs = deadline === null ? TIMEOUT_MS[tier] : Math.max(3000, Math.min(TIMEOUT_MS[tier], deadline - Date.now()));
           try {
-            const text = await generateOnce(model, tier, purpose, system, prompt, jsonSchema, temperature, timeoutMs);
+            const text = await generateOnce(model, tier, purpose, system, prompt, jsonSchema, temperature, timeoutMs, quiet);
             return { text, model };
           } catch (e) {
             lastErr = e;
@@ -774,7 +777,9 @@ export function createGeminiAi(): Ai {
         }
       }
 
-      let { text, model } = await generate(o.tier, o.purpose, o.system, o.prompt, jsonSchema, o.temperature, deadline, scarce);
+      // cacheOwner marks a call about a private repo (D14): its llm_calls rows keep no error text.
+      const quiet = !!o.cacheOwner;
+      let { text, model } = await generate(o.tier, o.purpose, o.system, o.prompt, jsonSchema, o.temperature, deadline, scarce, quiet);
       let problem: string;
       try {
         const parsed = o.schema.safeParse(parseJsonLoose(text));
@@ -789,14 +794,15 @@ export function createGeminiAi(): Ai {
 
       // One repair attempt with the validation error appended.
       const repairPrompt = `${o.prompt}\n\n---\nYour previous reply did not match the required JSON schema.\nProblems: ${problem}\nPrevious reply (truncated):\n${text.slice(0, 6000)}\n\nReturn the corrected JSON only.`;
-      ({ text, model } = await generate(o.tier, o.purpose + ":repair", o.system, repairPrompt, jsonSchema, o.temperature, deadline, scarce));
+      ({ text, model } = await generate(o.tier, o.purpose + ":repair", o.system, repairPrompt, jsonSchema, o.temperature, deadline, scarce, quiet));
       let parsedAgain: ReturnType<typeof o.schema.safeParse>;
       try {
         parsedAgain = o.schema.safeParse(parseJsonLoose(text));
       } catch (e) {
-        throw new Error(`[ai] ${o.purpose}: model output was not JSON twice: ${e instanceof Error ? e.message : e}`);
+        // A parse error quotes the reply, and a reply about a private repo can quote its code.
+        throw new Error(`[ai] ${o.purpose}: model output was not JSON twice${quiet ? "" : `: ${e instanceof Error ? e.message : e}`}`);
       }
-      if (!parsedAgain.success) throw new Error(`[ai] ${o.purpose}: model output failed validation twice: ${zodErrorText(parsedAgain.error)}`);
+      if (!parsedAgain.success) throw new Error(`[ai] ${o.purpose}: model output failed validation twice${quiet ? "" : `: ${zodErrorText(parsedAgain.error)}`}`);
       await saveCache(key, model, o.purpose, parsedAgain.data, o.cacheOwner);
       return parsedAgain.data;
     },
