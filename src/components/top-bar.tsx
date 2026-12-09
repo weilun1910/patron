@@ -7,6 +7,7 @@ import { motion } from "motion/react";
 import { Check, ChevronsUpDown, Plus } from "lucide-react";
 import type { DirectoryEntry } from "@/lib/directory";
 import { Popover, settle } from "./ui-client";
+import { LogoMark } from "./logo-mark";
 import { SampleTag, cx } from "./ui";
 
 type Persona = "student" | "startup" | "ocs";
@@ -21,9 +22,7 @@ const LAST = (p: Persona) => `patron.last.${p}`;
 export function Logo() {
   return (
     <Link href="/" className="flex items-center gap-2" aria-label="Patron home">
-      <span className="grid size-6 place-items-center rounded-[7px] bg-ember font-serif text-[17px] font-semibold leading-none text-white">
-        <span className="-mt-0.5">p</span>
-      </span>
+      <LogoMark className="size-6 shrink-0" />
       <span className="hidden text-[17px] font-semibold tracking-[-0.01em] text-ink sm:inline">patron</span>
     </Link>
   );
