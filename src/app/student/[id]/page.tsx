@@ -9,15 +9,22 @@ import { studentPage } from "@/server/ownership";
 // 800 (docs/running.md, "Putting it online").
 export const maxDuration = 300;
 
+/**
+ * A build still going from an earlier visit, so the page can follow it (and pick it back up if it was cut off) even in
+ * a new tab. Older than 45 minutes is a job that died for good: six passes of five minutes is the most one gets.
+ */
+function stillRunning(latest: { runId: string; kind: string; status: string; startedAt: string } | null): { id: string; kind: "build" | "recheck" } | null {
+  if (!latest || latest.status !== "running") return null;
+  if (Date.now() - new Date(latest.startedAt).getTime() > 45 * 60_000) return null;
+  return { id: latest.runId, kind: latest.kind === "recheck" ? "recheck" : "build" };
+}
+
 export default async function StudentHome({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const access = await studentPage(id);
   const graph = await getProfile(id).catch(() => null);
   if (!graph) notFound();
   const [suggestions, tips, latest] = await Promise.all([listSuggestions(id).catch(() => []), getStrengtheningTips(id).catch(() => []), getLatestProfileRun(id).catch(() => null)]);
-  // A build still going from an earlier visit, so the page can follow it (and pick it back up if it was cut off) even
-  // in a new tab. Older than 45 minutes is a job that died for good: six passes of five minutes is the most one gets.
-  const fresh = latest && latest.status === "running" && Date.now() - new Date(latest.startedAt).getTime() < 45 * 60_000;
-  const running = fresh && access !== "view" ? { id: latest.runId, kind: latest.kind === "recheck" ? ("recheck" as const) : ("build" as const) } : null;
+  const running = access === "view" ? null : stillRunning(latest);
   return <StudentWorkspace graph={graph} suggestions={suggestions.filter((s) => s.status === "open")} tips={tips} readOnly={access === "view"} running={running} />;
 }
