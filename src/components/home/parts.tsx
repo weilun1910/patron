@@ -5,7 +5,7 @@ import { type RefObject, useRef } from "react";
 import Link from "next/link";
 import { motion, useInView, useScroll, useTransform } from "motion/react";
 import type { FitLevel } from "@/core/types";
-import { IconArrowRight, IconBuilding, IconPerson, IconRefresh } from "../icons";
+import { type IconComponent, IconArrowRight, IconBuilding, IconPerson, IconRefresh } from "../icons";
 import { LogoMark } from "../logo-mark";
 import { cx, LEVEL_WORD, SampleTag } from "../ui";
 import { arrive } from "../ui-client";
@@ -145,11 +145,14 @@ export function PlayAgain({ onClick, label = "Play again" }: { onClick: () => vo
 }
 
 /** A way into one side of the app. */
-export function Door({ href, title, line, className }: { href: string; title: string; line: string; className?: string }) {
+export function Door({ href, title, line, icon: Icon, className }: { href: string; title: string; line: string; icon?: IconComponent; className?: string }) {
   return (
     <Link href={href} className={cx("group block rounded-card border border-line bg-raised p-4 transition-colors hover:border-ink", className)}>
       <span className="flex items-center justify-between gap-2">
-        <span className="font-semibold text-ink">{title}</span>
+        <span className="flex min-w-0 items-center gap-2 font-semibold text-ink">
+          {Icon ? <Icon className="size-4 shrink-0 text-ink-2" /> : null}
+          {title}
+        </span>
         <IconArrowRight className="size-4 text-ink-3 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-ink" />
       </span>
       <span className="mt-1 block text-small text-ink-2">{line}</span>
