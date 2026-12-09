@@ -118,6 +118,17 @@ describe("broad numbers and style", () => {
     expect(stripEvidenceMarkers(bad)).toBe("Built agents for code review and maintenance scheduling.");
     expect(stripEvidenceMarkers("Built an E2E test suite.")).toBe("Built an E2E test suite.");
   });
+  it("long dashes in saved text become plain punctuation", async () => {
+    const { stripEvidenceMarkers, proseDashes } = await import("../../src/match/lint");
+    expect(proseDashes("Led university teams\u2014including a 15-person project\u2014handing over tested software.")).toBe(
+      "Led university teams, including a 15-person project, handing over tested software.",
+    );
+    expect(proseDashes("Ran the lab from 2019\u20132021 \u2013 a two-year stint.")).toBe("Ran the lab from 2019-2021, a two-year stint.");
+    expect(proseDashes("Wrote a cross\u2011platform client.")).toBe("Wrote a cross-platform client.");
+    expect(proseDashes("Built a parser - and shipped it.")).toBe("Built a parser - and shipped it.");
+    expect(stripEvidenceMarkers("Built agents \u2014 for code review (E1).")).toBe("Built agents, for code review.");
+    expect(stripEvidenceMarkers("Shipped it\u2014fast.")).not.toMatch(/[\u2010-\u2015\u2212]/);
+  });
   it("readability: doubled determiners, leftover placeholders, repeated words", () => {
     for (const bad of [
       "Led the their project of a major store experience.",

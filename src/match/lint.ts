@@ -214,10 +214,28 @@ const MARKER_LEAD_RE = /(^|[\s;,.])E\d+\s*:\s*/g;
 const MARKER_BARE_RE = /\bE\d+(?:\s*(?:,|and|&)\s*E\d+)*\b/g;
 export const EVIDENCE_MARKER_RE = /\bE\d+\b/;
 
-/** Removes evidence markers and tidies the spacing and punctuation they leave behind. */
-export function stripEvidenceMarkers(text: string): string {
-  if (!EVIDENCE_MARKER_RE.test(text)) return text;
+/**
+ * Founder-facing sentences use plain hyphens only. A long dash between words sets off an aside, so it becomes a
+ * comma ("led teams—including a 15-person one—and" reads as "led teams, including a 15-person one, and"). Between
+ * digits it is a range ("2019–2021" becomes "2019-2021").
+ */
+export function proseDashes(text: string): string {
+  if (!/[\u2010-\u2015\u2212]/.test(text)) return text;
   return text
+    .replace(/(\d)\s*[\u2012-\u2015]\s*(\d)/g, "$1-$2")
+    .replace(/\s*[\u2014\u2015]\s*/g, ", ")
+    .replace(/\s+[\u2012\u2013]\s+/g, ", ")
+    .replace(/[\u2010-\u2013\u2212]/g, "-")
+    .replace(/,\s*,/g, ",")
+    .replace(/,\s*([.;:!?])/g, "$1")
+    .replace(/^,\s*|,\s*$/g, "")
+    .trim();
+}
+
+/** Removes evidence markers and tidies the spacing and punctuation they leave behind. Long dashes become plain ones. */
+export function stripEvidenceMarkers(text: string): string {
+  if (!EVIDENCE_MARKER_RE.test(text)) return proseDashes(text);
+  return proseDashes(text)
     .replace(MARKER_GROUP_RE, "")
     .replace(MARKER_LEAD_RE, "$1")
     .replace(MARKER_BARE_RE, "")
