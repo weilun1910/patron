@@ -28,6 +28,20 @@ A student links their work once: GitHub repos, a portfolio, a paper, a resume, o
 
 There is no job feed and no apply button. Startups come to the student, and the student approves or declines each intro.
 
+### Private repos
+
+A student can also add private repos from their own GitHub account. Patron reads them through a GitHub App, which is an add-on a person installs on their GitHub account that can only reach the repos they pick. Patron's app asks for read-only access and nothing else, and each read uses a temporary key from GitHub that lasts an hour and opens only that repo.
+
+A private repo gets read with more care than a public one.
+
+- Patron only takes **general skills and ways of working** from it. A claim never names the project or anything else that would give the repo away.
+- The student **checks every line** before it goes into their profile, and can leave any of them out.
+- A founder never sees **a quote, a file name, the repo's name or a link** from a private repo, even after an intro. They see the general claim with a "Private repo" label.
+- A private claim can show that someone has done a kind of work, but it never counts as **a proven result** in matching, because nothing behind it can be shown.
+- Removing the repo **deletes what Patron read** from it. Disconnecting GitHub does that for every private repo and uninstalls the app.
+
+We built this and tested it against a stand-in for GitHub. It stays off until we register a GitHub App and set its keys.
+
 ### For startups
 
 A founder pastes a job post. Patron turns it into requirements written as things a person has done, so each one can be checked against real work. The founder edits them until they sound right, picks how many people they want to meet, then searches.
@@ -46,11 +60,40 @@ A founder asks for an intro, and the student sees who is asking and which of the
 
 ![After the student approves, the name and the work behind each reason open up](docs/screenshots/revealed.png)
 
+### What Patron learns from founders
+
+Founders can tell Patron why someone was or wasn't right. Each card on a shortlist asks "Would you interview them?" and leaves room for a line on what stood out or what was missing. Later, a founder can mark an intro "It didn't go further" and say why, or say what made the person they hired the right one. The student never sees any of it.
+
+Patron turns the part of each reason that's about the work into a short note, and uses it in every later search for that company's roles.
+
+- A note stays with **the company that gave it**. It never changes another startup's searches, and it never points back to the person the reason was about.
+- Patron only learns from what a reason says about **the work**. It drops anything about who someone is, and anything about grades or test scores.
+- When a reason asks for something the role doesn't mention yet, it becomes **a suggested change** that waits in the role editor until the founder adds it or says not now.
+- A founder can **edit or switch off** any note on the "What Patron learned" tab, and their next search follows.
+
+![What Patron learned from one founder, with the note it's using and a change it suggested for a role](docs/screenshots/learned.png)
+
 ### For the career office
 
 Yale's career office gets a dashboard with the number of students, startups and roles, and every step from shortlist to hire. After a first conversation, the student and the startup each say whether it was worth continuing, and the dashboard shows that too. Students never appear by name.
 
 ![The career office dashboard](docs/screenshots/ocs.png)
+
+### For our team
+
+The first time anyone opens Patron, a notice opens with "Patron is a student project, not a real hiring service." It goes on to say the sample startups are real companies whose public job posts we used as examples, that they aren't involved, and that the sample students are made up.
+
+![The notice a visitor sees the first time they open Patron](docs/screenshots/entry-notice.png)
+
+Online, opening a sample startup gives each visitor their own copy of it, so their roles, searches and intro requests stay theirs. Start over deletes the copy with everything done in it and makes a fresh one.
+
+![A visitor's own copy of the sample startup Letta, with Start over](docs/screenshots/copy-note.png)
+
+A build or a search can get cut off partway, since Vercel's free plan stops a request after 300 seconds. When that happens, the page following it starts the run again within about 40 seconds, and the second pass reuses every model answer the first one finished. This only happens while someone has the page open.
+
+The admin page lists every student and startup. Removing one takes it out of every list and search until someone puts it back, and Delete for good only works on something already removed, after you type its name. An activity feed shows everything that happened on Patron, without anything students wrote or uploaded. On a laptop the admin page is open, and online it has its own passcode.
+
+![The admin page's list of startups, each with a Remove button](docs/screenshots/admin.png)
 
 ## How it's built
 
