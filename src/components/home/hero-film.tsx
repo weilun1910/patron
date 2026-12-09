@@ -12,7 +12,7 @@
  */
 import Link from "next/link";
 import { motion, MotionConfig } from "motion/react";
-import { IconArrowRight, IconBuilding, IconCheck, IconDocument, IconPerson } from "../icons";
+import { IconArrowRight, IconBuilding, IconCheck, IconDocument, IconPerson, IconPlay } from "../icons";
 import { cx, Pill, Redacted, SampleTag, TrustChip } from "../ui";
 import { arrive } from "../ui-client";
 import { Film } from "./film";
@@ -59,6 +59,11 @@ export function HeroFilm(film: FilmProps) {
                 <a href="#how" className="hv2-on-film inline-flex items-center gap-1 text-small font-medium text-paper underline decoration-paper/45 underline-offset-[3px] hover:decoration-paper">
                   See how it works, step by step
                   <IconArrowRight className="size-3.5 rotate-90" />
+                </a>
+                {/* Straight to the recorded runs, which sit many screens down. The band carries the id (home-page.tsx). */}
+                <a href="#runs" className="hv2-on-film inline-flex items-center gap-1 text-small font-medium text-paper underline decoration-paper/45 underline-offset-[3px] hover:decoration-paper">
+                  Watch a real run
+                  <IconPlay className="size-3.5" />
                 </a>
                 <Link href="/ocs" className="hv2-on-film inline-flex items-center gap-1 text-small font-medium text-paper/85 underline decoration-paper/35 underline-offset-[3px] hover:text-paper hover:decoration-paper">
                   Yale career office dashboard

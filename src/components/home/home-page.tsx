@@ -33,7 +33,7 @@ export function HomePage({
           <Journey />
         </Sides>
       </Band>
-      <Band tone="night" className="hv2-band-screen">
+      <Band id="runs" tone="night" className="hv2-band-screen">
         <Replay />
       </Band>
       <Band>
