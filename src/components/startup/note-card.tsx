@@ -6,6 +6,7 @@
  * and "Not now" for a suggestion. On the "What Patron learned" page it also shows where it came from and can be
  * switched off or deleted.
  */
+import Link from "next/link";
 import { useState } from "react";
 import { IconLightbulb } from "../icons";
 import { applySuggestionAction, deleteNoteAction, dismissSuggestionAction, editNoteAction, setNoteOnAction } from "@/app/actions";
@@ -22,7 +23,7 @@ function suggestionText(n: FounderNoteView): string {
   return `Make "${n.requirementText ?? "it"}" matter a lot.`;
 }
 
-export function NoteCard({ note: n, page = false, wrote }: { note: FounderNoteView; page?: boolean; wrote?: string[] }) {
+export function NoteCard({ note: n, page = false, wrote, roleHref }: { note: FounderNoteView; page?: boolean; wrote?: string[]; roleHref?: string }) {
   const [act, busy, error] = useAct();
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(n.text);
@@ -65,6 +66,7 @@ export function NoteCard({ note: n, page = false, wrote }: { note: FounderNoteVi
           {!reading && !editing ? <p className="mt-1 text-label text-ink-3">{n.text}</p> : null}
           {page ? (
             <p className="mt-1.5 text-label text-ink-3">
+              {reading ? <span className="mr-1.5 font-medium text-ink-2">{n.direction === "broader" ? "Broader" : "Stricter"}</span> : null}
               {noteMeta(n)}
               {n.timesSaid > 1 ? ` You've said this ${n.timesSaid} times.` : ""}
             </p>
@@ -127,6 +129,11 @@ export function NoteCard({ note: n, page = false, wrote }: { note: FounderNoteVi
                 <button type="button" disabled={busy} onClick={() => setDeleting(true)} className={cx(link, "text-ink-3")}>
                   Delete
                 </button>
+              ) : null}
+              {page && roleHref && n.roleTitle ? (
+                <Link href={roleHref} className={cx(link, "text-ink-3")}>
+                  Open {n.roleTitle}
+                </Link>
               ) : null}
             </div>
           ) : null}

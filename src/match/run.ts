@@ -49,10 +49,13 @@ export type MatchRunRecord = MatchRun & {
   shortfall: Shortfall | null;
   /** The shortlist size the founder asked for when this run started (null for runs from before it was saved). */
   shortlistSize: number | null;
+  /** The ids of the founder notes this run read (src/learning/notes.ts). Empty for runs from before notes. */
+  noteIds: string[];
 };
 
 export function toMatchRun(r: typeof matchRuns.$inferSelect): MatchRunRecord {
-  const stats = (r.stats ?? {}) as { requirements?: unknown; shortfall?: unknown; shortlistSize?: unknown };
+  const stats = (r.stats ?? {}) as { requirements?: unknown; shortfall?: unknown; shortlistSize?: unknown; notes?: { ids?: unknown } };
+  const noteIds = Array.isArray(stats.notes?.ids) ? (stats.notes.ids as unknown[]).filter((x): x is string => typeof x === "string") : [];
   const snap = stats.requirements;
   const sf = stats.shortfall as Shortfall | null | undefined;
   return {
@@ -71,6 +74,7 @@ export function toMatchRun(r: typeof matchRuns.$inferSelect): MatchRunRecord {
     requirements: Array.isArray(snap) ? (snap as Requirement[]) : null,
     shortfall: r.status === "done" && sf && typeof sf === "object" && typeof sf.read === "number" ? sf : null,
     shortlistSize: typeof stats.shortlistSize === "number" ? stats.shortlistSize : null,
+    noteIds,
   };
 }
 

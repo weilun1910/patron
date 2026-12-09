@@ -66,6 +66,8 @@ describe.skipIf(!ok)("owner keys for what Patron learns (test database)", () => 
     const su = [...made.startups, ...(await db.select({ id: s.startups.id }).from(s.startups).where(orm.like(s.startups.name, `${P}%`))).map((r) => r.id)];
     if (!su.length) return;
     await db.delete(s.learningNotes).where(orm.inArray(s.learningNotes.startupId, su));
+    const ins = (await db.select({ id: s.intros.id }).from(s.intros).where(orm.inArray(s.intros.startupId, su))).map((r) => r.id);
+    if (ins.length) await db.delete(s.outcomeReasons).where(orm.inArray(s.outcomeReasons.introId, ins));
     await db.delete(s.intros).where(orm.inArray(s.intros.startupId, su));
     await db.delete(s.roles).where(orm.inArray(s.roles.startupId, su));
     await db.delete(s.startups).where(orm.inArray(s.startups.id, su));
@@ -109,6 +111,8 @@ describe.skipIf(!ok)("owner keys for what Patron learns (test database)", () => 
     await m.db.insert(m.s.roles).values({ id: roleId, startupId: su, title: "Data Engineer", type: "internship", location: "NYC", rawText: "x", spec: { summary: "", outcomes: [], requirements: [], greatLooksLike: [], notUsed: [] } as never, status: "open" });
     const introId = `intro_${P}${Math.random().toString(36).slice(2, 10)}`;
     await m.db.insert(m.s.intros).values({ id: introId, candidateId: "cand_none", roleId, startupId: su, studentId: "stu_none", status: "approved", stage: "hired", respondedAt: new Date() });
+    const hiredReason = `or_${P}${Math.random().toString(36).slice(2, 8)}`;
+    await m.db.insert(m.s.outcomeReasons).values({ id: hiredReason, introId, kind: "hired", stage: "hired", reason: "They had shipped a tool people used", why: "Patron could not check this reason right now, so it is saved but not used in matching." });
     const reading = `note_${P}r${Math.random().toString(36).slice(2, 8)}`;
     const suggestion = `note_${P}s${Math.random().toString(36).slice(2, 8)}`;
     await m.db.insert(m.s.learningNotes).values([
@@ -125,6 +129,8 @@ describe.skipIf(!ok)("owner keys for what Patron learns (test database)", () => 
     expect(failed(await m.actions.deleteNoteAction(reading))).toBe(NOT_YOURS);
     expect(failed(await m.actions.applySuggestionAction(suggestion))).toBe(NOT_YOURS);
     expect(failed(await m.actions.dismissSuggestionAction(suggestion))).toBe(NOT_YOURS);
+    expect(failed(await m.actions.learnFromReasonAction("hired", hiredReason))).toBe(NOT_YOURS);
+    expect(failed(await m.actions.learnFromReasonAction("feedback; drop", hiredReason))).toBe("Unknown reason.");
     const rows = await m.db.select().from(m.s.learningNotes).where(m.orm.eq(m.s.learningNotes.startupId, su));
     expect(rows.map((n) => [n.id, n.status, n.text]).sort()).toEqual(
       [

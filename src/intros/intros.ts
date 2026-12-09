@@ -962,6 +962,19 @@ export async function founderIntroViews(rows: IntroRow[]): Promise<FounderIntro[
   return out;
 }
 
+/**
+ * The students among these who have barred this startup: withdrawn from it, blocked it or left Patron. The founder
+ * sees nothing more about them, including what the founder once wrote about them.
+ */
+export async function barredStudents(startupId: string, studentIds: string[]): Promise<Set<string>> {
+  const ids = [...new Set(studentIds)];
+  if (!ids.length) return new Set();
+  const [s] = await db.select().from(startups).where(eq(startups.id, startupId));
+  if (!s) return new Set(ids);
+  const acc = await accessFor(ids, accessStartup(toStartup(s)), new Map());
+  return new Set(ids.filter((id) => !!acc.access(id, null).barred));
+}
+
 export async function getIntrosForStartup(startupId: string): Promise<FounderIntro[]> {
   await ready();
   const rows = await db.select().from(intros).where(eq(intros.startupId, startupId)).orderBy(desc(intros.requestedAt));

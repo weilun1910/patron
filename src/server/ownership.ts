@@ -31,7 +31,7 @@ import {
 } from "@/core/owner-keys";
 import { db, ready } from "@/db/client";
 import { adminOpened } from "@/server/admin-access";
-import { candidates, evidence, graphNodes, intros, learningNotes, ownerKeys, roles, sources, startups, students, suggestions } from "@/db/schema";
+import { candidates, evidence, founderFeedback, graphNodes, intros, learningNotes, outcomeReasons, ownerKeys, roles, sources, startups, students, suggestions } from "@/db/schema";
 
 export { ownerCheckOn };
 
@@ -191,6 +191,19 @@ export async function requireNoteEdit(noteId: string) {
   await ready();
   const [n] = await db.select({ startupId: learningNotes.startupId }).from(learningNotes).where(eq(learningNotes.id, noteId)).limit(1);
   if (n) await requireStartupEdit(n.startupId);
+}
+
+/** A reason a founder gave belongs to the startup: through its shortlist card, or through its intro. */
+export async function requireReasonEdit(src: { kind: "feedback" | "ended" | "hired"; id: string }) {
+  if (!ownerCheckOn()) return;
+  await ready();
+  if (src.kind === "feedback") {
+    const [f] = await db.select({ roleId: founderFeedback.roleId }).from(founderFeedback).where(eq(founderFeedback.id, src.id)).limit(1);
+    if (f) await requireRoleEdit(f.roleId);
+    return;
+  }
+  const [r] = await db.select({ introId: outcomeReasons.introId }).from(outcomeReasons).where(eq(outcomeReasons.id, src.id)).limit(1);
+  if (r) await requireIntroEdit(r.introId, "startup");
 }
 
 /** Who started a run: the student for a profile build, the role for a search. */

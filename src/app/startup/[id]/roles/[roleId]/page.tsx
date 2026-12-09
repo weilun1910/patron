@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { RoleWorkspace } from "@/components/startup/role-workspace";
-import { getShortlist, getStartup } from "@/server/startups";
+import { getRoleNotes, getShortlist, getStartup } from "@/server/startups";
 import { startupPage } from "@/server/ownership";
 
 // How long the actions on this page may keep running on a host (seconds). A search runs in the background of the
@@ -17,9 +17,9 @@ export default async function RolePage({ params, searchParams }: { params: Promi
   const startup = await getStartup(id).catch(() => null);
   const role = startup?.roles.find((r) => r.id === roleId);
   if (!startup || !role) notFound();
-  const { run: latest, shortlistRun, candidates } = await getShortlist(roleId);
+  const [{ run: latest, shortlistRun, candidates }, notes] = await Promise.all([getShortlist(roleId), getRoleNotes(roleId).catch(() => [])]);
   // The two are read one after the other, so a search that finishes in between can come back as "running" in
   // one and finished in the other. When they are the same search, the finished row is the true one.
   const run = latest && shortlistRun && latest.id === shortlistRun.id ? shortlistRun : latest;
-  return <RoleWorkspace startup={{ id: startup.id, name: startup.name, verified: startup.verified, isSample: startup.isSample }} role={role} run={run} finished={shortlistRun} judged={shortlistRun?.requirements ?? null} startEditing={edit === "1"} candidates={candidates} />;
+  return <RoleWorkspace startup={{ id: startup.id, name: startup.name, verified: startup.verified, isSample: startup.isSample }} role={role} run={run} finished={shortlistRun} judged={shortlistRun?.requirements ?? null} startEditing={edit === "1"} candidates={candidates} notes={notes} />;
 }

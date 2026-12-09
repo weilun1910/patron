@@ -355,16 +355,6 @@ export async function noteStartup(noteId: string): Promise<string | null> {
   return n?.s ?? null;
 }
 
-/** The candidate or intro behind a reason, for the owner check. */
-export async function reasonOwner(src: ReasonSource): Promise<{ candidateId?: string; introId?: string } | null> {
-  if (src.kind === "feedback") {
-    const [f] = await db.select({ c: founderFeedback.candidateId }).from(founderFeedback).where(eq(founderFeedback.id, src.id));
-    return f ? { candidateId: f.c } : null;
-  }
-  const [r] = await db.select({ i: outcomeReasons.introId }).from(outcomeReasons).where(eq(outcomeReasons.id, src.id));
-  return r ? { introId: r.i } : null;
-}
-
 
 /* ---------- suggestions ---------- */
 

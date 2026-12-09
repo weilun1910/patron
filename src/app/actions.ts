@@ -46,6 +46,7 @@ export const undoOutcomeAction = unwrap(server.undoOutcomeAction);
 export const endIntroAction = unwrap(server.endIntroAction);
 export const undoEndingAction = unwrap(server.undoEndingAction);
 export const saveHireReasonAction = unwrap(server.saveHireReasonAction);
+export const learnFromReasonAction = unwrap(server.learnFromReasonAction);
 export const editNoteAction = unwrap(server.editNoteAction);
 export const setNoteOnAction = unwrap(server.setNoteOnAction);
 export const deleteNoteAction = unwrap(server.deleteNoteAction);

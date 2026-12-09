@@ -46,6 +46,7 @@ describe.skipIf(!ok)("learning from founders (test database)", () => {
     intros: typeof import("../../src/intros/intros");
     notes: typeof import("../../src/learning/notes");
     learn: typeof import("../../src/learning/learn");
+    learned: typeof import("../../src/learning/learned");
     startups: typeof import("../../src/server/startups");
     store: typeof import("../../src/match/store");
     eq: typeof import("drizzle-orm")["eq"];
@@ -88,6 +89,7 @@ describe.skipIf(!ok)("learning from founders (test database)", () => {
       intros: await import("../../src/intros/intros"),
       notes: await import("../../src/learning/notes"),
       learn: await import("../../src/learning/learn"),
+      learned: await import("../../src/learning/learned"),
       startups: await import("../../src/server/startups"),
       store: await import("../../src/match/store"),
       eq: orm.eq,
@@ -450,5 +452,55 @@ describe.skipIf(!ok)("learning from founders (test database)", () => {
     expect((role.spec as typeof spec).requirements.at(-1)).toMatchObject({ id: "r3", text: "Has written tests for data jobs", kind: "nice", weight: 2 });
     expect((await notesOf(su.startupId))[0].status).toBe("applied");
     await expect(m.startups.applySuggestion(n.id)).rejects.toThrow(/already answered/);
+  });
+
+  it("the learned page shows a company its own notes by status, what it wrote, and reasons Patron couldn't read", async () => {
+    const su = await seedStartup("page", 2);
+    const other = await seedStartup("pageOther", 1);
+    const kept = await seedStudent("page1");
+    const gone = await seedStudent("page2");
+    const later = await seedStudent("page3");
+    const { ai } = learnStub(writer);
+    await m.intros.submitFeedback(ai, await seedCard(su.roleIds[0], kept), "not_a_fit", REASON, "r1");
+    await m.intros.submitFeedback(ai, await seedCard(su.roleIds[0], gone), "not_a_fit", `${REASON}, really`, "r1");
+    await m.intros.submitFeedback(ai, await seedCard(su.roleIds[1], kept), "not_a_fit", "They had never written tests for anything");
+    await m.intros.submitFeedback(ai, await seedCard(other.roleIds[0], kept), "would_interview", "They'd built an internal tool a real team used every week");
+    const busy = {
+      async embed() {
+        return [];
+      },
+      async json() {
+        const e = new Error("busy");
+        e.name = "ModelBusyError";
+        throw e;
+      },
+    } as never;
+    const busyCard = await seedCard(su.roleIds[1], later);
+    await m.intros.submitFeedback(busy, busyCard, "not_a_fit", "They'd only ever built tools for themselves");
+    // One of them withdraws: what the founder wrote about them goes from the page, the note stays.
+    await m.db.insert(m.s.withdrawals).values({ id: `wd_${gone}`, studentId: gone, startupId: su.startupId });
+
+    let page = await m.learned.learnedFor(su.startupId);
+    expect(page.on.map((x) => [x.note.text, x.note.timesSaid, x.wrote])).toEqual([[NOTE_R1, 2, [REASON]]]);
+    expect(page.suggestions.map((x) => x.note.suggestion)).toEqual([{ action: "add", text: "Has written tests for data jobs" }]);
+    expect(page.off).toEqual([]);
+    expect(page.unread).toMatchObject([{ kind: "feedback", reason: "They'd only ever built tools for themselves", roleTitle: "Data Engineer 1" }]);
+    expect(JSON.stringify(page)).not.toContain("internal tool");
+    expect(JSON.stringify(page)).not.toContain("really");
+
+    await m.learn.setNoteOn(page.on[0].note.id, false);
+    page = await m.learned.learnedFor(su.startupId);
+    expect(page.on).toEqual([]);
+    expect(page.off.map((x) => x.note.text)).toEqual([NOTE_R1]);
+
+    // Learning from it now, once the model answers, makes the note and clears the reason from the list.
+    m.startups.__setAi(learnStub(() => ({ vague: false, notes: [draft({ requirementId: "r2", text: "This founder doesn't count tools only the builder used as shipped work." })] })).ai);
+    const fb = (await m.db.select().from(m.s.founderFeedback).where(m.eq(m.s.founderFeedback.candidateId, busyCard)))[0];
+    const again = await m.startups.learnAgain({ kind: "feedback", id: fb.id });
+    expect(again.line).toBe("Patron will read work this way in your searches from now on.");
+    page = await m.learned.learnedFor(su.startupId);
+    expect(page.unread).toEqual([]);
+    expect(page.on.map((x) => x.note.text)).toEqual(["This founder doesn't count tools only the builder used as shipped work."]);
+    expect((await m.learned.roleNotesFor(su.roleIds[1])).map((n) => n.requirementId)).toEqual(["r2"]);
   });
 });

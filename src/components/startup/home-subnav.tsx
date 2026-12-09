@@ -16,6 +16,7 @@ export function StartupSubNav({ startupId, waiting }: { startupId: string; waiti
       items={[
         { href: base, label: "Roles", exact: !inRoles },
         { href: `${base}/intros`, label: "Intros", count: waiting },
+        { href: `${base}/learned`, label: "What Patron learned" },
       ]}
     />
   );

@@ -28,7 +28,8 @@ import {
   toStartup,
   withdrawFromStartup as withdraw,
 } from "../intros/intros";
-import { answerSuggestion, deleteNote as learnDelete, editNote as learnEdit, setNoteOn as learnSetOn, suggestionChange } from "../learning/learn";
+import { answerSuggestion, deleteNote as learnDelete, editNote as learnEdit, learnFrom, setNoteOn as learnSetOn, suggestionChange, type ReasonSource } from "../learning/learn";
+import { learnedFor, roleNotesFor, type Learned, type RoleNote } from "../learning/learned";
 import type { FounderNoteView, NoteResult } from "../learning/lines";
 import { hostOf } from "../match/eligibility";
 import { latestRun, startMatch as start, toMatchRun, type MatchRunRecord } from "../match/run";
@@ -375,6 +376,22 @@ export async function saveHireReason(introId: string, reason: string, tag: Param
 }
 
 /* ---------- what Patron learned (src/learning/learn.ts) ---------- */
+
+/** Everything Patron learned from this startup's founders, for the "What Patron learned" page. */
+export async function getLearned(startupId: string): Promise<Learned> {
+  return learnedFor(startupId);
+}
+
+/** The notes from this role that its searches read now. */
+export async function getRoleNotes(roleId: string): Promise<RoleNote[]> {
+  return roleNotesFor(roleId);
+}
+
+/** Tries again on a reason Patron couldn't read when it was given. */
+export async function learnAgain(src: ReasonSource, mode?: CallMode): Promise<NoteResult> {
+  await ready();
+  return learnFrom(aiClient, src, live(mode));
+}
 
 /** The founder rewrites a note. The new words are screened like the ones Patron wrote. */
 export async function editNote(noteId: string, text: string, mode?: CallMode): Promise<FounderNoteView> {

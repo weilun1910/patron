@@ -62,6 +62,7 @@ No payments are built. Show the pricing in copy only.
 - Each reason becomes a note in plain words, like "This founder doesn't count a class project as shipped unless people outside the class used it." The founder sees it right under what they wrote and can edit it or stop Patron using it.
 - A note about how a founder reads work applies to every search for that company and to no other company. What one company says about a student never changes how Patron reads that student for anyone else.
 - A note that would change a role, like a requirement the role doesn't list yet, is a suggestion. Nothing changes until the founder adds it.
+- Every note is on the "What Patron learned" tab, where the founder can edit it, switch it off or delete it. A search says how many notes it used, and when a note is part of why nobody cleared the bar, the founder can switch it off and search again in one step.
 - Reasons about who someone is, like age, school, grades or "culture fit", are saved for the founder and not used. A reason with no detail teaches nothing, and Patron asks what was missing.
 - Patron learns from what made someone stand out too, so a company's searches don't only get stricter.
 

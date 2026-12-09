@@ -11,7 +11,8 @@ import { IconArrowLeft, IconMapPin } from "../icons";
 import type { Requirement, Role } from "@/core/types";
 import type { FounderCandidate } from "@/match/views";
 import type { MatchRunView } from "@/server/startups";
-import { findPeopleAction, relaxRequirementAction, updateRoleAction } from "@/app/actions";
+import { findPeopleAction, relaxRequirementAction, setNoteOnAction, updateRoleAction } from "@/app/actions";
+import type { RoleNote } from "@/learning/learned";
 import { Button, Pill, SampleTag, Title, plural, roleTypeWord, timeAgo } from "../ui";
 import { ErrorNote, arrive, useAct, leave } from "../ui-client";
 import { useRun } from "../use-run";
@@ -33,6 +34,7 @@ export function RoleWorkspace({
   judged,
   candidates,
   startEditing,
+  notes = [],
 }: {
   startup: { id: string; name: string; verified: boolean; isSample?: boolean };
   role: Role;
@@ -44,6 +46,8 @@ export function RoleWorkspace({
   candidates: FounderCandidate[];
   /** Open on the requirements instead of the latest search. */
   startEditing?: boolean;
+  /** Notes from this role's feedback that searches use now. */
+  notes?: RoleNote[];
 }) {
   const router = useRouter();
   const [act, busy, error] = useAct();
@@ -224,6 +228,24 @@ export function RoleWorkspace({
     if (!blocker || !blockerText || !canRelax) return;
     begin(() => relaxRequirementAction(role.id, blocker.requirementId, blockerText), "match");
   };
+  // A note from this role that the search read for the requirement that stopped it, still saying the same thing.
+  const blockerNote = blocker && blockerText ? notes.find((n) => n.requirementId === blocker.requirementId && (n.requirementText ?? "").trim() === blockerText.trim() && (shownRun?.noteIds ?? []).includes(n.id)) : undefined;
+  const switchOff = () => {
+    if (!blockerNote) return;
+    begin(async () => {
+      await setNoteOnAction(blockerNote.id, false);
+      return findPeopleAction(role.id);
+    }, "match");
+  };
+  const usedNotes = shownRun?.status === "done" ? (shownRun.noteIds?.length ?? 0) : 0;
+  const notesLine = usedNotes ? (
+    <p className="mt-3 max-w-[720px] text-small text-ink-3">
+      {usedNotes === 1 ? "This search used one note from your feedback." : `This search used ${usedNotes} notes from your feedback.`}{" "}
+      <Link href={`/startup/${startup.id}/learned`} className="rounded-sm font-medium text-ink-2 underline decoration-line underline-offset-2 hover:text-ink">
+        See them
+      </Link>
+    </p>
+  ) : null;
   const editedNote = editedSince ? (
     <p className="mb-4 max-w-[720px] rounded-control bg-sunken px-3.5 py-2.5 text-small text-ink-2">
       You&apos;ve changed what you&apos;re looking for since this search, which used your earlier list. Search again to use the new one.
@@ -339,6 +361,7 @@ export function RoleWorkspace({
                       {blocker && blockerText ? ` The must have people missed most was "${blockerText}", and ${blocker.missed} of ${blocker.of} didn't show it.` : ""}
                     </p>
                   ) : null}
+                  {notesLine}
                 </motion.div>
               ) : null}
 
@@ -368,7 +391,13 @@ export function RoleWorkspace({
                       </Button>
                     </div>
                   ) : stopped && blocker && blockerText ? (
-                    <BlockerPanel blocker={blocker} text={blockerText} onRelax={canRelax && !editedSince ? relax : undefined} onEdit={() => setView("edit")} />
+                    <BlockerPanel
+                      blocker={blocker}
+                      text={blockerText}
+                      onRelax={canRelax && !editedSince ? relax : undefined}
+                      onEdit={() => setView("edit")}
+                      note={blockerNote && !editedSince ? { text: blockerNote.text, onSwitchOff: switchOff } : undefined}
+                    />
                   ) : (
                     <>
                       {!lost ? (
@@ -385,6 +414,7 @@ export function RoleWorkspace({
                       </div>
                     </>
                   )}
+                  {notesLine}
                 </motion.div>
               ) : null}
             </motion.div>
@@ -401,12 +431,15 @@ export function BlockerPanel({
   text,
   onRelax,
   onEdit,
+  note,
 }: {
   blocker: { missed: number; of: number };
   text: string;
   /** Present only when the requirement can be turned into a nice to have in one step. */
   onRelax?: () => void;
   onEdit: () => void;
+  /** A note from the founder's feedback that this search read for the requirement. */
+  note?: { text: string; onSwitchOff: () => void };
 }) {
   const everyone = blocker.missed >= blocker.of;
   const most = blocker.missed * 2 > blocker.of;
@@ -418,6 +451,12 @@ export function BlockerPanel({
       </div>
       <p className="mt-2 max-w-[58ch] font-medium text-ink">{text}</p>
       <p className="mt-1.5 text-small text-ink-2">{everyone ? `None of the ${blocker.of} people Patron read showed this in work it could check.` : `${blocker.missed} of the ${blocker.of} people Patron read didn't show this in work it could check.`}</p>
+      {note ? (
+        <div className="mt-3 rounded-control bg-sunken px-3.5 py-2.5">
+          <p className="text-label text-ink-3">Patron read this requirement with a note from your feedback.</p>
+          <p className="mt-1 text-small text-ink">{note.text}</p>
+        </div>
+      ) : null}
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {onRelax ? (
           <Button variant="primary" onClick={onRelax}>
@@ -425,7 +464,12 @@ export function BlockerPanel({
             <span className="hidden sm:inline">Make it a nice to have and search again</span>
           </Button>
         ) : null}
-        <Button variant={onRelax ? "quiet" : "primary"} onClick={onEdit}>
+        {note ? (
+          <Button variant={onRelax ? "secondary" : "primary"} onClick={note.onSwitchOff}>
+            Switch the note off and search again
+          </Button>
+        ) : null}
+        <Button variant={onRelax || note ? "quiet" : "primary"} onClick={onEdit}>
           Edit what you&apos;re looking for
         </Button>
       </div>

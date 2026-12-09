@@ -242,6 +242,15 @@ export async function saveHireReasonAction(introId: string, reason: string, abou
     await startups.saveHireReason(introId, String(reason ?? ""), aboutTag(about));
   });
 }
+/** Tries again on a reason Patron couldn't read when it was given. Only the founder who gave it can. */
+export async function learnFromReasonAction(kind: string, reasonId: string) {
+  return guard(async () => {
+    if (kind !== "feedback" && kind !== "ended" && kind !== "hired") throw new Error("Unknown reason.");
+    const src = { kind, id: String(reasonId ?? "") } as const;
+    await owner.requireReasonEdit(src);
+    return (await startups.learnAgain(src)).line;
+  });
+}
 export async function editNoteAction(noteId: string, text: string) {
   return guard(async () => {
     await owner.requireNoteEdit(noteId);
