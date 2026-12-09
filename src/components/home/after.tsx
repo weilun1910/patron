@@ -4,13 +4,19 @@
 import { useRef } from "react";
 import { IconBuilding, IconCoin, IconLandmark, IconPerson } from "../icons";
 import { FunnelBars, SplitBar } from "../ocs/bars";
-import { useSeen } from "./motion";
+import { useCalm, useReplay, useSeen, useSettled } from "./motion";
 import { Door, Panel } from "./parts";
 import { OUTCOMES } from "./sample";
+
+/** How long the bars take to grow once the panel is seen. */
+const GROWN = 1200;
 
 export function After() {
   const ref = useRef<HTMLDivElement>(null);
   const seen = useSeen(ref);
+  const calm = useCalm();
+  const replay = useReplay();
+  const grown = useSettled(seen, GROWN, calm, replay.run);
   return (
     <section className="mt-24 border-t border-hairline pt-14 md:mt-28">
       <span className="inline-flex items-center gap-1.5 text-small font-medium text-ink-3">
@@ -22,7 +28,7 @@ export function After() {
         <p className="max-w-[54ch] text-body text-ink-2 lg:pt-1.5">Its dashboard counts every step from shortlist to hire and names the startups involved. A student never appears on it by name.</p>
       </div>
       <div ref={ref} className="mt-8">
-        <Panel caption="The career office dashboard">
+        <Panel caption="The career office dashboard" replay={{ ...replay, done: grown }}>
           <div className="grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
             <div>
               <p className="text-small font-semibold text-ink">From shortlist to hire</p>
