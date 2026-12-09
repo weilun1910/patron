@@ -350,6 +350,10 @@
  * changed, the labels were light on paper or dark on film. bands.tsx makes the change as the next ground reaches
  * the foot of the bar, before it is under the words.
  */
+/* The bar's buttons fade their colours on hover (150ms). That fade would leave their labels behind the bar's ground. */
+html:has(.hv2-full) body > header button {
+  transition: none;
+}
 html:has(.hv2-full):not([data-bar="page"]) body > header {
   --color-ink: #f6f5ef;
   --color-ink-2: rgb(246 245 239 / 0.86);
