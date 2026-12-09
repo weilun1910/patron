@@ -2,6 +2,7 @@ import "server-only";
 import { listStudents } from "@/server/students";
 import { listStartups } from "@/server/startups";
 import { visibleIds } from "@/server/ownership";
+import { sitePassed } from "@/server/site-pass";
 
 export interface DirectoryEntry {
   id: string;
@@ -20,6 +21,8 @@ export interface DirectoryEntry {
  */
 export async function loadDirectory(): Promise<{ startups: DirectoryEntry[]; error: string | null }> {
   try {
+    // Before the team passcode (src/core/site-pass.ts), the top bar on /enter lists nobody.
+    if (!(await sitePassed())) return { startups: [], error: null };
     const startups = await visibleIds(await listStartups());
     return {
       startups: startups
@@ -35,6 +38,7 @@ export async function loadDirectory(): Promise<{ startups: DirectoryEntry[]; err
 
 /** Who a student can sign in as. Only the student side of the app asks for this. */
 export async function loadStudentDirectory(): Promise<DirectoryEntry[]> {
+  if (!(await sitePassed())) return [];
   const students = await visibleIds(await listStudents());
   return students
     .slice()

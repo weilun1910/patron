@@ -16,8 +16,11 @@ import { type Failed, publicMessage } from "@/lib/action-result";
 import * as students from "@/server/students";
 import * as startups from "@/server/startups";
 import * as owner from "@/server/ownership";
+import { sitePassed } from "@/server/site-pass";
 
 async function guard<T>(fn: () => Promise<T>): Promise<T | Failed> {
+  // The team passcode, if this copy has one (src/core/site-pass.ts). The proxy checks it too.
+  if (!(await sitePassed())) return { failed: "Type the team passcode first. Reload the page to get to it." };
   try {
     return await fn();
   } catch (e) {
