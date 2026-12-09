@@ -22,7 +22,7 @@ import { isCopy } from "../core/sample-copies";
 import { artifacts, candidates, evidence, graphEdges, graphNodes, matchRuns, profileRuns, roles, runEvents, sources, startups, students, suggestions } from "../db/schema";
 import type { RequirementResult } from "../core/types";
 import { RECORDING_VERSION, isWorkNode, nameTerms, studentAlias, type RecArtifact, type RecCited, type RecNode, type RecPerson, type RecQuote, type RecSource, type Recording, type Step } from "../core/recording";
-import { assertNoPrivate, mergeIdentities, storedPrivateIdentity, type PrivateIdentity } from "../core/private-evidence";
+import { assertNoPrivate, clearBlockedTerms, mergeIdentities, storedPrivateIdentity, type PrivateIdentity } from "../core/private-evidence";
 import { isBanned } from "../ingest/types";
 import { FILTER_REASONS } from "../match/eligibility";
 import { BAR, MUST_MIN_LEVEL } from "../match/score";
@@ -98,16 +98,63 @@ async function privateIdentityOf(studentIds: string[]): Promise<PrivateIdentity>
   return mergeIdentities([fromRows, fromSources, { terms: onlyPrivate, quotes: [] }]);
 }
 
+/** Fields in a recording that hold ids or fixed words rather than text anyone wrote. The blocked-term check skips them. */
+const NOT_TEXT = new Set(["version", "kind", "runId", "status", "startedAt", "finishedAt", "id", "sourceId", "artifactId", "workId", "studentId", "evidenceId", "evidenceIds", "requirementId", "shortOn", "trust", "actor", "type", "signalKey", "alias", "aliases"]);
+const notText = (_path: string, key: string, parent: unknown) => NOT_TEXT.has(key) || ((key === "from" || key === "to") && (parent as { kind?: string } | null)?.kind === "edge");
+
+/** "steps[3].node.label" as the keys and indexes to walk. */
+function pathParts(path: string): Array<string | number> {
+  return (path.match(/[^.[\]]+/g) ?? []).map((p) => (/^\d+$/.test(p) ? Number(p) : p));
+}
+/** The object a dotted path ends in, and the last key: what a fix-up writes to. */
+function parentOf(root: unknown, path: string): { parent: Record<string | number, unknown> | null; key: string | number } {
+  const parts = pathParts(path);
+  let at: unknown = root;
+  for (const p of parts.slice(0, -1)) at = at == null ? null : (at as Record<string | number, unknown>)[p];
+  return { parent: at && typeof at === "object" ? (at as Record<string | number, unknown>) : null, key: parts[parts.length - 1] };
+}
+
+const NEUTRAL_NODE: Record<string, string> = { signal: "A strength", skill: "A skill", interest: "Something they keep coming back to" };
+
 /**
- * The last guard on every recording: anything that would still name a private repo is cleared, the same way a founder
- * view is. The people's names and the words that name them are left alone, because they aren't about the repo.
+ * The last guard on every recording, in two passes.
+ *
+ * 1. Private repos: anything that would still name one is cleared, the same way a founder view is. The people's names
+ *    and the words that name them are left alone, because they come from public sources only (see person()).
+ * 2. Blocked terms (PATRON_PRIVATE_TERMS): every text field of every recording, whoever it is for and whether or not
+ *    they have a private repo, names and masking words included. Ids and fixed words are skipped.
+ *
+ * A cleared field that the picture needs gets plain words back: a work card a plain name, a source a plain title.
  */
 function guardPrivate(rec: Recording, id: PrivateIdentity): Recording {
-  if (!id.terms.length && !id.quotes.length) return rec;
-  const { view } = assertNoPrivate(rec, id, [], ["student", "people", "runId", "startedAt", "finishedAt", "status", "kind", "version"]);
-  // A work card whose name gave the repo away keeps a plain name.
-  for (const step of view.steps) if (step.kind === "node" && !step.node.label) step.node.label = "Work in a private repo";
-  for (const src of view.sources) if (!src.title) src.title = PRIVATE_LABEL;
+  const priv = assertNoPrivate(rec, id, [], ["student", "people", "runId", "startedAt", "finishedAt", "status", "kind", "version"]);
+  let view = priv.view;
+  for (const path of priv.fixed) {
+    const { parent, key } = parentOf(view, path);
+    if (!parent) continue;
+    if (/^steps\[\d+\]\.node\.label$/.test(path)) parent[key] = "Work in a private repo";
+    else if (/^sources\[\d+\]\.title$/.test(path)) parent[key] = PRIVATE_LABEL;
+  }
+
+  const blocked = clearBlockedTerms(view, notText);
+  view = blocked.view;
+  for (const path of blocked.fixed) {
+    const { parent, key } = parentOf(view, path);
+    if (!parent) continue;
+    if (/^steps\[\d+\]\.node\.label$/.test(path)) {
+      const type = String(parent.type ?? "");
+      parent[key] = isWorkNode({ type }) ? "A piece of work" : (NEUTRAL_NODE[type] ?? "Something it shows");
+    } else if (/^sources\[\d+\]\.title$/.test(path)) parent[key] = "A source";
+    else if (/^(student|people\[\d+\])\.name$/.test(path)) parent[key] = String(parent.alias ?? "A student");
+    else if (path === "role.title") parent[key] = "A role";
+    else if (path === "startup.name") parent[key] = "A startup";
+    else if (/\.requirements\[\d+\]\.text$/.test(path)) parent[key] = "A requirement";
+  }
+  if (blocked.fixed.length) {
+    // A masking word or a note that was cleared is dropped rather than kept empty.
+    for (const p of [view.student, ...view.people]) if (p) p.terms = p.terms.filter(Boolean);
+    view.notes = view.notes.filter(Boolean);
+  }
   return view;
 }
 

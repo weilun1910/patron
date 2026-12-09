@@ -186,33 +186,71 @@ const DETAIL_KEYS = new Set(["quote", "context", "locator", "url", "title", "art
 const FALLBACK_LINE = "Patron read this work in a private repo.";
 
 /**
- * The last guard on a founder view, approved or not. Walks the view and clears any string that would give a private
- * repo away: evidence details become empty (a url becomes null) and any other text becomes a plain line. It never
- * throws at the founder. It returns the cleaned copy and the dotted paths it fixed, which are safe to log.
+ * Walks a plain object and replaces every string `bad` flags: a url, href or link becomes null, a key in `detail`
+ * becomes "", and anything else becomes `fallback`. Returns the cleaned copy (the same object when nothing changed)
+ * and the dotted paths it fixed, which are safe to log.
  */
-export function assertNoPrivate<V>(view: V, id: PrivateIdentity, allowedClaims: string[] = [], skip: string[] = []): { view: V; fixed: string[] } {
+function clearStrings<V>(
+  view: V,
+  bad: (s: string) => boolean,
+  opts: { skipped: (path: string, key: string, parent: unknown) => boolean; detail: (key: string) => boolean; fallback: string },
+): { view: V; fixed: string[] } {
   const fixed: string[] = [];
-  if (!id.terms.length && !id.quotes.length) return { view, fixed };
-  // `skip` holds dotted paths the guard leaves alone: details the student consented to share after an intro (their
-  // name and email, which may share a word with their GitHub login) and the founder's own words.
-  const skipped = (path: string) => skip.some((p) => path === p || path.startsWith(`${p}.`) || path.startsWith(`${p}[`));
-  const walk = (v: unknown, key: string, path: string): unknown => {
-    if (path && skipped(path)) return v;
+  const walk = (v: unknown, key: string, path: string, parent: unknown): unknown => {
+    if (path && opts.skipped(path, key, parent)) return v;
     if (typeof v === "string") {
-      if (!leaksPrivate(v, id, allowedClaims)) return v;
+      if (!bad(v)) return v;
       fixed.push(path);
       if (key === "url" || key === "href" || key === "link") return null;
-      return DETAIL_KEYS.has(key) ? "" : FALLBACK_LINE;
+      return opts.detail(key) ? "" : opts.fallback;
     }
-    if (Array.isArray(v)) return v.map((x, i) => walk(x, key, `${path}[${i}]`));
+    if (Array.isArray(v)) return v.map((x, i) => walk(x, key, `${path}[${i}]`, parent));
     if (v && typeof v === "object" && !(v instanceof Date)) {
       const out: Record<string, unknown> = {};
-      for (const [k, x] of Object.entries(v as Record<string, unknown>)) out[k] = walk(x, k, path ? `${path}.${k}` : k);
+      for (const [k, x] of Object.entries(v as Record<string, unknown>)) out[k] = walk(x, k, path ? `${path}.${k}` : k, v);
       return out;
     }
     return v;
   };
-  const cleaned = walk(view, "", "") as V;
-  if (fixed.length) console.warn(`[private] founder view guard cleared ${fixed.length} field(s): ${fixed.slice(0, 8).join(", ")}`);
+  const cleaned = walk(view, "", "", null) as V;
   return { view: fixed.length ? cleaned : view, fixed };
+}
+
+/**
+ * The last guard on a founder view, approved or not. Walks the view and clears any string that would give a private
+ * repo away: evidence details become empty (a url becomes null) and any other text becomes a plain line. It never
+ * throws at the founder. It returns the cleaned copy and the dotted paths it fixed, which are safe to log.
+ *
+ * With no private identity it returns at once, blocked terms included: founder views get blocked terms kept out
+ * upstream (src/ingest/scrub.ts drops their lines, extract and consolidate drop items that name one), and its plain
+ * line would wrongly call public work private. A view that must screen blocked terms on its own whatever the
+ * student's sources, like a recording, calls clearBlockedTerms as well.
+ */
+export function assertNoPrivate<V>(view: V, id: PrivateIdentity, allowedClaims: string[] = [], skip: string[] = []): { view: V; fixed: string[] } {
+  if (!id.terms.length && !id.quotes.length) return { view, fixed: [] };
+  // `skip` holds dotted paths the guard leaves alone: details the student consented to share after an intro (their
+  // name and email, which may share a word with their GitHub login) and the founder's own words.
+  const skipped = (path: string) => skip.some((p) => path === p || path.startsWith(`${p}.`) || path.startsWith(`${p}[`));
+  const res = clearStrings(view, (v) => leaksPrivate(v, id, allowedClaims), { skipped, detail: (k) => DETAIL_KEYS.has(k), fallback: FALLBACK_LINE });
+  if (res.fixed.length) console.warn(`[private] founder view guard cleared ${res.fixed.length} field(s): ${res.fixed.slice(0, 8).join(", ")}`);
+  return res;
+}
+
+/** True when `text` names a blocked term (PATRON_PRIVATE_TERMS). Substring and any case, the same as isBanned. */
+export function hasBlockedTerm(text: string): boolean {
+  if (!text) return false;
+  return bannedPatterns().some((re) => re.test(text));
+}
+
+/**
+ * Clears every string in `view` that names a blocked term, whoever it belongs to and whether or not the student has a
+ * private repo: it becomes "" (a url, href or link becomes null). `skip(path, key, parent)` leaves fields alone that
+ * aren't text anyone wrote, like ids. With no blocked terms configured it returns at once. Returns the cleaned copy
+ * and the dotted paths it fixed, which are safe to log; the words themselves are never logged.
+ */
+export function clearBlockedTerms<V>(view: V, skip: (path: string, key: string, parent: unknown) => boolean = () => false): { view: V; fixed: string[] } {
+  if (!bannedPatterns().length) return { view, fixed: [] };
+  const res = clearStrings(view, hasBlockedTerm, { skipped: skip, detail: () => true, fallback: "" });
+  if (res.fixed.length) console.warn(`[private] blocked-term guard cleared ${res.fixed.length} field(s): ${res.fixed.slice(0, 8).join(", ")}`);
+  return res;
 }

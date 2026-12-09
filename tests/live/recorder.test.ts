@@ -236,6 +236,38 @@ describe.skipIf(!ok)("recorder (test database)", () => {
     vi.unstubAllEnvs();
   });
 
+  it("checks blocked terms for a student with no private repo at all", async () => {
+    // A student whose every source is public: a work card and a file path both carry a blocked term.
+    const BLOCKED = "Halcyonbrook";
+    const PUB = `${P}pubstu`;
+    await db.insert(S.students).values({ id: PUB, name: "Tamsin Vell", email: "tvell@example.edu", classYear: 2027, major: "History", published: true, preferences: { openTo: ["internship"], roleKinds: [], stages: [], domains: [], blockedCompanies: [], note: "" } } as never);
+    await db.insert(S.sources).values({ id: `${P}pubsrc`, studentId: PUB, kind: "github_repo", label: "github.com/tvell/archive", locator: "https://github.com/tvell/archive", readAllowed: true, status: "read" } as never);
+    await db.insert(S.artifacts).values({ id: `${P}pubart`, sourceId: `${P}pubsrc`, studentId: PUB, kind: "repo", title: "archive", url: "https://github.com/tvell/archive", text: "It indexes letters by date.", trust: "verified", contentHash: "hpub" } as never);
+    await db.insert(S.graphNodes).values({ id: `${P}pubwork`, studentId: PUB, type: "project", label: `${BLOCKED} archive`, summary: "A letter index.", visible: true, key: `${P}pubwork` } as never);
+    await db.insert(S.graphNodes).values({ id: `${P}pubskill`, studentId: PUB, type: "skill", label: `${BLOCKED} tooling`, summary: "", visible: true, key: `${P}pubskill` } as never);
+    await db.insert(S.evidence).values({ id: `${P}pubev`, studentId: PUB, artifactId: `${P}pubart`, claim: "Indexed letters by date", quote: "It indexes letters by date.", locator: `docs/${BLOCKED}/index.md`, kind: "built", trust: "verified", status: "done", actor: "student", workNodeId: `${P}pubwork` } as never);
+    await db.insert(S.profileRuns).values({ id: `${P}pubbuild`, studentId: PUB, kind: "profile", status: "done", startedAt: new Date("2026-12-03T10:00:00Z"), finishedAt: new Date("2026-12-03T10:00:30Z") } as never);
+
+    // Without the term configured it is just a word.
+    const plain = (await rec.recordRun(`${P}pubbuild`))!;
+    expect(JSON.stringify(plain)).toContain(BLOCKED);
+
+    vi.stubEnv("PATRON_PRIVATE_TERMS", BLOCKED);
+    try {
+      const r = (await rec.recordRun(`${P}pubbuild`))!;
+      expect(JSON.stringify(r).toLowerCase()).not.toContain(BLOCKED.toLowerCase());
+      // The quote stays, without its place; the work card and the skill keep plain names.
+      const q = r.steps.find((x) => x.kind === "quote");
+      expect(q?.kind === "quote" && { quote: q.quote.quote, where: q.quote.where }).toEqual({ quote: "It indexes letters by date.", where: "" });
+      const labels = r.steps.flatMap((x) => (x.kind === "node" ? [x.node.label] : []));
+      expect(labels).toEqual(["A piece of work", "A skill"]);
+      // The ids the player keys on are left alone.
+      expect(q?.kind === "quote" && q.quote.workId).toBe(`${P}pubwork`);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("follows a build that is still running from its events", async () => {
     const started = new Date(Date.now() - 4000);
     await db.insert(S.profileRuns).values({ id: `${P}live`, studentId: STU, kind: "profile", status: "running", startedAt: started } as never);
