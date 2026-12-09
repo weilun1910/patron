@@ -408,10 +408,18 @@ export interface SearchLayout {
   candidates: Map<string, Box & { anchor: Pt }>;
   pool: Array<Pt>;
   poolLabel: Pt;
-  /** Where the quote the judge cited shows. */
+  /**
+   * Where the reason for a level shows: a strip along the bottom, under the requirements and clear of every thread,
+   * so the lines it explains stay in view.
+   */
   card: (requirementId: string, alias: string) => Box;
   reqText: number;
+  /** Below this height a person's card has room for one line, not two. */
+  candH: number;
 }
+
+/** The reason strip's height on a wide stage. */
+export const STRIP_H = 118;
 
 export function layoutSearch(rec: Recording, stage: Stage): SearchLayout {
   const cast = searchCast(rec);
@@ -419,39 +427,34 @@ export function layoutSearch(rec: Recording, stage: Stage): SearchLayout {
   const pad = tall ? 14 : 22;
   const reqW = tall ? 196 : 300;
   const candX = tall ? W - pad - 132 : 700;
-  const bottom = tall ? H - 170 : H - pad;
+  // Wide: the requirements and people share the space above the strip, and the pool sits beside the strip.
+  const stripY = tall ? H - 158 : H - pad - STRIP_H;
+  const bottom = tall ? H - 170 : stripY - 22;
 
   const requirements = new Map<string, Box & { anchor: Pt }>();
-  const rys = slots(cast.requirements.length, pad, bottom - (tall ? 0 : 34));
+  const rys = slots(cast.requirements.length, pad, bottom);
   const reqH = Math.min(tall ? 78 : 86, (bottom - pad) / Math.max(1, cast.requirements.length) - 8);
   cast.requirements.forEach((r, i) => requirements.set(r.id, { x: pad, y: rys[i] - reqH / 2, w: reqW, h: reqH, anchor: { x: pad + reqW + 10, y: rys[i] } }));
 
   const candidates = new Map<string, Box & { anchor: Pt }>();
-  const poolRow = tall ? bottom - 20 : H - pad - 14;
-  const cys = slots(cast.aliases.length, pad, poolRow - 24);
-  const candH = Math.min(52, (poolRow - 24 - pad) / Math.max(1, cast.aliases.length) - 6);
+  const poolRow = tall ? bottom - 20 : stripY + 30;
+  const candBottom = tall ? poolRow - 24 : bottom;
+  const cys = slots(cast.aliases.length, pad, candBottom);
+  const candH = Math.min(52, (candBottom - pad) / Math.max(1, cast.aliases.length) - 6);
   cast.aliases.forEach((a, i) => candidates.set(a, { x: candX, y: cys[i] - candH / 2, w: W - pad - candX, h: candH, anchor: { x: candX - 6, y: cys[i] } }));
 
   const poolN = Math.min(cast.pool, 60);
   const dotGap = Math.min(11, (W - pad - candX) / Math.max(1, poolN));
   const pool = Array.from({ length: poolN }, (_, i) => ({ x: candX + 4 + i * dotGap, y: poolRow }));
 
-  const laneL = pad + reqW + 34;
-  const laneR = candX - 40;
   return {
     stage,
     requirements,
     candidates,
     pool,
     poolLabel: { x: candX, y: poolRow + 10 },
-    card: (rid, alias) => {
-      if (tall) return { x: pad, y: H - 158, w: W - pad * 2, h: 146 };
-      const a = requirements.get(rid)?.anchor.y ?? H / 2;
-      const b = candidates.get(alias)?.anchor.y ?? H / 2;
-      const h = 132;
-      const y = Math.max(pad, Math.min(H - pad - h, (a + b) / 2 - h / 2));
-      return { x: laneL, y, w: laneR - laneL, h };
-    },
+    card: () => (tall ? { x: pad, y: stripY, w: W - pad * 2, h: 146 } : { x: pad, y: stripY, w: candX - 34 - pad, h: STRIP_H }),
     reqText: tall ? 11.5 : 13,
+    candH,
   };
 }
