@@ -1,0 +1,37 @@
+import { notFound } from "next/navigation";
+import type { FounderIntro } from "@/match/views";
+import { EmptyState, LinkButton, Title } from "@/components/ui";
+import { IntrosList } from "@/components/startup/intros-list";
+import { getIntrosForStartup, getStartup } from "@/server/startups";
+
+export default async function StartupIntros({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const startup = await getStartup(id).catch(() => null);
+  if (!startup) notFound();
+  let intros: FounderIntro[] = [];
+  let failed = false;
+  try {
+    intros = await getIntrosForStartup(id);
+  } catch {
+    failed = true;
+  }
+
+  return (
+    <div>
+      <Title>People you asked to meet</Title>
+      <p className="mt-1.5 max-w-[640px] text-ink-2">Each person here saw who you are and which of their work caught your eye. Names and emails open only after they say yes.</p>
+
+      <div className="mt-8">
+        {failed ? (
+          <EmptyState title="Patron couldn't load your intros">Reload the page in a moment.</EmptyState>
+        ) : intros.length ? (
+          <IntrosList intros={intros} startupId={id} />
+        ) : (
+          <EmptyState title="No intros yet" action={<LinkButton href={`/startup/${id}`}>See your roles</LinkButton>}>
+            When someone on a shortlist looks right, ask to meet them from their card. They see who you are and what caught your eye, then decide.
+          </EmptyState>
+        )}
+      </div>
+    </div>
+  );
+}

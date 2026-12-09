@@ -1,0 +1,429 @@
+"use client";
+
+/**
+ * One role, start to finish: say what you're looking for, watch Patron find people, read the shortlist.
+ */
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { ArrowLeft } from "lucide-react";
+import type { Requirement, Role } from "@/core/types";
+import type { FounderCandidate } from "@/match/views";
+import type { MatchRunView } from "@/server/startups";
+import { findPeopleAction, relaxRequirementAction, updateRoleAction } from "@/app/actions";
+import { Button, Pill, SampleTag, Title, plural, roleTypeWord, timeAgo } from "../ui";
+import { ErrorNote, arrive, useAct, leave } from "../ui-client";
+import { useRun } from "../use-run";
+import { CandidateShortlist } from "./candidate-shortlist";
+import { asideCounts, EMPTY_FUNNEL, type FunnelState, MATCH_PACE, MatchFunnel, reduceMatch, settledFunnel } from "./match-funnel";
+import { type RoleDraft, RoleEditor } from "./role-editor";
+
+const fingerprint = (reqs: Requirement[]) => reqs.map((r) => `${r.id}|${r.kind}|${r.weight}|${r.text.trim()}`).join("\n");
+
+const PREPARING: FunnelState = { ...EMPTY_FUNNEL, phase: "preparing" };
+
+
+
+export function RoleWorkspace({
+  startup,
+  role,
+  run,
+  finished = null,
+  judged,
+  candidates,
+  startEditing,
+}: {
+  startup: { id: string; name: string; verified: boolean; isSample?: boolean };
+  role: Role;
+  run: MatchRunView | null;
+  /** The last search that finished (often `run` itself). Its results are what `candidates` holds. */
+  finished?: MatchRunView | null;
+  /** The requirements the shortlist on screen was read against. null for searches from before this was kept. */
+  judged: Requirement[] | null;
+  candidates: FounderCandidate[];
+  /** Open on the requirements instead of the latest search. */
+  startEditing?: boolean;
+}) {
+  const router = useRouter();
+  const [act, busy, error] = useAct();
+  const [view, setView] = useState<"edit" | "match">(run && role.status !== "draft" && !startEditing ? "match" : "edit");
+  const [preparing, setPreparing] = useState(false);
+  // The search being watched live. A search already running when the page opens is picked up too.
+  const [following, setFollowing] = useState<string | null>(run?.status === "running" ? run.id : null);
+  // The search that was on the page when a new one was started here. Until the page catches up, its
+  // results are the old ones and must not be shown as the new search's.
+  const [prior, setPrior] = useState<string | null>(null);
+  // A search that didn't finish, which the founder stepped back from to look at the last one that did.
+  // `backTo` is the finished search they went back to, so the note only shows above that one.
+  const [stepped, setStepped] = useState<{ id: string; note: string; backTo: string | null } | null>(null);
+  // What the founder wrote, kept until it is saved, so a save that fails hands it back instead of losing it.
+  const [kept, setKept] = useState<RoleDraft | null>(null);
+  // Results that arrived while the founder watched come in one after another; saved ones are just there.
+  const fresh = !!following;
+
+  const { events } = useRun(following, {
+    owner: role.id,
+    pace: (e) => MATCH_PACE[e.type] ?? 200,
+    onDone: () => router.refresh(),
+  });
+  const live = useMemo(() => (following ? reduceMatch(events) : null), [following, events]);
+
+  // The watched search is over, and the page's latest search is a different one that isn't the one it
+  // replaced: another tab started it. Watch that one if it is still going, otherwise show what the page has.
+  const over = live?.phase === "done" || live?.phase === "failed";
+  if (following && over && run && run.id !== following && run.id !== prior) setFollowing(run.status === "running" ? run.id : null);
+
+  // Nothing is being watched and the page says a search is running (another tab started it): watch it.
+  if (!following && !preparing && run?.status === "running" && run.id !== stepped?.id) setFollowing(run.id);
+
+  // The live search is over and the page has that search's finished results, not an earlier one's. The
+  // saved search wins over the live feed: a feed that lost its connection can end in "failed" for a
+  // search that in fact finished.
+  const settled = !!following && over && !!run && run.id === following && run.status === "done";
+  // The search is over but the page doesn't have its results yet (a refresh can land a moment early): ask
+  // again, for about a minute. After that, say so instead of waiting forever.
+  const [gaveUp, setGaveUp] = useState<string | null>(null);
+  const stuck = !!following && gaveUp === following && !settled;
+  // A search that failed is over too: the founder gets Search again and Edit back.
+  const failedLive = !!following && !settled && (live?.phase === "failed" || stuck);
+  const searching = preparing || (!!following && !settled && !failedLive);
+
+  const awaiting = !!following && live?.phase === "done" && !settled && !stuck;
+  useEffect(() => {
+    if (!awaiting) return;
+    let asked = 0;
+    const t = setInterval(() => {
+      asked += 1;
+      if (asked > 24) {
+        clearInterval(t);
+        setGaveUp(following);
+      } else router.refresh();
+    }, 2500);
+    return () => clearInterval(t);
+  }, [awaiting, following, router]);
+
+  // The founder stepped back from a search that had gone quiet, and the server still calls it running: keep
+  // checking for a few minutes, so a search that recovers and finishes shows up without a reload.
+  const steppedRunning = !following && !preparing && !!stepped && run?.id === stepped.id && run.status === "running";
+  useEffect(() => {
+    if (!steppedRunning) return;
+    let asked = 0;
+    const t = setInterval(() => {
+      asked += 1;
+      if (asked > 72) clearInterval(t);
+      else if (document.visibilityState === "visible") router.refresh();
+    }, 5000);
+    return () => clearInterval(t);
+  }, [steppedRunning, router]);
+
+  // While someone has been asked, keep looking for their answer so the reveal happens in front of the founder.
+  const waiting = candidates.some((c) => c.intro?.status === "requested");
+  useEffect(() => {
+    if (!waiting || searching) return;
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible") router.refresh();
+    }, 4000);
+    return () => clearInterval(t);
+  }, [waiting, searching, router]);
+
+  // Starts a search and watches it. `back` is where the founder lands if it can't start.
+  const begin = (search: () => Promise<{ runId: string }>, back: "edit" | "match") => {
+    setPreparing(true);
+    setPrior(run?.id ?? null);
+    setFollowing(null);
+    setStepped(null);
+    setView("match");
+    act(
+      async () => {
+        try {
+          return await search();
+        } catch (e) {
+          // A search that couldn't start sends the founder back to where they were, with the reason. The
+          // page is fetched again too: the reason is often that something changed underneath it.
+          setPreparing(false);
+          setView(back);
+          router.refresh();
+          throw e;
+        }
+      },
+      ({ runId }) => {
+        setKept(null);
+        setFollowing(runId);
+        setPreparing(false);
+      },
+    );
+  };
+  const start = (draft: RoleDraft | null) => {
+    if (draft) setKept(draft);
+    begin(async () => {
+      if (draft) await updateRoleAction(role.id, { title: draft.title, type: draft.type, location: draft.location, shortlistSize: draft.shortlistSize, spec: draft.spec });
+      return findPeopleAction(role.id);
+    }, "edit");
+  };
+
+  const sent = candidates.map((c) => c.alias);
+  // The latest search failed and nothing is being watched: show the last search that finished, with a note.
+  // A retry that fails (the model quota ran out, say) must never take a founder's shortlist away.
+  // That covers a reload after a failure, and stepping back from one that failed (or stalled) in front of them.
+  const older = finished && run && finished.id !== run.id ? finished : null;
+  const idle = !preparing && !following;
+  const fellBack = idle && !!older && (run?.status === "failed" || run?.id === stepped?.id);
+  const shownRun = fellBack ? older : run;
+  // What to say above the older results: the saved reason, or the one the founder was looking at when they stepped back.
+  // Before the page has caught up, `run` is still the search they went back to; a newer search from another tab gets no note.
+  const failureNote = fellBack ? ((run?.status === "failed" ? run.note : null) ?? stepped?.note ?? "It stopped before it was done.") : idle && stepped && run?.status === "done" && run.id === stepped.backTo ? stepped.note : null;
+  // There is a finished search to go back to, other than the one being watched.
+  const canStepBack = !!following && !!finished && finished.id !== following;
+  const stepBack = () => {
+    if (!following) return;
+    setStepped({ id: following, note: live?.message ?? "It stopped before it was done.", backTo: finished?.id ?? null });
+    setFollowing(null);
+    router.refresh();
+  };
+  let funnel: FunnelState | null = null;
+  if (preparing) funnel = PREPARING;
+  else if (following && live) {
+    if (settled) funnel = { ...live, phase: "done", message: null, sent, shortlisted: Math.max(live.shortlisted ?? 0, run?.shortlisted ?? 0, sent.length), aliases: [...live.aliases, ...sent.filter((a) => !live.aliases.includes(a))] };
+    else if (stuck) funnel = { ...live, phase: "failed", message: "The search finished, but its results didn't load. Reload the page to see them." };
+    else funnel = live;
+  }
+  else if (shownRun && shownRun.status === "done") funnel = settledFunnel(shownRun, sent);
+  else if (shownRun && shownRun.status === "failed") funnel = { ...PREPARING, phase: "failed", message: shownRun.note ?? "The last search stopped before it finished." };
+
+  const showShortlist = !preparing && shownRun?.status === "done" && (!following || settled) && candidates.length > 0;
+  const nobody = !preparing && shownRun?.status === "done" && (!following || settled) && candidates.length === 0;
+  const requirements = role.spec.requirements;
+  // The cards show the list each person was actually read against, even if the founder has edited it since.
+  const shown = judged ?? requirements;
+  const editedSince = !!judged && fingerprint(judged) !== fingerprint(requirements);
+  const lost = shownRun?.status === "done" && shownRun.shortlisted > candidates.length ? shownRun.shortlisted - candidates.length : 0;
+  // Nobody got as far as having their work read: a different message from "nobody cleared the bar".
+  const noneOpen = nobody && !lost && (shownRun?.eligible ?? 0) === 0;
+  // Why they were set aside: the student's own choice, or something else (already introduced for this role,
+  // passed on before, at their limit of intros, no work switched on). The message only blames preferences for the first kind.
+  const { byPreference: asideByChoice, other: asideOther } = asideCounts(shownRun?.filteredBy ?? {});
+  const nonePublished = noneOpen && (shownRun?.pool ?? 0) === 0;
+
+  // The one requirement that held the search back, when there is one.
+  const shortfall = shownRun?.shortfall ?? null;
+  // How many people this search was asked for, which can differ from the role's size now.
+  // Searches saved before the size was recorded don't say, so the sentence leaves it out for those.
+  const asked = shownRun?.shortlistSize ?? null;
+  const blocker = shortfall?.blocker ?? null;
+  const blockerText = blocker ? (shownRun?.requirements ?? requirements).find((r) => r.id === blocker.requirementId)?.text ?? null : null;
+  // Some people did clear the bar, but Patron couldn't back up a summary of any of them, so it held them.
+  const heldBack = nobody && !lost && !noneOpen && (shortfall?.cleared ?? 0) > 0;
+  // One must have explains an empty search only when at least half the people read fell down on it.
+  const stopped = nobody && !lost && !noneOpen && !heldBack && !!blocker && !!blockerText && blocker.missed * 2 >= blocker.of;
+  // It can be relaxed in one click only if it is still on the list as a must have, and isn't the last one.
+  const current = blocker ? requirements.find((r) => r.id === blocker.requirementId) : undefined;
+  const canRelax = !!current && current.kind === "must" && current.text.trim() === blockerText?.trim() && requirements.filter((r) => r.kind === "must").length > 1;
+  // Sends only which requirement to relax. The server changes the saved role, so nothing else in it can be overwritten from here.
+  const relax = () => {
+    if (!blocker || !blockerText || !canRelax) return;
+    begin(() => relaxRequirementAction(role.id, blocker.requirementId, blockerText), "match");
+  };
+  const editedNote = editedSince ? (
+    <p className="mb-4 max-w-[720px] rounded-control bg-sunken px-3.5 py-2.5 text-small text-ink-2">
+      You&apos;ve changed what you&apos;re looking for since this search. {candidates.length ? "These people were" : "It was"} read against the earlier list. Search again to use the new one.
+    </p>
+  ) : null;
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <div>
+        <Link href={`/startup/${startup.id}`} className="inline-flex items-center gap-1 text-small font-medium text-ink-3 hover:text-ink">
+          <ArrowLeft className="size-3.5" />
+          Roles at {startup.name}
+        </Link>
+        <div className="mt-3 flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+          <div className="min-w-0">
+            <Title>{role.title}</Title>
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <Pill>{roleTypeWord(role.type)}</Pill>
+              {role.location ? <Pill>{role.location}</Pill> : null}
+              {view === "match" && !searching ? <Pill>{plural(requirements.length, "requirement")}</Pill> : null}
+              {startup.isSample ? <SampleTag /> : null}
+            </div>
+          </div>
+          {view === "match" && !searching ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="quiet" onClick={() => setView("edit")}>
+                Edit what you&apos;re looking for
+              </Button>
+              {funnel?.phase === "failed" ? null : (
+                <Button variant="secondary" disabled={busy || !startup.verified} onClick={() => start(null)}>
+                  Search again
+                </Button>
+              )}
+            </div>
+          ) : null}
+        </div>
+
+        <AnimatePresence mode="wait" initial={false}>
+          {view === "edit" ? (
+            <motion.div key="edit" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4, transition: leave }} transition={arrive} className="mt-9">
+              <RoleEditor
+                key={JSON.stringify([role.title, role.type, role.location, role.shortlistSize, role.spec])}
+                role={role}
+                restore={kept}
+                verified={startup.verified}
+                startupHref={`/startup/${startup.id}`}
+                hasShortlist={!!run}
+                busy={busy}
+                error={error}
+                onSave={(draft) =>
+                  act(
+                    () => updateRoleAction(role.id, { title: draft.title, type: draft.type, location: draft.location, shortlistSize: draft.shortlistSize, spec: draft.spec }),
+                    () => setKept(null),
+                  )
+                }
+                onFind={(draft, changed) => start(changed ? draft : null)}
+                onCancel={
+                  finished
+                    ? () => {
+                        setKept(null);
+                        setView("match");
+                        // Cancelling out of the editor after a search failed lands on the last results, not the failure.
+                        if (failedLive && canStepBack) stepBack();
+                      }
+                    : undefined
+                }
+              />
+            </motion.div>
+          ) : (
+            <motion.div key="match" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4, transition: leave }} transition={arrive} className="mt-8">
+              {failureNote && shownRun ? (
+                <p className="mb-5 max-w-[720px] rounded-control bg-sunken px-3.5 py-2.5 text-small text-ink-2">
+                  Your latest search didn&apos;t finish. {failureNote} Below is the last search that did{shownRun.finishedAt ? `, from ${timeAgo(shownRun.finishedAt)}` : ""}.
+                </p>
+              ) : null}
+
+              {funnel ? <MatchFunnel id={following ?? shownRun?.id ?? "search"} state={funnel} requirements={requirements.length} held={heldBack} /> : null}
+
+              {view === "match" && !searching ? <ErrorNote>{error}</ErrorNote> : null}
+
+              {funnel?.phase === "failed" && !searching ? (
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  <Button variant="primary" disabled={busy || !startup.verified} onClick={() => start(null)}>
+                    Try the search again
+                  </Button>
+                  {canStepBack ? (
+                    <Button variant="quiet" onClick={stepBack}>
+                      Back to your last results
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {showShortlist ? (
+                <motion.div initial={fresh ? { opacity: 0, y: 14 } : false} animate={{ opacity: 1, y: 0 }} transition={{ ...arrive, delay: fresh ? 0.5 : 0 }} className="mt-9">
+                  <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                    <h2 className="text-heading font-semibold text-ink">{candidates.length === 1 ? "One person worth meeting" : `${candidates.length === 2 ? "Two" : "Three"} people worth meeting`}</h2>
+                    <p className="text-label text-ink-3">
+                      {lost ? `${plural(lost, "person", "people")} from this search ${lost === 1 ? "is" : "are"} no longer available. ` : ""}
+                      Names stay hidden until each person approves your intro.
+                    </p>
+                  </div>
+                  {editedNote}
+                  <CandidateShortlist candidates={candidates} requirements={shown} startupId={startup.id} fresh={fresh} />
+                  {!lost && shortfall && candidates.length < (asked ?? role.shortlistSize) ? (
+                    <p className="mt-5 max-w-[720px] text-small text-ink-3">
+                      {asked ? `You asked for up to ${asked === 2 ? "two" : "three"}. ` : ""}Patron read {plural(shortfall.read, "person", "people")} closely and {shortfall.cleared === 1 ? "one" : shortfall.cleared} cleared the bar.
+                      {blocker && blockerText ? ` The most common gap was a must have: "${blockerText}" (${blocker.missed} of ${blocker.of} didn't show it).` : ""}
+                    </p>
+                  ) : null}
+                </motion.div>
+              ) : null}
+
+              {nobody ? (
+                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ ...arrive, delay: fresh ? 0.4 : 0 }} className="mt-8 max-w-[640px]">
+                  {editedNote}
+                  <h2 className="text-heading font-semibold text-ink">
+                    {lost ? "Nobody from this search is available any more" : noneOpen ? (nonePublished ? "No student has published a profile yet" : asideOther ? "Nobody is available for this role right now" : "Nobody is open to a role like this right now") : heldBack ? "Nobody to send this time" : "Nobody cleared the bar this time"}
+                  </h2>
+                  <p className="mt-1.5 text-ink-2">
+                    {lost
+                      ? "The people Patron sent have since changed what they share or who they are open to. Search again to see who fits now."
+                      : noneOpen
+                        ? nonePublished
+                          ? "Patron only matches students who chose to be visible, and none have published yet. Search again once they have."
+                          : asideOther
+                            ? `Every published student was set aside before Patron read any work. ${asideByChoice ? `${asideByChoice} asked for a different kind of role or company. ` : ""}${asideByChoice ? (asideOther === 1 ? "The other one isn't" : `The other ${asideOther} aren't`) : asideOther === 1 ? "The only one isn't" : `None of the ${asideOther} are`} available for this role right now, for example because they're already in touch with you about it or have all the intros they can take.`
+                            : "Every published student was set aside before Patron read any work, because what they asked for doesn't fit this role or a company like yours. Patron doesn't override a student's preferences."
+                        : heldBack
+                          ? `${shortfall?.cleared === 1 ? "One person" : `${shortfall?.cleared} people`} cleared the bar, but Patron couldn't write a summary of ${shortfall?.cleared === 1 ? "them" : "any of them"} that held up against the evidence, so it sent no one. Searching again usually fixes this.`
+                          : `Patron read ${plural(shownRun?.judged ?? 0, "person", "people")} closely and none showed enough of what this role needs in work it could check. It sends no one rather than pad the list.`}
+                  </p>
+                  {heldBack ? (
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <Button variant="primary" disabled={busy || !startup.verified} onClick={() => start(null)}>
+                        Search again
+                      </Button>
+                    </div>
+                  ) : stopped && blocker && blockerText ? (
+                    <BlockerPanel blocker={blocker} text={blockerText} onRelax={canRelax && !editedSince ? relax : undefined} onEdit={() => setView("edit")} />
+                  ) : (
+                    <>
+                      {!lost ? (
+                        <p className="mt-3 text-small text-ink-3">
+                          {noneOpen
+                            ? "This can change as more students publish. If the role could also be an internship or full-time, changing that in the title and details widens who is open to it."
+                            : "Two things usually help: turning a must have into a nice to have, or rewriting a requirement as something a student could have done already."}
+                        </p>
+                      ) : null}
+                      <div className="mt-4 flex gap-2">
+                        <Button variant="primary" onClick={() => setView("edit")}>
+                          Edit what you&apos;re looking for
+                        </Button>
+                      </div>
+                    </>
+                  )}
+                </motion.div>
+              ) : null}
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </MotionConfig>
+  );
+}
+
+/** The one must have that held a search back, with the quickest way past it. */
+export function BlockerPanel({
+  blocker,
+  text,
+  onRelax,
+  onEdit,
+}: {
+  blocker: { missed: number; of: number };
+  text: string;
+  /** Present only when the requirement can be turned into a nice to have in one step. */
+  onRelax?: () => void;
+  onEdit: () => void;
+}) {
+  const everyone = blocker.missed >= blocker.of;
+  const most = blocker.missed * 2 > blocker.of;
+  return (
+    <div className="mt-5 rounded-card border border-hairline bg-surface p-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="text-label font-medium text-ink-3">{everyone ? "What stopped everyone" : most ? "What stopped most of them" : "The most common gap"}</p>
+        <Pill>Must have</Pill>
+      </div>
+      <p className="mt-2 max-w-[58ch] font-medium text-ink">{text}</p>
+      <p className="mt-1.5 text-small text-ink-2">{everyone ? `None of the ${blocker.of} people Patron read showed this in work it could check.` : `${blocker.missed} of the ${blocker.of} people Patron read didn't show this in work it could check.`}</p>
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        {onRelax ? (
+          <Button variant="primary" onClick={onRelax}>
+            <span className="sm:hidden">Relax it and search again</span>
+            <span className="hidden sm:inline">Make it a nice to have and search again</span>
+          </Button>
+        ) : null}
+        <Button variant={onRelax ? "quiet" : "primary"} onClick={onEdit}>
+          Edit what you&apos;re looking for
+        </Button>
+      </div>
+    </div>
+  );
+}

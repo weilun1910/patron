@@ -1,0 +1,430 @@
+"use client";
+
+/**
+ * The founder's intros. Before a student says yes, the founder sees only the alias, the anonymized headline
+ * and the reasons. After the yes, the redaction bars lift and the name and email appear.
+ * Identity shown here only ever comes from `intro.revealed`, which the server fills for approved intros.
+ */
+import { useEffect, useState } from "react";
+import { motion } from "motion/react";
+import { Check, Mail, UserRound } from "lucide-react";
+import type { FounderIntro } from "@/match/views";
+import { recordOutcomeAction, submitCheckInAction, undoOutcomeAction } from "@/app/actions";
+import { Button, Card, LinkButton, Pill, Redacted, TextArea, buttonClass, cx, timeAgo } from "../ui";
+import { ErrorNote, Reveal, rise, stagger, useAct } from "../ui-client";
+
+type Stage = FounderIntro["stage"];
+
+const STEPS: Array<{ stage: Exclude<Stage, "none">; label: string }> = [
+  { stage: "conversation", label: "First conversation" },
+  { stage: "interviewed", label: "Interviewed" },
+  { stage: "offer", label: "Offer" },
+  { stage: "hired", label: "Hired" },
+];
+const RANK: Record<Stage, number> = { none: 0, conversation: 1, interviewed: 2, offer: 3, hired: 4 };
+
+export function IntrosList({ intros, startupId }: { intros: FounderIntro[]; startupId: string }) {
+  const introduced = intros.filter((i) => i.status === "approved");
+  // Someone who can no longer be asked (they unpublished, or blocked this company) isn't being waited on.
+  const waiting = intros.filter((i) => i.status === "requested" && !i.unavailable);
+  const earlier = intros.filter((i) => i.status === "declined" || i.status === "withdrawn" || i.status === "closed" || (i.status === "requested" && !!i.unavailable));
+
+  return (
+    <div className="space-y-12">
+      {introduced.length ? (
+        <Group title="Introduced" count={introduced.length} hint="They said yes. Their name and email are open to you now, and so is their full profile for as long as they keep it shared.">
+          {introduced.map((i, n) => (
+            <IntroducedCard key={i.id} intro={i} startupId={startupId} primary={introduced.length === 1} order={n} />
+          ))}
+        </Group>
+      ) : null}
+      {waiting.length ? (
+        <Group title="Waiting for them" count={waiting.length} hint="They can see who you are and what caught your eye. You see their name only if they approve.">
+          {waiting.map((i) => (
+            <WaitingCard key={i.id} intro={i} />
+          ))}
+        </Group>
+      ) : null}
+      {earlier.length ? (
+        <Group title="Earlier" count={earlier.length}>
+          <Card className="divide-y divide-hairline">
+            {earlier.map((i) => (
+              <EarlierRow key={i.id} intro={i} />
+            ))}
+          </Card>
+        </Group>
+      ) : null}
+    </div>
+  );
+}
+
+function Group({ title, count, hint, children }: { title: string; count: number; hint?: string; children: React.ReactNode }) {
+  return (
+    <section>
+      <div className="mb-3">
+        <h2 className="text-heading font-semibold text-ink">
+          {title}
+          <span className="ml-2 text-small font-normal tabular-nums text-ink-3">{count}</span>
+        </h2>
+        {hint ? <p className="text-small text-ink-3">{hint}</p> : null}
+      </div>
+      <motion.div className="space-y-3" variants={stagger} initial="hidden" animate="show">
+        {children}
+      </motion.div>
+    </section>
+  );
+}
+
+/* ---------- waiting ---------- */
+
+function WaitingCard({ intro }: { intro: FounderIntro }) {
+  return (
+    <motion.div variants={rise}>
+      <Card as="article" className="p-5">
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+          <div className="min-w-0">
+            <p className="font-medium text-ink">{intro.candidate.alias}</p>
+            <p className="text-small text-ink-3">For {intro.role.title}</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-label text-ink-3" suppressHydrationWarning>Asked {timeAgo(intro.requestedAt)}</span>
+            <Pill>Waiting for them</Pill>
+          </div>
+        </div>
+        <p className="mt-3 text-ink-2">{intro.candidate.headline}</p>
+
+        <dl className="mt-4 grid gap-x-8 gap-y-2 sm:grid-cols-[auto_1fr]">
+          <dt className="text-small text-ink-3">Name</dt>
+          <dd>
+            <Redacted width={132} />
+          </dd>
+          <dt className="text-small text-ink-3">Email</dt>
+          <dd>
+            <Redacted width={176} />
+          </dd>
+        </dl>
+
+        {intro.candidate.why.length ? (
+          <div className="mt-5">
+            <p className="text-label font-medium text-ink-3">Why Patron sent them</p>
+            <ul className="mt-2 space-y-1.5">
+              {intro.candidate.why.map((w, n) => (
+                <li key={n} className="flex gap-2.5 text-small text-ink">
+                  <span className="mt-[7px] size-1 shrink-0 rounded-full bg-ink-3" />
+                  <span>{w.text}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
+        {intro.founderNote ? (
+          <div className="mt-4">
+            <p className="text-label font-medium text-ink-3">Your note to them</p>
+            <p className="mt-1 border-l-2 border-line pl-3 text-small text-ink-2">{intro.founderNote}</p>
+          </div>
+        ) : null}
+      </Card>
+    </motion.div>
+  );
+}
+
+/* ---------- introduced ---------- */
+
+const SEEN = (id: string) => `patron.revealed.${id}`;
+
+/**
+ * The bars start down and lift once the card is on screen. The first time a founder sees a new yes, the lift
+ * waits a beat so it registers; after that it happens right away.
+ */
+function useLift(id: string, order: number) {
+  const [locked, setLocked] = useState(true);
+  const [delay, setDelay] = useState(0);
+  useEffect(() => {
+    let first = true;
+    try {
+      first = !window.localStorage.getItem(SEEN(id));
+      window.localStorage.setItem(SEEN(id), "1");
+    } catch {}
+    const wait = first ? 450 + order * 160 : 0;
+    const t = setTimeout(() => {
+      setDelay(first ? 0.09 : 0);
+      setLocked(false);
+    }, wait);
+    return () => clearTimeout(t);
+  }, [id, order]);
+  return { locked, delay };
+}
+
+function IntroducedCard({ intro, startupId, primary, order }: { intro: FounderIntro; startupId: string; primary: boolean; order: number }) {
+  const who = intro.revealed;
+  const { locked, delay } = useLift(intro.id, order);
+  const firstName = who?.name.split(/\s+/)[0] ?? "them";
+
+  return (
+    <motion.div variants={rise}>
+      <Card as="article" className="overflow-hidden">
+        <div className="p-5">
+          <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+            <div className="min-w-0">
+              <p className="text-label text-ink-3">
+                {intro.candidate.alias} for {intro.role.title}
+              </p>
+              <p className="mt-1 text-heading font-semibold text-ink">
+                {who ? (
+                  <Reveal locked={locked} width={150} delay={0}>
+                    {who.name}
+                  </Reveal>
+                ) : (
+                  <Redacted width={150} />
+                )}
+              </p>
+              <p className="mt-0.5 text-small text-ink-2">
+                {who ? (
+                  <Reveal locked={locked} width={190} delay={delay}>
+                    <a href={`mailto:${who.email}`} className="underline decoration-line underline-offset-2 hover:text-ink">
+                      {who.email}
+                    </a>
+                  </Reveal>
+                ) : (
+                  <Redacted width={190} />
+                )}
+              </p>
+              {who ? (
+                <p className="mt-1 text-small text-ink-3">
+                  <Reveal locked={locked} width={170} delay={delay * 2}>
+                    {[who.classYear ? `Class of ${who.classYear}` : null, who.major].filter(Boolean).join(", ")}
+                  </Reveal>
+                </p>
+              ) : null}
+            </div>
+            <Pill tone="moss" dot>
+              <span suppressHydrationWarning>Said yes {timeAgo(intro.respondedAt)}</span>
+            </Pill>
+          </div>
+
+          <p className="mt-4 max-w-[720px] text-small text-ink-2">{intro.candidate.headline}</p>
+          {intro.unavailable ? <p className="mt-3 max-w-[720px] rounded-control bg-sunken px-3.5 py-2.5 text-small text-ink-2">{intro.unavailable}</p> : null}
+
+          <div className="mt-5 flex flex-wrap items-center gap-2">
+            {who ? (
+              <a href={`mailto:${who.email}`} className={buttonClass(primary ? "primary" : "secondary")}>
+                <Mail className="size-3.5" />
+                Email {firstName}
+              </a>
+            ) : null}
+            {intro.canViewProfile ? (
+              <LinkButton href={`/startup/${startupId}/intros/${intro.id}`} variant={primary ? "secondary" : "quiet"}>
+                <UserRound className="size-3.5" />
+                See full profile
+              </LinkButton>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="grid gap-px border-t border-hairline bg-hairline md:grid-cols-2">
+          <div className="bg-surface p-5">
+            <CheckIn intro={intro} />
+          </div>
+          <div className="bg-surface p-5">
+            <Track intro={intro} />
+          </div>
+        </div>
+      </Card>
+    </motion.div>
+  );
+}
+
+function CheckIn({ intro }: { intro: FounderIntro }) {
+  const [act, busy, error] = useAct();
+  const [note, setNote] = useState("");
+  const mine = intro.checkIns.startup;
+  const theirs = intro.checkIns.student;
+
+  if (mine) {
+    return (
+      <div>
+        <p className="text-small font-semibold text-ink">After the first conversation</p>
+        <p className="mt-2 flex items-center gap-2 text-small text-ink">
+          <span className={cx("grid size-4 place-items-center rounded-full", mine.worthContinuing ? "bg-moss text-white" : "bg-sunken text-ink-3")}>
+            <Check className="size-2.5" strokeWidth={3} />
+          </span>
+          You said it was {mine.worthContinuing ? "worth continuing" : "not worth continuing"}.
+        </p>
+        {mine.note ? <p className="mt-1.5 border-l-2 border-line pl-3 text-small text-ink-2">{mine.note}</p> : null}
+        <p className="mt-2 text-small text-ink-3">
+          {theirs ? (theirs.worthContinuing ? (mine.worthContinuing ? "They said it was worth continuing too." : "They said it was worth continuing.") : "They said it was not worth continuing.") : "They haven't answered yet."}
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <p className="text-small font-semibold text-ink">Had a first conversation?</p>
+      <p className="text-small text-ink-2">Was it worth continuing?</p>
+      {theirs ? <p className="mt-1 text-label text-ink-3">They already answered. You see their answer after you give yours.</p> : null}
+      <TextArea
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        maxLength={500}
+        disabled={busy}
+        placeholder="Anything to remember about it? Optional."
+        aria-label="Note about the first conversation"
+        className="mt-3 min-h-16 text-small"
+      />
+      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+        <Button size="sm" variant="secondary" disabled={busy} onClick={() => act(() => submitCheckInAction(intro.id, "startup", true, note))}>
+          <Check className="size-3.5" />
+          Yes
+        </Button>
+        <Button size="sm" variant="quiet" disabled={busy} onClick={() => act(() => submitCheckInAction(intro.id, "startup", false, note))}>
+          No
+        </Button>
+        <span className="text-label text-ink-3">They see your yes or no, not your note. A no ends the intro.</span>
+      </div>
+      <ErrorNote>{error}</ErrorNote>
+    </div>
+  );
+}
+
+function Track({ intro }: { intro: FounderIntro }) {
+  const [act, busy, error] = useAct();
+  const [confirmHire, setConfirmHire] = useState(false);
+  const [pendingStage, setPendingStage] = useState<Stage | null>(null);
+  const reached = RANK[intro.stage];
+  // A check-in means a first conversation happened, so that step can't be taken back once either side has answered.
+  const canUndo = reached >= RANK.interviewed || (intro.stage === "conversation" && !intro.checkIns.startup && !intro.checkIns.student);
+  const reachedLabel = STEPS.find((s) => s.stage === intro.stage)?.label.toLowerCase();
+
+  const record = (stage: Stage) => {
+    setPendingStage(stage);
+    setConfirmHire(false);
+    act(
+      () => recordOutcomeAction(intro.id, stage),
+      () => setPendingStage(null),
+    );
+  };
+
+  return (
+    <div>
+      <p className="text-small font-semibold text-ink">Where it stands</p>
+      <p className="text-label text-ink-3">Mark each step as it happens.</p>
+      <ol className="mt-4 grid grid-cols-4">
+        {STEPS.map((s, n) => {
+          const done = RANK[s.stage] <= reached;
+          const loading = busy && pendingStage === s.stage;
+          const next = !done;
+          return (
+            <li key={s.stage} className="relative flex flex-col items-center text-center">
+              {n > 0 ? <span className={cx("absolute right-1/2 top-[11px] h-px w-full", RANK[s.stage] <= reached ? "bg-moss" : "bg-line")} aria-hidden /> : null}
+              <button
+                type="button"
+                disabled={!next || busy}
+                onClick={() => (s.stage === "hired" ? setConfirmHire(true) : record(s.stage))}
+                title={done ? `${s.label}: done` : `Mark ${s.label.toLowerCase()} as done`}
+                aria-label={done ? `${s.label}, done` : `Mark ${s.label.toLowerCase()} as done`}
+                className={cx(
+                  "relative z-10 grid size-[23px] place-items-center rounded-full border transition-colors duration-150",
+                  done ? "border-moss bg-moss text-white" : "border-line bg-raised text-transparent hover:border-ink-3 hover:text-ink-4",
+                  loading && "reading border-ember",
+                  "disabled:cursor-default",
+                )}
+              >
+                <Check className="size-3" strokeWidth={3} />
+              </button>
+              <span className={cx("mt-2 px-1 text-label", done ? "font-medium text-moss-ink" : "text-ink-3")}>{s.label}</span>
+            </li>
+          );
+        })}
+      </ol>
+      {confirmHire ? (
+        <div className="mt-4 rounded-control border border-line bg-raised p-3">
+          <p className="text-small text-ink">Did they accept and join? Marking a hire closes the intro.</p>
+          <div className="mt-2 flex gap-1.5">
+            <Button size="sm" variant="secondary" disabled={busy} onClick={() => record("hired")}>
+              Yes, they joined
+            </Button>
+            <Button size="sm" variant="quiet" onClick={() => setConfirmHire(false)}>
+              Not yet
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      {canUndo && !confirmHire ? (
+        <p className="mt-4 text-label text-ink-3">
+          Marked {reachedLabel} by mistake?{" "}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => act(() => undoOutcomeAction(intro.id, intro.stage, intro.stageOutcomeId))}
+            className="rounded-sm underline decoration-line underline-offset-2 transition-colors hover:text-ink disabled:opacity-50"
+          >
+            Undo
+          </button>
+        </p>
+      ) : null}
+      <ErrorNote>{error}</ErrorNote>
+    </div>
+  );
+}
+
+/* ---------- earlier ---------- */
+
+function EarlierRow({ intro }: { intro: FounderIntro }) {
+  const who = intro.status === "closed" ? intro.revealed : null;
+  let line: string;
+  if (intro.status === "requested" && intro.unavailable) line = intro.unavailable;
+  else if (intro.status === "declined") line = "They declined. Patron doesn't share why.";
+  else if (intro.status === "withdrawn") line = "They decided not to go ahead before the intro.";
+  else if (intro.stage === "hired") line = "You hired them.";
+  else if (intro.checkIns.startup && !intro.checkIns.startup.worthContinuing) line = "You said it wasn't worth continuing.";
+  else if (intro.checkIns.student && !intro.checkIns.student.worthContinuing) line = "They said it wasn't worth continuing.";
+  else line = "This intro has ended.";
+  // A hire that was undone after the student filled their intros stays closed, and says why.
+  if (intro.closedNote) line = intro.closedNote;
+  const when = intro.respondedAt ?? intro.requestedAt;
+  const [act, busy, error] = useAct();
+  const hired = intro.status === "closed" && intro.stage === "hired";
+
+  return (
+    <motion.div variants={rise} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3.5">
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-small font-medium text-ink">
+          {who ? who.name : intro.candidate.alias}
+          <span className="font-normal text-ink-3"> for {intro.role.title}</span>
+        </p>
+        <p className="text-small text-ink-2">
+          {line}
+          {hired ? (
+            <>
+              {" "}
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => act(() => undoOutcomeAction(intro.id, intro.stage, intro.stageOutcomeId))}
+                className="rounded-sm text-ink-3 underline decoration-line underline-offset-2 transition-colors hover:text-ink disabled:opacity-50"
+              >
+                Undo
+              </button>
+            </>
+          ) : null}
+        </p>
+        <ErrorNote>{error}</ErrorNote>
+      </div>
+      {intro.stage === "hired" ? (
+        <Pill tone="moss" dot>
+          Hired
+        </Pill>
+      ) : intro.status === "declined" ? (
+        <Pill>Declined</Pill>
+      ) : null}
+      {who ? (
+        <a href={`mailto:${who.email}`} className="text-small text-ink-3 underline decoration-line underline-offset-2 hover:text-ink">
+          {who.email}
+        </a>
+      ) : null}
+      <span className="text-label text-ink-3" suppressHydrationWarning>{timeAgo(when)}</span>
+    </motion.div>
+  );
+}
