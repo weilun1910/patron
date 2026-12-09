@@ -20,6 +20,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             { href: "/admin/startups", label: "Startups" },
             { href: "/admin/removed", label: "Removed" },
             { href: "/admin/activity", label: "Activity" },
+            { href: "/admin/live", label: "Live" },
           ]}
         />
       </div>
