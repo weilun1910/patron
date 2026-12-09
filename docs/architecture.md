@@ -143,7 +143,8 @@ export const MUST_MIN_LEVEL = 2;
 - The line must pass the founder lint in `src/match/lint.ts`, which builds the student's identifying terms from their sources, work and organisations. A double major counts as identifying ("Physics and Philosophy"), and a single major doesn't.
 - Every number must be backed by a number in the cited evidence (`ungroundedNumbers`).
 - The line may not use two or more words from the requirement that the evidence never says (`requirementEcho`), or the founder would expect work the candidate hasn't shown.
-- A fast "support" call confirms that the evidence shows this person did it, that it happened and that any result was observed. "We plan to roll out to 400 clinics" does not support "shipped to 400 clinics".
+- The line must be a sentence about what the person did. A bare label for the work ("a high-traffic retail store") fails: it starts in lower case or has fewer than six words.
+- A fast "support" call confirms that the evidence shows this person did it, that it happened and that any result was observed. "We plan to roll out to 400 clinics" does not support "shipped to 400 clinics". The call numbers its lines from 1. A line the model gives no answer for is asked about once more, in a call of its own, so no line passes because it was skipped. If the call itself fails, lines that passed the checks above are kept.
 
 Failing lines get up to 2 fix rounds (`PATRON_FIX_ROUNDS`) and are then dropped. A headline that never comes clean is replaced by the student's own anonymous profile headline, checked again with the same lint, or by a plain count ("Shows 4 of 5 requirements in work Patron read") when there isn't one. A candidate left with no line moves off the shortlist with "Patron could not write a grounded explanation for this candidate", and the next qualified candidate is explained instead.
 

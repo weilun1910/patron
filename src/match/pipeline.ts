@@ -183,7 +183,13 @@ function levelEvidence(e: PoolEvidence, a: (PreviewArtifact & { id: string }) | 
   return { id: e.id, trust: e.trust, status: e.status, actor: e.actor, kind: e.kind, claim: e.claim, quote: e.quote, commitShare: num(a?.meta?.commitShare) };
 }
 
-function toPromptEvidence(ref: string, e: PoolEvidence, s: PoolStudent): PromptEvidence {
+/** A why line has to be a sentence about what the person did. A bare label for the work ("a high-traffic retail store") tells a founder nothing. */
+function isFragment(text: string): boolean {
+  const t = text.trim();
+  return /^[a-z]/.test(t) || t.split(/\s+/).length < 6;
+}
+
+export function toPromptEvidence(ref: string, e: PoolEvidence, s: PoolStudent): PromptEvidence {
   return {
     ref,
     claim: redactNames(e.claim, s.nameTerms),
@@ -607,7 +613,7 @@ export async function explainOne(ctx: MatchContext, s: PoolStudent, results: Req
   /** cats: failure categories. grounding = unknown or missing ids, figures not in the cited evidence; anonymity = identifying terms, links, contacts, exact rare figures; style = hype or first person. */
   type Line = { text: string; refs: string[]; ids: string[]; problems: string[]; cats: Set<string> };
   const reqTexts = reqs.map((q) => q.text);
-  const check = (text: string, refs: string[]): Line => {
+  const check = (text: string, refs: string[], opts: { sentence?: boolean } = {}): Line => {
     const allowed = new Set(idOfRef.keys());
     const { valid, invalid } = checkIds(refs, allowed);
     const problems: string[] = [];
@@ -651,28 +657,40 @@ export async function explainOne(ctx: MatchContext, s: PoolStudent, results: Req
       cats.add("grounding");
     }
     if (text.trim().length < 20) problems.push("too short");
+    else if (opts.sentence && isFragment(text)) {
+      problems.push("is not a full sentence: say what the candidate did in this work, starting with a past-tense verb");
+      cats.add("readability");
+    }
     return { text: text.trim(), refs: valid, ids: valid.map((r) => idOfRef.get(r)!), problems, cats };
   };
   const supportCheck = async (lines: Array<{ index: number; line: Line }>): Promise<Map<number, string>> => {
     const bad = new Map<number, string>();
-    const todo = lines.filter((l) => l.line.problems.length === 0 && l.line.refs.length);
-    if (!todo.length) return bad;
-    try {
-      const res = await deps.ai.json({
-        purpose: "match:support",
-        tier: "fast",
-        system: SUPPORT_SYSTEM,
-        prompt: supportPrompt(todo.map((l) => ({ index: l.index, text: l.line.text, evidence: l.line.refs.map((r) => peByRef.get(r)!) }))),
-        schema: SupportOut,
-      });
-      for (const l of todo) {
-        const v = res.lines.find((x) => Math.round(x.index) === l.index);
-        if (v && !v.supported) bad.set(l.index, v.problem || "the cited evidence does not support this line");
+    let todo = lines.filter((l) => l.line.problems.length === 0 && l.line.refs.length);
+    // The model sees the lines numbered from 1. With the headline numbered -1 it skipped some lines, and a line with
+    // no answer passed unchecked. Lines it still skips are asked about once more, on their own.
+    for (let attempt = 0; attempt < 2 && todo.length; attempt++) {
+      try {
+        const res = await deps.ai.json({
+          purpose: "match:support",
+          tier: "fast",
+          system: SUPPORT_SYSTEM,
+          prompt: supportPrompt(todo.map((l, k) => ({ index: k + 1, text: l.line.text, evidence: l.line.refs.map((r) => peByRef.get(r)!) }))),
+          schema: SupportOut,
+        });
+        const unanswered: typeof todo = [];
+        todo.forEach((l, k) => {
+          const v = res.lines.find((x) => Math.round(x.index) === k + 1);
+          if (!v) unanswered.push(l);
+          else if (!v.supported) bad.set(l.index, v.problem || "the cited evidence does not support this line");
+        });
+        todo = unanswered;
+      } catch (e) {
+        // If the support check itself fails, keep lines that passed the deterministic checks.
+        console.warn("[match] support check failed:", e instanceof Error ? e.message : e);
+        return bad;
       }
-    } catch (e) {
-      // If the support check itself fails, keep lines that passed the deterministic checks.
-      console.warn("[match] support check failed:", e instanceof Error ? e.message : e);
     }
+    if (todo.length) console.warn(`[match] support check gave no answer for ${todo.length} line(s) after asking twice`);
     return bad;
   };
 
@@ -680,7 +698,7 @@ export async function explainOne(ctx: MatchContext, s: PoolStudent, results: Req
   const HEAD = -1;
   let headline: Line = check(out.headline, cited.map((e) => refOfId.get(e.id)!));
   headline.problems = headline.problems.filter((p) => !p.startsWith("cites"));
-  const lines: Line[] = out.why.slice(0, 4).map((w) => check(w.text, w.evidence));
+  const lines: Line[] = out.why.slice(0, 4).map((w) => check(w.text, w.evidence, { sentence: true }));
   stats.proposed = lines.length;
   const sup1 = await supportCheck([{ index: HEAD, line: headline }, ...lines.map((line, index) => ({ index, line }))]);
   for (const [i, p] of sup1) {
@@ -727,7 +745,7 @@ export async function explainOne(ctx: MatchContext, s: PoolStudent, results: Req
         h.problems = h.problems.filter((p) => !p.startsWith("cites"));
         replaced.push({ index: HEAD, line: h });
       } else if (idx >= 0 && idx < lines.length && lines[idx].problems.length) {
-        replaced.push({ index: idx, line: check(rpl.text, rpl.evidence) });
+        replaced.push({ index: idx, line: check(rpl.text, rpl.evidence, { sentence: true }) });
       } else if (idx >= NOTE_BASE && idx - NOTE_BASE < notes.length && notes[idx - NOTE_BASE].problems.length) {
         const n = notes[idx - NOTE_BASE];
         const t = rpl.text.trim();

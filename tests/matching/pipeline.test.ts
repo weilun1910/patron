@@ -392,6 +392,96 @@ describe("founder text is regenerated, never find-and-replaced", () => {
     const none = await run(null);
     expect(none.headline).toMatch(/^Junior, engineering\. Shows \d of \d requirements in work Patron read\.$/);
   });
+
+  /** A stub whose explainer writes a clean headline and the two why lines given, each on its own evidence. */
+  function scriptedStub(why: [string, string], onFix: (launchRef: string) => Array<{ index: number; text: string; evidence: string[] }>, onSupport?: (call: number, indexes: number[]) => Array<{ index: number; supported: boolean; problem: string }>) {
+    const base = makeStub([]);
+    const fixPrompts: string[] = [];
+    const supportPrompts: string[] = [];
+    const refsOf = (prompt: string) => {
+      const blocks = [...prompt.matchAll(/(E\d+) \[[^\]]*\]\nClaim: ([^\n]*)/g)].map((m) => ({ ref: m[1], claim: m[2] }));
+      return { etl: blocks.find((b) => /ETL/.test(b.claim))!.ref, launch: blocks.find((b) => /Launched/.test(b.claim))!.ref };
+    };
+    const ai: Ai = {
+      embed: base.embed,
+      async json<T>(o: JsonRequest<T>): Promise<T> {
+        if (o.purpose === "match:explain") {
+          const r = refsOf(o.prompt);
+          return o.schema.parse({
+            headline: "Built a budgeting web app and the nightly jobs behind it",
+            why: [
+              { text: why[0], evidence: [r.etl] },
+              { text: why[1], evidence: [r.launch] },
+            ],
+            gaps: [],
+            about: [],
+          });
+        }
+        if (o.purpose === "match:explain-fix") {
+          fixPrompts.push(o.prompt);
+          return o.schema.parse({ replacements: onFix(refsOf(o.prompt).launch) });
+        }
+        if (o.purpose === "match:support" && onSupport) {
+          supportPrompts.push(o.prompt);
+          const indexes = [...o.prompt.matchAll(/Line (-?\d+): "/g)].map((m) => Number(m[1]));
+          return o.schema.parse({ lines: onSupport(supportPrompts.length, indexes) });
+        }
+        return base.json(o);
+      },
+    };
+    return { ai, fixPrompts, supportPrompts };
+  }
+  const PIPELINE_LINE = "Wrote the nightly data pipeline that loads the warehouse, and it has run for months.";
+  const APP_LINE = "Shipped a budgeting web app that about 400 people use.";
+
+  it("sends back a why line that is only a label for the work, and never shows one to a founder", async () => {
+    const run = async (rewrite: string) => {
+      const { ai, fixPrompts } = scriptedStub([PIPELINE_LINE, "a personal budgeting app"], (launch) => [{ index: 1, text: rewrite, evidence: [launch] }]);
+      const out = await runPipeline(ctxFor(pool()), { ai, emit: async () => {} });
+      return { c: out.candidates.find((x) => x.studentId === "stu_strong")!, fixPrompts };
+    };
+    // The label is named in the fix prompt, and the sentence that comes back takes its place.
+    const fixed = await run(APP_LINE);
+    expect(fixed.fixPrompts[0]).toMatch(/why line 1: "a personal budgeting app"\n {2}Problem: is not a full sentence/);
+    expect(fixed.fixPrompts).toHaveLength(1);
+    expect(fixed.c.why.map((w) => w.text)).toEqual([PIPELINE_LINE, APP_LINE]);
+    // A rewrite that is still a label is dropped after two tries. The person is still sent on the line that held up.
+    const never = await run("a budgeting app for students");
+    expect(never.fixPrompts).toHaveLength(2);
+    expect(never.c.verdict).toBe("shortlisted");
+    expect(never.c.why.map((w) => w.text)).toEqual([PIPELINE_LINE]);
+    expect(never.c.debug?.explain?.droppedLines.map((d) => d.text)).toEqual(["a budgeting app for students"]);
+  });
+
+  it("numbers the support check from 1 and asks again about lines the model skipped, so no line passes unchecked", async () => {
+    const { ai, fixPrompts, supportPrompts } = scriptedStub(
+      [PIPELINE_LINE, "Shipped a budgeting web app that about 400 people rely on every day."],
+      (launch) => [{ index: 1, text: APP_LINE, evidence: [launch] }],
+      (call, indexes) =>
+        call === 1
+          ? [{ index: 1, supported: true, problem: "" }] // answers the headline, skips both why lines
+          : call === 2
+            ? [
+                { index: 1, supported: true, problem: "" },
+                { index: 2, supported: false, problem: 'the source says people use it, not that they "rely on it every day"' },
+              ]
+            : indexes.map((index) => ({ index, supported: true, problem: "" })),
+    );
+    const out = await runPipeline(ctxFor(pool()), { ai, emit: async () => {} });
+    const c = out.candidates.find((x) => x.studentId === "stu_strong")!;
+    // First call: headline and both why lines, numbered 1 to 3.
+    expect([...supportPrompts[0].matchAll(/Line (-?\d+): "/g)].map((m) => Number(m[1]))).toEqual([1, 2, 3]);
+    // Second call: only the two lines that got no answer, numbered again from 1.
+    expect([...supportPrompts[1].matchAll(/Line (-?\d+): "([^"]*)"/g)].map((m) => [Number(m[1]), m[2]])).toEqual([
+      [1, PIPELINE_LINE],
+      [2, "Shipped a budgeting web app that about 400 people rely on every day."],
+    ]);
+    // The skipped line that overstates is caught on the second ask, rewritten, checked again and kept.
+    expect(fixPrompts[0]).toMatch(/why line 1: .*\n {2}Problem: not supported by the evidence: the source says people use it/);
+    expect(supportPrompts).toHaveLength(3);
+    expect(c.why.map((w) => w.text)).toEqual([PIPELINE_LINE, APP_LINE]);
+    expect(c.debug?.explain?.first.support).toBe(1);
+  });
 });
 
 describe("OCS stats arithmetic", () => {
