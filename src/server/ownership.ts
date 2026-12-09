@@ -9,6 +9,8 @@
  * - Sample students can be read by everyone and changed by nobody.
  * - A startup's pages and writes need its key. Sample startups stay open to everyone.
  * - A profile or startup the admin page removed has no pages and takes no changes, whether the check is on or off.
+ * - Online, the admin can open one workspace at a time with edit rights from the admin page, which logs each open
+ *   (src/server/admin-access.ts). That counts as edit access, never as owning it, so no edit link is offered.
  */
 import "server-only";
 import { eq, inArray } from "drizzle-orm";
@@ -28,6 +30,7 @@ import {
   type StudentAccess,
 } from "@/core/owner-keys";
 import { db, ready } from "@/db/client";
+import { adminOpened } from "@/server/admin-access";
 import { candidates, evidence, graphNodes, intros, ownerKeys, roles, sources, startups, students, suggestions } from "@/db/schema";
 
 export { ownerCheckOn };
@@ -73,6 +76,11 @@ async function owns(id: string): Promise<boolean> {
   return (await ownedOf([id])).has(id);
 }
 
+/** Edit rights: the owner's key, or a workspace the admin opened from the admin page. */
+async function mayEdit(id: string): Promise<boolean> {
+  return (await owns(id)) || (await adminOpened(id));
+}
+
 /* ---------------- access ---------------- */
 
 /** True when the admin page removed this profile or startup (src/server/admin.ts). */
@@ -86,14 +94,14 @@ export async function studentAccess(studentId: string): Promise<StudentAccess> {
   if (!ownerCheckOn()) return "edit";
   await ready();
   const [s] = await db.select({ isSample: students.isSample }).from(students).where(eq(students.id, studentId)).limit(1);
-  return studentAccessFor({ checkOn: true, exists: !!s, isSample: !!s?.isSample, owns: !!s && !s.isSample && (await owns(studentId)) });
+  return studentAccessFor({ checkOn: true, exists: !!s, isSample: !!s?.isSample, owns: !!s && !s.isSample && (await mayEdit(studentId)) });
 }
 
 export async function startupAccess(startupId: string): Promise<StartupAccess> {
   if (!ownerCheckOn()) return "edit";
   await ready();
   const [s] = await db.select({ isSample: startups.isSample }).from(startups).where(eq(startups.id, startupId)).limit(1);
-  return startupAccessFor({ checkOn: true, exists: !!s, isSample: !!s?.isSample, owns: !!s && !s.isSample && (await owns(startupId)) });
+  return startupAccessFor({ checkOn: true, exists: !!s, isSample: !!s?.isSample, owns: !!s && !s.isSample && (await mayEdit(startupId)) });
 }
 
 /** Ids from a list the visitor may open: their own, plus samples. Everything when the check is off. */
@@ -231,7 +239,7 @@ export async function startupPage(startupId: string): Promise<void> {
 export async function studentView(studentId: string): Promise<{ access: StudentAccess; owner: boolean }> {
   if (!ownerCheckOn()) return { access: "edit", owner: false };
   const access = await studentAccess(studentId);
-  return { access, owner: access === "edit" };
+  return { access, owner: access === "edit" && (await owns(studentId)) };
 }
 
 /** The same for a startup's pages, plus whether it is a shared sample. */
@@ -240,7 +248,8 @@ export async function startupView(startupId: string): Promise<{ access: StartupA
   await ready();
   const [s] = await db.select({ isSample: startups.isSample }).from(startups).where(eq(startups.id, startupId)).limit(1);
   const mine = !!s && !s.isSample && (await owns(startupId));
-  return { access: startupAccessFor({ checkOn: true, exists: !!s, isSample: !!s?.isSample, owns: mine }), owner: mine, sharedSample: !!s?.isSample };
+  const edit = mine || (!!s && !s.isSample && (await adminOpened(startupId)));
+  return { access: startupAccessFor({ checkOn: true, exists: !!s, isSample: !!s?.isSample, owns: edit }), owner: mine, sharedSample: !!s?.isSample };
 }
 
 /* ---------------- keys ---------------- */

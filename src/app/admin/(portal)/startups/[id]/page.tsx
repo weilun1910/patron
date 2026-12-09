@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Pill, Title, roleTypeWord, stageWord } from "@/components/ui";
 import { AdminHistory, BackLink, Counts, Facts, Lines, RemovedNote, Section, Status } from "@/components/admin/detail";
 import { KindTag, day } from "@/components/admin/rows";
-import { PutBackButton, RemoveButton } from "@/components/admin/subject-buttons";
+import { OpenWorkspaceButton, PutBackButton, RemoveButton } from "@/components/admin/subject-buttons";
 import { adminStartup, deletePreview } from "@/server/admin";
 import { DeleteForGood } from "@/components/admin/delete-for-good";
 import { deleteWords } from "@/components/admin/delete-words";
@@ -34,7 +34,16 @@ export default async function AdminStartup({ params }: { params: Promise<{ id: s
           <Facts items={[s.domain, stageWord(s.stage), s.industry, s.headcount ? `${s.headcount} people` : null, `Added ${day(s.createdAt)}`]} />
           {s.oneLiner ? <p className="mt-1 max-w-[680px] text-small text-ink-3">{s.oneLiner}</p> : null}
         </div>
-        <div className="flex items-start gap-2">{s.removedAt ? <PutBackButton id={s.id} name={s.name} size="md" /> : <RemoveButton id={s.id} name={s.name} size="md" />}</div>
+        <div className="flex flex-wrap items-start gap-2">
+          {s.removedAt ? (
+            <PutBackButton id={s.id} name={s.name} size="md" />
+          ) : (
+            <>
+              <OpenWorkspaceButton id={s.id} label="Open the workspace" />
+              <RemoveButton id={s.id} name={s.name} size="md" />
+            </>
+          )}
+        </div>
       </div>
       {s.removedAt ? <RemovedNote at={s.removedAt} what="startup" /> : null}
 

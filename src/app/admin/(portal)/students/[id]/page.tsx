@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { Pill, Title, plural } from "@/components/ui";
 import { AdminHistory, BackLink, Counts, Facts, Lines, RemovedNote, Section, Status } from "@/components/admin/detail";
 import { KindTag, day, when } from "@/components/admin/rows";
-import { PutBackButton, RemoveButton } from "@/components/admin/subject-buttons";
+import { OpenWorkspaceButton, PutBackButton, RemoveButton } from "@/components/admin/subject-buttons";
 import { adminStudent, deletePreview } from "@/server/admin";
 import { DeleteForGood } from "@/components/admin/delete-for-good";
 import { deleteWords } from "@/components/admin/delete-words";
@@ -40,7 +40,16 @@ export default async function AdminStudent({ params }: { params: Promise<{ id: s
           <Facts items={[s.email, `Class of ${s.classYear}`, s.major, `Joined ${day(s.createdAt)}`]} />
           {s.wants.length ? <p className="mt-1 text-small text-ink-3">Wants {s.wants.join(", ")}.</p> : null}
         </div>
-        <div className="flex items-start gap-2">{s.removedAt ? <PutBackButton id={s.id} name={s.name} size="md" /> : <RemoveButton id={s.id} name={s.name} size="md" />}</div>
+        <div className="flex flex-wrap items-start gap-2">
+          {s.removedAt ? (
+            <PutBackButton id={s.id} name={s.name} size="md" />
+          ) : (
+            <>
+              <OpenWorkspaceButton id={s.id} label="Open the profile" />
+              <RemoveButton id={s.id} name={s.name} size="md" />
+            </>
+          )}
+        </div>
       </div>
       {s.removedAt ? <RemovedNote at={s.removedAt} what="profile" /> : null}
 

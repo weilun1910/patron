@@ -49,3 +49,21 @@ export function adminNext(next: unknown): string {
   if (typeof next !== "string" || next.length > 500) return "/admin";
   return /^\/admin(\/[a-zA-Z0-9_\-/]*)?(\?[^\s\\]*)?$/.test(next) && !next.startsWith("/admin/enter") ? next : "/admin";
 }
+
+/**
+ * Opening one workspace with edit rights from the admin page (only online, with PATRON_REQUIRE_OWNER=1). The browser
+ * keeps one grant at a time: the id it opened and a hash tied to the admin key, so it stops working when the key
+ * changes, and it only counts next to a valid admin cookie (src/server/admin-access.ts).
+ */
+export const ADMIN_OPEN_COOKIE = "patron_admin_open";
+/** Two hours. */
+export const ADMIN_OPEN_MAX_AGE = 2 * 60 * 60;
+
+export function openGrant(key: string, subjectId: string): string {
+  return `${subjectId}.${createHash("sha256").update(`patron-admin-open:${adminToken(key)}:${subjectId}`).digest("hex")}`;
+}
+
+export function openGrantMatches(cookie: string | undefined, key: string, subjectId: string): boolean {
+  if (!cookie || cookie.length > 200) return false;
+  return same(cookie, openGrant(key, subjectId));
+}

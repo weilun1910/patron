@@ -87,3 +87,5 @@ Deleting is separate and only possible after removing. It wipes the profile or s
 The Activity tab lists what happened on Patron, newest first: new profiles and sources, profile builds, startups and roles, searches, intros and what came of them, founder feedback, and everything Felix did on the admin page. It can be narrowed to one kind of event or one person or startup. It never shows what a student wrote or uploaded.
 
 On Felix's laptop the admin page is open. Online it only exists when he sets an admin passcode on Vercel, and it asks for that passcode once per browser.
+
+Online, Felix can open any profile or startup with edit rights from its admin page, to fix something for someone. Each time is logged, and it lasts two hours.

@@ -19,6 +19,7 @@ import { adminActions, candidates, evidence, graphNodes, intros, matchRuns, prof
 import { id as newId } from "@/core/ids";
 import { blobConfigured, deleteUpload, uploadPathname } from "@/ingest/upload-store";
 import { FIXTURES_DIR, UPLOADS_DIR } from "@/ingest/paths";
+import { canGrantOpen, grantOpen } from "./admin-access";
 
 export type SubjectKind = "student" | "startup";
 export type AdminAction = "remove" | "put_back" | "delete" | "open_workspace";
@@ -481,4 +482,21 @@ export async function deleteForGood(kind: SubjectKind, id: string, typedName: st
   }
   if (filesFailed) await db.update(adminActions).set({ detail: { ...detail, filesFailed } }).where(eq(adminActions.id, logId));
   return { rows, files: files.length - filesFailed, filesFailed };
+}
+
+/* ---------------- open a workspace ---------------- */
+
+/**
+ * Where the admin page sends Felix to see a profile or startup as its owner does. Online with the owner check on, it
+ * puts a grant for that one workspace in his browser and logs the open. Anywhere else the page is already open to
+ * him (or is a sample, which nobody edits), so it only says where to go.
+ */
+export async function openWorkspace(kind: SubjectKind, id: string): Promise<{ path: string; granted: boolean }> {
+  const s = await subject(kind, id);
+  if (s.removedAt) throw new Error("Put it back first. A removed profile or startup has no pages.");
+  const path = kind === "student" ? `/student/${id}` : `/startup/${id}`;
+  if (s.isSample || !canGrantOpen()) return { path, granted: false };
+  await grantOpen(id);
+  await logAction(db, { action: "open_workspace", kind, id, name: s.name, isSample: s.isSample });
+  return { path, granted: true };
 }

@@ -7,7 +7,7 @@
  */
 import { type Failed, publicMessage } from "@/lib/action-result";
 import { requireAdmin } from "@/server/admin-access";
-import { deleteForGood, putBackSubject, removeSubject, subjectKindOf } from "@/server/admin";
+import { deleteForGood, openWorkspace, putBackSubject, removeSubject, subjectKindOf } from "@/server/admin";
 import { sitePassed } from "@/server/site-pass";
 
 async function admin<T>(fn: () => Promise<T>): Promise<T | Failed> {
@@ -49,5 +49,13 @@ export async function deleteForGoodAction(id: string, typedName: string) {
   return admin(async () => {
     const sid = subjectId(id);
     return deleteForGood(subjectKindOf(sid), sid, String(typedName ?? ""));
+  });
+}
+
+/** Online with the owner check on, grants edit rights to this one workspace and logs it (src/server/admin.ts). */
+export async function openWorkspaceAction(id: string) {
+  return admin(async () => {
+    const sid = subjectId(id);
+    return openWorkspace(subjectKindOf(sid), sid);
   });
 }
