@@ -187,7 +187,8 @@ async function matchingRole(roleId: string | null | undefined, copyId: string): 
 /**
  * Where opening a startup takes this browser (GET /startup/[id]/open). A sample, or someone else's copy of one, opens
  * this browser's own copy, made on the spot the first time. `roleId` lands on the copy's role with the same title.
- * null when there is no such startup. With the check off, the startup itself.
+ * null when there is no such startup, or when it would need a new copy of a sample the admin page removed. With the
+ * check off, the startup itself.
  */
 export async function openStartup(startupId: string, roleId?: string | null): Promise<string | null> {
   await ready();
@@ -198,7 +199,11 @@ export async function openStartup(startupId: string, roleId?: string | null): Pr
   const mine = await myCopies();
   let copyId = mine.has(s.id) ? s.id : null;
   if (!copyId) for (const [copy, sample] of mine) if (sample === sampleId) (copyId ??= copy);
-  copyId ??= await makeCopy(sampleId, await sandboxKey(mine));
+  if (!copyId) {
+    // A sample the admin page removed makes no new copies. A copy this browser already has still opens: it's theirs.
+    if (await removed("startup", sampleId)) return null;
+    copyId = await makeCopy(sampleId, await sandboxKey(mine));
+  }
   const role = await matchingRole(roleId, copyId);
   return `/startup/${copyId}${role ? `/roles/${role}` : ""}`;
 }

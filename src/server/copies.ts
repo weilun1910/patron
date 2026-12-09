@@ -2,7 +2,7 @@
  * Making and removing a visitor's copy of a sample startup (rules in src/core/sample-copies.ts). Plain database
  * work, no cookies: src/server/ownership.ts decides whose copy it is and sets the cookie.
  */
-import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { id as newId } from "../core/ids";
 import { copyOfRole, copyOfStartup } from "../core/sample-copies";
 import { db, ready } from "../db/client";
@@ -12,7 +12,8 @@ import { deleteRowsOf } from "./rows-of";
 
 /**
  * Copies a sample startup and its roles (no searches, no notes, no feedback) and stores the owner key's hash for the
- * copy, in one transaction. Returns the copy's id. Throws when `sampleId` is not a sample.
+ * copy, in one transaction. Returns the copy's id. Throws when `sampleId` is not a sample, or is one the admin page
+ * removed.
  *
  * Two opens of the same sample at the same instant with the same key make one copy: a lock held until the end of the
  * transaction, on the key and the sample, makes the second wait, and it then finds and returns the first one's copy.
@@ -25,12 +26,12 @@ export async function copySample(sampleId: string, keyHash: string): Promise<str
       .select({ id: startups.id })
       .from(startups)
       .innerJoin(ownerKeys, eq(ownerKeys.subjectId, startups.id))
-      .where(and(eq(startups.sampleOf, sampleId), eq(ownerKeys.keyHash, keyHash)))
+      .where(and(eq(startups.sampleOf, sampleId), eq(ownerKeys.keyHash, keyHash), isNull(startups.removedAt)))
       .orderBy(desc(startups.createdAt))
       .limit(1);
     if (had) return had.id;
     const [s] = await tx.select().from(startups).where(eq(startups.id, sampleId)).limit(1);
-    if (!s || !s.isSample) throw new Error("Only a sample startup can be copied.");
+    if (!s || !s.isSample || s.removedAt) throw new Error("Only a sample startup can be copied.");
     const copyId = newId("su");
     await tx.insert(startups).values(copyOfStartup(s, copyId));
     const rs = await tx.select().from(roles).where(eq(roles.startupId, sampleId));
@@ -40,14 +41,14 @@ export async function copySample(sampleId: string, keyHash: string): Promise<str
   });
 }
 
-/** The copies among these startup ids, with the sample each was made from. */
+/** The copies among these startup ids that are still on Patron, with the sample each was made from, newest first. */
 export async function copiesAmong(ids: string[]): Promise<Map<string, string>> {
   if (!ids.length) return new Map();
   await ready();
   const rows = await db
     .select({ id: startups.id, sampleOf: startups.sampleOf })
     .from(startups)
-    .where(and(inArray(startups.id, ids), isNotNull(startups.sampleOf)))
+    .where(and(inArray(startups.id, ids), isNotNull(startups.sampleOf), isNull(startups.removedAt)))
     .orderBy(desc(startups.createdAt));
   return new Map(rows.map((r) => [r.id, r.sampleOf!]));
 }

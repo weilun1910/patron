@@ -68,6 +68,7 @@ describe.skipIf(!ok)("copies of sample startups (test database)", () => {
     owner: typeof import("../../src/server/ownership");
     copies: typeof import("../../src/server/copies");
     rowsOf: typeof import("../../src/server/rows-of");
+    admin: typeof import("../../src/server/admin");
     sandbox: typeof import("../../src/intros/sandbox");
     intros: typeof import("../../src/intros/intros");
     store: typeof import("../../src/match/store");
@@ -86,6 +87,7 @@ describe.skipIf(!ok)("copies of sample startups (test database)", () => {
     // Copies first, then the samples and students, each with everything that hangs off it.
     for (const c of [...su].sort((x, y) => Number(!x.sampleOf) - Number(!y.sampleOf))) await db.transaction((tx) => m.rowsOf.deleteRowsOf(tx, "startup", c.id));
     for (const id of stu) await db.transaction((tx) => m.rowsOf.deleteRowsOf(tx, "student", id));
+    await db.delete(s.adminActions).where(orm.like(s.adminActions.subjectName, `${P}%`));
   }
 
   beforeAll(async () => {
@@ -99,6 +101,7 @@ describe.skipIf(!ok)("copies of sample startups (test database)", () => {
       owner: await import("../../src/server/ownership"),
       copies: await import("../../src/server/copies"),
       rowsOf: await import("../../src/server/rows-of"),
+      admin: await import("../../src/server/admin"),
       sandbox: await import("../../src/intros/sandbox"),
       intros: await import("../../src/intros/intros"),
       store: await import("../../src/match/store"),
@@ -336,6 +339,27 @@ describe.skipIf(!ok)("copies of sample startups (test database)", () => {
     expect(new Set(ids).size).toBe(1);
     // Another key still gets its own.
     expect(await m.copies.copySample(other.id, m.keys.hashOwnerKey(m.keys.newOwnerKey()))).not.toBe(ids[0]);
+  });
+
+  it("a removed sample makes no new copies, a copy already made still opens, and a removed copy gives way to a fresh one", async () => {
+    const sample = await makeSample("Quill");
+    const a = newBrowser();
+    a.use();
+    const copyA = copyOf(await m.owner.openStartup(sample.id));
+    await m.admin.removeSubject("startup", sample.id);
+    expect(await m.owner.openStartup(sample.id)).toBe(`/startup/${copyA}`);
+    newBrowser().use();
+    expect(await m.owner.openStartup(sample.id)).toBeNull();
+    expect(await m.owner.openStartup(copyA)).toBeNull();
+    expect(await fails(m.copies.copySample(sample.id, "h"))).toBe("Only a sample startup can be copied.");
+    await m.admin.putBackSubject("startup", sample.id);
+
+    a.use();
+    await m.admin.removeSubject("startup", copyA);
+    expect(await m.owner.introSeer()).toEqual(new Set());
+    const fresh = copyOf(await m.owner.openStartup(sample.id));
+    expect(fresh).not.toBe(copyA);
+    expect(await fails(m.owner.startupPage(copyA))).toBe("NOT_FOUND");
   });
 
   it("a request to a sample student shows only to the visitor whose copy sent it, who may answer it as the student", async () => {
