@@ -98,6 +98,10 @@ Deleting is separate and only possible after removing. It wipes the profile or s
 
 The Activity tab lists what happened on Patron, newest first: new profiles and sources, profile builds, startups and roles, searches, intros and what came of them, founder feedback, and everything Felix did on the admin page. It can be narrowed to one kind of event or one person or startup. It never shows what a student wrote or uploaded.
 
+The Live tab shows Patron at work. When a student is building a profile or a startup is running a search, it plays that run as it happens: the steps in plain words down the side, and a picture of the real evidence coming together. A profile build shows each source being read, its real quotes settling into dots, and threads running from each quote to the piece of work it backs, then on to the strengths and skills that work shows. A search shows the role's requirements on one side and the people judged on the other, a thread lighting up each time the judge cites real evidence, the quote itself for a moment, and the shortlist at the end. When nothing is running, it replays the latest run in about a minute. It can go full screen, pause, change speed and be scrubbed, and it hides students' names by default. Searches stay on the admin page, because they show evidence about people who weren't shortlisted, and words from a private repo never appear.
+
+The same player can play a saved profile build anywhere, with no database, so a recording of a profile Felix chooses can become a band on the homepage. That one shows the name, by the student's choice.
+
 On Felix's laptop the admin page is open. Online it only exists when he sets an admin passcode on Vercel, and it asks for that passcode once per browser.
 
 Online, Felix can open any profile or startup with edit rights from its admin page, to fix something for someone. Each time is logged, and it lasts two hours.
