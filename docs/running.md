@@ -128,6 +128,7 @@ This is done once, in the Vercel dashboard.
    - `PATRON_ADMIN_KEY`, a long passcode for the admin page, different from the site's.
    - `PATRON_PRIVACY_EMAIL`, the address the privacy page gives for questions.
    - `PATRON_GEMINI_BILLED` set to `1`, but only once you've checked in AI Studio that the key's project is on the paid tier. Google doesn't train on text sent with a paid key, and Patron can't ask Google which kind of key it has, so a person has to say so here.
+   - The `PATRON_GITHUB_APP_*` lines, if private repos should be on. "Private repos" below explains them.
 6. Create the tables from a laptop. Copy `DATABASE_URL_UNPOOLED` from the Neon page and run the command below. It needs the direct connection, because the push holds a lock that doesn't work through the pooler.
 
 ```bash
@@ -142,6 +143,36 @@ Two things are different from Pro.
 
 - **Vercel's login can't let the whole team in.** On Hobby it lets in the account owner and only one other person. Set `PATRON_SITE_PASSCODE` to a long passcode instead, like four random words, and send it with the link. Anyone without it lands on a page that asks for it, and their browser remembers it for 90 days. Changing the passcode signs everyone out.
 - **Functions can run for 300 seconds at most.** The two pages whose buttons start builds and searches are already set to that. A build as big as Felix's (15 sources) needs about six minutes, so Vercel cuts it off partway. When that happens, the page following it notices within about 40 seconds and starts it again under the same run, with nobody pressing anything. The second pass reuses every model answer the first one finished, so it gets through that part quickly and only pays for what was left. On screen, the build starts over from the top and runs to its end. A run that keeps getting cut off stops after six passes and says so. Nothing picks a run back up while nobody has it open, though. If the tab was closed, a search starts again once someone opens its role page, and a build once someone presses the button again.
+
+### Private repos
+
+Students can add private repos from their own GitHub account, and Patron reads them with stricter rules ([architecture.md](architecture.md), "Reading a private repo"). It's built and tested against a stand-in for GitHub, and it stays off until all three of these are true.
+
+- A GitHub App is registered and its four settings are in place (below).
+- `PATRON_GEMINI_BILLED` is `1`.
+- Online, `PATRON_REQUIRE_OWNER` is `1` too, so only a student can connect GitHub to their own profile.
+
+Until then, a student sees that private repos aren't turned on for this copy of Patron, and nothing else changes.
+
+A GitHub App is an add-on a person installs on their GitHub account. It can only reach the repos they pick, with the permissions the app asked for. Patron needs one app for each address it runs at, because GitHub sends people back to the app's first callback URL once they've installed it. So the online copy needs its own app, and a laptop needs a second one if you want private repos there too. The research behind this is in [docs/research/2026-12-09-private-repo-access.md](research/2026-12-09-private-repo-access.md).
+
+To register an app, open GitHub's Settings, then Developer settings, then GitHub Apps, and make a new one.
+
+1. Set the callback URL to `https://<your-site>/api/github/callback`, or `http://localhost:3000/api/github/callback` for a laptop, and tick "Request user authorization (OAuth) during installation".
+2. Untick Active under Webhook.
+3. Give it two repository permissions, Contents and Metadata, both Read-only. Leave every other permission at No access, including all organization and account ones.
+4. Let it be installed on any account, so students can install it on their own.
+5. Create it, then generate a client secret and a private key. The key downloads as a `.pem` file.
+
+Then add these, on Vercel for the online app or in `.env.local` for the laptop one, and delete the downloaded `.pem` once it's pasted.
+
+- `PATRON_GITHUB_APP_CLIENT_ID`, the app's client ID.
+- `PATRON_GITHUB_APP_SLUG`, the app's short name from its address on GitHub. Patron builds the install link from it.
+- `PATRON_GITHUB_APP_CLIENT_SECRET`, the client secret. Mark it Sensitive.
+- `PATRON_GITHUB_APP_PRIVATE_KEY`, the whole `.pem` file. Mark it Sensitive. In `.env.local`, write its line breaks as `\n`.
+- `PATRON_GITHUB_APP_ID`, the app's number. It's optional and only there for reference.
+
+`GITHUB_TOKEN` stays as it is. It's only for public repos, and private repos never use it.
 
 ### After an update that adds tables or columns
 
