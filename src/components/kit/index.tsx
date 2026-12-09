@@ -280,7 +280,8 @@ export function Lead({ children, className }: { children: React.ReactNode; class
  */
 export function raisedClass({ lift, on, extra }: { lift?: boolean; on?: boolean; extra?: string } = {}) {
   return cx(
-    "rounded-card bg-raised",
+    // The page's focus ring rounds what it is on to 6px (globals.css). A card keeps its own corner under it.
+    "rounded-card bg-raised focus-visible:rounded-card!",
     on ? "shadow-raise ring-2 ring-ink" : "shadow-raise",
     lift && "transition-[box-shadow,translate] duration-200 ease-out-soft hover:-translate-y-0.5 hover:shadow-raise-hover active:translate-y-0 active:shadow-raise motion-reduce:translate-none motion-reduce:transition-none",
     extra,
