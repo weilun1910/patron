@@ -113,7 +113,6 @@ export function Film({
   graded = true,
   paused = false,
   at = MIDDLE,
-  control = "bottom",
   children,
 }: {
   film: FilmList;
@@ -124,8 +123,6 @@ export function Film({
   paused?: boolean;
   /** Where in the panel each shot's focus point sits, across and down, 0 to 1. */
   at?: Spot;
-  /** Which right-hand corner the pause button sits in. */
-  control?: "top" | "bottom";
   /** Anything laid over the picture, above the look. */
   children?: React.ReactNode;
 }) {
@@ -343,7 +340,7 @@ export function Film({
           onClick={() => setChoice(!playing)}
           aria-label={playing ? "Pause the film" : "Play the film"}
           title={playing ? "Pause the film" : "Play the film"}
-          className={cx("hv2-film-control absolute right-3 z-[6] grid size-7 place-items-center rounded-full", control === "top" ? "top-3" : "bottom-3")}
+          className="hv2-film-control"
         >
           {playing ? <PauseMark /> : <PlayMark />}
         </button>
