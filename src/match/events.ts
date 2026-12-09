@@ -14,6 +14,8 @@ export const MATCH_EVENT_SCHEMAS: Record<string, z.ZodType<Record<string, unknow
   "retrieval.done": z.object({ considered: count, kept: count }).strict(),
   "candidate.judging": z.object({ alias }).strict(),
   "candidate.judged": z.object({ alias, workFit: pct, mutualFit: pct.nullable(), score: pct }).strict(),
+  // A near miss being read again. If a requirement is raised, a second "candidate.judged" follows with the new numbers.
+  "candidate.second_look": z.object({ alias }).strict(),
   "explain.writing": z.object({ alias }).strict(),
   "shortlist.ready": z.object({ candidateIds: z.array(z.string().regex(/^cand_[a-z0-9]+$/)), shortlisted: count }).strict(),
   "run.finished": z.object({ shortlisted: count, judged: count, costUsd: z.number().min(0), ms: count }).strict(),

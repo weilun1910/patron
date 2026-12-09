@@ -2,6 +2,7 @@
  * Step 6a: deterministic grounding for why-lines.
  * - ids: every cited id must be one the explainer was given (which are only this student's visible evidence).
  * - numbers: every figure in the line must be backed by a figure in the cited evidence (allowing broad rounding).
+ * - passages: a second look's passage must be copied from a cited quote or the text around it (passageIn).
  * The model-based support check (did it happen, was it theirs, was the result observed) lives in support.ts.
  */
 
@@ -171,3 +172,34 @@ export function requirementEcho(line: string, requirements: string[], sources: s
 
 /** A line echoes the requirement when two or more of its requirement words are absent from the cited evidence. */
 export const ECHO_LIMIT = 2;
+
+const chars = (codes: number[]) => codes.map((c) => String.fromCharCode(c)).join("");
+/** Curly, low and prime quote marks and guillemets, beside the straight ones and the backtick. */
+const QUOTE_MARKS = new RegExp(`["'\`${chars([0x2018, 0x2019, 0x201a, 0x201b, 0x201c, 0x201d, 0x201e, 0x201f, 0x2032, 0x2033, 0x00ab, 0x00bb])}]`, "g");
+/** Hyphen, non-breaking hyphen, figure dash, en dash, em dash, horizontal bar and minus sign. */
+const DASHES = new RegExp(`[${chars([0x2010, 0x2011, 0x2012, 0x2013, 0x2014, 0x2015, 0x2212])}]`, "g");
+/** Punctuation, an ellipsis character and hyphens at either end of a passage. */
+const PASSAGE_ENDS = new RegExp(`^[\\s.,;:!?${chars([0x2026])}-]+|[\\s.,;:!?${chars([0x2026])}-]+$`, "g");
+
+/**
+ * Text compared for a copied passage: case, runs of whitespace and every kind of quote mark are set aside, and the
+ * dash family becomes a plain hyphen, so a model that turns a curly quote straight or an en dash into a hyphen still
+ * matches. Nothing else is forgiven.
+ */
+export function normalizePassageText(text: string): string {
+  return text.toLowerCase().replace(QUOTE_MARKS, "").replace(DASHES, "-").replace(/\s+/g, " ").trim();
+}
+
+/** A passage shorter than this, in words, proves nothing: "the app" is in almost every quote. */
+export const PASSAGE_MIN_WORDS = 3;
+
+/**
+ * Is this passage really in the source? True when, once normalised, it appears whole inside one of the texts (a quote
+ * or the text around it). Punctuation and ellipses at either end of the passage are ignored. A passage made by joining
+ * two pieces of text, or with words changed, fails.
+ */
+export function passageIn(passage: string, texts: string[]): boolean {
+  const p = normalizePassageText(passage).replace(PASSAGE_ENDS, "");
+  if (p.split(" ").filter(Boolean).length < PASSAGE_MIN_WORDS) return false;
+  return texts.some((t) => !!t && normalizePassageText(t).includes(p));
+}

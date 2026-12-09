@@ -107,6 +107,60 @@ export function rankAndSelect<T extends Scored>(cands: T[], size: number): Array
 }
 
 /**
+ * A candidate left off over one or two requirements the judge put at level 1. `lift` is the set of requirements that,
+ * raised from 1 to 2, would make them qualify, and it is chosen the same way every time:
+ * - every missing must-have goes in first (one at level 0 means no near miss, and more than two means no near miss);
+ * - if work fit would still be under the bar, level-1 requirements are added by descending weight (ties in
+ *   requirement order) until it clears or the set has two.
+ * If no set of at most two does it, or they already qualify, the answer is null.
+ */
+export interface NearMiss {
+  lift: string[];
+  /** Work fit as judged. */
+  workFit: number;
+  /** Work fit if every requirement in `lift` were at level 2. */
+  liftedWorkFit: number;
+}
+
+export const NEAR_MISS_MAX_LIFT = 2;
+
+export function nearMiss(results: RequirementResult[], reqs: Requirement[]): NearMiss | null {
+  const q = qualification(results, reqs);
+  if (q.qualified) return null;
+  const levelOf = (id: string) => (results.find((r) => r.requirementId === id)?.level ?? 0) as number;
+  if (q.missingMusts.some((id) => levelOf(id) !== 1)) return null;
+  const lift = [...q.missingMusts];
+  if (lift.length > NEAR_MISS_MAX_LIFT) return null;
+  const lifted = () => reqs.map((r) => ({ requirementId: r.id, level: (lift.includes(r.id) ? 2 : levelOf(r.id)) as RequirementResult["level"], evidenceIds: [], note: "" }));
+  let wf = workFit(lifted(), reqs);
+  const weight = (r: Requirement) => (r.weight > 0 ? r.weight : 1);
+  const extra = reqs
+    .map((r, i) => ({ r, i }))
+    .filter(({ r }) => !lift.includes(r.id) && levelOf(r.id) === 1)
+    .sort((a, b) => weight(b.r) - weight(a.r) || a.i - b.i);
+  for (const { r } of extra) {
+    if (wf >= BAR || lift.length >= NEAR_MISS_MAX_LIFT) break;
+    lift.push(r.id);
+    wf = workFit(lifted(), reqs);
+  }
+  if (wf < BAR || !lift.length) return null;
+  return { lift, workFit: q.workFit, liftedWorkFit: wf };
+}
+
+/**
+ * The near misses worth a second look, nearest to qualifying first: fewer requirements to lift, then higher work fit
+ * as judged, then key. At most `max`.
+ */
+export function pickNearMisses<T extends { key: string; results: RequirementResult[] }>(cands: T[], reqs: Requirement[], max: number): Array<{ c: T; miss: NearMiss }> {
+  const n = Math.max(0, Math.floor(max));
+  return cands
+    .map((c) => ({ c, miss: nearMiss(c.results, reqs) }))
+    .filter((x): x is { c: T; miss: NearMiss } => x.miss !== null)
+    .sort((a, b) => a.miss.lift.length - b.miss.lift.length || b.miss.workFit - a.miss.workFit || (a.c.key < b.c.key ? -1 : a.c.key > b.c.key ? 1 : 0))
+    .slice(0, n);
+}
+
+/**
  * Why a shortlist came out short, as data the UI can phrase. null when the shortlist is full.
  * - blocker: the must-have that the most people read closely fell below MUST_MIN_LEVEL on (ties go to the higher
  *   weight, then requirement order). null when nobody missed a must-have, i.e. the bar alone stopped them.

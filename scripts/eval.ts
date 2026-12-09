@@ -39,8 +39,9 @@ const OUT = path.join(ROOT, STUB ? "tmp/eval-dry-run.md" : "docs/eval/latest.md"
 
 /**
  * A scripted model for `--stub`: hashed bag-of-words embeddings, a judge that gives level 2 to any requirement with
- * retrieved evidence, one plain line per cited ref, every line supported, every founder text usable. It checks the
- * harness end to end (pools, synthetics, metrics, report) without spending quota; its numbers mean nothing.
+ * retrieved evidence, a second look that never raises anything, one plain line per cited ref, every line supported,
+ * every founder text usable. It checks the harness end to end (pools, synthetics, metrics, report) without spending
+ * quota; its numbers mean nothing.
  */
 function stubAi(): Ai {
   const DIM = 128;
@@ -68,6 +69,9 @@ function stubAi(): Ai {
             .filter((x) => x.id)
             .map((x) => ({ requirementId: x.id, level: x.refs.length ? 2 : 0, evidence: x.refs.slice(0, 1), note: x.refs.length ? "Their work shows this." : "No work shows this." })),
         };
+      } else if (o.purpose === "match:second-look") {
+        const ids = [...o.prompt.matchAll(/^(r\d+) \(/gm)].map((m) => m[1]);
+        out = { results: ids.map((requirementId) => ({ requirementId, shown: false, evidence: [], passage: "", note: "" })) };
       } else if (o.purpose === "match:explain") {
         const refs = [...new Set(o.prompt.match(/^E\d+(?= \[)/gm) ?? [])].slice(0, 3);
         out = { headline: "Did work that fits this role", why: refs.map((r) => ({ text: "Did work that bears directly on this role, shown in the cited evidence.", evidence: [r] })), gaps: [], about: [] };
@@ -83,7 +87,16 @@ function stubAi(): Ai {
     },
   };
 }
-const ai: Ai = STUB ? stubAi() : liveAi;
+/** Model requests by purpose across this eval, cache hits included, so a new step (like "match:second-look") shows up. */
+const callsByPurpose = new Map<string, number>();
+const baseAi: Ai = STUB ? stubAi() : liveAi;
+const ai: Ai = {
+  embed: (texts, opts) => baseAi.embed(texts, opts),
+  json: <T,>(o: JsonRequest<T>) => {
+    callsByPurpose.set(o.purpose, (callsByPurpose.get(o.purpose) ?? 0) + 1);
+    return baseAi.json(o);
+  },
+};
 const trackCost: typeof liveTrackCost = STUB ? (async (fn) => ({ result: await fn(), costUsd: 0, calls: 0, cachedCalls: 0 })) as typeof liveTrackCost : liveTrackCost;
 const NOTES = path.join(ROOT, "docs/eval/notes.md");
 const FEEDBACK_ROLE = "sola/Forward Deployed Engineer";
@@ -120,6 +133,8 @@ interface RoleRun {
 const fmt = (n: number | null | undefined, d = 1) => (n === null || n === undefined ? "-" : n.toFixed(d));
 const pct = (a: number, b: number) => (b ? `${((100 * a) / b).toFixed(0)}%` : "n/a");
 const esc = (s: string) => s.replace(/\|/g, "\\|").replace(/\n/g, " ");
+/** Cuts text for one report line, marking the cut. */
+const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 3).trimEnd()}...` : s);
 
 /**
  * Fixture key per student, by email and then by name. The real student's profile is built from his own account, so
@@ -427,6 +442,30 @@ async function main() {
     for (const a of c.debug?.adjustments ?? []) capReasons.set(a.reason, (capReasons.get(a.reason) ?? 0) + 1);
   }
 
+  /* ---- second looks at near misses ---- */
+  const lookCalls = runs.reduce((n, r) => n + r.out.secondLook.ran, 0);
+  const lookFailed = runs.reduce((n, r) => n + r.out.secondLook.failed, 0);
+  const lookLifted = runs.reduce((n, r) => n + r.out.secondLook.lifted, 0);
+  const lookQualified = runs.reduce((n, r) => n + r.out.secondLook.qualified, 0);
+  const lookLines: string[] = [];
+  for (const r of runs) {
+    const reqText = new Map((r.role.spec as RoleSpec).requirements.map((q) => [q.id, q.text]));
+    for (const c of r.out.candidates) {
+      const sl = c.debug?.secondLook;
+      if (!sl) continue;
+      const who = `${r.key}, ${K(c.studentId)}`;
+      if (sl.failed) {
+        lookLines.push(`- ${who}, ${sl.lift.join(" and ")}: the call failed, so the judge's levels stood (${esc(cut(sl.failed, 160))}).`);
+        continue;
+      }
+      for (const l of sl.looks) {
+        const outcome = l.lifted ? "lifted to 2" : `not lifted (${l.reason ?? "no reason given"})`;
+        const passage = l.passage ? `"${esc(cut(l.passage, 300))}"${l.refs.length ? ` (${l.refs.join(", ")})` : ""}` : "none";
+        lookLines.push(`- ${who}, ${l.requirementId} "${esc(cut(reqText.get(l.requirementId) ?? "", 90))}": ${outcome}. Passage: ${passage}. Ends ${c.verdict}, work fit ${fmt(sl.workFitBefore)} to ${fmt(sl.workFitAfter)}.`);
+      }
+    }
+  }
+
   /* ---- expectations ---- */
   type Check = { role: string; kind: string; ok: boolean; detail: string };
   const checks: Check[] = [];
@@ -581,6 +620,8 @@ async function main() {
   L.push(`| Failing lines fixed by one regeneration / dropped | ${fixed} / ${dropped} |`);
   L.push(`| Headlines that fell back to the deterministic template | ${headlineFallbacks} of ${ex.length} |`);
   L.push(`| Final founder-facing text re-checked independently (headline, why, gaps, previews) | ${finalLines} items: grounding failures ${finalGroundFail}, anonymity failures ${finalAnonFail} |`);
+  L.push(`| Second looks at near misses (one call each) | ${lookCalls} calls, ${lookLifted} requirements raised from 1 to 2, ${lookQualified} people qualified after, ${lookFailed} calls failed |`);
+  L.push(`| Model requests by purpose (cache hits included) | ${[...callsByPurpose.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([k, v]) => `${k} ${v}`).join(", ") || "none"} |`);
   L.push(`| Match events validated against the strict schema | ${runs.reduce((n, r) => n + r.events.length, 0)} events, ${runs.reduce((n, r) => n + r.eventFailures.length, 0)} rejected |`);
   L.push(`| Cost per run, first real (uncached) run in the database | avg $${avg(firstCosts).toFixed(4)}, max $${Math.max(0, ...firstCosts).toFixed(4)} over ${firstCosts.length} runs |`);
   L.push(`| Time per run, first real run | avg ${(avg(firstMs) / 1000).toFixed(1)}s, max ${(Math.max(0, ...firstMs) / 1000).toFixed(1)}s over ${firstMs.length} runs |`);
@@ -592,6 +633,15 @@ async function main() {
   L.push(`## Adversarial cases`);
   L.push("");
   for (const a of adv) L.push(a, "");
+  L.push(`## Second looks at near misses`);
+  L.push("");
+  L.push(
+    `A near miss is someone left off over one or two requirements the judge put at 1, where raising those to 2 would let them qualify. Each one gets a single call that reads those requirements again. A requirement is raised only on exact words found in a cited quote or the text around it, from a row the level rules allow at 2. This run made ${lookCalls} of those calls (${lookFailed} failed), raised ${lookLifted} requirements, and ${lookQualified} people qualified after.`,
+  );
+  L.push("");
+  if (lookLines.length) L.push(...lookLines);
+  else L.push("No near misses got a second look in this run.");
+  L.push("");
   L.push(`## Hits and misses against expectations`);
   L.push("");
   L.push(`| Role | Check | Result | Detail |`);
@@ -628,7 +678,9 @@ async function main() {
           L.push(`- ${w.text}`);
           for (const id of w.evidenceIds) {
             const e = ev.get(id);
-            L.push(`  - cites: ${c.previews[id]?.description ?? "?"} (${e ? `${e.trust}; claim: "${esc(e.claim.slice(0, 140))}"` : "?"})`);
+            L.push(`  - cites: ${c.previews[id]?.description ?? "?"} (${e ? `${e.trust}; claim: "${esc(e.claim.slice(0, 140))}"; quote: "${esc(cut(e.quote, 300))}"` : "?"})`);
+            // The text around the quote counts as support too. Shown on its own line, and only when it says more.
+            if (e && e.context && e.context.trim() !== e.quote.trim() && e.context.length - e.quote.length > 40) L.push(`    - around the quote: "${esc(cut(e.context, 400))}"`);
           }
         }
         L.push(`- Gaps: ${c.gaps.join(" | ") || "none"}`);
@@ -645,7 +697,8 @@ async function main() {
       const lv = reqIds.map((id) => {
         const q = c.requirementResults.find((x) => x.requirementId === id);
         const adj = c.debug?.adjustments.find((a) => a.requirementId === id);
-        return q ? `${q.level}${adj ? ` (judge ${adj.from})` : ""}` : "-";
+        const lifted = c.debug?.secondLook?.looks.some((l) => l.requirementId === id && l.lifted);
+        return q ? `${q.level}${adj ? ` (judge ${adj.from})` : ""}${lifted ? " (second look, judge 1)" : ""}` : "-";
       });
       L.push(`| ${K(c.studentId)} | ${c.verdict} | ${fmt(c.workFit)} | ${fmt(c.mutualFit, 0)} | ${lv.join(" | ")} |`);
     }
@@ -665,6 +718,8 @@ async function main() {
   console.log(`\nWrote ${path.relative(ROOT, OUT)}.`);
   console.log(`Hits ${hit.filter((c) => c.ok).length}/${hit.length}, must-not ${mns.filter((c) => c.ok).length}/${mns.length}, empty-when-expected ${none.filter((c) => c.ok).length}/${none.length}.`);
   console.log(`First-pass grounding ${pct(proposed - firstGround, proposed)}, anonymity ${pct(proposed - firstAnon, proposed)}; final re-check failures: grounding ${finalGroundFail}, anonymity ${finalAnonFail}.`);
+  console.log(`Second looks: ${lookCalls} calls (${lookFailed} failed), ${lookLifted} requirements raised to 2, ${lookQualified} people qualified after.`);
+  console.log(`Model requests by purpose: ${[...callsByPurpose.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([k, v]) => `${k} ${v}`).join(", ") || "none"}.`);
   console.log(`Done in ${((Date.now() - t0) / 1000).toFixed(0)}s. Spend this script: $${(spend1 - spend0).toFixed(4)}. Total spend so far: $${spend1.toFixed(4)}.`);
 }
 

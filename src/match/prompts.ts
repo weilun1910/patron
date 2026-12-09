@@ -1,6 +1,6 @@
 /**
- * Prompts for the judge, the explainer and the support check. System prompts are constant strings and
- * user prompts are built in a stable order, so identical inputs hit the model cache.
+ * Prompts for the judge, the second look at near misses, the explainer and the support check. System prompts are
+ * constant strings and user prompts are built in a stable order, so identical inputs hit the model cache.
  */
 import type { Requirement, RequirementResult, RoleSpec } from "../core/types";
 
@@ -193,4 +193,62 @@ export function supportPrompt(lines: Array<{ index: number; text: string; eviden
   return lines
     .map((l) => `Line ${l.index}: "${l.text}"\nCited evidence:\n${l.evidence.map(renderEvidence).join("\n\n") || "(none)"}`)
     .join("\n\n---\n\n");
+}
+
+/**
+ * The second look at a near miss: someone about to be left off a shortlist over one or two requirements the judge put
+ * at level 1. It asks one narrow question per requirement and wants the exact words that answer it, so code can check
+ * the words are really in the source before it raises anything. Added 9 Dec 2026, after a blind grader found three
+ * people left off over a single 1 the source plainly supported at 2 (docs/eval/2026-12-09-judge-models.md).
+ */
+export const SECOND_LOOK_SYSTEM = `You take a second look for Patron, a service that refers Yale students to startups based on work Patron has actually read. A judge has already read this anonymous candidate's evidence and put each requirement listed below at level 1, "some sign only". Because of those levels, the candidate is about to be left off a shortlist. This is a second reading of each of those requirements, so that nobody is left off over work the judge read too narrowly.
+
+For each requirement listed, answer one question: does any evidence item show the candidate doing the activity the requirement names, as their own work? Any scale counts.
+- Small is fine. One file, one merged change, one screen or one test with a handful of people still shows the activity.
+- Someone else merging, deploying, shipping or building on the candidate's work is fine. The work is still theirs.
+- A different activity is not enough, even a closely related one. Studying, mapping, recommending or planning something is not doing it.
+- When the requirement is defined by a field ("for legal tasks", "on clinical data"), work outside that field is not enough.
+- Planned work is not enough. Neither is work where the evidence does not show who did it, or team work where the candidate's own part is not shown.
+- Use only the evidence listed. Never guess. The judge's note tells you what the judge saw, and the judge may be right.
+
+Answer for every requirement listed:
+- shown: true only when an item shows the activity as described above. Otherwise false. When unsure, false.
+- evidence: the refs of the items that show it, exactly as written (E1, E2, ...). Empty when shown is false.
+- passage: the words in one cited item's Quote or "Around the quote" text that show the candidate doing it, copied exactly, at least a few words and at most two sentences. Never copy from a Claim, never join two pieces of text, and never add, drop or change a word. Items listed one line each have no quote here, so they can never be the only support. Empty when shown is false.
+- note: one plain sentence saying why, describing the work generically. Start with the verb ("Wrote the unit tests for a payments service...", "Read app store reviews..."), never with "The candidate" or "They". Never write evidence refs (E1) in a note. Never write names of people, projects, products, companies, clients, schools, events, publications or links.
+
+Examples:
+Shown, small. Requirement: "Has written automated tests for a production service". Evidence: verified repo, actor student, status done. Quote: "Added the first unit tests for the refund path; they now run on every pull request." -> shown. Small, but done and theirs.
+Shown, built on by others. Requirement: "Has contributed code to an open-source project". Evidence: verified page, actor student, status done. Quote: "My fix for the date parser was merged by the maintainers in the next release." -> shown. The maintainers merging it is how a contribution lands.
+Not shown, a different activity. Requirement: "Has run interviews with users". Evidence: verified document, actor student, status done. Quote: "Read 300 app store reviews to find out why people stopped using the app." -> not shown. Reading reviews is not talking to users.
+Not shown, a plan. Requirement: "Has deployed a model to production". Evidence: verified document, actor student, status planned. Quote: "Next term we will deploy the classifier for the clinic." -> not shown. Planned, not done.`;
+
+export function secondLookPrompt(o: {
+  /** Only the requirements being looked at again, in the role's order, each with the judge's note and the refs it cited. */
+  requirements: Array<{ requirement: Requirement; note: string; cited: string[] }>;
+  evidence: PromptEvidence[];
+  brief?: PromptEvidence[];
+  avoid?: string[];
+}): string {
+  const reqLines = o.requirements
+    .map(({ requirement: r, note, cited }) => {
+      const hint = (r.evidenceHint ?? "").trim();
+      return `${r.id} (${r.kind === "must" ? "must-have" : "nice-to-have"}): ${r.text}${hint ? `\n   Proof would look like: ${hint}` : ""}\n   The judge gave 1. Judge's note: ${note.trim() || "(none)"}\n   The judge cited: ${cited.join(", ") || "nothing"}`;
+    })
+    .join("\n");
+  return `Requirements to read again:
+${reqLines}
+
+Candidate's evidence (anonymous):
+${o.evidence.map(renderEvidence).join("\n\n") || "(none)"}
+${
+    o.brief?.length
+      ? `\nThe rest of the candidate's evidence, one line each, without the quote behind it:\n${o.brief.map(renderBrief).join("\n")}\n`
+      : ""
+  }
+Answer for every requirement id: ${o.requirements.map((x) => x.requirement.id).join(", ")}.${
+    o.avoid?.length
+      ? `\n\nYour notes are shown to the founder. Never use these identifying words in a note: ${o.avoid.map((a) => JSON.stringify(a)).join(", ")}. Describe the thing plainly instead ("a native Mac browser", "a fintech internship"), never with a placeholder.`
+      : ""
+  }`;
 }

@@ -1,11 +1,12 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import type { Ai, JsonRequest } from "../../src/ai/gemini";
 import type { RoleSpec } from "../../src/core/types";
 import { validateMatchEvent } from "../../src/match/events";
 import { buildIdentityTerms } from "../../src/match/lint";
 import { buildJudgeInput, runPipeline, type PoolEvidence, type PoolStudent } from "../../src/match/pipeline";
-import { JUDGE_MAX_EVIDENCE } from "../../src/match/retrieval";
-import { EXPLAIN_SYSTEM, SUPPORT_SYSTEM } from "../../src/match/prompts";
+import { JUDGE_MAX_BRIEF, JUDGE_MAX_EVIDENCE } from "../../src/match/retrieval";
+import { EXPLAIN_SYSTEM, JUDGE_SYSTEM, SUPPORT_SYSTEM } from "../../src/match/prompts";
 import { assertNoIdentity, buildFounderCandidate, identifyingStrings, IdentityLeakError } from "../../src/match/views";
 import { computeOcsStats } from "../../src/server/ocs";
 
@@ -703,5 +704,292 @@ describe("what the judge reads", () => {
       if (prev === undefined) delete process.env.PATRON_PRIVATE_TERMS;
       else process.env.PATRON_PRIVATE_TERMS = prev;
     }
+  });
+});
+
+describe("a second look at near misses", () => {
+  const designSpec: RoleSpec = {
+    summary: "A design tools startup. This person designs screens and gets them into the product.",
+    outcomes: ["Ship the new editor"],
+    requirements: [
+      { id: "d1", text: "Has designed product interfaces that shipped to real users", kind: "must", weight: 3, evidenceHint: "shipped screens" },
+      { id: "d2", text: "Has contributed to a codebase to implement or modify design changes", kind: "must", weight: 2, evidenceHint: "merged code or config" },
+      { id: "d3", text: "Has written about design decisions", kind: "nice", weight: 1, evidenceHint: "essay post" },
+    ],
+    greatLooksLike: [],
+    notUsed: [],
+  };
+  const TOKENS_QUOTE = "I wrote the colour and spacing tokens as a Tailwind config that the engineers dropped into the codebase";
+  const PASSAGE = "a Tailwind config that the engineers dropped into the codebase";
+  const LOOK_NOTE = "Wrote the colour and spacing tokens as a config file that engineers dropped into the app.";
+
+  /** A designer whose claims all carry `marker`, so the scripted judge can tell students apart. */
+  const designer = (id: string, name: string, marker: string, tokens: Partial<PoolEvidence> = {}) =>
+    student(id, name, [
+      evidence({ claim: `Designed the ${marker} onboarding screens for a budgeting app that shipped`, quote: `I designed the ${marker} onboarding screens for our budgeting app, which shipped in March`, kind: "shipped" }),
+      evidence({ claim: `Wrote the ${marker} colour and spacing tokens as a config file`, quote: TOKENS_QUOTE, kind: "built", trust: "document", ...tokens }),
+      evidence({ claim: `Wrote a ${marker} post on why the signup form uses one column`, quote: `My ${marker} post explains why the signup form uses one column`, kind: "wrote" }),
+    ]);
+
+  type Script = Record<string, Record<string, [number, string]>>; // marker -> requirement -> [level, a word from the claim it cites]
+  type LookAnswer = (refOf: (word: string) => string, prompt: string) => unknown;
+
+  /** Every block the model reads, full or one line, as ref -> claim. */
+  const blocksOf = (prompt: string) => {
+    const full = [...prompt.matchAll(/^(E\d+) \[[^\]]*\]\nClaim: ([^\n]*)/gm)].map((m) => ({ ref: m[1], claim: m[2] }));
+    const brief = [...prompt.matchAll(/^(E\d+) \[[^\]]*\] ([^\n]*)/gm)].map((m) => ({ ref: m[1], claim: m[2] }));
+    return [...full, ...brief];
+  };
+  const fullBlocks = (prompt: string) => [...prompt.matchAll(/^E\d+ \[[^\n]*\]\nClaim: [^\n]*\nQuote: "[^\n]*"(?:\nAround the quote: "[^\n]*")?/gm)].map((m) => m[0]);
+
+  function lookStub(script: Script, answer: LookAnswer | null) {
+    const log: string[] = [];
+    const judgePrompts: string[] = [];
+    const lookPrompts: string[] = [];
+    const base = makeStub([]);
+    const ai: Ai = {
+      embed: base.embed,
+      async json<T>(o: JsonRequest<T>): Promise<T> {
+        log.push(o.purpose);
+        const blocks = blocksOf(o.prompt);
+        const refOf = (word: string) => blocks.find((b) => b.claim.includes(word))?.ref ?? "E99";
+        if (o.purpose === "match:judge") {
+          judgePrompts.push(o.prompt);
+          const marker = Object.keys(script).find((m) => o.prompt.includes(` ${m} `))!;
+          return o.schema.parse({
+            results: Object.entries(script[marker]).map(([requirementId, [level, word]]) => ({ requirementId, level, evidence: level ? [refOf(word)] : [], note: level === 1 ? "Mentions the work, but no sign it reached the codebase." : "Designed screens that shipped." })),
+          });
+        }
+        if (o.purpose === "match:second-look") {
+          lookPrompts.push(o.prompt);
+          if (!answer) throw new Error("model busy");
+          return o.schema.parse(answer(refOf, o.prompt));
+        }
+        if (o.purpose === "match:explain") {
+          const first = blocks[0];
+          return o.schema.parse({ headline: "Designed onboarding screens for a budgeting app", why: [{ text: `${first.claim}.`, evidence: [first.ref] }], gaps: [], about: [] });
+        }
+        if (o.purpose === "match:explain-fix") return o.schema.parse({ replacements: [] });
+        return base.json(o);
+      },
+    };
+    return { ai, log, judgePrompts, lookPrompts };
+  }
+
+  const ctxFor = (thePool: PoolStudent[]) => ({
+    runId: "run_look",
+    role: { id: "role_look", title: "Product Designer", type: "full_time" as const, spec: designSpec, shortlistSize: 3 },
+    startup: { id: "su_look", name: "Canvasly", domain: "canvasly.example", website: null, stage: "seed" as const, industry: "Design tools", oneLiner: "Design tools" },
+    pool: thePool,
+    feedback: [],
+    now: new Date("2026-12-09T00:00:00Z"),
+  });
+  // d1 at 2, d2 at 1, d3 at 1: work fit 50. Raising d2 to 2 makes it 61.1, which clears the bar.
+  const nearMissScript = (marker: string): Script => ({ [marker]: { d1: [2, "onboarding"], d2: [1, "tokens"], d3: [1, "post"] } });
+  const lookYes = (word: string, passage = PASSAGE): LookAnswer => (refOf) => ({ results: [{ requirementId: "d2", shown: true, evidence: [refOf(word)], passage, note: LOOK_NOTE }] });
+
+  it("lifts a near miss on an exact passage, and the person is shortlisted", async () => {
+    const { ai, log, judgePrompts, lookPrompts } = lookStub(nearMissScript("teal"), lookYes("tokens"));
+    const events: Array<{ type: string; data: Record<string, unknown> }> = [];
+    const out = await runPipeline(ctxFor([designer("stu_tok", "Tess Arden", "teal")]), { ai, emit: async (type, data) => void events.push({ type, data }) });
+    const c = out.candidates.find((x) => x.studentId === "stu_tok")!;
+    const tokensRow = c.requirementResults.find((r) => r.requirementId === "d2")!;
+    expect(log.filter((p) => p === "match:second-look")).toHaveLength(1);
+    expect(c.verdict).toBe("shortlisted");
+    expect(c.workFit).toBe(61.1);
+    expect(tokensRow.level).toBe(2);
+    expect(tokensRow.evidenceIds).toHaveLength(1);
+    expect(tokensRow.note).toBe(LOOK_NOTE);
+    // The other requirements are untouched.
+    expect(c.requirementResults.map((r) => r.level)).toEqual([2, 2, 1]);
+    expect(out.secondLook).toEqual({ ran: 1, failed: 0, lifted: 1, qualified: 1 });
+    expect(c.debug?.secondLook).toMatchObject({ lift: ["d2"], workFitBefore: 50, workFitAfter: 61.1, failed: null, looks: [{ requirementId: "d2", lifted: true, reason: null, passage: PASSAGE }] });
+    expect(c.debug?.secondLook?.looks[0].evidenceIds).toEqual(tokensRow.evidenceIds);
+
+    // The prompt carries only the requirement in question, with the judge's note, over the same rows under the same refs.
+    const look = lookPrompts[0];
+    expect(look).toContain("d2 (must-have): Has contributed to a codebase");
+    expect(look).toContain("The judge gave 1. Judge's note: Mentions the work, but no sign it reached the codebase.");
+    expect(look).not.toMatch(/^d1 |^d3 /m);
+    expect(look).toContain("Answer for every requirement id: d2.");
+    expect(fullBlocks(look)).toEqual(fullBlocks(judgePrompts[0]));
+    expect(fullBlocks(look).length).toBe(3);
+    expect(look).not.toContain("Tess");
+
+    // Events: a second-look event, then the new numbers, all valid against the strict schema.
+    for (const e of events) expect(validateMatchEvent(e.type, e.data).ok, e.type).toBe(true);
+    expect(events.filter((e) => e.type === "candidate.second_look")).toEqual([{ type: "candidate.second_look", data: { alias: c.alias } }]);
+    expect(events.filter((e) => e.type === "candidate.judged").map((e) => e.data.workFit)).toEqual([50, 61.1]);
+  });
+
+  it("does not lift when the passage is not in the cited evidence", async () => {
+    // Copied from Patron's own claim, not from the quote or the text around it.
+    const { ai, log } = lookStub(nearMissScript("teal"), lookYes("tokens", "Wrote the teal colour and spacing tokens as a config file"));
+    const out = await runPipeline(ctxFor([designer("stu_tok", "Tess Arden", "teal")]), { ai, emit: async () => {} });
+    const c = out.candidates.find((x) => x.studentId === "stu_tok")!;
+    expect(log.filter((p) => p === "match:second-look")).toHaveLength(1);
+    expect(c.verdict).toBe("below_bar");
+    expect(c.workFit).toBe(50);
+    expect(c.requirementResults.find((r) => r.requirementId === "d2")!.level).toBe(1);
+    expect(c.debug?.secondLook?.looks[0]).toMatchObject({ lifted: false, reason: "the passage is not in the cited evidence" });
+    expect(out.secondLook).toEqual({ ran: 1, failed: 0, lifted: 0, qualified: 0 });
+  });
+
+  it("does not lift on a self-described row, even with the exact words", async () => {
+    const self = designer("stu_self", "Sam Oduya", "amber", { trust: "self_reported", claim: "Says they wrote the amber colour and spacing tokens as a config file" });
+    const { ai, log } = lookStub(nearMissScript("amber"), lookYes("tokens"));
+    const out = await runPipeline(ctxFor([self]), { ai, emit: async () => {} });
+    const c = out.candidates.find((x) => x.studentId === "stu_self")!;
+    expect(log.filter((p) => p === "match:second-look")).toHaveLength(1);
+    expect(c.verdict).toBe("below_bar");
+    expect(c.requirementResults.find((r) => r.requirementId === "d2")!.level).toBe(1);
+    expect(c.debug?.secondLook?.looks[0]).toMatchObject({ lifted: false, reason: "self-described only", passage: PASSAGE });
+  });
+
+  it("makes no call for someone with a must-have at 0", async () => {
+    const { ai, log } = lookStub({ teal: { d1: [2, "onboarding"], d2: [0, "tokens"], d3: [3, "post"] } }, lookYes("tokens"));
+    const out = await runPipeline(ctxFor([designer("stu_tok", "Tess Arden", "teal")]), { ai, emit: async () => {} });
+    expect(log).not.toContain("match:second-look");
+    expect(out.secondLook.ran).toBe(0);
+    expect(out.candidates.find((x) => x.studentId === "stu_tok")!.debug?.secondLook).toBeUndefined();
+  });
+
+  it("leaves the judge's result as it was when the call fails", async () => {
+    const { ai, log } = lookStub(nearMissScript("teal"), null);
+    const out = await runPipeline(ctxFor([designer("stu_tok", "Tess Arden", "teal")]), { ai, emit: async () => {} });
+    const c = out.candidates.find((x) => x.studentId === "stu_tok")!;
+    expect(log.filter((p) => p === "match:second-look")).toHaveLength(1);
+    expect(c.verdict).toBe("below_bar");
+    expect(c.requirementResults.map((r) => r.level)).toEqual([2, 1, 1]);
+    expect(out.secondLook).toEqual({ ran: 1, failed: 1, lifted: 0, qualified: 0 });
+    expect(c.debug?.secondLook?.failed).toBe("model busy");
+  });
+
+  it("stops at the limit per search, nearest to qualifying first", async () => {
+    // violet needs two lifts; amber (55.6) is nearer than teal (50.0).
+    const script: Script = {
+      teal: { d1: [2, "onboarding"], d2: [1, "tokens"], d3: [1, "post"] },
+      amber: { d1: [2, "onboarding"], d2: [1, "tokens"], d3: [2, "post"] },
+      violet: { d1: [1, "onboarding"], d2: [1, "tokens"], d3: [1, "post"] },
+    };
+    const thePool = [designer("stu_teal", "Tess Arden", "teal"), designer("stu_amber", "Ama Boateng", "amber"), designer("stu_violet", "Vik Rao", "violet")];
+    const run = async (secondLookMax?: number) => {
+      const { ai, log, lookPrompts } = lookStub(script, (refOf, prompt) => ({ results: [...prompt.matchAll(/^(d\d) \(/gm)].map((m) => ({ requirementId: m[1], shown: false, evidence: [], passage: "", note: "" })) }));
+      const out = await runPipeline(ctxFor(thePool), { ai, emit: async () => {}, secondLookMax });
+      const looked = out.candidates.filter((c) => c.debug?.secondLook).map((c) => c.studentId).sort();
+      return { log, lookPrompts, looked, out };
+    };
+    const two = await run(2);
+    expect(two.log.filter((p) => p === "match:second-look")).toHaveLength(2);
+    expect(two.looked).toEqual(["stu_amber", "stu_teal"]);
+    expect(two.out.secondLook.ran).toBe(2);
+    const all = await run();
+    expect(all.log.filter((p) => p === "match:second-look")).toHaveLength(3);
+    // The two-lift prompt asks about both requirements in one call.
+    expect(all.lookPrompts.some((p) => p.includes("Answer for every requirement id: d1, d2."))).toBe(true);
+    const off = await run(0);
+    expect(off.log).not.toContain("match:second-look");
+  });
+
+  it("makes exactly today's calls when nobody is a near miss, or no near miss has a row that could stand at 2", async () => {
+    // One qualifies (61.1) and one has a must-have at 0.
+    const script: Script = { teal: { d1: [2, "onboarding"], d2: [2, "tokens"], d3: [1, "post"] }, amber: { d1: [2, "onboarding"], d2: [0, "tokens"], d3: [3, "post"] } };
+    const thePool = () => [designer("stu_teal", "Tess Arden", "teal"), designer("stu_amber", "Ama Boateng", "amber")];
+    const run = async (secondLookMax?: number) => {
+      const { ai, log } = lookStub(script, lookYes("tokens"));
+      const events: string[] = [];
+      const out = await runPipeline(ctxFor(thePool()), { ai, emit: async (type) => void events.push(type), secondLookMax });
+      return { log, events, verdicts: out.candidates.map((c) => [c.studentId, c.verdict, c.workFit]) };
+    };
+    const now = await run();
+    const before = await run(0);
+    expect(now.log).toEqual(before.log);
+    expect(now.log).not.toContain("match:second-look");
+    expect(now.events).toEqual(before.events);
+    expect(now.verdicts).toEqual(before.verdicts);
+
+    // The first test's pool has three students who miss by two levels of 1, but every row they have is self-described,
+    // planned or a teammate's, so no answer could lift them. No call is made for them.
+    const logNow: string[] = [];
+    const logBefore: string[] = [];
+    const ctx = { runId: "run_x", role: { id: "role_x", title: "Data Engineer", type: "full_time" as const, spec, shortlistSize: 3 }, startup: { id: "su_1", name: "Ledgerline", domain: "ledgerline.com", website: null, stage: "seed" as const, industry: "Fintech", oneLiner: "Bookkeeping" }, feedback: [], now: new Date("2026-12-09T00:00:00Z") };
+    await runPipeline({ ...ctx, pool: pool() }, { ai: makeStub(logNow), emit: async () => {} });
+    await runPipeline({ ...ctx, pool: pool() }, { ai: makeStub(logBefore), emit: async () => {}, secondLookMax: 0 });
+    expect(logNow).toEqual(logBefore);
+    expect(logNow).not.toContain("match:second-look");
+  });
+});
+
+describe("the judge prompt is pinned", () => {
+  // Model answers are cached by prompt, and re-judging every candidate costs about $8. These hashes were taken from the
+  // code before the second look was added, so any change to what the judge reads shows up here first.
+  const sha = (x: unknown) => createHash("sha256").update(typeof x === "string" ? x : JSON.stringify(x)).digest("hex");
+  const pinReqs = [
+    { id: "r1", kind: "must" as const, weight: 3, text: "Has built an inference server", evidenceHint: "a server with benchmarks" },
+    { id: "r2", kind: "must" as const, weight: 2, text: "Has contributed to a codebase to implement design changes", evidenceHint: "" },
+    { id: "r3", kind: "nice" as const, weight: 1, text: "Has written about technical work", evidenceHint: "an essay or blog" },
+  ];
+  const pinSpec = { summary: "Builds inference systems for small labs.", outcomes: [], requirements: pinReqs, greatLooksLike: [{ question: "What would they ship first?", answer: "A faster batching layer." }], notUsed: [] } as unknown as RoleSpec;
+  const pinCtx = {
+    role: { id: "role_pin", title: "Research engineer", type: "internship" as const, shortlistSize: 3, spec: pinSpec },
+    feedback: [
+      { requirementId: "r1", reason: "Wanted measured throughput, not a toy server" },
+      { requirementId: null, reason: "Prefer people who wrote the code themselves" },
+    ],
+  };
+  const pinStudent = () => {
+    const ev = (id: string, p: Partial<PoolEvidence> & { claim: string }) => ({ ...evidence(p), id });
+    const rows: PoolEvidence[] = [
+      ev("pin_1", { claim: "Built a batching inference server in Rust", quote: "Pat Lowe built the batching server in Rust", context: "README: Pat Lowe built the batching server in Rust. Contact pat@example.edu", artifactId: "art_1", claimKey: "server" }),
+      ev("pin_2", { claim: "Benchmarked it at 78% of a reference server's throughput", artifactId: "art_1", kind: "measured_result" }),
+      ev("pin_3", { claim: "Wrote the colour and spacing tokens as a config file", quote: "I wrote the tokens file the engineers dropped into the app", artifactId: "art_2", trust: "document", kind: "designed" }),
+      ev("pin_4", { claim: "Says they know Kubernetes", artifactId: "art_2", trust: "self_reported", kind: "other" }),
+      ev("pin_5", { claim: "Plans to publish the benchmark write-up", artifactId: "art_2", status: "planned", kind: "wrote" }),
+      ev("pin_6", { claim: "The team shipped the lab's dashboard", artifactId: "art_1", actor: "team", kind: "shipped" }),
+      ...Array.from({ length: 32 }, (_, i) => ev(`pin_x${i}`, { claim: `Did separate thing number ${i}`, artifactId: i % 2 ? "art_1" : "art_2", kind: i % 5 === 0 ? "measured_result" : "built" })),
+    ];
+    const s = student("stu_pin", "Pat Lowe", rows);
+    s.artifacts.art_1.meta = { commitShare: 0.82, studentCommits: 140, totalCommits: 171, languages: { Rust: 9000, Python: 1200, Shell: 40 } };
+    s.artifacts.art_2 = { id: "art_2", kind: "document", title: "Design notes", url: null, trust: "document", meta: {}, words: 1400 };
+    return s;
+  };
+  const pinRetrieval = (s: PoolStudent) => ({
+    key: s.id,
+    perRequirement: {
+      r1: [{ evidenceId: "pin_1", similarity: 0.91 }, { evidenceId: "pin_6", similarity: 0.7 }],
+      r2: [{ evidenceId: "pin_3", similarity: 0.88 }, { evidenceId: "pin_1", similarity: 0.5 }],
+      r3: [],
+    },
+    best: { r1: 0.91, r2: 0.88, r3: 0 },
+    coarse: 4.5,
+  });
+
+  it.skipIf(JUDGE_MAX_EVIDENCE !== 30 || JUDGE_MAX_BRIEF !== 300)("builds the same judge prompt, refs and system prompt, byte for byte", () => {
+    const s = pinStudent();
+    const out = buildJudgeInput(pinCtx, s, pinRetrieval(s));
+    expect(out.brief.length).toBeGreaterThan(0);
+    expect(out.prompt).not.toContain("Pat Lowe");
+    expect(sha(out.prompt)).toBe("010cef6fc73c2023aed327892be51a055720112838badd7185f01f8ffc1fb306");
+    expect(sha([...out.refs.entries()])).toBe("f060b335dc489e6e8617857ac185adba1cae8c682a416e087fe59fb834be36c4");
+    expect(sha(JUDGE_SYSTEM)).toBe("8aca05617ea2a706db0e3ce9642cced660945eb6fceed7c3f757d5c84ebb60b2");
+    expect(sha([EXPLAIN_SYSTEM, SUPPORT_SYSTEM])).toBe("a2782cf82bad012476f520a49ea199eb08035c73b73b669ef294328ad23d3935");
+  });
+
+  it.skipIf(JUDGE_MAX_EVIDENCE !== 30 || JUDGE_MAX_BRIEF !== 300)("sends the judge the same calls in a whole search", async () => {
+    const base = makeStub([]);
+    const calls: string[] = [];
+    const ai: Ai = {
+      embed: base.embed,
+      async json<T>(o: JsonRequest<T>): Promise<T> {
+        if (o.purpose === "match:judge") calls.push(sha([o.tier, o.system, o.prompt]));
+        return base.json(o);
+      },
+    };
+    await runPipeline(
+      { runId: "run_pin", role: { id: "role_pin", title: "Data Engineer", type: "full_time", spec, shortlistSize: 3 }, startup: { id: "su_1", name: "Ledgerline", domain: "ledgerline.com", website: null, stage: "seed", industry: "Fintech", oneLiner: "Bookkeeping" }, pool: pool(), feedback: [], now: new Date("2026-12-09T00:00:00Z") },
+      { ai, emit: async () => {} },
+    );
+    expect(calls).toHaveLength(4);
+    expect(sha([...calls].sort())).toBe("6c835c195d185c68bc411bf9e09e54751fadf7303e712a97cd58875a65431e7c");
   });
 });

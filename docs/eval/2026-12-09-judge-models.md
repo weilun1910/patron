@@ -67,6 +67,24 @@ The first rebuilt searches left the real student off a forward deployed role he 
 
 The sample students changed little, because most of their profiles already fit inside 30 rows.
 
+## A second look at near misses (added later on 9 Dec)
+
+A blind grader (GPT Astra) read the run after the rebuild. It would take 16 of the 20 people Patron sent. It also found three people who were wrongly left out, and each of them was left out over a single level of 1 that the source plainly supports at 2.
+
+- A designer wrote the colour and spacing tokens as a Tailwind config file that engineers dropped into their codebase. She got 1 on the must-have "has contributed to a codebase to implement or modify design changes", so the founder never saw her.
+- A student replaced a 1-to-5 rating control with a plain tag after watching everyone pick 3. He got 1 on "has balanced aesthetic design with functional constraints in a shipping product" and finished at 57.6, just under the bar.
+- A researcher built an evaluation harness for retrieval and long-context prompting, and got 1 on "has researched, built or deployed an LLM application that handles context". That one is mostly about how the profile was read, so it's handled separately in `src/profile`.
+
+The grader's one recommendation was to "require one exact source passage beside every must-have decision, including the decision that excludes a near miss". The second look is the second half of that.
+
+5. **Near misses get one more read, and have to show the words.** After everyone is judged and scored, Patron finds the people who would qualify if one or two requirements went from 1 to 2. Each of them gets one call that reads only those requirements again, with the judge's note, over the same rows the judge read. The question is whether any item shows the candidate doing the activity the requirement names, at any scale, as their own work. A small piece of work counts, and so does work someone else merged or built on, but a different activity, a plan, or work whose owner isn't shown doesn't. The model has to copy the exact words that show it. Code then checks that those words really are in a cited quote or the text around it, and that the level rules allow 2 for that row, so a self-described row still can't lift anyone. A lift goes to 2, never 3, and a second look never lowers anything. (`checkLift` in `src/match/pipeline.ts`, `SECOND_LOOK_SYSTEM` in `src/match/prompts.ts`)
+
+A search makes at most 6 of these calls (`PATRON_SECOND_LOOK_MAX`), nearest to qualifying first. Each one reads the same evidence a judge call does, so it costs about the same. The judge's own prompt didn't change, and a test pins it byte for byte, so the cached judge answers (about $8 of calls) still apply.
+
+The eval report changed too. Each cited line now prints the source's quote beside Patron's claim, because the grader flagged six lines as overstated that the quote in fact backs. The report also lists every second look, with the passage it rested on.
+
+So far the second look has only run against a scripted model in the tests. The next eval and blind grade will show whether it brings these people back without bringing back anyone the grader would leave out.
+
 ## Still open
 
 - **One pair still disagrees with the grader.** The grader ranked one student above another for a customer engineer role. The judge keeps the other student ahead, because the role's must-have is full-stack web apps and the first student's work is a command-line tool and a consulting engagement. That looks like the judge following the role as written.

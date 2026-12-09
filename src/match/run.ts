@@ -247,6 +247,10 @@ async function persist(runId: string, role: typeof roles.$inferSelect, startupId
           supportFails: sum("supportFails"),
           echoFails: sum("echoFails"),
           headlineFallbacks: ex.filter((x) => x.headlineFallback).length,
+          secondLooks: r.secondLook.ran,
+          secondLookFailures: r.secondLook.failed,
+          secondLookLifts: r.secondLook.lifted,
+          secondLookQualified: r.secondLook.qualified,
         },
       })
       .where(and(eq(matchRuns.id, runId), eq(matchRuns.status, "running")));

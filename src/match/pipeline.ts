@@ -1,7 +1,7 @@
 /**
  * The matching pipeline, with every dependency injected (model client, event sink) so tests can stub it.
  *
- *   eligibility -> retrieval -> judge -> enforce levels -> score + bar -> explain -> ground (ids, lint, numbers, support) -> verdicts
+ *   eligibility -> retrieval -> judge -> enforce levels -> score + bar -> second look at near misses -> explain -> ground (ids, lint, numbers, support) -> verdicts
  *
  * Persistence and run bookkeeping live in run.ts.
  */
@@ -10,8 +10,8 @@ import type { Ai } from "../ai/gemini";
 import type { EvidenceKind, Requirement, RequirementResult, RoleSpec, RoleType, StudentPreferences, Trust } from "../core/types";
 import { id as newId } from "../core/ids";
 import { applyEligibility, eligibility, FILTER_REASONS, type EligibilityStartup } from "./eligibility";
-import { checkIds, ECHO_LIMIT, requirementEcho, ungroundedNumbers } from "./ground";
-import { enforceLevels, type LevelAdjustment, type LevelEvidence, type RawJudgement } from "./levels";
+import { checkIds, ECHO_LIMIT, passageIn, requirementEcho, ungroundedNumbers } from "./ground";
+import { enforceLevels, evidenceCeiling, type LevelAdjustment, type LevelEvidence, type RawJudgement } from "./levels";
 import { describeIssues, dropRestatements, lintFounderText, offendingTerms, stripEvidenceMarkers, verbFirst, type IdentityTerms, type LintIssue } from "./lint";
 import { describeEvidence, headlinePrefix, sourceTypeFor, type PreviewArtifact } from "./preview";
 import {
@@ -20,13 +20,15 @@ import {
   explainPrompt,
   JUDGE_SYSTEM,
   judgePrompt,
+  SECOND_LOOK_SYSTEM,
+  secondLookPrompt,
   SUPPORT_SYSTEM,
   supportPrompt,
   type PromptEvidence,
 } from "./prompts";
-import { JUDGE_MAX_BRIEF, JUDGE_MAX_EVIDENCE, retrieveStudent, selectForJudging, type RetrievalRequirement, type StudentRetrieval } from "./retrieval";
+import { JUDGE_MAX_BRIEF, JUDGE_MAX_EVIDENCE, retrieveStudent, SECOND_LOOK_MAX, selectForJudging, type RetrievalRequirement, type StudentRetrieval } from "./retrieval";
 import { privateTerms } from "../ingest/types";
-import { mutualFit, orderingScore, qualification, rankAndSelect, shortfall, shortfallNote, type Shortfall } from "./score";
+import { mutualFit, nearMiss, orderingScore, pickNearMisses, qualification, rankAndSelect, shortfall, shortfallNote, type NearMiss, type Shortfall } from "./score";
 import type { CandidateRecord, StoredPreview, StoredWhyLine } from "./views";
 import { cosine } from "./vector";
 
@@ -86,6 +88,8 @@ export interface MatchDeps {
   judgeConcurrency?: number;
   explainConcurrency?: number;
   judgeTier?: "fast" | "smart";
+  /** The most second looks this search makes (default PATRON_SECOND_LOOK_MAX, 6). 0 turns them off. */
+  secondLookMax?: number;
 }
 
 /* ---------- outputs ---------- */
@@ -97,6 +101,32 @@ export interface CandidateDebug {
   droppedRefs: number;
   missingMusts: string[];
   explain?: ExplainStats;
+  /** Set when this candidate was a near miss and got a second look. */
+  secondLook?: SecondLookDebug;
+}
+
+/** One requirement read again: whether it was raised to level 2, and the exact words it was raised on. */
+export interface SecondLookRecord {
+  requirementId: string;
+  lifted: boolean;
+  /** Why it stayed at 1, when it did. */
+  reason: string | null;
+  /** The words the model copied, as it gave them. */
+  passage: string;
+  /** Refs the model cited (E1, ...), as in the judge's prompt. */
+  refs: string[];
+  /** The rows the lift rests on: every cited row whose quote or surrounding text holds the passage and that can stand at 2. */
+  evidenceIds: string[];
+}
+
+export interface SecondLookDebug {
+  /** The requirements that, raised from 1 to 2, would have let this candidate qualify. */
+  lift: string[];
+  workFitBefore: number;
+  workFitAfter: number;
+  /** The error, when the call failed and the judge's levels stood. */
+  failed: string | null;
+  looks: SecondLookRecord[];
 }
 
 export interface ExplainStats {
@@ -129,6 +159,8 @@ export interface MatchOutcome {
   /** Why the shortlist is short, as data (null when it is full). */
   shortfall: Shortfall | null;
   explain: ExplainStats[];
+  /** Second looks at near misses: calls made, calls that failed, requirements raised to 2, and people who qualified after. */
+  secondLook: { ran: number; failed: number; lifted: number; qualified: number };
 }
 
 /* ---------- helpers ---------- */
@@ -249,8 +281,20 @@ const SupportOut = z.object({
   ),
 });
 
+const SecondLookOut = z.object({
+  results: z.array(
+    z.object({
+      requirementId: str,
+      shown: bool,
+      evidence: strList,
+      passage: str,
+      note: str,
+    }),
+  ),
+});
+
 /** For tests and the eval: the model schemas, to check they convert to Gemini JSON Schema and accept drift. */
-export const __schemas = { JudgeOut, ExplainOut, FixOut, SupportOut };
+export const __schemas = { JudgeOut, ExplainOut, FixOut, SupportOut, SecondLookOut };
 
 /* ---------- the pipeline ---------- */
 
@@ -328,6 +372,7 @@ export async function runPipeline(ctx: MatchContext, deps: MatchDeps): Promise<M
     droppedRefs: number;
     key: string;
     strong: number;
+    secondLook?: SecondLookDebug;
   };
   const judged: Judged[] = await mapLimit(selected, deps.judgeConcurrency ?? 6, async (r, i) => {
     const s = byId.get(r.key)!;
@@ -352,6 +397,42 @@ export async function runPipeline(ctx: MatchContext, deps: MatchDeps): Promise<M
     };
   });
 
+  // 4b. A second look at near misses: people about to be left off over one or two requirements at level 1. One call
+  // each, nearest to qualifying first, up to the limit. A requirement is raised to 2 only on exact words from a row
+  // that can stand at 2 (checkLift). The judge's prompt is untouched, so its cached answers still apply.
+  const secondLook = { ran: 0, failed: 0, lifted: 0, qualified: 0 };
+  const maxLooks = Math.max(0, Math.floor(deps.secondLookMax ?? SECOND_LOOK_MAX));
+  if (maxLooks > 0) {
+    const inputs = new Map<string, ReturnType<typeof judgeEvidence>>();
+    const reachable = judged.filter((j) => {
+      if (!nearMiss(j.results, reqs)) return false;
+      const input = judgeEvidence(ctx, j.s, j.r);
+      inputs.set(j.key, input);
+      // A lift needs a row that can stand at level 2. With none, the answer is known without asking.
+      return [...input.refs.values()].some((e) => evidenceCeiling(e).max >= 2);
+    });
+    await mapLimit(pickNearMisses(reachable, reqs, maxLooks), deps.judgeConcurrency ?? 6, async ({ c: j, miss }) => {
+      await deps.emit("candidate.second_look", { alias: j.alias });
+      const look = await secondLookOne(ctx, j.s, j.results, miss, inputs.get(j.key)!, deps);
+      secondLook.ran++;
+      if (look.debug.failed) secondLook.failed++;
+      j.secondLook = look.debug;
+      if (!look.lifted) return;
+      const q = qualification(look.results, reqs);
+      j.results = look.results;
+      j.workFit = q.workFit;
+      j.qualified = q.qualified;
+      j.missingMusts = q.missingMusts;
+      j.score = orderingScore(q.workFit, j.mutualFit);
+      j.strong = look.results.filter((x) => x.level === 3).length;
+      look.debug.workFitAfter = q.workFit;
+      secondLook.lifted += look.lifted;
+      if (q.qualified) secondLook.qualified++;
+      // The live picture shows each person's work fit; send the new one so it matches what happens next.
+      await deps.emit("candidate.judged", { alias: j.alias, workFit: j.workFit, mutualFit: j.mutualFit, score: j.score });
+    });
+  }
+
   const ranked = rankAndSelect(judged, size);
 
   // 5-6. Explain + ground the shortlisted, promoting the next qualified candidate if one cannot be explained.
@@ -366,7 +447,7 @@ export async function runPipeline(ctx: MatchContext, deps: MatchDeps): Promise<M
     c.requirementResults = j.results;
     c.headline = headlinePrefix(j.s.classYear, j.s.major, ctx.now) + ".";
     c.gaps = defaultGaps(reqs, j.results);
-    c.debug = { coarse: j.r.coarse, retrieval: hitsDebug(j.r), adjustments: j.adjustments, droppedRefs: j.droppedRefs, missingMusts: j.missingMusts };
+    c.debug = { coarse: j.r.coarse, retrieval: hitsDebug(j.r), adjustments: j.adjustments, droppedRefs: j.droppedRefs, missingMusts: j.missingMusts, ...(j.secondLook ? { secondLook: j.secondLook } : {}) };
     if (!j.qualified) c.filterReason = j.missingMusts.length ? `Must-haves below level 2: ${j.missingMusts.join(", ")}` : `Work fit ${Math.round(j.workFit)} is under the bar`;
     records.set(j.s.id, c);
   }
@@ -439,6 +520,7 @@ export async function runPipeline(ctx: MatchContext, deps: MatchDeps): Promise<M
     note,
     shortfall: short,
     explain: explainStats,
+    secondLook,
   };
 }
 
@@ -544,6 +626,17 @@ const RESULT_KINDS = new Set<string>(["measured_result", "shipped", "customer_wo
  */
 export function buildJudgeInput(ctx: Pick<MatchContext, "role" | "feedback">, s: PoolStudent, r: StudentRetrieval) {
   const reqs = ctx.role.spec.requirements;
+  const { ordered, brief, refOf, retrieved, more, promptEvidence, promptBrief, refs } = judgeEvidence(ctx, s, r);
+  const prompt = judgePrompt({ roleTitle: ctx.role.title, spec: ctx.role.spec, requirements: reqs, retrieved, more, evidence: promptEvidence, brief: promptBrief, feedback: ctx.feedback, avoid: avoidTerms(s) });
+  return { prompt, refs, ordered, brief, refOf, retrieved, more };
+}
+
+/**
+ * The rows one judge call reads, in the order it reads them, under the refs it sees (E1, E2, ...). The judge and the
+ * second look both build from this, so the same rows are in full detail and the same ref means the same row in both.
+ */
+export function judgeEvidence(ctx: Pick<MatchContext, "role">, s: PoolStudent, r: StudentRetrieval) {
+  const reqs = ctx.role.spec.requirements;
   const evById = new Map(s.evidence.map((e) => [e.id, e]));
   const refOf = new Map<string, string>();
   const ordered: PoolEvidence[] = [];
@@ -585,10 +678,9 @@ export function buildJudgeInput(ctx: Pick<MatchContext, "role" | "feedback">, s:
   }
   const promptEvidence = ordered.map((e) => toPromptEvidence(refOf.get(e.id)!, e, s));
   const promptBrief = brief.map((e) => toPromptEvidence(refOf.get(e.id)!, e, s));
-  const prompt = judgePrompt({ roleTitle: ctx.role.title, spec: ctx.role.spec, requirements: reqs, retrieved, more, evidence: promptEvidence, brief: promptBrief, feedback: ctx.feedback, avoid: avoidTerms(s) });
   const refs = new Map<string, LevelEvidence>();
   for (const e of [...ordered, ...brief]) refs.set(refOf.get(e.id)!, levelEvidence(e, s.artifacts[e.artifactId]));
-  return { prompt, refs, ordered, brief, refOf, retrieved, more };
+  return { ordered, brief, refOf, retrieved, more, promptEvidence, promptBrief, refs };
 }
 
 async function judgeOne(ctx: MatchContext, s: PoolStudent, r: StudentRetrieval, deps: MatchDeps) {
@@ -605,6 +697,96 @@ async function judgeOne(ctx: MatchContext, s: PoolStudent, r: StudentRetrieval, 
     note: x.note,
   }));
   return enforceLevels(reqs.map((q) => q.id), raw, refs, new Map(reqs.map((q) => [q.id, q.text])));
+}
+
+/* ---------- second look at near misses ---------- */
+
+/**
+ * Decides one requirement of a second look. A lift to level 2 needs every one of these: the model says the activity
+ * is shown, it cites at least one ref it was given, its passage is really in a cited row's quote or the text around
+ * it, and the level rules allow 2 for the rows that hold the passage (`evidenceCeiling`, then `enforceLevels` for the
+ * field rule). Self-described, planned, unclear and unproven team rows still cap at 1. A lift is to 2 exactly, never 3.
+ */
+export function checkLift(
+  requirement: Requirement,
+  answer: { shown: boolean; evidence: string[]; passage: string; note: string } | undefined,
+  refs: Map<string, LevelEvidence>,
+  shown: Map<string, Pick<PromptEvidence, "quote" | "context">>,
+): { lifted: RequirementResult | null; reason: string | null; refs: string[] } {
+  const no = (reason: string, cited: string[] = []) => ({ lifted: null, reason, refs: cited });
+  if (!answer) return no("no answer for this requirement");
+  const cited = [...new Set(answer.evidence.map((x) => String(x).trim()).filter(Boolean))];
+  if (!answer.shown) return no("the second look did not find it", cited);
+  const known = cited.filter((ref) => refs.has(ref));
+  if (!known.length) return no("cites no evidence it was given", cited);
+  const holding = known.filter((ref) => {
+    const p = shown.get(ref);
+    return !!p && passageIn(answer.passage, [p.quote, p.context]);
+  });
+  if (!holding.length) return no("the passage is not in the cited evidence", cited);
+  const strong = holding.filter((ref) => evidenceCeiling(refs.get(ref)!).max >= 2);
+  if (!strong.length) return no(evidenceCeiling(refs.get(holding[0])!).why, cited);
+  const { results, adjustments } = enforceLevels([requirement.id], [{ requirementId: requirement.id, level: 2, evidence: strong, note: answer.note }], refs, new Map([[requirement.id, requirement.text]]));
+  const res = results[0];
+  if (res.level < 2) return no(adjustments[0]?.reason ?? "the level rules do not allow 2", cited);
+  return { lifted: { ...res, level: 2 }, reason: null, refs: cited };
+}
+
+/**
+ * One call for one near miss: the requirements in its lift set are read again against the same rows, under the same
+ * refs, that the judge read. A lift replaces that requirement's level (to 2), evidence and note. A failed or malformed
+ * call, or an answer that fails `checkLift`, leaves the judge's result as it was. Nothing is ever lowered.
+ */
+async function secondLookOne(
+  ctx: MatchContext,
+  s: PoolStudent,
+  results: RequirementResult[],
+  miss: NearMiss,
+  input: ReturnType<typeof judgeEvidence>,
+  deps: MatchDeps,
+): Promise<{ results: RequirementResult[]; lifted: number; debug: SecondLookDebug }> {
+  const reqs = ctx.role.spec.requirements;
+  const set = reqs.filter((q) => miss.lift.includes(q.id));
+  const debug: SecondLookDebug = { lift: [...miss.lift], workFitBefore: miss.workFit, workFitAfter: miss.workFit, failed: null, looks: [] };
+  const prompt = secondLookPrompt({
+    requirements: set.map((q) => {
+      const res = results.find((x) => x.requirementId === q.id);
+      return { requirement: q, note: res?.note ?? "", cited: (res?.evidenceIds ?? []).map((id) => input.refOf.get(id)).filter((x): x is string => !!x) };
+    }),
+    evidence: input.promptEvidence,
+    brief: input.promptBrief,
+    avoid: avoidTerms(s),
+  });
+  let out: z.infer<typeof SecondLookOut>;
+  try {
+    out = await deps.ai.json({ purpose: "match:second-look", tier: "smart", system: SECOND_LOOK_SYSTEM, prompt, schema: SecondLookOut });
+  } catch (e) {
+    debug.failed = (e instanceof Error ? e.message : String(e)).slice(0, 300);
+    console.warn("[match] second look failed:", debug.failed);
+    return { results, lifted: 0, debug };
+  }
+  const shown = new Map([...input.promptEvidence, ...input.promptBrief].map((p) => [p.ref, p]));
+  const next = results.map((r) => ({ ...r }));
+  let lifted = 0;
+  for (const q of set) {
+    const i = next.findIndex((x) => x.requirementId === q.id);
+    const answer = out.results.find((x) => String(x.requirementId).trim() === q.id);
+    const verdict = i < 0 || next[i].level !== 1 ? { lifted: null, reason: "not at level 1", refs: [] } : checkLift(q, answer, input.refs, shown);
+    debug.looks.push({
+      requirementId: q.id,
+      lifted: !!verdict.lifted,
+      reason: verdict.reason,
+      passage: (answer?.passage ?? "").trim(),
+      refs: verdict.refs,
+      evidenceIds: verdict.lifted?.evidenceIds ?? [],
+    });
+    if (verdict.lifted) {
+      next[i] = verdict.lifted;
+      lifted++;
+    }
+  }
+  if (!lifted) return { results, lifted: 0, debug };
+  return { results: next, lifted, debug };
 }
 
 /* ---------- explain + ground ---------- */

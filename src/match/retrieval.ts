@@ -34,6 +34,16 @@ export const JUDGE_MAX_EVIDENCE = envInt("PATRON_JUDGE_MAX_EVIDENCE", 30);
  * 65th of 205 for "has diagnosed and fixed bugs by analyzing logs".
  */
 export const JUDGE_MAX_BRIEF = envInt("PATRON_JUDGE_MAX_BRIEF", 300);
+/**
+ * The most second looks one search makes, one smart call each. A near miss is someone left off over one or two
+ * requirements at level 1 (`nearMiss` in score.ts), and the closest to qualifying go first. Unlike the limits above,
+ * PATRON_SECOND_LOOK_MAX=0 is allowed and turns the step off.
+ */
+export const SECOND_LOOK_MAX = (() => {
+  const raw = process.env.PATRON_SECOND_LOOK_MAX;
+  const v = Number(raw);
+  return raw != null && raw.trim() !== "" && Number.isFinite(v) && v >= 0 ? Math.round(v) : 6;
+})();
 
 export interface RetrievalRequirement {
   id: string;
