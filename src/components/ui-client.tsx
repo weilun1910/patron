@@ -125,14 +125,14 @@ export function SubNav({ items }: { items: Array<{ href: string; label: string; 
   const pathname = usePathname();
   const group = useId();
   return (
-    <nav className="no-scrollbar flex items-center gap-1 overflow-x-auto border-b border-hairline">
+    <nav className="no-scrollbar flex items-center gap-1 overflow-x-auto border-b border-hairline in-data-[nav-at=foot]:border-b-0">
       {items.map((it) => {
         const active = it.exact ? pathname === it.href : pathname === it.href || pathname.startsWith(it.href + "/");
         return (
           <Link
             key={it.href}
             href={it.href}
-            className={cx("relative -mb-px flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-small font-medium transition-colors", active ? "text-ink" : "text-ink-3 hover:text-ink-2")}
+            className={cx("relative -mb-px flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-small font-medium transition-colors in-data-[nav-at=foot]:mb-0 focus-visible:-outline-offset-2!", active ? "text-ink" : "text-ink-3 hover:text-ink-2")}
           >
             {it.label}
             {it.count ? <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-ember px-1 text-[11px] font-semibold text-white">{it.count}</span> : null}

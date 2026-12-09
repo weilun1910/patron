@@ -39,6 +39,7 @@ export default async function StudentLayout({ children, params }: { children: Re
       {/* Whose profile this is, on the night ground above the sheet. Only on the student's own pages, where their name already shows. */}
       <Opening
         part="section"
+        navAt="foot"
         nav={
           <SubNav
             items={[

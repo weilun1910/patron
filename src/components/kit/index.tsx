@@ -74,9 +74,8 @@ function SheetEdge({ by }: { by: "section" | "page" }) {
  * - `part="page"` (the default) is a page's own opening. `part="section"` is for a layout whose pages share it (a
  *   student's name above their tabs): it gives way to a page under it that brings its own. Its title is not a
  *   heading, so the page under it keeps the one h1.
- * - `nav` is the section's row of tabs. It sits first, right under the top bar, so it never moves between pages.
- * - `notes` is for a layout's own notices (a view-only line, the owner's edit link). They sit under the tabs on the
- *   night ground, so they stay in one place whether or not the page under them brings its own opening.
+ * - `nav` sits under the top bar by default. With `navAt="foot"` it follows the title and meets the sheet.
+ * - `notes` is for a layout's own notices (a view-only line, the owner's edit link). They sit above the title.
  * - `mark` is the logo or the photo at 64. Both keep their own colours on the dark ground. The disc that stands in
  *   for a hidden photo follows the ground, like a redaction bar.
  * - `tall` is for a page someone lands on. Leave it off for a page inside a section.
@@ -88,6 +87,7 @@ export function Opening({
   tone = "night",
   tall,
   nav,
+  navAt = "top",
   notes,
   eyebrow,
   mark,
@@ -101,6 +101,7 @@ export function Opening({
   tone?: "night" | "paper";
   tall?: boolean;
   nav?: React.ReactNode;
+  navAt?: "top" | "foot";
   notes?: React.ReactNode;
   eyebrow?: React.ReactNode;
   mark?: React.ReactNode;
@@ -153,8 +154,8 @@ export function Opening({
     </>
   );
   const block = (
-    <div data-opening={part} className={tone === "night" ? "night bg-night" : "bg-paper"}>
-      {nav ? <div className={cx(WIDE, tone === "night" ? "pt-1.5" : "pt-0")}>{nav}</div> : null}
+    <div data-opening={part} data-nav-at={navAt} className={tone === "night" ? "night bg-night" : "bg-paper"}>
+      {nav && navAt === "top" ? <div className={cx(WIDE, tone === "night" ? "pt-1.5" : "pt-0")}>{nav}</div> : null}
       {notes ? <div className={cx(WIDE, "flow-root pt-3")}>{notes}</div> : null}
       {body ? (
         <header className={cx(WIDE, tone === "paper" ? "pt-6 md:pt-8" : tall ? "pb-10 pt-12 md:pb-16 md:pt-20" : "pb-8 pt-9 md:pb-10 md:pt-12")}>
@@ -167,6 +168,11 @@ export function Opening({
             ) : null}
           </div>
         </header>
+      ) : null}
+      {nav && navAt === "foot" ? (
+        <Arrive i={first + 2} className={cx(WIDE, "pb-0.5")}>
+          {nav}
+        </Arrive>
       ) : null}
     </div>
   );
