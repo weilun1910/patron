@@ -265,3 +265,106 @@ select {
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* ==========================================================================================================
+ * The frame and the entrances of the inner pages (src/components/kit). docs/design.md says how to use them.
+ * ========================================================================================================== */
+
+/*
+ * The sheet's top edge: paper coming up over the night ground with a round corner. It is drawn once, by the last
+ * night block above the paper. The top bar draws it on a page that has no opening of its own, a section's opening
+ * (a layout) draws it for its pages, and a page's own opening takes over from both.
+ */
+body:has([data-opening]) [data-rise="bar"],
+body:has([data-opening="page"]) [data-rise="section"] {
+  display: none;
+}
+
+/*
+ * A section layout holds its pages in the page column (data-sheet). A page built from the kit (its own <Opening>,
+ * or <Section>s) runs the full width of the window, so the column gets out of its way.
+ */
+[data-sheet]:has([data-section], [data-opening]) {
+  max-width: none;
+  padding: 0;
+}
+
+/*
+ * Entrances. Anything marked data-arrive comes in once when it is first drawn, a step after the one before it
+ * (--i is its place in the order). This is plain CSS, so nothing waits for a script to be shown. A block below
+ * the fold is held back by <Seen> (data-seen="wait") only after the script has run, and let go when it scrolls in.
+ * The fill is `backwards`: once it has arrived an element carries no transform or clip.
+ */
+@keyframes arrive-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+/* A heading or a numeral comes up from behind the line it will sit on. */
+@keyframes arrive-lift {
+  from {
+    transform: translateY(100%);
+    clip-path: inset(-10% -4% 100% -4%);
+  }
+  to {
+    clip-path: inset(-10% -4% -30% -4%);
+  }
+}
+/* A rule draws from the left. */
+@keyframes arrive-draw {
+  from {
+    transform: scaleX(0);
+  }
+}
+/* A kept quote: the wash runs across the words, which are there from the start. */
+@keyframes arrive-mark {
+  from {
+    background-size: 0% 100%;
+  }
+}
+[data-arrive="draw"] {
+  transform-origin: left;
+}
+[data-arrive="mark"] {
+  border-radius: 3px;
+  margin: 0 -2px;
+  padding: 1px 2px;
+  background-image: linear-gradient(var(--color-ember-soft), var(--color-ember-soft));
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-arrive] {
+    animation: arrive-rise var(--arrive-time) var(--ease-out-soft) backwards;
+    animation-delay: calc((var(--i, 0) + var(--i0, 0)) * var(--arrive-step));
+  }
+  /* A section that is on screen when the page opens comes in a few steps after the opening, not along with it. */
+  [data-section] {
+    --i0: 3;
+  }
+  [data-section][data-seen="in"] {
+    --i0: 0;
+  }
+  [data-arrive="lift"] {
+    animation-name: arrive-lift;
+    animation-duration: calc(var(--arrive-time) * 1.25);
+  }
+  [data-arrive="draw"] {
+    animation-name: arrive-draw;
+  }
+  [data-arrive="mark"] {
+    animation-name: arrive-mark;
+    animation-duration: calc(var(--arrive-time) * 1.5);
+  }
+  [data-seen="wait"] [data-arrive] {
+    animation: none;
+    opacity: 0;
+  }
+  [data-seen="wait"] [data-arrive="mark"] {
+    opacity: 1;
+    background-size: 0% 100%;
+  }
+}
