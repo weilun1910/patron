@@ -22,7 +22,7 @@ import { isCopy } from "../core/sample-copies";
 import { artifacts, candidates, evidence, graphEdges, graphNodes, matchRuns, profileRuns, roles, runEvents, sources, startups, students, suggestions } from "../db/schema";
 import type { RequirementResult } from "../core/types";
 import { RECORDING_VERSION, REWRITTEN_NOTE, isWorkNode, nameTerms, studentAlias, type RecArtifact, type RecCited, type RecNode, type RecPerson, type RecQuote, type RecSource, type Recording, type Step } from "../core/recording";
-import { assertNoPrivate, clearBlockedTerms, mergeIdentities, storedPrivateIdentity, type PrivateIdentity } from "../core/private-evidence";
+import { assertNoPrivate, clearBlockedTerms, mergeIdentities, privateIdentity, storedPrivateIdentity, type PrivateIdentity } from "../core/private-evidence";
 import { isBanned } from "../ingest/types";
 import { FILTER_REASONS } from "../match/eligibility";
 import { BAR, MUST_MIN_LEVEL } from "../match/score";
@@ -83,9 +83,14 @@ async function privateIdentityOf(studentIds: string[]): Promise<PrivateIdentity>
   const priv = await privateSourceIds(studentIds);
   const all = await db.select({ id: sources.id, studentId: sources.studentId, kind: sources.kind, locator: sources.locator, label: sources.label }).from(sources).where(inArray(sources.studentId, studentIds));
   const privSources = all.filter((s) => priv.has(s.id));
-  const arts = await db.select({ id: artifacts.id, sourceId: artifacts.sourceId, title: artifacts.title, meta: artifacts.meta, isPrivate: artifacts.isPrivate }).from(artifacts).where(and(inArray(artifacts.studentId, studentIds), eq(artifacts.isPrivate, true)));
-  const ev = arts.length ? await db.select({ artifactId: evidence.artifactId, quote: evidence.quote, locator: evidence.locator, isPrivate: evidence.isPrivate }).from(evidence).where(inArray(evidence.artifactId, arts.map((a) => a.id))) : [];
-  const fromRows = storedPrivateIdentity({ artifacts: arts.map((a) => ({ ...a, meta: a.meta ?? {} })), sources: privSources.map((x) => ({ ...x, locator: repoPath(x.locator) })), evidence: ev.map((e) => ({ ...e, isPrivate: true })) });
+  // Everything read from a private source counts, even when only the source carries the flag.
+  const arts = (await db.select({ id: artifacts.id, sourceId: artifacts.sourceId, title: artifacts.title, meta: artifacts.meta, isPrivate: artifacts.isPrivate }).from(artifacts).where(inArray(artifacts.studentId, studentIds))).filter((a) => a.isPrivate || priv.has(a.sourceId));
+  const artIds = new Set(arts.map((a) => a.id));
+  const ev = (await db.select({ artifactId: evidence.artifactId, quote: evidence.quote, locator: evidence.locator, isPrivate: evidence.isPrivate }).from(evidence).where(inArray(evidence.studentId, studentIds))).filter((e) => e.isPrivate || artIds.has(e.artifactId));
+  const fromRows = storedPrivateIdentity({ artifacts: arts.map((a) => ({ ...a, meta: a.meta ?? {}, isPrivate: true })), sources: privSources.map((x) => ({ ...x, locator: repoPath(x.locator) })), evidence: ev.map((e) => ({ ...e, isPrivate: true })) });
+  // A quote flagged private under an artifact that isn't: its words and its file, not the artifact's name.
+  const loose = ev.filter((e) => !artIds.has(e.artifactId));
+  const fromEvidence = privateIdentity({ paths: loose.map((e) => e.locator).filter(Boolean), quotes: loose.map((e) => e.quote) });
   // A private source whose artifact isn't stored yet still names its repo.
   const fromSources: PrivateIdentity = { terms: privSources.flatMap((x) => [x.label, repoPath(x.locator)]).filter((t) => t && t.length >= 4), quotes: [] };
   // Handles seen only on a student's private repos. A handle that is also on a public source is already public.
@@ -95,7 +100,7 @@ async function privateIdentityOf(studentIds: string[]): Promise<PrivateIdentity>
     const pub = new Set(handlesOf(mine.filter((s) => !priv.has(s.id))).map((h) => h.toLowerCase()));
     for (const h of handlesOf(mine.filter((s) => priv.has(s.id)))) if (!pub.has(h.toLowerCase()) && h.length >= 3) onlyPrivate.push(h);
   }
-  return mergeIdentities([fromRows, fromSources, { terms: onlyPrivate, quotes: [] }]);
+  return mergeIdentities([fromRows, fromSources, fromEvidence, { terms: onlyPrivate, quotes: [] }]);
 }
 
 /** Fields in a recording that hold ids or fixed words rather than text anyone wrote. The blocked-term check skips them. */

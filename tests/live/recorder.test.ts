@@ -271,6 +271,38 @@ describe.skipIf(!ok)("recorder (test database)", () => {
     }
   });
 
+  it("screens a private repo's names even when only the source or one quote carries the flag", async () => {
+    const W = `${P}flagstu`;
+    await db.insert(S.students).values({ id: W, name: "Ines Corwell", email: "icorwell@example.edu", classYear: 2027, major: "Statistics", published: false, preferences: { openTo: ["internship"], roleKinds: [], stages: [], domains: [], blockedCompanies: [], note: "" } } as never);
+    await db.insert(S.sources).values([
+      // Added as a private repo, but what was read from it isn't flagged itself.
+      { id: `${P}fsrc1`, studentId: W, kind: "github_repo", label: "github.com/icorwell/tallow", locator: "https://github.com/icorwell/tallow", access: "private", readAllowed: true, status: "read" },
+      { id: `${P}fsrc2`, studentId: W, kind: "github_repo", label: "github.com/icorwell/notes", locator: "https://github.com/icorwell/notes", readAllowed: true, status: "read" },
+    ] as never);
+    await db.insert(S.artifacts).values([
+      { id: `${P}fart1`, sourceId: `${P}fsrc1`, studentId: W, kind: "repo", title: "tallow", url: "https://github.com/icorwell/tallow", text: "", trust: "verified", contentHash: "hf1", meta: { filesRead: ["src/Quillforge/engine.ts"] } },
+      { id: `${P}fart2`, sourceId: `${P}fsrc2`, studentId: W, kind: "repo", title: "notes", url: "https://github.com/icorwell/notes", text: "Notes on sampling.", trust: "verified", contentHash: "hf2" },
+    ] as never);
+    await db.insert(S.graphNodes).values([
+      { id: `${P}fwork1`, studentId: W, type: "project", label: "Quillforge engine", summary: "A pricing engine.", visible: true, key: `${P}fwork1` },
+      { id: `${P}fwork2`, studentId: W, type: "project", label: "Marrowgate survey", summary: "A survey tool.", visible: true, key: `${P}fwork2` },
+      { id: `${P}fwork3`, studentId: W, type: "project", label: "Sampling notes", summary: "Notes.", visible: true, key: `${P}fwork3` },
+    ] as never);
+    await db.insert(S.evidence).values([
+      { id: `${P}fev1`, studentId: W, artifactId: `${P}fart1`, claim: "Built a pricing engine", quote: "The engine prices each order.", locator: "src/Quillforge/engine.ts", kind: "built", trust: "verified", status: "done", actor: "student", workNodeId: `${P}fwork1` },
+      // One quote flagged private under an artifact that isn't.
+      { id: `${P}fev2`, studentId: W, artifactId: `${P}fart2`, claim: "Built a survey tool", quote: "Marrowgate weights each answer.", locator: "src/Marrowgate/weights.py", kind: "built", trust: "verified", status: "done", actor: "student", workNodeId: `${P}fwork2`, isPrivate: true },
+      { id: `${P}fev3`, studentId: W, artifactId: `${P}fart2`, claim: "Wrote sampling notes", quote: "Notes on sampling.", locator: "README.md", kind: "wrote", trust: "verified", status: "done", actor: "student", workNodeId: `${P}fwork3` },
+    ] as never);
+    await db.insert(S.profileRuns).values({ id: `${P}flagbuild`, studentId: W, kind: "profile", status: "done", startedAt: new Date("2026-12-03T11:00:00Z"), finishedAt: new Date("2026-12-03T11:00:30Z") } as never);
+    const r = (await rec.recordRun(`${P}flagbuild`))!;
+    const json = JSON.stringify(r).toLowerCase();
+    for (const word of ["quillforge", "marrowgate", "tallow"]) expect(json).not.toContain(word);
+    const labels = r.steps.flatMap((x) => (x.kind === "node" && x.node.type === "project" ? [x.node.label] : []));
+    expect(labels).toEqual(["Work in a private repo", "Work in a private repo", "Sampling notes"]);
+    expect(json).toContain("notes on sampling.");
+  });
+
   it("follows a build that is still running from its events", async () => {
     const started = new Date(Date.now() - 4000);
     await db.insert(S.profileRuns).values({ id: `${P}live`, studentId: STU, kind: "profile", status: "running", startedAt: started } as never);
