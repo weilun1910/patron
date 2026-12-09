@@ -1,0 +1,61 @@
+/**
+ * One frame of a run's picture is a pure function of the playhead: which steps have started, and how far into its
+ * beat the current one is. These helpers answer that for any step, plus the masked text both pictures use.
+ */
+import { Fragment } from "react";
+import { maskParts, type Beat } from "@/core/recording";
+
+export interface Frame {
+  /** The playhead, in ms at 1x. */
+  t: number;
+  /** The step playing now. -1 before the first. */
+  cur: number;
+  beats: Beat[];
+  /** Reduced motion: the finished picture, with the current step marked and nothing moving. */
+  calm: boolean;
+}
+
+/** Has this step started? With reduced motion everything already has. */
+export function seen(f: Frame, step: number | undefined): boolean {
+  if (step === undefined || step < 0) return false;
+  return f.calm || step <= f.cur;
+}
+
+/** How far into its beat a step is, 0 to 1. Steps before the current one are done, after it not started. */
+export function prog(f: Frame, step: number | undefined): number {
+  if (step === undefined || step < 0) return 0;
+  if (f.calm || step < f.cur) return 1;
+  if (step > f.cur) return 0;
+  const b = f.beats[step];
+  if (!b || b.dur <= 0) return 1;
+  return Math.max(0, Math.min(1, (f.t - b.start) / b.dur));
+}
+
+/** Is this the step the eye should be on: playing now, or finished within `hold` ms? */
+export function fresh(f: Frame, step: number | undefined, hold = 700): boolean {
+  if (step === undefined || step < 0 || step > f.cur) return false;
+  if (f.calm) return step === f.cur;
+  const b = f.beats[step];
+  return !!b && f.t - (b.start + b.dur) < hold;
+}
+
+export const easeOut = (p: number) => 1 - Math.pow(1 - Math.max(0, Math.min(1, p)), 3);
+
+/** The first part of a beat, stretched to 0..1: `part(p, 0.3)` is done a third of the way in. */
+export const part = (p: number, until: number) => easeOut(until <= 0 ? 1 : p / until);
+
+/** Text with names drawn as short ink bars when names are hidden. */
+export function Masked({ text, terms, hide }: { text: string; terms: string[]; hide: boolean }) {
+  if (!hide || !terms.length || !text) return <>{text}</>;
+  return (
+    <>
+      {maskParts(text, terms).map((p, i) =>
+        p.masked ? (
+          <span key={i} role="img" aria-label="A name, hidden" className="inline-block h-[0.78em] rounded-[2px] bg-ink/75 align-[-0.06em]" style={{ width: `${Math.max(1.4, Math.min(6, p.text.length * 0.48))}em` }} />
+        ) : (
+          <Fragment key={i}>{p.text}</Fragment>
+        ),
+      )}
+    </>
+  );
+}

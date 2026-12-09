@@ -248,3 +248,17 @@ export const IconBook = icon("book", <>
 
 /** A bundle of sample material. */
 export const IconLayers = icon("layers", <path d="m12 3.65 8.55 4.7L12 13.05l-8.55-4.7ZM3.45 12.3l8.55 4.7 8.55-4.7m-17.1 3.95 8.55 4.7 8.55-4.7" />);
+
+/* Drawn by hand for the run player, in the set's grid and stroke. */
+
+/** Play: a triangle with softened corners. */
+export const IconPlay = icon("play", <path d="M8 5.6v12.8c0 .8.86 1.28 1.53.86l10.2-6.4a1 1 0 0 0 0-1.72L9.53 4.74C8.86 4.32 8 4.8 8 5.6Z" />);
+
+/** Pause: two bars. */
+export const IconPause = icon("pause", <path d="M8.75 5.5v13m6.5-13v13" />);
+
+/** Full screen: four corners pointing out. */
+export const IconExpand = icon("expand", <path d="M4.75 9.25v-4.5h4.5m5.5 0h4.5v4.5m0 5.5v4.5h-4.5m-5.5 0h-4.5v-4.5" />);
+
+/** Leave full screen: four corners pointing in. */
+export const IconShrink = icon("shrink", <path d="M9.25 4.75v4.5h-4.5m14.5 0h-4.5v-4.5m0 14.5v-4.5h4.5m-14.5 0h4.5v4.5" />);

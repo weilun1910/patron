@@ -1,0 +1,457 @@
+/**
+ * Where everything in a run's picture sits. Pure and deterministic: the same recording on the same stage always
+ * lays out the same way, so a replay looks the same every time and a baked recording looks the same on the homepage.
+ *
+ * Positions are in stage units. The player draws the stage at a fixed size and scales it to fit, so text scales with
+ * it. A wide stage (the admin page, a full screen, the homepage band) reads left to right. A tall one (a phone) reads
+ * top to bottom.
+ */
+import { isWorkNode, type RecNode, type RecQuote, type RecRequirement, type RecSource, type Recording } from "@/core/recording";
+
+export interface Stage {
+  w: number;
+  h: number;
+  tall: boolean;
+}
+
+export const ROOM: Stage = { w: 1000, h: 600, tall: false };
+export const BAND: Stage = { w: 1000, h: 520, tall: false };
+export const PHONE: Stage = { w: 400, h: 620, tall: true };
+
+export interface Pt {
+  x: number;
+  y: number;
+}
+export interface Box extends Pt {
+  w: number;
+  h: number;
+}
+
+/* ---------------- what a recording holds ---------------- */
+
+export interface ProfileCast {
+  sources: RecSource[];
+  quotes: RecQuote[];
+  works: RecNode[];
+  shows: RecNode[];
+  edges: Array<{ from: string; to: string; strength: number; evidenceIds: string[] }>;
+}
+
+export function profileCast(rec: Recording): ProfileCast {
+  const quotes: RecQuote[] = [];
+  const nodes = new Map<string, RecNode>();
+  const edges = new Map<string, ProfileCast["edges"][number]>();
+  for (const s of rec.steps) {
+    if (s.kind === "quote") quotes.push(s.quote);
+    else if (s.kind === "node") nodes.set(s.node.id, s.node);
+    else if (s.kind === "edge") edges.set(`${s.from}>${s.to}`, { from: s.from, to: s.to, strength: s.strength, evidenceIds: s.evidenceIds });
+  }
+  const all = [...nodes.values()];
+  return { sources: rec.sources, quotes, works: all.filter(isWorkNode), shows: all.filter((n) => !isWorkNode(n)), edges: [...edges.values()] };
+}
+
+export interface SearchCast {
+  requirements: RecRequirement[];
+  aliases: string[];
+  pool: number;
+}
+
+export function searchCast(rec: Recording): SearchCast {
+  let requirements: RecRequirement[] = [];
+  const aliases: string[] = [];
+  for (const s of rec.steps) {
+    if (s.kind === "role") requirements = s.requirements;
+    if ((s.kind === "judging" || s.kind === "judged") && !aliases.includes(s.alias)) aliases.push(s.alias);
+  }
+  return { requirements, aliases, pool: rec.pool };
+}
+
+/* ---------------- small geometry ---------------- */
+
+const GOLDEN = Math.PI * (3 - Math.sqrt(5));
+
+/** Points in an ellipse, filled from the middle outward: a sunflower. Quote k lands at point k, so a source's dots grow as it is read. */
+export function sunflower(n: number, c: Pt, rx: number, ry: number): Pt[] {
+  return Array.from({ length: n }, (_, k) => {
+    const r = Math.sqrt((k + 0.5) / Math.max(1, n));
+    const a = k * GOLDEN;
+    return { x: c.x + rx * r * Math.cos(a), y: c.y + ry * r * Math.sin(a) };
+  });
+}
+
+/**
+ * Spreads items along a line so none overlap, keeping each as close to where it wants to be as it can. `wants` are
+ * centres; `lo` and `hi` are the edges the items must stay between.
+ */
+export function spread(wants: number[], size: number, gap: number, lo: number, hi: number): number[] {
+  const order = wants.map((v, i) => ({ v, i })).sort((a, b) => a.v - b.v || a.i - b.i);
+  const pos = order.map((o) => o.v);
+  const step = size + gap;
+  for (let k = 1; k < pos.length; k++) pos[k] = Math.max(pos[k], pos[k - 1] + step);
+  const over = pos.length ? pos[pos.length - 1] + size / 2 - hi : 0;
+  if (over > 0) for (let k = pos.length - 1; k >= 0; k--) pos[k] = Math.min(pos[k] - (k === pos.length - 1 ? over : 0), k < pos.length - 1 ? pos[k + 1] - step : Infinity);
+  const under = pos.length ? lo - (pos[0] - size / 2) : 0;
+  if (under > 0) for (let k = 0; k < pos.length; k++) pos[k] += under;
+  const out = new Array<number>(wants.length);
+  order.forEach((o, k) => (out[o.i] = pos[k]));
+  return out;
+}
+
+/** Even slots between lo and hi. */
+export function slots(n: number, lo: number, hi: number): number[] {
+  if (n <= 0) return [];
+  const step = (hi - lo) / n;
+  return Array.from({ length: n }, (_, i) => lo + step * (i + 0.5));
+}
+
+/** About how wide a line of text is, for laying out labels before the browser has drawn them. */
+export function textWidth(s: string, px: number): number {
+  let w = 0;
+  for (const ch of s) w += /[A-Z]/.test(ch) ? 0.64 : /[ilj.,'|!:;]/.test(ch) ? 0.28 : ch === " " ? 0.27 : /[mwMW]/.test(ch) ? 0.82 : 0.54;
+  return w * px;
+}
+
+/** A cubic curve between two points with level tangents, the line Patron draws everywhere. */
+export function curve(a: Pt, b: Pt, tall = false): string {
+  if (tall) {
+    const c = Math.max(18, Math.abs(b.y - a.y) * 0.5);
+    return `M${a.x.toFixed(1)},${a.y.toFixed(1)} C${a.x.toFixed(1)},${(a.y + c).toFixed(1)} ${b.x.toFixed(1)},${(b.y - c).toFixed(1)} ${b.x.toFixed(1)},${b.y.toFixed(1)}`;
+  }
+  const c = Math.max(24, Math.abs(b.x - a.x) * 0.5);
+  return `M${a.x.toFixed(1)},${a.y.toFixed(1)} C${(a.x + c).toFixed(1)},${a.y.toFixed(1)} ${(b.x - c).toFixed(1)},${b.y.toFixed(1)} ${b.x.toFixed(1)},${b.y.toFixed(1)}`;
+}
+
+/* ---------------- a profile ---------------- */
+
+/** The bucket that holds work Patron left off to start, so a big profile's extra work doesn't crowd the column. */
+export const HIDDEN_BUCKET = "hidden-work";
+
+export interface ProfileLayout {
+  stage: Stage;
+  sources: Map<string, Box & { anchor: Pt; compact: boolean; field: Pt }>;
+  dots: Map<string, Pt & { r: number }>;
+  /** Visible work, plus the bucket for work left off to start. */
+  works: Map<string, Box & { in: Pt; out: Pt }>;
+  /** Which card a node's threads go to: itself, or the bucket. */
+  workOf: Map<string, string>;
+  shows: Map<string, Box & { dot: Pt }>;
+  groups: Array<{ title: string; x: number; y: number }>;
+  /** Where a quote's words show while it is being read. */
+  words: (quoteId: string) => Box;
+  /** Where the quote threads end on a work card, spread so they fan in. */
+  threadEnd: (quoteId: string) => Pt;
+  dotR: number;
+  showText: number;
+  workText: number;
+}
+
+const GROUPS: Array<{ type: string; title: string }> = [
+  { type: "signal", title: "Strengths" },
+  { type: "skill", title: "Skills" },
+  { type: "interest", title: "Keeps coming back to" },
+];
+
+export function layoutProfile(rec: Recording, stage: Stage): ProfileLayout {
+  const cast = profileCast(rec);
+  return stage.tall ? profileTall(cast, stage) : profileWide(cast, stage);
+}
+
+/** The work cards: visible work in order, and one bucket for the rest when there is any. */
+function workColumn(cast: ProfileCast): { cards: string[]; workOf: Map<string, string>; bucket: string[] } {
+  const visible = cast.works.filter((n) => n.visible);
+  const hidden = cast.works.filter((n) => !n.visible);
+  const workOf = new Map<string, string>();
+  for (const n of visible) workOf.set(n.id, n.id);
+  for (const n of hidden) workOf.set(n.id, HIDDEN_BUCKET);
+  return { cards: [...visible.map((n) => n.id), ...(hidden.length ? [HIDDEN_BUCKET] : [])], workOf, bucket: hidden.map((n) => n.id) };
+}
+
+function quotesBySource(cast: ProfileCast): Map<string, RecQuote[]> {
+  const m = new Map<string, RecQuote[]>(cast.sources.map((s) => [s.id, []]));
+  for (const q of cast.quotes) (m.get(q.sourceId) ?? m.set(q.sourceId, []).get(q.sourceId)!).push(q);
+  return m;
+}
+
+function profileWide(cast: ProfileCast, stage: Stage): ProfileLayout {
+  const { w: W, h: H } = stage;
+  const pad = 22;
+  const n = Math.max(1, cast.sources.length);
+  const segment = (H - pad * 2) / n;
+  const compact = segment < 44;
+
+  // Column edges, in stage units.
+  const srcX = pad;
+  const srcW = 176;
+  const fieldC = 296;
+  const fieldRx = 80;
+  const workL = 476;
+  const workW = 220;
+  const showDotX = 802;
+
+  const sources = new Map<string, Box & { anchor: Pt; compact: boolean; field: Pt }>();
+  const dots = new Map<string, Pt & { r: number }>();
+  const bySource = quotesBySource(cast);
+  const ys = slots(n, pad, H - pad);
+  const most = Math.max(1, ...[...bySource.values()].map((q) => q.length));
+  // One dot size for the whole picture, small enough for the busiest source to fit its slot.
+  const maxRy = Math.max(7, segment / 2 - (compact ? 1.5 : 8));
+  const spacing = Math.min(19, Math.sqrt((Math.PI * fieldRx * maxRy) / most));
+  const dotR = Math.max(1.6, Math.min(4, spacing * 0.22));
+  cast.sources.forEach((s, i) => {
+    const y = ys[i];
+    const h = compact ? Math.min(segment - 2, 26) : 38;
+    const qs = bySource.get(s.id) ?? [];
+    // A rounded cluster, a little wider than tall, flattened only when the slot is short.
+    const area = Math.max(1, qs.length) * spacing * spacing;
+    let rx = Math.min(fieldRx, Math.max(8, Math.sqrt(area / Math.PI) * 1.3));
+    let ry = area / (Math.PI * rx);
+    if (ry > maxRy) {
+      ry = maxRy;
+      rx = Math.min(fieldRx, area / (Math.PI * ry));
+    }
+    sources.set(s.id, { x: srcX, y: y - h / 2, w: srcW, h, anchor: { x: srcX + srcW, y }, compact, field: { x: fieldC - rx - 8, y } });
+    sunflower(qs.length, { x: fieldC, y }, rx, ry).forEach((p, k) => dots.set(qs[k].id, { ...p, r: dotR }));
+  });
+
+  // Work: each card sits level with the middle of its quotes, then the column is spread so cards don't touch.
+  const col = workColumn(cast);
+  const quotesOf = new Map<string, RecQuote[]>();
+  for (const q of cast.quotes) {
+    const card = q.workId ? col.workOf.get(q.workId) : undefined;
+    if (card) (quotesOf.get(card) ?? quotesOf.set(card, []).get(card)!).push(q);
+  }
+  // A long list of work packs its cards closer, down to one line each, so the column always fits the stage.
+  const gap = col.cards.length > 9 ? 5 : 10;
+  const cardH = Math.max(18, Math.min(60, (H - pad * 2 - gap * (col.cards.length - 1)) / Math.max(1, col.cards.length)));
+  const wantY = col.cards.map((id, i) => {
+    const qs = quotesOf.get(id) ?? [];
+    if (id === HIDDEN_BUCKET) return H - pad - cardH / 2 + i * 0.001;
+    if (!qs.length) return H / 2 + i * 0.001;
+    return qs.reduce((t, q) => t + (dots.get(q.id)?.y ?? H / 2), 0) / qs.length;
+  });
+  const workY = spread(wantY, cardH, gap, pad, H - pad);
+  const works = new Map<string, Box & { in: Pt; out: Pt }>();
+  col.cards.forEach((id, i) => {
+    const y = workY[i];
+    works.set(id, { x: workL, y: y - cardH / 2, w: workW, h: cardH, in: { x: workL, y }, out: { x: workL + workW, y } });
+  });
+  const workOf = new Map(col.workOf);
+
+  // What the work shows: grouped, each group ordered by the height of the work behind it, so lines cross less.
+  const cardY = new Map(col.cards.map((id, i) => [id, workY[i]]));
+  const behind = (id: string) => {
+    const ys2 = cast.edges.filter((e) => e.to === id).map((e) => cardY.get(workOf.get(e.from) ?? "") ?? H / 2);
+    return ys2.length ? ys2.reduce((a, b) => a + b, 0) / ys2.length : H / 2;
+  };
+  const groups: Array<{ title: string; x: number; y: number }> = [];
+  const shows = new Map<string, Box & { dot: Pt }>();
+  const grouped = GROUPS.map((g) => ({ ...g, nodes: cast.shows.filter((s) => s.type === g.type && s.visible).sort((a, b) => behind(a.id) - behind(b.id) || a.label.localeCompare(b.label)) })).filter((g) => g.nodes.length);
+  const rows = grouped.reduce((t, g) => t + g.nodes.length, 0);
+  const crowded = rows > 22;
+  const headH = crowded ? 18 : 22;
+  const groupGap = crowded ? 5 : 8;
+  const rowH = Math.max(12.5, Math.min(27, (H - pad * 2 - headH * grouped.length - groupGap * (grouped.length - 1)) / Math.max(1, rows)));
+  const total = rows * rowH + headH * grouped.length + groupGap * (grouped.length - 1);
+  let y = Math.max(pad, (H - total) / 2);
+  for (const g of grouped) {
+    groups.push({ title: g.title, x: showDotX - 4, y });
+    y += headH;
+    for (const node of g.nodes) {
+      shows.set(node.id, { x: showDotX, y, w: W - pad - showDotX, h: rowH, dot: { x: showDotX, y: y + rowH / 2 } });
+      y += rowH;
+    }
+    y += groupGap;
+  }
+
+  const fan = new Map<string, Pt>();
+  for (const [card, qs] of quotesOf) {
+    const b = works.get(card);
+    if (!b) continue;
+    const sorted = [...qs].sort((a, c) => (dots.get(a.id)?.y ?? 0) - (dots.get(c.id)?.y ?? 0));
+    // The threads gather into a short stretch of the card's edge, so a card's quotes read as one bundle.
+    const span = Math.min(b.h - 12, 4 + sorted.length * 0.9);
+    sorted.forEach((q, k) => fan.set(q.id, { x: b.in.x, y: b.y + b.h / 2 - span / 2 + (span * (k + 0.5)) / sorted.length }));
+  }
+
+  return {
+    stage,
+    sources,
+    dots,
+    works,
+    workOf,
+    shows,
+    groups,
+    words: (id) => {
+      const d = dots.get(id) ?? { x: fieldC, y: H / 2 };
+      const top = Math.max(pad, Math.min(H - pad - 96, d.y - 30));
+      return { x: fieldC + fieldRx + 46, y: top, w: 430, h: 96 };
+    },
+    threadEnd: (id) => fan.get(id) ?? { x: workL, y: H / 2 },
+    dotR,
+    showText: rowH < 15 ? 10.5 : rowH < 21 ? 11.5 : 12.5,
+    workText: cardH < 38 ? 12.5 : 13.5,
+  };
+}
+
+/** Lays labels out in rows that wrap, centred. Returns each label's box. */
+function flow(items: Array<{ id: string; w: number }>, x0: number, x1: number, y0: number, rowH: number, gap: number): Map<string, Box> {
+  const out = new Map<string, Box>();
+  const rows: Array<Array<{ id: string; w: number }>> = [[]];
+  let used = 0;
+  for (const it of items) {
+    const row = rows[rows.length - 1];
+    if (row.length && used + gap + it.w > x1 - x0) {
+      rows.push([it]);
+      used = it.w;
+    } else {
+      used += (row.length ? gap : 0) + it.w;
+      row.push(it);
+    }
+  }
+  rows.forEach((row, r) => {
+    const width = row.reduce((t, it) => t + it.w, 0) + gap * (row.length - 1);
+    let x = x0 + (x1 - x0 - width) / 2;
+    for (const it of row) {
+      out.set(it.id, { x, y: y0 + r * (rowH + gap), w: it.w, h: rowH });
+      x += it.w + gap;
+    }
+  });
+  return out;
+}
+
+function profileTall(cast: ProfileCast, stage: Stage): ProfileLayout {
+  const { w: W, h: H } = stage;
+  const pad = 14;
+  const n = Math.max(1, cast.sources.length);
+  const slotW = (W - pad * 2) / n;
+  const compact = slotW < 74;
+  const xs = slots(n, pad, W - pad);
+  const srcTop = 10;
+  const srcH = compact ? 26 : 40;
+
+  const bySource = quotesBySource(cast);
+  const most = Math.max(1, ...[...bySource.values()].map((q) => q.length));
+  const fieldY = srcTop + srcH + 58;
+  const rx = Math.max(6, Math.min(56, slotW / 2 - 3));
+  const maxRy = 50;
+  const spacing = Math.min(11, Math.sqrt((Math.PI * rx * maxRy) / most));
+  const dotR = Math.max(1.5, Math.min(2.8, spacing * 0.27));
+  const sources = new Map<string, Box & { anchor: Pt; compact: boolean; field: Pt }>();
+  const dots = new Map<string, Pt & { r: number }>();
+  cast.sources.forEach((s, i) => {
+    const x = xs[i];
+    const qs = bySource.get(s.id) ?? [];
+    const ry = Math.min(maxRy, Math.max(8, (qs.length * spacing * spacing) / (Math.PI * rx)));
+    sources.set(s.id, { x: x - slotW / 2 + 2, y: srcTop, w: slotW - 4, h: srcH, anchor: { x, y: srcTop + srcH }, compact, field: { x, y: fieldY - ry - 6 } });
+    sunflower(qs.length, { x, y: fieldY }, rx, ry).forEach((p, k) => dots.set(qs[k].id, { ...p, r: dotR }));
+  });
+
+  const col = workColumn(cast);
+  const workPx = 11.5;
+  // Work sits side by side, up to three to a row, so every card's threads come straight down into it.
+  const worksTop = fieldY + maxRy + 46;
+  const per = Math.min(3, Math.max(1, col.cards.length));
+  const gapW = 7;
+  const cardW = (W - pad * 2 - gapW * (per - 1)) / per;
+  const cardH = 40;
+  const works = new Map<string, Box & { in: Pt; out: Pt }>();
+  col.cards.forEach((id, i) => {
+    const r = Math.floor(i / per);
+    const inRow = Math.min(per, col.cards.length - r * per);
+    const rowW = inRow * cardW + gapW * (inRow - 1);
+    const x = pad + (W - pad * 2 - rowW) / 2 + (i % per) * (cardW + gapW);
+    const y = worksTop + r * (cardH + gapW);
+    works.set(id, { x, y, w: cardW, h: cardH, in: { x: x + cardW / 2, y }, out: { x: x + cardW / 2, y: y + cardH } });
+  });
+  const worksBottom = Math.max(worksTop, ...[...works.values()].map((b) => b.y + b.h));
+
+  // What the work shows flows in rows under the work. A long list steps the text down until it fits the stage.
+  const showNodes = GROUPS.flatMap((g) => cast.shows.filter((s) => s.type === g.type && s.visible));
+  let showPx = 11;
+  let showBoxes = new Map<string, Box>();
+  for (const [px, rowH, top] of [[11, 18, 56], [10, 16, 44], [9.5, 15, 36]] as const) {
+    showPx = px;
+    showBoxes = flow(showNodes.map((s) => ({ id: s.id, w: Math.min(W - pad * 2, textWidth(s.label, px) + 15) })), pad, W - pad, worksBottom + top, rowH, 5);
+    if (Math.max(0, ...[...showBoxes.values()].map((b) => b.y + b.h)) <= H - pad) break;
+  }
+  const shows = new Map<string, Box & { dot: Pt }>();
+  // Anything that still doesn't fit is left off the phone picture; the steps column names it as it comes.
+  for (const [id, b] of showBoxes) if (b.y + b.h <= H - pad) shows.set(id, { ...b, dot: { x: b.x + 5, y: b.y + b.h / 2 } });
+
+  const fan = new Map<string, Pt>();
+  for (const q of cast.quotes) {
+    const card = q.workId ? col.workOf.get(q.workId) : undefined;
+    const b = card ? works.get(card) : undefined;
+    if (b) fan.set(q.id, b.in);
+  }
+  return {
+    stage,
+    sources,
+    dots,
+    works,
+    workOf: col.workOf,
+    shows,
+    groups: [],
+    words: () => ({ x: pad, y: worksTop - 10, w: W - pad * 2, h: 110 }),
+    threadEnd: (id) => fan.get(id) ?? { x: W / 2, y: worksTop },
+    dotR,
+    showText: showPx,
+    workText: workPx,
+  };
+}
+
+/* ---------------- a search ---------------- */
+
+export interface SearchLayout {
+  stage: Stage;
+  requirements: Map<string, Box & { anchor: Pt }>;
+  candidates: Map<string, Box & { anchor: Pt }>;
+  pool: Array<Pt>;
+  poolLabel: Pt;
+  /** Where the quote the judge cited shows. */
+  card: (requirementId: string, alias: string) => Box;
+  reqText: number;
+}
+
+export function layoutSearch(rec: Recording, stage: Stage): SearchLayout {
+  const cast = searchCast(rec);
+  const { w: W, h: H, tall } = stage;
+  const pad = tall ? 14 : 22;
+  const reqW = tall ? 196 : 300;
+  const candX = tall ? W - pad - 132 : 700;
+  const bottom = tall ? H - 170 : H - pad;
+
+  const requirements = new Map<string, Box & { anchor: Pt }>();
+  const rys = slots(cast.requirements.length, pad, bottom - (tall ? 0 : 34));
+  const reqH = Math.min(tall ? 78 : 86, (bottom - pad) / Math.max(1, cast.requirements.length) - 8);
+  cast.requirements.forEach((r, i) => requirements.set(r.id, { x: pad, y: rys[i] - reqH / 2, w: reqW, h: reqH, anchor: { x: pad + reqW + 10, y: rys[i] } }));
+
+  const candidates = new Map<string, Box & { anchor: Pt }>();
+  const poolRow = tall ? bottom - 20 : H - pad - 14;
+  const cys = slots(cast.aliases.length, pad, poolRow - 24);
+  const candH = Math.min(52, (poolRow - 24 - pad) / Math.max(1, cast.aliases.length) - 6);
+  cast.aliases.forEach((a, i) => candidates.set(a, { x: candX, y: cys[i] - candH / 2, w: W - pad - candX, h: candH, anchor: { x: candX - 6, y: cys[i] } }));
+
+  const poolN = Math.min(cast.pool, 60);
+  const dotGap = Math.min(11, (W - pad - candX) / Math.max(1, poolN));
+  const pool = Array.from({ length: poolN }, (_, i) => ({ x: candX + 4 + i * dotGap, y: poolRow }));
+
+  const laneL = pad + reqW + 34;
+  const laneR = candX - 40;
+  return {
+    stage,
+    requirements,
+    candidates,
+    pool,
+    poolLabel: { x: candX, y: poolRow + 10 },
+    card: (rid, alias) => {
+      if (tall) return { x: pad, y: H - 158, w: W - pad * 2, h: 146 };
+      const a = requirements.get(rid)?.anchor.y ?? H / 2;
+      const b = candidates.get(alias)?.anchor.y ?? H / 2;
+      const h = 132;
+      const y = Math.max(pad, Math.min(H - pad - h, (a + b) / 2 - h / 2));
+      return { x: laneL, y, w: laneR - laneL, h };
+    },
+    reqText: tall ? 11.5 : 13,
+  };
+}
