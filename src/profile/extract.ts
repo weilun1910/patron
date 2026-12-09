@@ -211,6 +211,15 @@ export interface ExtractResult {
   proposed: number;
   grounded: number;
   dropped: { reason: string; claim: string }[];
+  /** Chunks that came back under-read and were asked once more (set by extractArtifact; empty when none were). */
+  reasks?: Reask[];
+}
+
+/** One chunk asked a second time: which chunk, how many items its first read kept, and the error if the re-ask failed. */
+export interface Reask {
+  chunk: number;
+  kept: number;
+  error?: string;
 }
 
 export function extractTier(a: ArtifactForExtract): "fast" | "smart" {
@@ -219,26 +228,88 @@ export function extractTier(a: ArtifactForExtract): "fast" | "smart" {
   return a.text.length > 3000 ? "smart" : "fast";
 }
 
-/** Runs extraction on an artifact (chunked if long), then grounds and cleans every item. */
+/**
+ * The under-read guard. A chunk at least this long whose first answer keeps this many items or fewer after
+ * grounding is asked once more: a 4K README read down to one line hides real results, and nothing else shows it.
+ */
+export const REASK_MIN_CHARS = 3000;
+export const REASK_MAX_ITEMS = 2;
+/** Longest kept quote repeated in the re-ask line; a longer one is cut, which is still enough to recognize it. */
+const REASK_QUOTE_CHARS = 200;
+
+export function isUnderRead(chunk: string, kept: number): boolean {
+  return chunk.length >= REASK_MIN_CHARS && kept <= REASK_MAX_ITEMS;
+}
+
+/**
+ * The one line added to the end of a chunk's prompt when it is asked again. It names what the first read kept so
+ * it isn't repeated, and says an empty answer is fine so the model doesn't invent items to have something to say.
+ */
+export function reaskLine(kept: GroundedItem[], workKeys: string[]): string {
+  const quote = (q: string) => {
+    const one = q.replace(/\s+/g, " ").trim();
+    return `"${one.length > REASK_QUOTE_CHARS ? `${one.slice(0, REASK_QUOTE_CHARS - 3).trimEnd()}...` : one}"`;
+  };
+  const first = kept.length
+    ? `A first read of this text kept only ${kept.length} item${kept.length === 1 ? "" : "s"}: ${kept.map((k) => quote(k.quote)).join("; ")}. Do not repeat ${kept.length === 1 ? "it" : "them"}.`
+    : `A first read of this text kept no items.`;
+  const keys = workKeys.length ? ` Keep the work keys it used (${workKeys.join(", ")}) for the same work.` : "";
+  return `${first} Go section by section, including results, tables and closing lines, and record what ${kept.length ? "else " : ""}the text shows the student doing, each with its own exact quote.${keys} If there is nothing more, an empty list is fine; do not invent items.`;
+}
+
+/** For the build log: says when a source was asked twice, and whether the second ask failed. */
+export function reaskNote(reasks: Reask[] | undefined): string {
+  if (!reasks?.length) return "";
+  const kept = reasks.map((r) => r.kept).join(", ");
+  const asked = reasks.length === 1 ? `re-asked: first read kept ${kept}` : `re-asked ${reasks.length} parts: first reads kept ${kept}`;
+  const failed = reasks.filter((r) => r.error);
+  const who = reasks.length === 1 ? "the re-ask failed, the first read stands" : `${failed.length} of ${reasks.length} re-asks failed, ${failed.length === 1 ? "its first read stands" : "their first reads stand"}`;
+  return `, ${asked}${failed.length ? `; ${who} (${failed[0].error})` : ""}`;
+}
+
+/**
+ * Runs extraction on an artifact (chunked if long), then grounds and cleans every item. A chunk that comes back
+ * under-read (isUnderRead) is asked once more, never twice; both answers go through the same grounding and dedupe.
+ * Every other chunk sends exactly the request it always has, so cached answers still apply.
+ */
 export async function extractArtifact(ai: Ai, a: ArtifactForExtract): Promise<ExtractResult> {
   const chunks = chunkText(a.text);
   const named = studentHeader(a.text, a.studentName, a.studentHandles).length > 0;
-  const outs = await Promise.all(
-    chunks.map((c, i) =>
-      ai.json({
-        purpose: "extract",
-        // Long prose pages get the high-thinking tier: the fast tier summarizes them into one item per section.
-        tier: extractTier(a),
-        system: EXTRACT_SYSTEM,
-        ...(named ? {} : { acceptCachedFrom: [EXTRACT_SYSTEM_V1] }),
-        prompt: extractPrompt(a, c, { i, n: chunks.length }),
-        schema: ExtractOutputSent,
-        cacheSchema: ExtractOutput,
-        temperature: 0.2,
-      }),
-    ),
+  const ask = (prompt: string, legacy: boolean) =>
+    ai.json({
+      purpose: "extract",
+      // Long prose pages get the high-thinking tier: the fast tier summarizes them into one item per section.
+      tier: extractTier(a),
+      system: EXTRACT_SYSTEM,
+      ...(legacy ? { acceptCachedFrom: [EXTRACT_SYSTEM_V1] } : {}),
+      prompt,
+      schema: ExtractOutputSent,
+      cacheSchema: ExtractOutput,
+      temperature: 0.2,
+    });
+  const reasks: Reask[] = [];
+  const answers = await Promise.all(
+    chunks.map(async (c, i) => {
+      const prompt = extractPrompt(a, c, { i, n: chunks.length });
+      const first = await ask(prompt, !named);
+      const read = groundExtraction(a, [first]);
+      if (!isUnderRead(c, read.items.length)) return { first, more: null };
+      const reask: Reask = { chunk: i, kept: read.items.length };
+      reasks.push(reask);
+      try {
+        // A new prompt, so nothing was cached for it under the old system prompt either.
+        const more = await ask(`${prompt}\n${reaskLine(read.items, read.works.map((w) => w.key))}`, false);
+        return { first, more };
+      } catch (e) {
+        reask.error = (e instanceof Error ? e.message : String(e)).slice(0, 160);
+        return { first, more: null };
+      }
+    }),
   );
-  return groundExtraction(a, outs);
+  // First reads go first, so their works and their items lead; the student reading of a repeated quote still wins.
+  const outs = [...answers.map((x) => x.first), ...answers.flatMap((x) => (x.more ? [x.more] : []))];
+  reasks.sort((x, y) => x.chunk - y.chunk);
+  return { ...groundExtraction(a, outs), reasks };
 }
 
 const ACTOR_RANK: Record<ExtractedEvidence["actor"], number> = { unclear: 0, team: 1, student: 2 };

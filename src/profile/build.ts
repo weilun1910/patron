@@ -17,7 +17,7 @@ import { readText } from "../ingest/text";
 import { readSamplePack } from "../ingest/samplePack";
 import { FixtureSourceError, SkipSourceError, isBanned, privateTerms, type FetchedArtifact, type ReadContext } from "../ingest/types";
 import { allSourcesFailedMessage, plainError, PlainError } from "./errors";
-import { extractArtifact, type ExtractResult } from "./extract";
+import { extractArtifact, reaskNote, type ExtractResult } from "./extract";
 import { buildGraph, directConsolidation, isSmallBuild, runConsolidation, type ArtifactIn, type EvidenceIn, type WorkHint } from "./consolidate";
 import { lintTerms, majorTerms, plainDashes } from "./lint";
 import { promptTerms, writeFounderText, type PreviewItem } from "./summary";
@@ -194,7 +194,7 @@ export async function buildProfile(studentId: string, runId: string, opts: Build
             const res = await extractArtifact(ai, { title: stored.title, kind: f.kind, trust: f.trust, url: f.url, text: stored.text, meta: f.meta, studentName: stu.name, studentHandles: ctx.githubHandles });
             proposed += res.proposed;
             grounded += res.grounded;
-            log(`  ${src.label} / ${stored.title}: ${res.items.length} items (${res.grounded}/${res.proposed} grounded)`);
+            log(`  ${src.label} / ${stored.title}: ${res.items.length} items (${res.grounded}/${res.proposed} grounded)${reaskNote(res.reasks)}`);
             await db.update(artifacts).set({ meta: { ...f.meta, _works: res.works } }).where(eq(artifacts.id, stored.id));
             const ids = await storeEvidence(studentId, stored.id, f.trust, res);
             touchedEvidence.push(...ids);

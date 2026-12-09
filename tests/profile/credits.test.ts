@@ -247,12 +247,15 @@ describe("extractArtifact cache keys", () => {
       },
       embed: async () => [],
     };
+    // Both texts are long and the fake answers are empty, so each is also re-asked once; the first ask is the one
+    // that can match an old cached answer.
     await extractArtifact(ai, { title: "forearm-sled", kind: "repo", trust: "verified", url: null, text: SLED, meta: {}, studentName: "Tobias Wren" });
     expect(asked[0].system).toBe(EXTRACT_SYSTEM);
     expect(asked[0].acceptCachedFrom).toEqual([EXTRACT_SYSTEM_V1]);
+    const lena = asked.length;
     await extractArtifact(ai, { title: "Paper", kind: "document", trust: "document", url: null, text: LENA_PAPER, meta: {}, studentName: "Lena Fischbach" });
-    expect(asked[1].acceptCachedFrom).toBeUndefined();
-    expect(asked[1].prompt).toContain("student: Lena Fischbach");
+    expect(asked[lena].acceptCachedFrom).toBeUndefined();
+    expect(asked[lena].prompt).toContain("student: Lena Fischbach");
   });
 });
 
