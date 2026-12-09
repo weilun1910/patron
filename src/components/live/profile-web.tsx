@@ -18,10 +18,10 @@
  *
  * Everything is placed by layout.ts and drawn from the frame alone, so the same playhead always gives the same picture.
  */
-import { useId, useMemo } from "react";
+import { useId, useMemo, useState } from "react";
 import { isWorkNode, maskPlain, type RecQuote, type Recording } from "@/core/recording";
 import { cx } from "../ui";
-import { IconDocument, IconGlobe, IconLock, IconPen, IconRepo, type IconComponent } from "../icons";
+import { IconDocument, IconGlobe, IconLock, IconMinus, IconPen, IconPlus, IconRepo, type IconComponent } from "../icons";
 import { type Frame, Masked, fresh, part, plain, prog, seen } from "./frame";
 import { HIDDEN_BUCKET, LEAD_MAX_LINES, curve, describeProfile, keptProof, profileCast, shortTitle, textWidth, type ProfileCast, type ProfileLayout, type Proof } from "./layout";
 import type { Script } from "./script";
@@ -474,61 +474,84 @@ export function ProfileWeb({
   );
 }
 
+/** How many pieces of work a phone lists before "Show more". */
+const ENDING_FIRST = 3;
+
 /**
- * How a phone ends a profile: the pieces of work as a short list, the kept one opened up with the sentence behind it
- * and one thing it shows, and the rest counted. It sets its own height.
+ * How a phone ends a profile: the pieces of work as a list. The kept one is open, with the sentence behind it and one
+ * thing it shows. Every other row opens the same way when it is picked, one at a time, so a second piece of work can
+ * be traced with a thumb or a keyboard. It sets its own height.
  */
 export function ProfileEnding({ rec, proof, terms, hideNames }: { rec: Recording; proof: Proof; terms: string[]; hideNames: boolean }) {
-  const cast = profileCast(rec);
-  const works = cast.works.filter((n) => n.visible);
-  const quotes = (id: string) => cast.quotes.filter((q) => q.workId === id).length;
-  const others = works.filter((n) => n.id !== proof.work.id);
-  const listed = others.slice(0, 2);
-  const more = others.length - listed.length;
-  const src = rec.sources.find((x) => x.id === proof.quote.sourceId);
-  const n = quotes(proof.work.id);
+  const uid = useId();
+  const cast = useMemo(() => profileCast(rec), [rec]);
+  // The kept piece first, then the rest in the order Patron found them. Each has its own best sentence.
+  const rows = useMemo(() => {
+    const works = cast.works.filter((n) => n.visible);
+    return [proof.work, ...works.filter((n) => n.id !== proof.work.id)].map((work) => ({
+      work,
+      proof: work.id === proof.work.id ? proof : keptProof(rec, { work: work.id }),
+      quotes: cast.quotes.filter((q) => q.workId === work.id).length,
+    }));
+  }, [rec, cast, proof]);
+  const [open, setOpen] = useState<string | null>(proof.work.id);
+  const [all, setAll] = useState(false);
+  const listed = all ? rows : rows.slice(0, ENDING_FIRST);
+  const more = rows.length - listed.length;
   return (
     <div className="pb-1">
       <p className="text-small text-ink-2">
-        Patron found {works.length} {works.length === 1 ? "piece" : "pieces"} of work. Here&apos;s one, with a sentence that backs it up.
+        Patron found {rows.length} {rows.length === 1 ? "piece" : "pieces"} of work. {rows.length === 1 ? "Here is a sentence that backs it up." : "Pick one to see a sentence that backs it up."}
       </p>
       <ul className="mt-3 border-y border-hairline">
-        <li className="py-3.5">
-          <p className="flex items-baseline justify-between gap-3 text-[11px] text-ink-3">
-            <span>{WORK_WORD[proof.work.type] ?? "Work"}</span>
-            <span className="tabular-nums">{n ? `${n} ${n === 1 ? "quote" : "quotes"}` : ""}</span>
-          </p>
-          <p className="mt-0.5 text-[15px] font-medium leading-snug text-ink">
-            <Masked text={proof.work.label} terms={terms} hide={hideNames} />
-          </p>
-          <blockquote className={cx("mt-2.5 border-l-2 border-ink pl-3 text-ink", proof.quote.code ? "font-mono text-[12.5px] leading-[1.55]" : "text-[14px] leading-[1.5]")}>
-            <Masked text={proof.quote.code ? proof.quote.quote : plain(proof.quote.quote)} terms={terms} hide={hideNames} />
-          </blockquote>
-          <Credit source={src} where={proof.quote.where} code={proof.quote.code} terms={terms} hide={hideNames} className="mt-1 pl-3.5" />
-          {proof.show ? (
-            <p className="mt-3 text-small text-ink-3">
-              Shows <span className="font-medium text-ink">
-                <Masked text={proof.show.label} terms={terms} hide={hideNames} />
-              </span>
-            </p>
-          ) : null}
-        </li>
-        {listed.map((w) => {
-          const c = quotes(w.id);
+        {listed.map(({ work, proof: pr, quotes }, i) => {
+          const isOpen = open === work.id && !!pr;
+          const src = pr ? rec.sources.find((x) => x.id === pr.quote.sourceId) : undefined;
+          const Sign = isOpen ? IconMinus : IconPlus;
           return (
-            <li key={w.id} className="flex items-baseline gap-3 border-t border-hairline py-2.5">
-              <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-ink-2">
-                <Masked text={w.label} terms={terms} hide={hideNames} />
-              </span>
-              <span className="shrink-0 text-label tabular-nums text-ink-3">{c ? `${c} ${c === 1 ? "quote" : "quotes"}` : ""}</span>
+            <li key={work.id} className={i ? "border-t border-hairline" : undefined}>
+              <button
+                type="button"
+                disabled={!pr}
+                aria-expanded={pr ? isOpen : undefined}
+                aria-controls={pr ? `${uid}-${i}` : undefined}
+                onClick={() => setOpen(isOpen ? null : work.id)}
+                className="flex min-h-11 w-full items-center gap-3 py-2.5 text-left outline-none focus-visible:underline focus-visible:decoration-line focus-visible:underline-offset-4"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[11px] leading-tight text-ink-2">
+                    {WORK_WORD[work.type] ?? "Work"}, {quotes} {quotes === 1 ? "quote" : "quotes"}
+                  </span>
+                  <span className={cx("mt-0.5 line-clamp-2 font-medium leading-snug", isOpen ? "text-[15px] text-ink" : "text-[14px] text-ink-2")}>
+                    <Masked text={work.label} terms={terms} hide={hideNames} />
+                  </span>
+                </span>
+                {pr ? <Sign className="size-4 shrink-0 text-ink-2" /> : null}
+              </button>
+              {pr ? (
+                <div id={`${uid}-${i}`} hidden={!isOpen} className="pb-4">
+                  <blockquote className={cx("border-l-2 border-ink pl-3 text-ink", pr.quote.code ? "font-mono text-[13px] leading-[1.55]" : "text-[16px] leading-[1.5]")}>
+                    <Masked text={pr.quote.code ? pr.quote.quote : plain(pr.quote.quote)} terms={terms} hide={hideNames} />
+                  </blockquote>
+                  <Credit source={src} where={pr.quote.where} code={pr.quote.code} terms={terms} hide={hideNames} stacked className="mt-2 pl-3.5" />
+                  {pr.show ? (
+                    <p className="mt-3 text-small text-ink-2">
+                      Shows{" "}
+                      <span className="font-medium text-ink">
+                        <Masked text={pr.show.label} terms={terms} hide={hideNames} />
+                      </span>
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
             </li>
           );
         })}
       </ul>
       {more > 0 ? (
-        <p className="mt-2.5 text-label text-ink-3">
-          And {more} more {more === 1 ? "piece" : "pieces"} of work
-        </p>
+        <button type="button" onClick={() => setAll(true)} className="mt-1 inline-flex min-h-11 items-center text-small font-medium text-ink underline decoration-line underline-offset-4 outline-none focus-visible:decoration-ink">
+          Show {more} more
+        </button>
       ) : null}
     </div>
   );
