@@ -63,3 +63,11 @@ export function IconTile({ children, tone = "plain", className }: { children: Re
     </span>
   );
 }
+
+/**
+ * A sample of another screen, kept lit on the night ground: white, with the daytime colours back inside it. For the
+ * one thing a night section is about, like the card a founder gets. `className` is for spacing and layout only.
+ */
+export function Lit({ children, as: As = "div", className }: { children: React.ReactNode; as?: "div" | "article"; className?: string }) {
+  return <As className={cx("day rounded-card bg-raised text-ink", className)}>{children}</As>;
+}

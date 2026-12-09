@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import type { EvidencePreview } from "@/core/types";
-import { EmptyState, LinkButton, Title } from "@/components/ui";
+import { EmptyState, LinkButton } from "@/components/ui";
+import { Arrive, Section, SectionHeading } from "@/components/kit";
 import { PreviewCard, type PreviewLink, type PreviewWork } from "@/components/student/preview-card";
 import { HiddenUntilApproved, PreviewViewers, type ViewerGroup } from "@/components/student/preview-viewers";
 import { getViewLog } from "@/server/startups";
@@ -54,37 +55,48 @@ export default async function PreviewPage({ params }: { params: Promise<{ id: st
     if (!g.views.some((x) => x.roleId === v.roleId && x.what === v.what)) g.views.push({ roleId: v.roleId, roleTitle: v.roleTitle, what: v.what, at: v.at });
   }
 
-  return (
-    <div>
-      <Title>What a startup sees before you say yes</Title>
-      <p className="mt-1.5 max-w-[640px] text-ink-2">Founders see a card like this in their shortlist, with reasons written for their role, and it&apos;s all they have when they decide whether to ask for an intro. Your name, email and links stay hidden until you approve.</p>
+  const card = preview && built ? preview : null;
 
-      <div className="mt-9 grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <div>
-          {preview && built ? (
-            <PreviewCard
-              name={student.name}
-              email={student.email}
-              photo={photoOf(student.id)}
-              headline={preview.headline}
-              bullets={preview.bullets ?? []}
-              evidence={evidence}
-              links={links}
-              work={work}
-            />
-          ) : (
+  // The title on the sheet, the card lit on the night ground as the one thing the page is about, then who has it.
+  return (
+    <>
+      <Section tight>
+        <SectionHeading
+          as="h1"
+          lead="Founders see a card like this in their shortlist, with reasons written for their role, and it's all they have when they decide whether to ask for an intro. Your name, email and links stay hidden until you approve."
+        >
+          What a startup sees before you say yes
+        </SectionHeading>
+        {card ? null : (
+          <Arrive i={2} className="mt-10">
             <EmptyState title="Your summary isn't written yet" action={<LinkButton href={`/student/${id}`}>Go to Your work</LinkButton>}>
               Patron writes it after it reads your work. Add a source on Your work and press Read my work, then come back to see the card founders get.
             </EmptyState>
-          )}
-        </div>
+          </Arrive>
+        )}
+      </Section>
 
-        <div className="space-y-4">
-          <HiddenUntilApproved />
-          <PreviewViewers studentId={id} published={student.published} groups={groups} />
-        </div>
-      </div>
-    </div>
+      {card ? (
+        <Section tone="night">
+          <PreviewCard
+            name={student.name}
+            email={student.email}
+            photo={photoOf(student.id)}
+            headline={card.headline}
+            bullets={card.bullets ?? []}
+            evidence={evidence}
+            links={links}
+            work={work}
+            aside={<HiddenUntilApproved />}
+          />
+        </Section>
+      ) : null}
+
+      {/* A night section hands back to paper. With no card there is no night, so this one steps down to the floor. */}
+      <Section tone={card ? "paper" : "floor"}>
+        <PreviewViewers studentId={id} published={student.published} groups={groups} />
+      </Section>
+    </>
   );
 }
 
@@ -97,26 +109,33 @@ async function AnonymousPreview({ id }: { id: string }) {
   if (!graph) notFound();
   const { student } = graph;
   const preview = student.published && student.anonymizedHeadline ? await getAnonymizedPreview(id).catch(() => null) : null;
+  const card = preview?.headline ? preview : null;
   return (
-    <div>
-      <Title>What a startup sees before this student says yes</Title>
-      <p className="mt-1.5 max-w-[640px] text-ink-2">Founders see a card like this in their shortlist, with reasons written for their role. The student&apos;s name, email and links stay hidden until they approve an intro.</p>
-      <div className="mt-9 max-w-[780px]">
-        {preview?.headline ? (
+    <>
+      <Section tight>
+        <SectionHeading as="h1" lead="Founders see a card like this in their shortlist, with reasons written for their role. The student's name, email and links stay hidden until they approve an intro.">
+          What a startup sees before this student says yes
+        </SectionHeading>
+        {card ? null : (
+          <Arrive i={2} className="mt-10">
+            <EmptyState title="This student hasn't shared a summary yet">Their card shows up here once they publish it to startups.</EmptyState>
+          </Arrive>
+        )}
+      </Section>
+      {card ? (
+        <Section tone="night">
           <PreviewCard
             anonymousOnly
             name=""
             email=""
-            headline={preview.headline}
-            bullets={preview.bullets ?? []}
-            evidence={preview.evidence.map((e, i) => ({ ...e, evidenceId: `e${i}`, revealed: null }))}
+            headline={card.headline}
+            bullets={card.bullets ?? []}
+            evidence={card.evidence.map((e, i) => ({ ...e, evidenceId: `e${i}`, revealed: null }))}
             links={[]}
             work={[]}
           />
-        ) : (
-          <EmptyState title="This student hasn't shared a summary yet">Their card shows up here once they publish it to startups.</EmptyState>
-        )}
-      </div>
-    </div>
+        </Section>
+      ) : null}
+    </>
   );
 }
