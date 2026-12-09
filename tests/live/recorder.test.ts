@@ -362,6 +362,22 @@ describe.skipIf(!ok)("recorder (test database)", () => {
       ["r2", "Then it reconciles them against invoices."],
     ]);
     expect(JSON.stringify(r)).not.toContain("no row behind it");
+    // The first pass shows the level the judge gave, without the evidence the second look found later.
+    const first = r.steps.filter((x) => x.kind === "level");
+    expect(first.map((x) => (x.kind === "level" ? [x.requirementId, x.level, x.cited.length, x.note] : null))).toEqual([
+      ["r1", 1, 0, rec.FIRST_READING_NOTE],
+      ["r2", 1, 0, rec.FIRST_READING_NOTE],
+    ]);
+    expect(look?.kind === "second_look" && look.lifted.map((l) => [l.level, l.cited.map((c) => c.evidenceId)])).toEqual([
+      [2, []],
+      [2, [`${P}ev2`]],
+    ]);
+
+    // A search with no events still tells its second look, right after judging.
+    await db.insert(S.matchRuns).values({ id: `${P}search5`, roleId: `${P}role`, status: "done", pool: 1, eligible: 1, judged: 1, shortlisted: 1, filteredBy: {}, stats: {}, startedAt: new Date("2026-11-29T15:00:00Z"), finishedAt: new Date("2026-11-29T15:00:02Z") } as never);
+    await db.insert(S.candidates).values({ id: `${P}cand_5`, matchRunId: `${P}search5`, roleId: `${P}role`, studentId: STU, alias: "Candidate A", rank: 1, score: 80, workFit: 80, verdict: "shortlisted", requirementResults: [{ requirementId: "r1", level: 3, evidenceIds: [`${P}ev1`], note: "Imports nightly." }, { requirementId: "r2", level: 2, evidenceIds: [`${P}ev2`], note: "Reconciles." }], debug: { secondLook: { lift: ["r2"], looks: [{ requirementId: "r2", lifted: true, passage: "Then it reconciles them against invoices.", evidenceIds: [`${P}ev2`] }] } } } as never);
+    const r5 = (await rec.recordRun(`${P}search5`))!;
+    expect(r5.steps.map((x) => x.kind)).toEqual(["role", "filter", "retrieval", "judging", "level", "level", "judged", "second_look", "shortlist", "end"]);
   });
 
   it("gives a search still going the pool size from its start event", async () => {

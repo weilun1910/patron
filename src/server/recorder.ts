@@ -606,6 +606,9 @@ function clearsBar(levels: Map<string, number>, reqs: Array<{ id: string; kind: 
   return { clears: fit >= BAR && shortOn.length === 0, shortOn };
 }
 
+/** What a first-pass level says when a second look later raised it and replaced the judge's note and citations. */
+export const FIRST_READING_NOTE = "Patron didn't keep the judge's first reading here. A second look raised it later.";
+
 type SecondLook = { lift?: string[]; looks?: Array<{ requirementId: string; lifted: boolean; passage?: string; evidenceIds?: string[] }> };
 
 async function recordSearch(run: MatchRunRow): Promise<Recording | null> {
@@ -685,14 +688,30 @@ async function recordSearch(run: MatchRunRow): Promise<Recording | null> {
       steps.push({ kind: "judged", at: when, alias, clears: null, shortOn: [] });
       return;
     }
-    const { results, levels } = firstLevels(c);
+    const { results, levels, raised } = firstLevels(c);
     for (const r of reqs) {
       const res = results.find((x) => x.requirementId === r.id);
       if (!res) continue;
-      steps.push({ kind: "level", at: when, alias, requirementId: r.id, level: (levels.get(r.id) ?? 0) as 0 | 1 | 2 | 3, note: res.note, cited: cites(res.evidenceIds) });
+      // A second look that raised a level replaced the judge's note and citations, so the first reading isn't kept.
+      // Its first pass shows the level alone, and what the second look found shows at the second look.
+      const first = raised.has(r.id);
+      steps.push({ kind: "level", at: when, alias, requirementId: r.id, level: (levels.get(r.id) ?? 0) as 0 | 1 | 2 | 3, note: first ? FIRST_READING_NOTE : res.note, cited: first ? [] : cites(res.evidenceIds) });
     }
     const bar = clearsBar(levels, reqs);
     steps.push({ kind: "judged", at: when, alias, clears: bar.clears, shortOn: bar.shortOn });
+  };
+
+  // A second look as one step: the requirements it raised, with the words it found and what they cite.
+  const secondLookStep = (alias: string, when: number | null): Step => {
+    const c = byAlias.get(alias);
+    const look = (c?.debug as { secondLook?: SecondLook } | null)?.secondLook;
+    const finalLevel = (rid: string) => ((c?.requirementResults ?? []) as RequirementResult[]).find((x) => x.requirementId === rid)?.level ?? 2;
+    const lifted = (look?.looks ?? []).filter((l) => l.lifted).map((l) => {
+      const cited = cites(l.evidenceIds ?? []);
+      return { requirementId: l.requirementId, level: finalLevel(l.requirementId) as 0 | 1 | 2 | 3, passage: passageShown(l) ? (l.passage ?? "") : "", cited };
+    });
+    const clears = c ? c.verdict === "shortlisted" || c.verdict === "qualified_not_selected" : null;
+    return { kind: "second_look", at: when, alias, lifted, clears };
   };
 
   const shortlistAliases = (candidateIds: string[]) =>
@@ -734,19 +753,9 @@ async function recordSearch(run: MatchRunRow): Promise<Recording | null> {
           judgeSteps(alias, at(e.at));
           break;
         }
-        case "candidate.second_look": {
-          const alias = String(d.alias);
-          const c = byAlias.get(alias);
-          const look = (c?.debug as { secondLook?: SecondLook } | null)?.secondLook;
-          const finalLevel = (rid: string) => ((c?.requirementResults ?? []) as RequirementResult[]).find((x) => x.requirementId === rid)?.level ?? 2;
-          const lifted = (look?.looks ?? []).filter((l) => l.lifted).map((l) => {
-            const cited = cites(l.evidenceIds ?? []);
-            return { requirementId: l.requirementId, level: finalLevel(l.requirementId), passage: passageShown(l) ? (l.passage ?? "") : "", cited };
-          });
-          const clears = c ? c.verdict === "shortlisted" || c.verdict === "qualified_not_selected" : null;
-          steps.push({ kind: "second_look", at: at(e.at), alias, lifted, clears });
+        case "candidate.second_look":
+          steps.push(secondLookStep(String(d.alias), at(e.at)));
           break;
-        }
         case "explain.writing":
           steps.push({ kind: "explain", at: at(e.at), alias: String(d.alias) });
           break;
@@ -767,7 +776,11 @@ async function recordSearch(run: MatchRunRow): Promise<Recording | null> {
     const left = Object.entries(run.filteredBy ?? {}).map(([k, n]) => ({ reason: (FILTER_REASONS as Record<string, string>)[k] ?? "Left out by a rule", count: Number(n) || 0 }));
     steps.push({ kind: "filter", at: null, eligible: run.eligible, left });
     steps.push({ kind: "retrieval", at: null, considered: run.eligible, kept: run.judged });
-    for (const c of judged) judgeSteps(c.alias, null);
+    for (const c of judged) {
+      judgeSteps(c.alias, null);
+      // With no events, a second look is told right after its judging, so a raised level still goes up.
+      if ((c.debug as { secondLook?: SecondLook } | null)?.secondLook?.looks?.length) steps.push(secondLookStep(c.alias, null));
+    }
     if (status !== "running") {
       steps.push({ kind: "shortlist", at: null, aliases: judged.filter((c) => c.verdict === "shortlisted").map((c) => c.alias) });
       // A failed search keeps its raw error in `error` for the log and a plain reason in `note`. Only the note is shown.
