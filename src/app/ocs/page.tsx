@@ -86,6 +86,7 @@ function Dashboard({ stats, samples }: { stats: OcsStats; samples: Set<string> }
                 Students declined {plural(f.declined, "request")}. Patron doesn&apos;t tell the startup why.
               </p>
             ) : null}
+            {endedLine(stats.ended) ? <p className={cx("text-small text-ink-3", f.declined > 0 ? "mt-1.5" : "mt-4 border-t border-hairline pt-3")}>{endedLine(stats.ended)}</p> : null}
           </Card>
 
           <Card as="section" className="p-5">
@@ -188,4 +189,21 @@ function StatGroup({ title, icon: Icon, children }: { title: string; icon: IconC
 function Num({ children, head, moss }: { children: React.ReactNode; head?: boolean; moss?: boolean }) {
   if (head) return <th className="w-[110px] px-5 py-2 text-right font-medium">{children}</th>;
   return <td className={cx("px-5 py-2.5 text-right tabular-nums", moss ? "font-semibold text-moss-ink" : children === 0 ? "text-ink-4" : "text-ink")}>{children}</td>;
+}
+
+/** "3 intros ended without a hire: 1 after the first conversation and 2 after the interview." Counts only. */
+function endedLine(e: OcsStats["ended"]): string | null {
+  const parts = (
+    [
+      [e.none, "before a first conversation"],
+      [e.conversation, "after the first conversation"],
+      [e.interviewed, "after the interview"],
+      [e.offer, "after the offer"],
+    ] as const
+  ).filter(([n]) => n > 0);
+  const total = parts.reduce((t, [n]) => t + n, 0);
+  if (!total) return null;
+  const list = parts.map(([n, when]) => `${n} ${when}`);
+  const joined = list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}` : list[0];
+  return `${plural(total, "intro")} ended without a hire: ${joined}.`;
 }

@@ -8,6 +8,7 @@ import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { IconArrowUpRight, IconCheck, IconClose, IconMapPin } from "../icons";
 import type { StudentIntro } from "@/match/views";
+import { studentEndingLine } from "@/intros/lines";
 import { respondToIntroAction, submitCheckInAction } from "@/app/actions";
 import { Button, Card, EmptyState, Eyebrow, LinkButton, Pill, SampleTag, TextArea, Title, cx, plural, roleTypeWord, stageWord, timeAgo } from "../ui";
 import { ErrorNote, arrive, fade, useAct } from "../ui-client";
@@ -393,6 +394,7 @@ function whatHappened(i: StudentIntro): string {
   if (i.status === "withdrawn") return "You withdrew before answering";
   if (i.checkIn.mine && !i.checkIn.mine.worthContinuing) return "You said it wasn't worth continuing";
   if (i.checkIn.theirs && !i.checkIn.theirs.worthContinuing) return `${i.startup.name} said it wasn't worth continuing`;
+  if (i.ending) return studentEndingLine(i.startup.name, i.ending);
   if (i.stage === "hired") return "You were hired";
   return "The intro ended";
 }

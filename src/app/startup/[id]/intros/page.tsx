@@ -27,7 +27,7 @@ export default async function StartupIntros({ params }: { params: Promise<{ id: 
         {failed ? (
           <EmptyState title="Patron couldn't load your intros">Reload the page in a moment.</EmptyState>
         ) : intros.length ? (
-          <IntrosList intros={intros} startupId={id} />
+          <IntrosList intros={intros} startupId={id} requirements={Object.fromEntries(startup.roles.map((r) => [r.id, r.spec.requirements.map((q) => ({ id: q.id, text: q.text }))]))} />
         ) : (
           <EmptyState title="No intros yet" action={<LinkButton href={`/startup/${id}`}>See your roles</LinkButton>}>
             When someone on a shortlist looks right, ask to meet them from their card. They see who you are and what caught your eye, then decide.

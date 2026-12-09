@@ -41,7 +41,7 @@ No payments are built. Show the pricing in copy only.
 7. **Founder reacts**: "Request intro", or "Not a fit" with a reason (this feedback improves matching).
 8. **Student gets a notification** like "Sapien, a Series A enterprise finance startup, wants to meet you." They see the role and which of their work caught the founder's eye, then approve or decline. A student has at most **five active introductions**.
 9. **Only approval releases** the student's name, Yale email and full profile (graph and links). The founder gets an outreach button.
-10. **After the first conversation** both sides answer "Was it worth continuing?". Outcome check-ins follow: interviewed, offer, hired.
+10. **After the first conversation** both sides answer "Was it worth continuing?". Outcome check-ins follow: interviewed, offer and hired, or that it didn't go further and why. The student sees where it ended, never the reason.
 11. **OCS dashboard**: active startups, roles, intros, approvals, interviews, offers, hires.
 
 ## Design principles (judge every screen and every output by these)

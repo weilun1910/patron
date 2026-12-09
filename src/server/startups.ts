@@ -22,6 +22,8 @@ import {
   respondToIntro as respond,
   submitCheckIn as checkIn,
   submitFeedback as feedback,
+  endIntro as end,
+  undoEnding as undoEnd,
   toStartup,
   withdrawFromStartup as withdraw,
 } from "../intros/intros";
@@ -357,6 +359,16 @@ export async function undoOutcome(introId: string, stage?: Parameters<typeof und
   // `stage` and `outcomeId` (FounderIntro.stageOutcomeId) are what the founder was looking at: if another tab undid
   // that stage, or undid it and recorded it again, this does nothing.
   return undoStage(introId, stage, outcomeId);
+}
+
+/** The founder says an intro under way didn't go further, and optionally why. See endIntro. */
+export async function endIntro(introId: string, endedBy: Parameters<typeof end>[1], reason: string, tag: Parameters<typeof end>[3] = {}): Promise<void> {
+  return end(introId, endedBy, reason, tag);
+}
+
+/** Takes back an ending chosen by mistake. */
+export async function undoEnding(introId: string): Promise<void> {
+  return undoEnd(introId);
 }
 
 export async function getViewLog(studentId: string): Promise<Array<ViewLog & { startupName: string; roleTitle: string }>> {

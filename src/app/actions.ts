@@ -43,5 +43,7 @@ export const submitFeedbackAction = unwrap(server.submitFeedbackAction);
 export const requestIntroAction = unwrap(server.requestIntroAction);
 export const recordOutcomeAction = unwrap(server.recordOutcomeAction);
 export const undoOutcomeAction = unwrap(server.undoOutcomeAction);
+export const endIntroAction = unwrap(server.endIntroAction);
+export const undoEndingAction = unwrap(server.undoEndingAction);
 export const claimOwnershipAction = unwrap(server.claimOwnershipAction);
 export const getOwnerLinkAction = unwrap(server.getOwnerLinkAction);

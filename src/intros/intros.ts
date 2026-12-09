@@ -7,7 +7,7 @@ import type { Ai } from "../ai/gemini";
 import { id as newId } from "../core/ids";
 import type { CheckIn, Intro, ProfileGraph, Role, RoleSpec, RoleType, Startup, ViewLog } from "../core/types";
 import { db, ready } from "../db/client";
-import { candidates, checkIns, founderFeedback, intros, outcomes, roles, startups, viewLogs, withdrawals } from "../db/schema/matching";
+import { candidates, checkIns, founderFeedback, intros, outcomeReasons, outcomes, roles, startups, viewLogs, withdrawals } from "../db/schema/matching";
 import { students } from "../db/schema/profile";
 import { isBlocked, type EligibilityStartup } from "../match/eligibility";
 import { identityFor, loadBundles, visibleEvidenceIds, WORK_NODE_TYPES, type StudentBundle } from "../match/store";
@@ -25,6 +25,7 @@ import {
 } from "../match/views";
 import { guardFounderText } from "../roles/guard";
 import { citedEvidenceIds, NOT_AVAILABLE, studentAccess, visibleOnly, withoutReasons, type StudentAccess } from "./access";
+import { ENDED_BY, ENDED_REASON, isEndedReason, type EndedBy, type IntroEnding } from "./lines";
 import { assertApproved, assertCanApprove, furthest, INTRO_CAP, introMessage } from "./rules";
 
 type CandidateRow = typeof candidates.$inferSelect;
@@ -361,7 +362,7 @@ export function introViewFor(
   );
   // Closed intros keep the contact details the student consented to; the profile button is for approved ones.
   if (r.status === "closed" && showIdentity) view.revealed = identityOf(b!);
-  view.closedNote = r.status === "closed" && !a.barred && r.closedReason === HIRE_UNDONE_AT_CAP ? HIRE_UNDONE_AT_CAP_LINE : null;
+  view.closedNote = r.status === "closed" && !a.barred && (r.closedReason === HIRE_UNDONE_AT_CAP || r.closedReason === ENDING_UNDONE_AT_CAP) ? HIRE_UNDONE_AT_CAP_LINE : null;
   return view;
 }
 
@@ -600,6 +601,8 @@ export async function recordOutcome(introId: string, stage: Intro["stage"]): Pro
  */
 export const HIRE_UNDONE_AT_CAP = "hire undone; student at the intro cap";
 export const HIRE_UNDONE_AT_CAP_LINE = "They have since taken other introductions, so this one stays closed.";
+/** The same, for an ending the founder took back (undoEnding). */
+export const ENDING_UNDONE_AT_CAP = "ending undone; student at the intro cap";
 
 /**
  * Takes back the most recent hiring stage, for a founder who clicked the wrong one. Removes the newest outcome row
@@ -671,6 +674,75 @@ async function reasonToStayClosed(tx: Tx, i: IntroRow, checks: Array<typeof chec
   const active = await tx.select({ n: sql<number>`count(*)::int` }).from(intros).where(and(eq(intros.studentId, i.studentId), eq(intros.status, "approved")));
   if (Number(active[0]?.n ?? 0) >= INTRO_CAP) return HIRE_UNDONE_AT_CAP;
   return null;
+}
+
+/* ---------- endings ---------- */
+
+/**
+ * The founder says an intro under way didn't go further: they decided not to, the student decided not to, or the role
+ * was filled or closed. The intro closes, which frees one of the student's five active intros. Only an approved intro
+ * before a hire can end this way. The founder's reason and its tag are kept only when they ended it themselves: a
+ * student's decision is never the founder's to explain, and it never counts against them. Calling it again on an intro
+ * the founder already ended updates the reason, so a reason can be added later.
+ */
+export async function endIntro(introId: string, endedBy: EndedBy, reason: string, tag: { requirementId?: string | null; notListed?: boolean } = {}): Promise<void> {
+  await ready();
+  if (!ENDED_BY.includes(endedBy)) throw new Error("Say how the intro ended");
+  const mine = endedBy === "startup";
+  const text = mine ? (reason ?? "").trim().slice(0, 1000) : "";
+  await db.transaction(async (tx) => {
+    const i = await lockIntro(tx, introId);
+    const [role] = await tx.select({ spec: roles.spec }).from(roles).where(eq(roles.id, i.roleId));
+    const reqs = ((role?.spec as RoleSpec | undefined)?.requirements ?? []).map((r) => r.id);
+    const notListed = mine && !!tag.notListed;
+    const requirementId = mine && !notListed && tag.requirementId && reqs.includes(tag.requirementId) ? tag.requirementId : null;
+    if (i.status === "closed" && isEndedReason(i.closedReason)) {
+      // Already ended (a second tab, or a reason added later): only the founder's own ending takes a reason.
+      if (i.closedReason !== ENDED_REASON.startup || !mine) return;
+      await tx.update(outcomeReasons).set({ reason: text, requirementId, notListed }).where(and(eq(outcomeReasons.introId, introId), eq(outcomeReasons.kind, "ended")));
+      return;
+    }
+    if (i.status !== "approved") throw new Error("Only an introduction that's under way can end this way");
+    if (i.stage === "hired") throw new Error("This introduction ended in a hire");
+    await tx
+      .insert(outcomeReasons)
+      .values({ id: newId("or"), introId, kind: "ended", stage: i.stage, endedBy, reason: text, requirementId, notListed })
+      .onConflictDoUpdate({ target: [outcomeReasons.introId, outcomeReasons.kind], set: { stage: i.stage, endedBy, reason: text, requirementId, notListed, createdAt: new Date() } });
+    await tx.update(intros).set({ status: "closed", closedReason: ENDED_REASON[endedBy], closedAt: new Date() }).where(eq(intros.id, introId));
+  });
+}
+
+/**
+ * Takes back an ending, for a founder who chose the wrong one. The intro reopens unless something since would have
+ * closed it anyway, with the same rules as undoing a hire (reasonToStayClosed). The reason goes with it.
+ */
+export async function undoEnding(introId: string): Promise<void> {
+  await ready();
+  await db.transaction(async (tx) => {
+    // Student row first, then the intro row, as respondToIntro and undoOutcome lock them.
+    const [pre] = await tx.select({ studentId: intros.studentId }).from(intros).where(eq(intros.id, introId));
+    if (!pre) throw new Error("Intro not found");
+    await tx.execute(sql`select id from students where id = ${pre.studentId} for update`);
+    const i = await lockIntro(tx, introId);
+    if (i.status !== "closed" || !isEndedReason(i.closedReason)) return;
+    await tx.delete(outcomeReasons).where(and(eq(outcomeReasons.introId, introId), eq(outcomeReasons.kind, "ended")));
+    const checks = await tx.select().from(checkIns).where(eq(checkIns.introId, introId));
+    const keepClosed = await reasonToStayClosed(tx, i, checks);
+    if (keepClosed) await tx.update(intros).set({ closedReason: keepClosed === HIRE_UNDONE_AT_CAP ? ENDING_UNDONE_AT_CAP : keepClosed }).where(eq(intros.id, introId));
+    else await tx.update(intros).set({ status: "approved", closedReason: null, closedAt: null }).where(eq(intros.id, introId));
+  });
+}
+
+/** Endings for these intros, by intro id. */
+async function endingsFor(introIds: string[]): Promise<Map<string, typeof outcomeReasons.$inferSelect>> {
+  if (!introIds.length) return new Map();
+  const rows = await db.select().from(outcomeReasons).where(and(inArray(outcomeReasons.introId, introIds), eq(outcomeReasons.kind, "ended")));
+  return new Map(rows.map((r) => [r.introId, r]));
+}
+
+/** The part of an ending anyone may see. Built field by field, so the reason can't ride along. */
+export function publicEnding(r: Pick<typeof outcomeReasons.$inferSelect, "endedBy" | "stage">): IntroEnding {
+  return { endedBy: (r.endedBy ?? "startup") as EndedBy, stage: r.stage as Intro["stage"] };
 }
 
 export async function getRevealedProfile(introId: string): Promise<ProfileGraph> {
@@ -806,11 +878,12 @@ export async function withdrawFromStartup(studentId: string, startupId: string):
 export async function founderIntroViews(rows: IntroRow[]): Promise<FounderIntro[]> {
   if (!rows.length) return [];
   const candIds = rows.map((r) => r.candidateId);
-  const [cands, roleRows, chk, outs] = await Promise.all([
+  const [cands, roleRows, chk, outs, ends] = await Promise.all([
     db.select().from(candidates).where(inArray(candidates.id, candIds)),
     db.select().from(roles).where(inArray(roles.id, [...new Set(rows.map((r) => r.roleId))])),
     db.select().from(checkIns).where(inArray(checkIns.introId, rows.map((r) => r.id))),
     db.select({ id: outcomes.id, introId: outcomes.introId, stage: outcomes.stage }).from(outcomes).where(inArray(outcomes.introId, rows.map((r) => r.id))),
+    endingsFor(rows.filter((r) => r.status === "closed").map((r) => r.id)),
   ]);
   const startupByRole = await startupsForRoles(rows.map((r) => r.roleId));
   const roleTypes = new Map(roleRows.map((r) => [r.id, r.type as RoleType]));
@@ -822,8 +895,12 @@ export async function founderIntroViews(rows: IntroRow[]): Promise<FounderIntro[
     if (!c || !role || !su) continue;
     const acc = await accessFor([r.studentId], su, roleTypes);
     const checks = chk.filter((x) => x.introId === r.id).map((x) => ({ side: x.side as CheckIn["side"], worthContinuing: x.worthContinuing, note: x.note }));
-    const view = introViewFor(r, toRecord(c), { id: role.id, title: role.title }, checks, acc.access(r.studentId, r.roleId), acc.bundle(r.studentId));
+    const access = acc.access(r.studentId, r.roleId);
+    const view = introViewFor(r, toRecord(c), { id: role.id, title: role.title }, checks, access, acc.bundle(r.studentId));
     view.stageOutcomeId = undoableOutcome(r, checks.length > 0, outs.filter((o) => o.introId === r.id))?.id ?? null;
+    const e = r.status === "closed" && isEndedReason(r.closedReason) ? ends.get(r.id) : undefined;
+    // The founder's own reason, hidden like their other notes when the student is barred from this startup.
+    view.ending = e ? { ...publicEnding(e), reason: access.barred ? "" : e.reason, requirementId: e.requirementId, notListed: e.notListed } : null;
     out.push(view.revealed ? view : guardIntro(view, await identityGuardStrings(r.studentId)));
   }
   return out;
@@ -839,12 +916,13 @@ export async function getIntrosForStudent(studentId: string): Promise<StudentInt
   await ready();
   const rows = await db.select().from(intros).where(eq(intros.studentId, studentId)).orderBy(desc(intros.requestedAt));
   if (!rows.length) return [];
-  const [cands, roleRows, startupRows, chk, [b]] = await Promise.all([
+  const [cands, roleRows, startupRows, chk, [b], ends] = await Promise.all([
     db.select().from(candidates).where(inArray(candidates.id, rows.map((r) => r.candidateId))),
     db.select().from(roles).where(inArray(roles.id, [...new Set(rows.map((r) => r.roleId))])),
     db.select().from(startups).where(and(inArray(startups.id, [...new Set(rows.map((r) => r.startupId))]), isNull(startups.removedAt))),
     db.select().from(checkIns).where(inArray(checkIns.introId, rows.map((r) => r.id))),
     loadBundles([studentId]),
+    endingsFor(rows.filter((r) => r.status === "closed" && isEndedReason(r.closedReason)).map((r) => r.id)),
   ]);
   const active = rows.filter((r) => r.status === "approved").length;
   const evById = new Map((b?.evidence ?? []).map((e) => [e.id, e]));
@@ -884,6 +962,8 @@ export async function getIntrosForStudent(studentId: string): Promise<StudentInt
         activeIntros: active,
         cap: INTRO_CAP,
         canApprove: r.status === "requested" && active < INTRO_CAP,
+        // Who ended it and at which stage, never the founder's reason, which only that founder reads.
+        ending: ends.has(r.id) ? publicEnding(ends.get(r.id)!) : null,
       },
     ];
   });

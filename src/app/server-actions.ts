@@ -226,6 +226,20 @@ export async function undoOutcomeAction(introId: string, stage?: Intro["stage"],
   });
 }
 
+/** `about` is a requirement id, "not_listed" for something the role doesn't list yet, or "" for neither. */
+export async function endIntroAction(introId: string, endedBy: "startup" | "student" | "role_closed", reason: string, about: string) {
+  return guard(async () => {
+    await owner.requireIntroEdit(introId, "startup");
+    await startups.endIntro(introId, endedBy, String(reason ?? ""), about === "not_listed" ? { notListed: true } : { requirementId: about || null });
+  });
+}
+export async function undoEndingAction(introId: string) {
+  return guard(async () => {
+    await owner.requireIntroEdit(introId, "startup");
+    await startups.undoEnding(introId);
+  });
+}
+
 /* ---------- owner keys (only with PATRON_REQUIRE_OWNER=1) ---------- */
 
 /** Puts the key from an edit link (/claim/<id>#<key>) in this browser. Returns the page to open next. */

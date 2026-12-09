@@ -9,11 +9,14 @@ import { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { IconCheck, IconClock, IconMail, IconPerson } from "../icons";
 import type { FounderIntro } from "@/match/views";
-import { recordOutcomeAction, submitCheckInAction, undoOutcomeAction } from "@/app/actions";
+import { endIntroAction, recordOutcomeAction, submitCheckInAction, undoEndingAction, undoOutcomeAction } from "@/app/actions";
+import { founderEndingLine, type EndedBy } from "@/intros/lines";
 import { Button, Card, LinkButton, Pill, Redacted, TextArea, buttonClass, cx, timeAgo } from "../ui";
 import { ErrorNote, Reveal, rise, stagger, useAct } from "../ui-client";
 
 type Stage = FounderIntro["stage"];
+/** Each role's requirements, by role id, for "Which part of the role was it about?". */
+type Requirements = Record<string, Array<{ id: string; text: string }>>;
 
 const STEPS: Array<{ stage: Exclude<Stage, "none">; label: string }> = [
   { stage: "conversation", label: "First conversation" },
@@ -23,7 +26,7 @@ const STEPS: Array<{ stage: Exclude<Stage, "none">; label: string }> = [
 ];
 const RANK: Record<Stage, number> = { none: 0, conversation: 1, interviewed: 2, offer: 3, hired: 4 };
 
-export function IntrosList({ intros, startupId }: { intros: FounderIntro[]; startupId: string }) {
+export function IntrosList({ intros, startupId, requirements = {} }: { intros: FounderIntro[]; startupId: string; requirements?: Requirements }) {
   const introduced = intros.filter((i) => i.status === "approved");
   // Someone who can no longer be asked (they unpublished, or blocked this company) isn't being waited on.
   const waiting = intros.filter((i) => i.status === "requested" && !i.unavailable);
@@ -34,7 +37,7 @@ export function IntrosList({ intros, startupId }: { intros: FounderIntro[]; star
       {introduced.length ? (
         <Group title="Introduced" count={introduced.length} hint="They said yes. Their name and email are open to you now, and so is their full profile for as long as they keep it shared.">
           {introduced.map((i, n) => (
-            <IntroducedCard key={i.id} intro={i} startupId={startupId} primary={introduced.length === 1} order={n} />
+            <IntroducedCard key={i.id} intro={i} startupId={startupId} primary={introduced.length === 1} order={n} requirements={requirements[i.role.id] ?? []} />
           ))}
         </Group>
       ) : null}
@@ -159,7 +162,7 @@ function useLift(id: string, order: number) {
   return { locked, delay };
 }
 
-function IntroducedCard({ intro, startupId, primary, order }: { intro: FounderIntro; startupId: string; primary: boolean; order: number }) {
+function IntroducedCard({ intro, startupId, primary, order, requirements }: { intro: FounderIntro; startupId: string; primary: boolean; order: number; requirements: Requirements[string] }) {
   const who = intro.revealed;
   const { locked, delay } = useLift(intro.id, order);
   const firstName = who?.name.split(/\s+/)[0] ?? "them";
@@ -231,7 +234,7 @@ function IntroducedCard({ intro, startupId, primary, order }: { intro: FounderIn
             <CheckIn intro={intro} />
           </div>
           <div className="bg-surface p-5">
-            <Track intro={intro} />
+            <Track intro={intro} requirements={requirements} />
           </div>
         </div>
       </Card>
@@ -292,9 +295,10 @@ function CheckIn({ intro }: { intro: FounderIntro }) {
   );
 }
 
-function Track({ intro }: { intro: FounderIntro }) {
+function Track({ intro, requirements }: { intro: FounderIntro; requirements: Requirements[string] }) {
   const [act, busy, error] = useAct();
   const [confirmHire, setConfirmHire] = useState(false);
+  const [ending, setEnding] = useState(false);
   const [pendingStage, setPendingStage] = useState<Stage | null>(null);
   const reached = RANK[intro.stage];
   // A check-in means a first conversation happened, so that step can't be taken back once either side has answered.
@@ -355,7 +359,8 @@ function Track({ intro }: { intro: FounderIntro }) {
           </div>
         </div>
       ) : null}
-      {canUndo && !confirmHire ? (
+      {ending ? <EndPanel intro={intro} requirements={requirements} onCancel={() => setEnding(false)} /> : null}
+      {canUndo && !confirmHire && !ending ? (
         <p className="mt-4 text-label text-ink-3">
           Marked {reachedLabel} by mistake?{" "}
           <button
@@ -368,6 +373,75 @@ function Track({ intro }: { intro: FounderIntro }) {
           </button>
         </p>
       ) : null}
+      {!ending && !confirmHire && intro.status === "approved" && intro.stage !== "hired" ? (
+        <p className={cx("text-label text-ink-3", canUndo ? "mt-1.5" : "mt-4")}>
+          <button type="button" disabled={busy} onClick={() => setEnding(true)} className="rounded-sm underline decoration-line underline-offset-2 transition-colors hover:text-ink disabled:opacity-50">
+            It didn&apos;t go further
+          </button>
+        </p>
+      ) : null}
+      <ErrorNote>{error}</ErrorNote>
+    </div>
+  );
+}
+
+const ENDINGS: Array<{ value: EndedBy; label: string }> = [
+  { value: "startup", label: "We decided not to go ahead" },
+  { value: "student", label: "They decided not to go ahead" },
+  { value: "role_closed", label: "The role was filled or closed" },
+];
+
+/** What happened, and for the founder's own decision, what was missing in the work. Only the founder sees the reason. */
+function EndPanel({ intro, requirements, onCancel }: { intro: FounderIntro; requirements: Requirements[string]; onCancel: () => void }) {
+  const [act, busy, error] = useAct();
+  const [by, setBy] = useState<EndedBy | null>(null);
+  const [reason, setReason] = useState("");
+  const [about, setAbout] = useState("");
+  return (
+    <div className="mt-4 rounded-control border border-line bg-raised p-3.5">
+      <p className="text-small font-semibold text-ink">What happened?</p>
+      <div className="mt-2.5 flex flex-wrap gap-1.5">
+        {ENDINGS.map((e) => (
+          <button
+            key={e.value}
+            type="button"
+            aria-pressed={by === e.value}
+            onClick={() => setBy(e.value)}
+            className={cx("h-8 rounded-full border px-3 text-small font-medium transition-colors", by === e.value ? "border-ink bg-ink text-paper" : "border-line bg-surface text-ink hover:border-ink-3")}
+          >
+            {e.label}
+          </button>
+        ))}
+      </div>
+      {by === "startup" ? (
+        <div className="mt-3.5">
+          <label className="text-small text-ink" htmlFor={`end-${intro.id}`}>
+            What was missing in their work?
+          </label>
+          <TextArea id={`end-${intro.id}`} value={reason} maxLength={400} onChange={(e) => setReason(e.target.value)} placeholder="One line is enough. Only you see it." className="mt-1.5 min-h-16 text-small" />
+          <label className="mt-2.5 block text-label text-ink-3" htmlFor={`end-about-${intro.id}`}>
+            Which part of the role was it about?
+          </label>
+          <select id={`end-about-${intro.id}`} value={about} onChange={(e) => setAbout(e.target.value)} className="mt-1 h-8 w-full max-w-[360px] truncate rounded-full border border-line bg-surface px-3 text-small text-ink-2 focus:border-ink focus:outline-none">
+            <option value="">Not about one requirement</option>
+            {requirements.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.text.length > 60 ? `${r.text.slice(0, 57)}...` : r.text}
+              </option>
+            ))}
+            <option value="not_listed">Something the role doesn&apos;t list yet</option>
+          </select>
+        </div>
+      ) : null}
+      {by ? <p className="mt-3.5 text-label text-ink-3">{by === "startup" ? "They'll see that it ended. They won't see your reason." : "They'll see that it ended."}</p> : null}
+      <div className="mt-2.5 flex flex-wrap gap-1.5">
+        <Button size="sm" variant="secondary" disabled={!by || busy} onClick={() => by && act(() => endIntroAction(intro.id, by, reason.trim(), about))}>
+          {busy ? "Ending" : "End the intro"}
+        </Button>
+        <Button size="sm" variant="quiet" disabled={busy} onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
       <ErrorNote>{error}</ErrorNote>
     </div>
   );
@@ -381,6 +455,7 @@ function EarlierRow({ intro }: { intro: FounderIntro }) {
   if (intro.status === "requested" && intro.unavailable) line = intro.unavailable;
   else if (intro.status === "declined") line = "They declined. Patron doesn't share why.";
   else if (intro.status === "withdrawn") line = "They decided not to go ahead before the intro.";
+  else if (intro.ending) line = founderEndingLine(intro.ending);
   else if (intro.stage === "hired") line = "You hired them.";
   else if (intro.checkIns.startup && !intro.checkIns.startup.worthContinuing) line = "You said it wasn't worth continuing.";
   else if (intro.checkIns.student && !intro.checkIns.student.worthContinuing) line = "They said it wasn't worth continuing.";
@@ -390,23 +465,24 @@ function EarlierRow({ intro }: { intro: FounderIntro }) {
   const when = intro.respondedAt ?? intro.requestedAt;
   const [act, busy, error] = useAct();
   const hired = intro.status === "closed" && intro.stage === "hired";
+  const ended = intro.status === "closed" && !!intro.ending && !intro.closedNote;
 
   return (
     <motion.div variants={rise} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3.5">
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 basis-72">
         <p className="truncate text-small font-medium text-ink">
           {who ? who.name : intro.candidate.alias}
           <span className="font-normal text-ink-3"> for {intro.role.title}</span>
         </p>
         <p className="text-small text-ink-2">
           {line}
-          {hired ? (
+          {hired || ended ? (
             <>
               {" "}
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => act(() => undoOutcomeAction(intro.id, intro.stage, intro.stageOutcomeId))}
+                onClick={() => act(() => (ended ? undoEndingAction(intro.id) : undoOutcomeAction(intro.id, intro.stage, intro.stageOutcomeId)))}
                 className="rounded-sm text-ink-3 underline decoration-line underline-offset-2 transition-colors hover:text-ink disabled:opacity-50"
               >
                 Undo
@@ -414,6 +490,7 @@ function EarlierRow({ intro }: { intro: FounderIntro }) {
             </>
           ) : null}
         </p>
+        {intro.ending?.reason ? <p className="mt-1 border-l-2 border-line pl-3 text-small text-ink-3">{intro.ending.reason}</p> : null}
         <ErrorNote>{error}</ErrorNote>
       </div>
       {intro.stage === "hired" ? (

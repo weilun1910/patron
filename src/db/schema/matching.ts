@@ -185,3 +185,30 @@ export const withdrawals = pgTable(
   },
   (t) => [uniqueIndex("withdrawals_student_startup_uq").on(t.studentId, t.startupId)],
 );
+
+/**
+ * Why an intro ended, or what made a hire: one row per intro and kind. Only the startup that wrote `reason` ever reads
+ * it. The student sees who ended it and at which stage, never the reason (StudentIntro.ending).
+ */
+export const outcomeReasons = pgTable(
+  "outcome_reasons",
+  {
+    id: text("id").primaryKey(),
+    introId: text("intro_id").notNull(),
+    kind: text("kind").notNull(), // ended | hired
+    /** The intro's stage when it happened: none | conversation | interviewed | offer | hired. */
+    stage: text("stage").notNull(),
+    endedBy: text("ended_by"), // ended only: startup | student | role_closed
+    reason: text("reason").notNull().default(""),
+    /** The requirement the founder said it was about, or null. */
+    requirementId: text("requirement_id"),
+    /** The founder said it was about something the role doesn't list yet. */
+    notListed: boolean("not_listed").notNull().default(false),
+    usedInMatching: boolean("used_in_matching").notNull().default(false),
+    /** The work-related part of the reason, and why anything was set aside, as founder_feedback keeps them. */
+    workCriterion: text("work_criterion"),
+    why: text("why"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("outcome_reasons_intro_kind_uq").on(t.introId, t.kind)],
+);

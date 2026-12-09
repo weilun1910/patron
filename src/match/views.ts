@@ -8,6 +8,7 @@
  * - `revealed` (name, email, links, quotes) is filled only when the intro status is "approved".
  * - `assertNoIdentity` serializes the finished view and checks it against the student's identifying strings.
  */
+import type { IntroEnding } from "../intros/lines";
 import type { CheckIn, EvidenceKind, EvidencePreview, FounderFeedback, Intro, RequirementResult, Role, Startup, Trust, WhyLine } from "../core/types";
 import { dropRestatements, stripEvidenceMarkers, verbFirst } from "./lint";
 import { evidenceRef } from "./preview";
@@ -115,6 +116,11 @@ export interface FounderIntro {
    * stale tab cannot undo a stage someone recorded again after this view was loaded.
    */
   stageOutcomeId?: string | null;
+  /**
+   * How the intro ended before a hire, when it did (src/intros/lines.ts). `reason` is the founder's own words and only
+   * ever reaches this founder; it is "" when the student is barred from this startup.
+   */
+  ending?: (IntroEnding & { reason: string; requirementId: string | null; notListed: boolean }) | null;
 }
 
 export interface FounderViewContext {
@@ -234,6 +240,8 @@ export interface StudentIntro {
   activeIntros: number;
   cap: number;
   canApprove: boolean;
+  /** Who ended the intro and at which stage, when it ended before a hire. Never the founder's reason. */
+  ending?: IntroEnding | null;
 }
 
 /* ---------- leak guard ---------- */

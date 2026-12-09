@@ -1,5 +1,5 @@
 /** OCS dashboard numbers, computed from real rows. The arithmetic is a pure function so it can be tested. */
-import { desc } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import type { OcsStats } from "../core/types";
 
 /** The feed names roles by type only ("an internship", "a full-time role"), never by the founder-written title. */
@@ -7,7 +7,7 @@ function roleWord(type: string): string {
   return type === "internship" ? "an internship" : type === "full_time" ? "a full-time role" : "a role";
 }
 import { db, ready } from "../db/client";
-import { candidates, checkIns, intros, matchRuns, outcomes, roles, startups } from "../db/schema/matching";
+import { candidates, checkIns, intros, matchRuns, outcomeReasons, outcomes, roles, startups } from "../db/schema/matching";
 import { evidence, sources, students } from "../db/schema/profile";
 import { stageRank } from "../intros/rules";
 
@@ -23,6 +23,8 @@ export interface OcsRows {
   intros: Array<{ id: string; roleId: string; startupId: string; status: string; stage: string; requestedAt: Date; respondedAt: Date | null }>;
   checkIns: Array<{ introId: string; side: string; worthContinuing: boolean; createdAt: Date }>;
   outcomes: Array<{ introId: string; stage: string; at: Date }>;
+  /** How intros ended before a hire (outcome_reasons of kind "ended"). The reason is never read here. */
+  ended?: Array<{ introId: string; stage: string }>;
 }
 
 export function computeOcsStats(r: OcsRows, recentLimit = 12): OcsStats {
@@ -86,6 +88,7 @@ export function computeOcsStats(r: OcsRows, recentLimit = 12): OcsStats {
     events.push({ at: c.createdAt, text: c.side === "startup" ? `${name} said a first conversation was ${c.worthContinuing ? "worth continuing" : "not worth continuing"}` : `A student said a first conversation with ${name} was ${c.worthContinuing ? "worth continuing" : "not worth continuing"}` });
   }
   events.sort((a, b) => b.at.getTime() - a.at.getTime());
+  const endedAt = (stage: string) => (r.ended ?? []).filter((e) => e.stage === stage && introById.has(e.introId)).length;
 
   return {
     students: {
@@ -106,6 +109,7 @@ export function computeOcsStats(r: OcsRows, recentLimit = 12): OcsStats {
       hires: reached("hired"),
     },
     worthContinuing: { yes: r.checkIns.filter((c) => c.worthContinuing).length, no: r.checkIns.filter((c) => !c.worthContinuing).length },
+    ended: { none: endedAt("none"), conversation: endedAt("conversation"), interviewed: endedAt("interviewed"), offer: endedAt("offer") },
     byStartup,
     recent: events.slice(0, recentLimit).map((e) => ({ at: e.at.toISOString(), text: e.text })),
   };
@@ -113,7 +117,7 @@ export function computeOcsStats(r: OcsRows, recentLimit = 12): OcsStats {
 
 export async function getOcsStats(): Promise<OcsStats> {
   await ready();
-  const [st, src, ev, su, ro, runs, cands, ins, chk, outs] = await Promise.all([
+  const [st, src, ev, su, ro, runs, cands, ins, chk, outs, ended] = await Promise.all([
     db.select({ id: students.id, published: students.published, removedAt: students.removedAt }).from(students),
     db.select({ studentId: sources.studentId, status: sources.status, readAllowed: sources.readAllowed }).from(sources),
     db.selectDistinct({ studentId: evidence.studentId }).from(evidence),
@@ -124,8 +128,9 @@ export async function getOcsStats(): Promise<OcsStats> {
     db.select({ id: intros.id, roleId: intros.roleId, startupId: intros.startupId, studentId: intros.studentId, status: intros.status, stage: intros.stage, requestedAt: intros.requestedAt, respondedAt: intros.respondedAt }).from(intros),
     db.select({ introId: checkIns.introId, side: checkIns.side, worthContinuing: checkIns.worthContinuing, createdAt: checkIns.createdAt }).from(checkIns),
     db.select({ introId: outcomes.introId, stage: outcomes.stage, at: outcomes.at }).from(outcomes),
+    db.select({ introId: outcomeReasons.introId, stage: outcomeReasons.stage }).from(outcomeReasons).where(eq(outcomeReasons.kind, "ended")),
   ]);
-  return computeOcsStats(withoutRemoved({ st, src, ev, su, ro, runs, cands, ins, chk, outs }));
+  return computeOcsStats(withoutRemoved({ st, src, ev, su, ro, runs, cands, ins, chk, outs, ended }));
 }
 
 type Loaded = {
@@ -139,6 +144,7 @@ type Loaded = {
   ins: Array<OcsRows["intros"][number] & { studentId: string }>;
   chk: OcsRows["checkIns"];
   outs: OcsRows["outcomes"];
+  ended?: NonNullable<OcsRows["ended"]>;
 };
 
 /**
@@ -165,5 +171,6 @@ export function withoutRemoved(l: Loaded): OcsRows {
     intros: liveIntros.map((i) => ({ id: i.id, roleId: i.roleId, startupId: i.startupId, status: i.status, stage: i.stage, requestedAt: i.requestedAt, respondedAt: i.respondedAt })),
     checkIns: l.chk.filter((c) => introIds.has(c.introId)),
     outcomes: l.outs.filter((o) => introIds.has(o.introId)),
+    ended: (l.ended ?? []).filter((e) => introIds.has(e.introId)),
   };
 }

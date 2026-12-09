@@ -160,6 +160,8 @@ A student can have at most 5 active intros (`INTRO_CAP` in `src/match/eligibilit
 
 A founder records hiring stages (conversation, interviewed, offer, hired) with `recordOutcome`, and both sides answer "worth continuing?" with `submitCheckIn`. Each of these writes, and `undoOutcome`, runs in one transaction under a lock on the intro's row, so two tabs can't leave the stage and its history disagreeing. `undoOutcome` takes back the latest stage for a founder who clicked the wrong one. The page sends the stage and the outcome row it was showing (`FounderIntro.stageOutcomeId`), and the undo does nothing if that row is no longer the current one, so a stale tab can't remove a newer outcome. Each intro can hold one row per stage (a unique index on `outcomes`), and a check-in keeps its first answer if a second one arrives. `requestIntro` makes its last availability check and its insert in one transaction under a lock on the student's row, the same lock `respondToIntro` takes, so a decline can't slip in between. It never goes below "conversation" once either side has checked in. Undoing a hire reopens the intro unless the student has since withdrawn, said the conversation wasn't worth continuing, or filled their five intros. In those cases the history is still corrected and the intro stays closed.
 
+An approved intro can also end before a hire. Under "Where it stands" the founder picks "It didn't go further" and says what happened: they decided not to go ahead, the student did, or the role was filled or closed. `endIntro` closes the intro under its row lock, which frees one of the student's five, and writes one `outcome_reasons` row (kind `ended`) with the stage it had reached. Only the founder's own decision keeps a reason and a requirement tag. A student's decision never gets a reason from the founder, so it can't count against them. The founder sees their reason in "Earlier". The student's view gets only who ended it and at which stage (`StudentIntro.ending`, built field by field), and the lines both sides read are in `src/intros/lines.ts`. `undoEnding` takes it back with the same rules as undoing a hire. The career office sees how many intros ended at each stage, never who ended them or why.
+
 Every founder view goes through one check, `studentAccess` in `src/intros/access.ts`. It runs on every read, so a change the student makes applies at once to cards that already exist.
 
 ```ts
@@ -179,7 +181,7 @@ The founder only ever reads `NOT_AVAILABLE`, "This student is no longer availabl
 
 ## The career office numbers
 
-`getOcsStats` in `src/server/ocs.ts` loads the rows, and `computeOcsStats` does the arithmetic as a pure function so it can be tested. It counts students who signed up, connected work and published, active and verified startups, open and matched roles, and the intro funnel from shortlisted to hired. Shortlisted counts only each role's latest finished search, so re-running a search doesn't double count. The activity feed names startups, which are customers, and never students. It describes roles by type ("an internship") because founder-written titles never reach the career office.
+`getOcsStats` in `src/server/ocs.ts` loads the rows, and `computeOcsStats` does the arithmetic as a pure function so it can be tested. It counts students who signed up, connected work and published, active and verified startups, open and matched roles, the intro funnel from shortlisted to hired, and how many intros ended at each stage before a hire. Shortlisted counts only each role's latest finished search, so re-running a search doesn't double count. The activity feed names startups, which are customers, and never students. It describes roles by type ("an internship") because founder-written titles never reach the career office.
 
 ## The model client
 
@@ -254,6 +256,7 @@ The tables are defined in `src/db/schema/`. JSON columns hold structured fields 
 | matching.ts | candidates | every judged student per search, with verdict, levels and why-lines |
 | matching.ts | founder_feedback | one verdict and reason per candidate |
 | matching.ts | intros, check_ins, outcomes | intro status, first-conversation answers and stages reached |
+| matching.ts | outcome_reasons | why an intro ended before a hire, read only by that startup |
 | matching.ts | view_logs | each time a founder saw a summary or a full profile |
 | matching.ts | withdrawals | students who withdrew from a startup |
 

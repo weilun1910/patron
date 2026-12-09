@@ -360,6 +360,8 @@ export const OcsStats = z.object({
     conversations: z.number(), interviews: z.number(), offers: z.number(), hires: z.number(),
   }),
   worthContinuing: z.object({ yes: z.number(), no: z.number() }), // mutual fit, both sides pooled
+  /** Intros that ended before a hire, by the stage they had reached. Counts only: never who, or why. */
+  ended: z.object({ none: z.number(), conversation: z.number(), interviewed: z.number(), offer: z.number() }),
   byStartup: z.array(z.object({ startupId: z.string(), name: z.string(), roles: z.number(), intros: z.number(), interviews: z.number(), hires: z.number() })),
   recent: z.array(z.object({ at: z.string(), text: z.string() })), // anonymized activity lines
 });

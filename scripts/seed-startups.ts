@@ -31,7 +31,7 @@ import { spendSoFar } from "../src/ai/gemini";
 import { llmCalls } from "../src/db/schema";
 import { runEvents } from "../src/db/schema/core";
 import { closeDb, db, ready } from "../src/db/client";
-import { candidates, checkIns, founderFeedback, intros, matchRuns, outcomes, roles, startups, viewLogs, withdrawals } from "../src/db/schema/matching";
+import { candidates, checkIns, founderFeedback, intros, matchRuns, outcomeReasons, outcomes, roles, startups, viewLogs, withdrawals } from "../src/db/schema/matching";
 import { students } from "../src/db/schema/profile";
 import { mapLimit } from "../src/match/pipeline";
 import { runMatch } from "../src/match/run";
@@ -125,6 +125,7 @@ async function resetFixtureStartups() {
     if (iIds.length) {
       await db.delete(checkIns).where(inArray(checkIns.introId, iIds));
       await db.delete(outcomes).where(inArray(outcomes.introId, iIds));
+      await db.delete(outcomeReasons).where(inArray(outcomeReasons.introId, iIds));
     }
     await db.delete(intros).where(inArray(intros.roleId, rIds));
     await db.delete(founderFeedback).where(inArray(founderFeedback.roleId, rIds));
@@ -257,6 +258,8 @@ type Snapshot = {
   intros: Array<typeof intros.$inferSelect>;
   checkIns: Array<typeof checkIns.$inferSelect>;
   outcomes: Array<typeof outcomes.$inferSelect>;
+  /** Older snapshot files have none. */
+  outcomeReasons?: Array<typeof outcomeReasons.$inferSelect>;
   feedback: Array<typeof founderFeedback.$inferSelect>;
   fullViews: Array<typeof viewLogs.$inferSelect>;
 };
@@ -266,13 +269,14 @@ type Snapshot = {
  * Also written to tmp/ so a crash between clearing and restoring loses nothing.
  */
 async function snapshotIntros(rIds: string[]): Promise<Snapshot> {
-  if (!rIds.length) return { intros: [], checkIns: [], outcomes: [], feedback: [], fullViews: [] };
+  if (!rIds.length) return { intros: [], checkIns: [], outcomes: [], outcomeReasons: [], feedback: [], fullViews: [] };
   const ins = await db.select().from(intros).where(inArray(intros.roleId, rIds));
   const iIds = ins.map((i) => i.id);
   const snap: Snapshot = {
     intros: ins,
     checkIns: iIds.length ? await db.select().from(checkIns).where(inArray(checkIns.introId, iIds)) : [],
     outcomes: iIds.length ? await db.select().from(outcomes).where(inArray(outcomes.introId, iIds)) : [],
+    outcomeReasons: iIds.length ? await db.select().from(outcomeReasons).where(inArray(outcomeReasons.introId, iIds)) : [],
     feedback: await db.select().from(founderFeedback).where(inArray(founderFeedback.roleId, rIds)),
     fullViews: await db.select().from(viewLogs).where(and(inArray(viewLogs.roleId, rIds), eq(viewLogs.what, "full_profile"))),
   };
@@ -298,6 +302,7 @@ async function rehearseRestore(existing: Array<typeof roles.$inferSelect>, keyOf
   if (iIds.length) {
     await db.delete(checkIns).where(inArray(checkIns.introId, iIds));
     await db.delete(outcomes).where(inArray(outcomes.introId, iIds));
+    await db.delete(outcomeReasons).where(inArray(outcomeReasons.introId, iIds));
   }
   await db.delete(intros).where(inArray(intros.roleId, rIds));
   await db.delete(founderFeedback).where(inArray(founderFeedback.roleId, rIds));
@@ -328,6 +333,8 @@ async function restoreSnapshot(snap: Snapshot, runs: Array<{ key: string; roleId
     const out = snap.outcomes.filter((x) => x.introId === i.id);
     if (chk.length) await db.insert(checkIns).values(chk);
     if (out.length) await db.insert(outcomes).values(out);
+    const why = (snap.outcomeReasons ?? []).filter((x) => x.introId === i.id);
+    if (why.length) await db.insert(outcomeReasons).values(why);
     const views = snap.fullViews.filter((v) => v.roleId === i.roleId && v.studentId === i.studentId);
     if (views.length) await db.insert(viewLogs).values(views);
     kept.push({ ...i, candidateId: c.id });
@@ -351,6 +358,7 @@ async function clearMatching(rIds: string[]) {
   if (iIds.length) {
     await db.delete(checkIns).where(inArray(checkIns.introId, iIds));
     await db.delete(outcomes).where(inArray(outcomes.introId, iIds));
+    await db.delete(outcomeReasons).where(inArray(outcomeReasons.introId, iIds));
   }
   await db.delete(intros).where(inArray(intros.roleId, rIds));
   await db.delete(founderFeedback).where(inArray(founderFeedback.roleId, rIds));
