@@ -1,0 +1,552 @@
+import { describe, expect, it } from "vitest";
+import type { Ai, JsonRequest } from "../../src/ai/gemini";
+import type { RoleSpec } from "../../src/core/types";
+import { validateMatchEvent } from "../../src/match/events";
+import { buildIdentityTerms } from "../../src/match/lint";
+import { runPipeline, type PoolEvidence, type PoolStudent } from "../../src/match/pipeline";
+import { EXPLAIN_SYSTEM, SUPPORT_SYSTEM } from "../../src/match/prompts";
+import { assertNoIdentity, buildFounderCandidate, identifyingStrings, IdentityLeakError } from "../../src/match/views";
+import { computeOcsStats } from "../../src/server/ocs";
+
+/* ---------- a stub model: bag-of-words embeddings and scripted JSON answers ---------- */
+
+const DIM = 64;
+function embedText(t: string): number[] {
+  const v = new Array(DIM).fill(0);
+  const syn: Record<string, string> = { etl: "pipeline", pipelines: "pipeline", jobs: "pipeline", warehouse: "data", launched: "shipped", users: "used", people: "used" };
+  for (const raw of t.toLowerCase().match(/[a-z]+/g) ?? []) {
+    const w = syn[raw] ?? raw;
+    let h = 0;
+    for (const c of w) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    v[h % DIM] += 1;
+  }
+  return v;
+}
+
+function refsIn(prompt: string): string[] {
+  return [...new Set(prompt.match(/\bE\d+\b/g) ?? [])];
+}
+
+function makeStub(log: string[]): Ai {
+  const refMap: Record<string, string> = {};
+  return {
+    async embed(texts) {
+      return texts.map(embedText);
+    },
+    async json<T>(o: JsonRequest<T>): Promise<T> {
+      log.push(o.purpose);
+      let out: unknown;
+      if (o.purpose === "match:judge") {
+        // The judge is generous on purpose: code must enforce the caps.
+        const reqIds = [...new Set(o.prompt.match(/^r\d+/gm) ?? [])];
+        const lines = o.prompt.split("\n");
+        out = {
+          results: reqIds.map((rid) => {
+            const line = lines.find((l) => l.includes("Evidence retrieved for it:") && lines[lines.indexOf(l) - 2]?.startsWith(rid)) ?? "";
+            const refs = refsIn(line.split("Evidence retrieved for it:")[1] ?? "").slice(0, 2);
+            return { requirementId: rid, level: refs.length ? 3 : 0, evidence: refs.length ? refs : ["E99"], note: "Built it, per the code." };
+          }),
+        };
+      } else if (o.purpose === "match:explain") {
+        const blocks = [...o.prompt.matchAll(/(E\d+) \[[^\]]*\]\nClaim: ([^\n]*)/g)].map((m) => ({ ref: m[1], claim: m[2] }));
+        const etl = blocks.find((b) => /ETL/.test(b.claim))!.ref;
+        const launch = blocks.find((b) => /Launched/.test(b.claim))!.ref;
+        refMap.etl = etl;
+        refMap.launch = launch;
+        out = {
+          headline: "Built and ran a backend that hundreds of people use",
+          why: [
+            { text: "Built the data pipeline that loads the warehouse every night, and it has run for months.", evidence: [etl] },
+            { text: "Shipped Ledgerlite to about 400 people.", evidence: [launch] }, // names the project
+            { text: "Wrote 212 commits of backend code.", evidence: [etl] }, // exact rare figure
+            { text: "Built a mobile app with 10,000 users.", evidence: ["E7"] }, // unknown ref
+          ],
+          gaps: ["No sign yet of customer-facing work."],
+          about: [{ ref: etl, phrase: "a nightly data pipeline" }, { ref: launch, phrase: "a personal budgeting app" }],
+        };
+      } else if (o.purpose === "match:explain-fix") {
+        out = {
+          replacements: [
+            { index: 1, text: "Shipped a budgeting web app that about 400 people use, mostly alone.", evidence: [refMap.launch] },
+            { index: 2, text: "Wrote most of the backend: 200+ commits, nearly all their own.", evidence: [refMap.etl] },
+            { index: 3, text: "Built a mobile app with 10,000 users.", evidence: ["E7"] }, // still bad: dropped
+          ],
+        };
+      } else if (o.purpose === "match:support") {
+        const idx = [...o.prompt.matchAll(/Line (-?\d+): "([^"]*)"/g)].map((m) => ({ index: Number(m[1]), text: m[2] }));
+        out = { lines: idx.map((l) => ({ index: l.index, supported: !/UNSUPPORTED/.test(l.text), problem: "" })) };
+      } else {
+        throw new Error("unexpected purpose " + o.purpose);
+      }
+      return o.schema.parse(out);
+    },
+  };
+}
+
+/* ---------- fixtures ---------- */
+
+const spec: RoleSpec = {
+  summary: "Ledgerline builds bookkeeping software. This person owns data pipelines and ships product.",
+  outcomes: ["Ship the import pipeline"],
+  requirements: [
+    { id: "r1", text: "Has built data pipelines that ran on a schedule", kind: "must", weight: 3, evidenceHint: "pipeline jobs warehouse" },
+    { id: "r2", text: "Has shipped a product that real people used", kind: "must", weight: 2, evidenceHint: "launched app users" },
+    { id: "r3", text: "Has written about technical work", kind: "nice", weight: 1, evidenceHint: "essay blog" },
+  ],
+  greatLooksLike: [],
+  notUsed: [],
+};
+
+let evSeq = 0;
+function evidence(p: Partial<PoolEvidence> & { claim: string }): PoolEvidence {
+  evSeq++;
+  return {
+    id: `ev_${evSeq}`,
+    artifactId: p.artifactId ?? "art_1",
+    claim: p.claim,
+    quote: p.quote ?? p.claim,
+    context: p.context ?? p.quote ?? p.claim,
+    locator: "README.md",
+    kind: p.kind ?? "built",
+    trust: p.trust ?? "verified",
+    status: p.status ?? "done",
+    actor: p.actor ?? "student",
+    claimKey: p.claimKey ?? null,
+    embedding: null,
+    workLabel: p.workLabel ?? null,
+  };
+}
+
+function student(id: string, name: string, ev: PoolEvidence[], extra: Partial<PoolStudent> = {}, meta: Record<string, unknown> = { commitShare: 0.9, studentCommits: 212, totalCommits: 235 }): PoolStudent {
+  return {
+    id,
+    name,
+    email: `${name.split(" ")[0].toLowerCase()}@example.edu`,
+    classYear: 2028,
+    major: "Computer Science and Economics",
+    published: true,
+    preferences: { openTo: ["internship", "full_time"], roleKinds: [], stages: [], domains: [], blockedCompanies: [], note: "" },
+    evidence: ev,
+    artifacts: { art_1: { id: "art_1", kind: "repo", title: "ledgerlite", url: `https://github.com/${id}h/ledgerlite`, trust: "verified", meta, words: 2000 } },
+    identity: buildIdentityTerms({ name, email: `${name.split(" ")[0].toLowerCase()}@example.edu`, handles: [`${id}h`], hosts: [], workLabels: ["Ledgerlite"], artifactTitles: ["ledgerlite"], extra: [] }),
+    nameTerms: [...name.split(" "), `${id}h`],
+    activeIntros: 0,
+    declinedStartupIds: [],
+    withdrawnStartupIds: [],
+    founderPassedOnRole: false,
+    introducedForRole: false,
+    ...extra,
+  };
+}
+
+function pool(): PoolStudent[] {
+  return [
+    // Strong: real pipelines and a shipped app, both theirs. Different words: "ETL jobs" for "data pipelines".
+    student("stu_strong", "Ada Quill", [
+      evidence({ claim: "Wrote the nightly ETL jobs that load the warehouse", quote: "I wrote the nightly ETL jobs that load the warehouse; 212 commits", kind: "built" }),
+      evidence({ claim: "Launched Ledgerlite; about 400 people use it", quote: "launched to users: about 400 people use it", kind: "shipped" }),
+    ]),
+    // Buzzwords only: self-described claims.
+    student("stu_buzz", "Bo Vance", [
+      evidence({ claim: "Expert in data pipelines, ETL, Spark, Airflow, warehouse", trust: "self_reported", kind: "other" }),
+      evidence({ claim: "Shipped products used by millions of users", trust: "self_reported", kind: "shipped" }),
+    ]),
+    // A small share of a team repo: the team's work is not theirs.
+    student(
+      "stu_team",
+      "Cy Mbeki",
+      [
+        evidence({ claim: "The team built ETL pipeline jobs for the warehouse", actor: "team", kind: "built" }),
+        evidence({ claim: "Our team launched the app; 3,000 people used it", actor: "team", kind: "shipped" }),
+      ],
+      {},
+      { commitShare: 0.05, studentCommits: 6, totalCommits: 120 },
+    ),
+    // Planned work only.
+    student("stu_plan", "Di Okafor", [
+      evidence({ claim: "Plans to launch the pipeline to 400 clinics", status: "planned", kind: "shipped" }),
+      evidence({ claim: "Will build ETL jobs for the warehouse next term", status: "planned" }),
+    ]),
+    // Filtered: blocked this startup.
+    student("stu_block", "Ed Park", [evidence({ claim: "Wrote ETL jobs" })], {
+      preferences: { openTo: ["internship", "full_time"], roleKinds: [], stages: [], domains: [], blockedCompanies: ["ledgerline.com"], note: "" },
+    }),
+  ];
+}
+
+describe("matching pipeline with a stubbed model", () => {
+  it("shortlists only the qualified, enforces caps, grounds and lints every line, never pads", async () => {
+    const log: string[] = [];
+    const events: Array<{ type: string; data: Record<string, unknown> }> = [];
+    const thePool = pool();
+    const out = await runPipeline(
+      {
+        runId: "run_test",
+        role: { id: "role_x", title: "Data Engineer", type: "full_time", spec, shortlistSize: 3 },
+        startup: { id: "su_1", name: "Ledgerline", domain: "ledgerline.com", website: null, stage: "seed", industry: "Fintech", oneLiner: "Bookkeeping" },
+        pool: thePool,
+        feedback: [],
+        now: new Date("2026-12-09T00:00:00Z"),
+      },
+      { ai: makeStub(log), emit: async (type, data) => void events.push({ type, data }) },
+    );
+
+    expect(out.pool).toBe(5);
+    expect(out.eligible).toBe(4);
+    expect(out.filteredBy).toEqual({ blocked_company: 1 });
+    expect(out.judged).toBe(4);
+
+    const v = Object.fromEntries(out.candidates.map((c) => [c.studentId, c]));
+    expect(v.stu_strong.verdict).toBe("shortlisted");
+    expect(v.stu_buzz.verdict).toBe("below_bar");
+    expect(v.stu_team.verdict).toBe("below_bar");
+    expect(v.stu_plan.verdict).toBe("below_bar");
+    expect(v.stu_block.verdict).toBe("filtered");
+    // Never pad: three slots, one qualified.
+    expect(out.shortlisted).toBe(1);
+    expect(out.note).toMatch(/Only 1 of the 4/);
+    expect(out.shortfall).toMatchObject({ cleared: 1, read: 4 });
+
+    // Caps: self-reported, planned and team work at most level 1 even though the stub judge said 3.
+    for (const id of ["stu_buzz", "stu_team", "stu_plan"]) {
+      expect(Math.max(...v[id].requirementResults.map((r) => r.level))).toBeLessThanOrEqual(1);
+    }
+    expect(v.stu_strong.requirementResults.find((r) => r.requirementId === "r1")!.level).toBe(3);
+    // r3 had no matching evidence and an unknown ref: level 0, no ids.
+    const r3 = v.stu_strong.requirementResults.find((r) => r.requirementId === "r3")!;
+    expect(r3.evidenceIds.every((id) => id.startsWith("ev_"))).toBe(true);
+
+    // Why-lines: the identity leak and the exact figure were fixed, the unknown-ref line dropped.
+    const why = v.stu_strong.why;
+    expect(why.length).toBe(3);
+    expect(why.map((w) => w.text).join(" ")).not.toMatch(/Ledgerlite|212|10,000/);
+    const own = new Set(thePool[0].evidence.map((e) => e.id));
+    for (const w of why) {
+      expect(w.evidenceIds.length).toBeGreaterThan(0);
+      for (const id of w.evidenceIds) expect(own.has(id)).toBe(true);
+      expect(v.stu_strong.previews[w.evidenceIds[0]]).toBeTruthy();
+    }
+    expect(v.stu_strong.headline.startsWith("Junior, engineering.")).toBe(true);
+    expect(v.stu_strong.debug?.explain?.dropped).toBe(1);
+    // First round: the project name is an anonymity failure, the exact figure an anonymity (broadness) failure, the unknown ref (with an unbacked figure) a grounding failure.
+    expect(v.stu_strong.debug?.explain?.first).toMatchObject({ anonymity: 2, grounding: 1 });
+
+    // Events: valid, alias-only, one judging + judged per judged student.
+    for (const e of events) expect(validateMatchEvent(e.type, e.data).ok, e.type).toBe(true);
+    expect(events.filter((e) => e.type === "candidate.judging")).toHaveLength(4);
+    expect(events.filter((e) => e.type === "candidate.judged")).toHaveLength(4);
+    expect(JSON.stringify(events)).not.toMatch(/stu_|Ada|Quill|Vance/);
+
+    // Leak test: the founder view of an unapproved shortlisted candidate carries none of the student's identity.
+    const s = thePool[0];
+    const view = buildFounderCandidate(v.stu_strong, { approved: false, identity: { name: s.name, email: s.email, classYear: 2028, major: s.major }, revealedEvidence: new Map([[why[0].evidenceIds[0], { title: "ledgerlite", url: "https://github.com/stu_strongh/ledgerlite", locator: "README", quote: "q", claim: "c" }]]), feedback: null, intro: null });
+    const json = JSON.stringify(view);
+    for (const bad of ["stu_strong", "Ada", "Quill", "ada@example.edu", "stu_strongh", "github.com", "ledgerlite", ...why.flatMap((w) => w.evidenceIds)]) {
+      expect(json.toLowerCase(), bad).not.toContain(bad.toLowerCase());
+    }
+    expect(view.revealed).toBeNull();
+    expect(view.why.every((w) => w.evidence.every((e) => e.revealed === null && e.evidenceId.startsWith("ref_")))).toBe(true);
+    expect(() => assertNoIdentity(view, identifyingStrings({ studentId: s.id, name: s.name, email: s.email, handles: ["stu_strongh"], urls: ["https://github.com/stu_strongh/ledgerlite"] }))).not.toThrow();
+    // ...and after approval the identity and links are there.
+    const approved = buildFounderCandidate(v.stu_strong, { approved: true, identity: { name: s.name, email: s.email, classYear: 2028, major: s.major }, revealedEvidence: new Map([[why[0].evidenceIds[0], { title: "ledgerlite", url: "https://github.com/stu_strongh/ledgerlite", locator: "README", quote: "q", claim: "c" }]]), feedback: null, intro: null });
+    expect(approved.revealed?.name).toBe("Ada Quill");
+    expect(approved.why[0].evidence[0].revealed?.url).toContain("github.com");
+    expect(() => assertNoIdentity(approved, ["Ada Quill"])).toThrow(IdentityLeakError);
+  });
+
+  it("returns none with an honest line when nobody qualifies", async () => {
+    const out = await runPipeline(
+      {
+        runId: "run_none",
+        role: { id: "role_y", title: "Data Engineer", type: "full_time", spec, shortlistSize: 2 },
+        startup: { id: "su_1", name: "Ledgerline", domain: "ledgerline.com", website: null, stage: "seed", industry: "Fintech", oneLiner: "Bookkeeping" },
+        pool: pool().filter((s) => s.id !== "stu_strong"),
+        feedback: [{ requirementId: "r1", reason: "Wanted production pipeline work, not class projects" }],
+      },
+      { ai: makeStub([]), emit: async () => {} },
+    );
+    expect(out.shortlisted).toBe(0);
+    expect(out.candidates.filter((c) => c.verdict === "shortlisted")).toHaveLength(0);
+    expect(out.note).toMatch(/none cleared the bar/);
+    expect(out.shortfall?.cleared).toBe(0);
+    expect(out.shortfall?.blocker?.of).toBe(out.judged);
+    expect(out.note).toMatch(/Nobody could show/);
+  });
+});
+
+describe("founder text is regenerated, never find-and-replaced", () => {
+  const ctxFor = (thePool: PoolStudent[]) => ({
+    runId: "run_regen",
+    role: { id: "role_y", title: "Data Engineer", type: "full_time" as const, spec, shortlistSize: 3 },
+    startup: { id: "su_1", name: "Ledgerline", domain: "ledgerline.com", website: null, stage: "seed" as const, industry: "Fintech", oneLiner: "Bookkeeping" },
+    pool: thePool,
+    feedback: [],
+    now: new Date("2026-12-09T00:00:00Z"),
+  });
+
+  /** Wraps the stub: the explainer leaks a name and writes a broken sentence; the fixer gets it right only on the second try. */
+  function regenStub(log: string[], opts: { fixEver: boolean; headlineEver?: boolean }): { ai: Ai; prompts: string[] } {
+    const base = makeStub(log);
+    const prompts: string[] = [];
+    let fixRound = 0;
+    const refs: Record<string, string> = {};
+    const ai: Ai = {
+      embed: base.embed,
+      async json<T>(o: JsonRequest<T>): Promise<T> {
+        if (o.purpose === "match:judge") {
+          const r = (await base.json(o)) as unknown as { results: Array<{ note: string }> };
+          r.results.forEach((x, i) => (x.note = i === 0 ? "Wrote the Ledgerlite pipeline jobs." : x.note));
+          return r as unknown as T;
+        }
+        if (o.purpose === "match:explain") {
+          log.push(o.purpose);
+          prompts.push(o.prompt);
+          const blocks = [...o.prompt.matchAll(/(E\d+) \[[^\]]*\]\nClaim: ([^\n]*)/g)].map((m) => ({ ref: m[1], claim: m[2] }));
+          refs.etl = blocks.find((b) => /ETL/.test(b.claim))!.ref;
+          refs.launch = blocks.find((b) => /Launched/.test(b.claim))!.ref;
+          return o.schema.parse({
+            headline: "Built Ledgerlite and the nightly jobs behind it",
+            why: [
+              { text: "Led the their project of a nightly data pipeline that loads the warehouse.", evidence: [refs.etl] },
+              { text: "Shipped Ledgerlite to about 400 people.", evidence: [refs.launch] },
+            ],
+            gaps: ["No sign yet of written technical work."],
+            about: [],
+          });
+        }
+        if (o.purpose === "match:explain-fix") {
+          log.push(o.purpose);
+          prompts.push(o.prompt);
+          fixRound++;
+          const good = opts.fixEver && fixRound === 2;
+          return o.schema.parse({
+            replacements: [
+              { index: -1, text: good && opts.headlineEver !== false ? "Built a budgeting web app and the nightly jobs behind it" : "Built the Ledgerlite app", evidence: [] },
+              { index: 0, text: good ? "Wrote the nightly data pipeline that loads the warehouse, and it has run for months." : "Led the the pipeline work.", evidence: [refs.etl] },
+              { index: 1, text: good ? "Shipped a budgeting web app that about 400 people use." : "Shipped Ledgerlite's app to about 400 people.", evidence: [refs.launch] },
+              { index: 100, text: good ? "Wrote the nightly pipeline jobs that load the warehouse." : "Wrote the ledgerlite jobs.", evidence: [] },
+            ],
+          });
+        }
+        return base.json(o);
+      },
+    };
+    return { ai, prompts };
+  }
+
+  it("passes identity words into the prompt, lists the exact failing words, and retries twice", async () => {
+    const log: string[] = [];
+    const { ai, prompts } = regenStub(log, { fixEver: true });
+    const thePool = pool();
+    const out = await runPipeline(ctxFor(thePool), { ai, emit: async () => {} });
+    const c = out.candidates.find((x) => x.studentId === "stu_strong")!;
+    expect(c.verdict).toBe("shortlisted");
+    // The model was told which words identify the candidate and to describe things plainly, never with a placeholder.
+    expect(prompts[0]).toMatch(/"ledgerlite"/i);
+    expect(prompts[1]).toMatch(/Remove these exact words: .*"ledgerlite"/i);
+    expect(prompts[1]).toMatch(/broken sentence \("the their"\)/);
+    expect(prompts[1]).toMatch(/Never write a placeholder/);
+    expect(log.filter((p) => p === "match:explain-fix")).toHaveLength(2);
+    // Second try is clean: lines, headline and the requirement note all come from the model, unmangled.
+    expect(c.why.map((w) => w.text)).toEqual([
+      "Wrote the nightly data pipeline that loads the warehouse, and it has run for months.",
+      "Shipped a budgeting web app that about 400 people use.",
+    ]);
+    expect(c.headline).toBe("Junior, engineering. Built a budgeting web app and the nightly jobs behind it.");
+    expect(c.requirementResults.find((r) => r.requirementId === "r1")!.note).toBe("Wrote the nightly pipeline jobs that load the warehouse.");
+    const all = [c.headline, ...c.why.map((w) => w.text), ...c.gaps, ...c.requirementResults.map((r) => r.note)].join(" ");
+    expect(all).not.toMatch(/Ledgerlite|the project|their project|\bthe the\b|\bthe their\b/i);
+    expect(c.debug?.explain?.first).toMatchObject({ anonymity: 1, readability: 1 });
+  });
+
+  it("drops lines that never come clean, falls back to structured text, and does not shortlist without a clean line", async () => {
+    const log: string[] = [];
+    const { ai } = regenStub(log, { fixEver: false });
+    const out = await runPipeline(ctxFor(pool()), { ai, emit: async () => {} });
+    const c = out.candidates.find((x) => x.studentId === "stu_strong")!;
+    expect(log.filter((p) => p === "match:explain-fix")).toHaveLength(2);
+    // Both why-lines stayed broken after two retries, so no clean line: not shortlisted, and nobody is padded in.
+    expect(c.verdict).toBe("qualified_not_selected");
+    expect(c.why).toEqual([]);
+    expect(out.shortlisted).toBe(0);
+    // The stored note fell back to a sentence built from the requirement and the level.
+    expect(c.requirementResults.find((r) => r.requirementId === "r1")!.note).toBe("Their work shows they have built data pipelines that ran on a schedule, with a concrete result.");
+  });
+
+  it("falls back to the student's own profile headline when the role headline never comes clean, and only if it passes the lint", async () => {
+    const run = async (profileHeadline: string | null) => {
+      const { ai } = regenStub([], { fixEver: true, headlineEver: false });
+      const thePool = pool().map((s) => (s.id === "stu_strong" ? { ...s, profileHeadline } : s));
+      const out = await runPipeline(ctxFor(thePool), { ai, emit: async () => {} });
+      return out.candidates.find((x) => x.studentId === "stu_strong")!;
+    };
+    // The why lines came clean, so the person is still sent. Only the headline needed a stand-in.
+    const own = await run("Junior, engineering. Built a budgeting web app that about 400 people use.");
+    expect(own.verdict).toBe("shortlisted");
+    expect(own.headline).toBe("Junior, engineering. Built a budgeting web app that about 400 people use.");
+    expect(own.debug?.explain?.headlineFallback).toBe(true);
+    // A profile headline that names the project is never shown: the count stands in.
+    const named = await run("Junior, engineering. Built Ledgerlite and its nightly jobs.");
+    expect(named.headline).toMatch(/^Junior, engineering\. Shows \d of \d requirements in work Patron read\.$/);
+    // No profile headline at all: the count again.
+    const none = await run(null);
+    expect(none.headline).toMatch(/^Junior, engineering\. Shows \d of \d requirements in work Patron read\.$/);
+  });
+});
+
+describe("OCS stats arithmetic", () => {
+  it("counts from rows without double counting re-runs", () => {
+    const d = (s: string) => new Date(`2026-12-0${s}T12:00:00Z`);
+    const stats = computeOcsStats({
+      students: [{ id: "a", published: true }, { id: "b", published: false }, { id: "c", published: true }],
+      connectedStudentIds: ["a", "c", "zz"],
+      startups: [{ id: "s1", name: "Sapien", verified: true }, { id: "s2", name: "Ledgerline", verified: false }],
+      roles: [{ id: "r1", startupId: "s1", title: "FDE for Ada Quill", type: "full_time", status: "matched" }, { id: "r2", startupId: "s2", title: "Eng", type: "internship", status: "open" }, { id: "r3", startupId: "s2", title: "PM", type: "internship", status: "draft" }],
+      runs: [
+        { id: "old", roleId: "r1", status: "done", startedAt: d("1"), finishedAt: d("1"), shortlisted: 3 },
+        { id: "new", roleId: "r1", status: "done", startedAt: d("2"), finishedAt: d("2"), shortlisted: 2 },
+      ],
+      shortlistedCandidates: [
+        { matchRunId: "old", roleId: "r1", verdict: "shortlisted" },
+        { matchRunId: "old", roleId: "r1", verdict: "shortlisted" },
+        { matchRunId: "old", roleId: "r1", verdict: "shortlisted" },
+        { matchRunId: "new", roleId: "r1", verdict: "shortlisted" },
+        { matchRunId: "new", roleId: "r1", verdict: "withdrawn" },
+      ],
+      intros: [
+        { id: "i1", roleId: "r1", startupId: "s1", status: "approved", stage: "interviewed", requestedAt: d("3"), respondedAt: d("4") },
+        { id: "i2", roleId: "r1", startupId: "s1", status: "declined", stage: "none", requestedAt: d("3"), respondedAt: d("4") },
+        { id: "i3", roleId: "r1", startupId: "s1", status: "closed", stage: "hired", requestedAt: d("3"), respondedAt: d("4") },
+        { id: "i4", roleId: "r2", startupId: "s2", status: "requested", stage: "none", requestedAt: d("5"), respondedAt: null },
+      ],
+      checkIns: [
+        { introId: "i1", side: "student", worthContinuing: true, createdAt: d("5") },
+        { introId: "i1", side: "startup", worthContinuing: true, createdAt: d("5") },
+        { introId: "i3", side: "startup", worthContinuing: false, createdAt: d("6") },
+      ],
+      outcomes: [{ introId: "i1", stage: "interviewed", at: d("6") }, { introId: "i3", stage: "hired", at: d("7") }],
+    });
+    expect(stats.students).toEqual({ signedUp: 3, connectedWork: 2, published: 2 });
+    expect(stats.startups).toEqual({ active: 2, verified: 1 });
+    expect(stats.roles).toEqual({ open: 1, matched: 1 });
+    expect(stats.funnel).toEqual({ shortlisted: 2, introsRequested: 4, approved: 2, declined: 1, conversations: 2, interviews: 2, offers: 1, hires: 1 });
+    expect(stats.worthContinuing).toEqual({ yes: 2, no: 1 });
+    expect(stats.byStartup[0]).toEqual({ startupId: "s1", name: "Sapien", roles: 1, intros: 3, interviews: 2, hires: 1 });
+    expect(stats.recent[0].text).toBe("Sapien hired a student met through Patron");
+    expect(JSON.stringify(stats.recent)).not.toMatch(/\bstu_|@/);
+    // Role titles are founder-written and could carry a name: the feed uses the role type instead.
+    expect(JSON.stringify(stats.recent)).not.toMatch(/Ada Quill|FDE/);
+    expect(stats.recent.some((e) => /for a full-time role$/.test(e.text))).toBe(true);
+  });
+});
+
+describe("why lines describe the work in its own terms, not in the requirement's", () => {
+  // The reported pair: a time-series modelling must, and evidence that is invoice anomaly detection.
+  const tsSpec: RoleSpec = {
+    summary: "A neurotech startup decoding movement intent from EEG.",
+    outcomes: ["Ship a decoder"],
+    requirements: [
+      { id: "r1", text: "Has built and trained machine learning models on noisy time series data, debugging training stability and generalization choices", kind: "must", weight: 3, evidenceHint: "model training time series" },
+      { id: "r2", text: "Has worked directly with biosignals or neural data", kind: "nice", weight: 1, evidenceHint: "EEG EMG biosignal" },
+    ],
+    greatLooksLike: [],
+    notUsed: [],
+  };
+  const invoiceStudent = () =>
+    student("stu_inv", "Rowan Tessaro", [
+      evidence({ claim: "Built a service that flags unusual invoices before they are sent, tested on about 300K invoices", quote: "I built a service that flags unusual invoices before they're sent, tested on about 300K invoices", kind: "built" }),
+      evidence({ claim: "Picked 9 per-merchant statistical detectors plus an ML catch-all by a bake-off on injected faults", quote: "9 per-merchant statistical detectors plus an ML catch-all, picked by a bake-off on 1,500 injected faults", kind: "measured_result" }),
+    ]);
+  const BAD = "Built and trained machine learning models to classify noisy time-series data, achieving stability across hundreds of thousands of records by debugging model behavior and training choices.";
+  const GOOD = "Built a service that flags unusual invoices with per-merchant statistical detectors and an ML catch-all, picked by a bake-off on injected faults and tested on about 300K invoices.";
+
+  function echoStub(log: string[], prompts: string[], fixText: string): Ai {
+    const base = makeStub(log);
+    let refs: string[] = [];
+    return {
+      embed: base.embed,
+      async json<T>(o: JsonRequest<T>): Promise<T> {
+        if (o.purpose === "match:explain") {
+          log.push(o.purpose);
+          prompts.push(o.prompt);
+          refs = [...o.prompt.matchAll(/(E\d+) \[[^\]]*\]\nClaim: /g)].map((m) => m[1]);
+          return o.schema.parse({ headline: "Built an invoice anomaly service tested on hundreds of thousands of invoices", why: [{ text: BAD, evidence: refs }], gaps: ["No sign yet of work with biosignals."], about: [] });
+        }
+        if (o.purpose === "match:explain-fix") {
+          log.push(o.purpose);
+          prompts.push(o.prompt);
+          return o.schema.parse({ replacements: [{ index: 0, text: fixText, evidence: refs }] });
+        }
+        return base.json(o);
+      },
+    };
+  }
+  const ctx = () => ({
+    runId: "run_echo",
+    role: { id: "role_ts", title: "Research Intern", type: "internship" as const, spec: tsSpec, shortlistSize: 3 },
+    startup: { id: "su_ts", name: "Neurolab", domain: "neurolab.example", website: null, stage: "pre_seed" as const, industry: "Neurotech", oneLiner: "EEG decoders" },
+    pool: [invoiceStudent()],
+    feedback: [],
+    now: new Date("2026-12-09T00:00:00Z"),
+  });
+
+  it("rejects a line that borrows the requirement's words, and keeps the rewrite that says what the work is", async () => {
+    const log: string[] = [];
+    const prompts: string[] = [];
+    const out = await runPipeline(ctx(), { ai: echoStub(log, prompts, GOOD), emit: async () => {} });
+    const c = out.candidates.find((x) => x.studentId === "stu_inv")!;
+    expect(EXPLAIN_SYSTEM).toMatch(/Never borrow the requirement's words/);
+    expect(SUPPORT_SYSTEM).toMatch(/specifics/);
+    expect(log).toContain("match:explain-fix");
+    const fix = prompts.find((p) => p.includes("Some of your earlier text failed"))!;
+    expect(fix).toMatch(/requirement's words, which the cited evidence never uses/);
+    expect(fix).toMatch(/\("time"\)/);
+    expect(fix).toMatch(/Rewrite toward the cited evidence, never toward the requirement/);
+    expect(c.why.length).toBeGreaterThan(0);
+    for (const w of c.why) expect(w.text).not.toMatch(/time[- ]series|time series/i);
+    expect(c.why[0].text).toBe(GOOD);
+    expect(c.debug?.explain?.echoFails).toBeGreaterThanOrEqual(1);
+  });
+
+  it("drops the line when every rewrite still restates the requirement, so nothing overstated reaches a founder", async () => {
+    const log: string[] = [];
+    const out = await runPipeline(ctx(), { ai: echoStub(log, [], BAD), emit: async () => {} });
+    const c = out.candidates.find((x) => x.studentId === "stu_inv")!;
+    const text = [c.headline ?? "", ...c.why.map((w) => w.text)].join(" ");
+    expect(text).not.toMatch(/time[- ]series|time series/i);
+    expect(c.verdict).not.toBe("shortlisted");
+  });
+});
+
+describe("restated why lines", () => {
+  it("drops a second line on the same evidence that repeats the first, and keeps a different fact from it", async () => {
+    const log: string[] = [];
+    const base = makeStub(log);
+    const ai: Ai = {
+      embed: base.embed,
+      async json<T>(o: JsonRequest<T>): Promise<T> {
+        if (o.purpose === "match:explain") {
+          const blocks = [...o.prompt.matchAll(/(E\d+) \[[^\]]*\]\nClaim: ([^\n]*)/g)].map((m) => ({ ref: m[1], claim: m[2] }));
+          const etl = blocks.find((b) => /ETL/.test(b.claim))!.ref;
+          return o.schema.parse({
+            headline: "Built the nightly jobs behind a budgeting app",
+            why: [
+              { text: "Wrote the nightly jobs that load the warehouse, which have run for months.", evidence: [etl] },
+              { text: "Wrote nightly jobs that load the warehouse for users.", evidence: [etl] },
+              { text: "Kept a backend codebase going with 200+ commits.", evidence: [etl] },
+            ],
+            gaps: [],
+            about: [],
+          });
+        }
+        return base.json(o);
+      },
+    };
+    const out = await runPipeline(
+      { runId: "run_dup", role: { id: "role_d", title: "Data Engineer", type: "full_time", spec, shortlistSize: 3 }, startup: { id: "su_d", name: "Ledgerline", domain: "ledgerline.com", website: null, stage: "seed", industry: "Fintech", oneLiner: "Bookkeeping" }, pool: pool(), feedback: [], now: new Date("2026-12-09T00:00:00Z") },
+      { ai, emit: async () => {} },
+    );
+    const c = out.candidates.find((x) => x.studentId === "stu_strong")!;
+    expect(c.why.map((w) => w.text)).toEqual(["Wrote the nightly jobs that load the warehouse, which have run for months.", "Kept a backend codebase going with 200+ commits."]);
+  });
+});

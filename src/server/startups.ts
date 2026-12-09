@@ -1,0 +1,380 @@
+/**
+ * Startup-side service functions the UI calls.
+ * Founder-facing results never contain a student id, name, email, handle or source URL before approval.
+ */
+import { createHash } from "node:crypto";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { ai as realAi, type Ai } from "../ai/gemini";
+import { id as newId } from "../core/ids";
+import type { CheckIn, Intro, ProfileGraph, Role, RoleSpec, Startup, ViewLog } from "../core/types";
+import { db, ready } from "../db/client";
+import { candidates, intros, matchRuns, roles, startups } from "../db/schema/matching";
+import {
+  founderCandidates,
+  getIntrosForStartup as introsForStartup,
+  getIntrosForStudent as introsForStudent,
+  getRevealedProfile as revealed,
+  getViewLog as viewLog,
+  recheckConsent,
+  recordOutcome as outcome,
+  undoOutcome as undoStage,
+  requestIntro as request,
+  respondToIntro as respond,
+  submitCheckIn as checkIn,
+  submitFeedback as feedback,
+  toStartup,
+  withdrawFromStartup as withdraw,
+} from "../intros/intros";
+import { hostOf } from "../match/eligibility";
+import { latestRun, startMatch as start, toMatchRun, type MatchRunRecord } from "../match/run";
+import type { FounderCandidate, FounderIntro, StudentIntro } from "../match/views";
+import { requirementIssues } from "../roles/clean";
+import { guardFounderText } from "../roles/guard";
+import { foldGreatLooksLike, parseRole } from "../roles/parse";
+
+export type { FounderCandidate, FounderIntro, StudentIntro } from "../match/views";
+/** A match run as the portals see it. `requirements` is the snapshot the run judged (null for runs before 9 Dec 2026). */
+export type MatchRunView = MatchRunRecord;
+
+let aiClient: Ai = realAi;
+/** Tests inject a stub model client here. */
+export function __setAi(a: Ai) {
+  aiClient = a;
+}
+
+function toRole(r: typeof roles.$inferSelect): Role {
+  const spec = r.spec as RoleSpec;
+  return {
+    id: r.id,
+    startupId: r.startupId,
+    title: r.title,
+    type: r.type as Role["type"],
+    location: r.location,
+    sourceUrl: r.sourceUrl,
+    rawText: r.rawText,
+    spec: { ...spec, greatLooksLike: spec.greatLooksLike ?? [], notUsed: spec.notUsed ?? [] },
+    shortlistSize: r.shortlistSize,
+    status: r.status as Role["status"],
+    createdAt: r.createdAt.toISOString(),
+  };
+}
+
+export async function listStartups(): Promise<Startup[]> {
+  await ready();
+  const rows = await db.select().from(startups).orderBy(asc(startups.name));
+  return rows.map(toStartup);
+}
+
+export async function getStartup(startupId: string): Promise<Startup & { roles: Role[] }> {
+  await ready();
+  const [s] = await db.select().from(startups).where(eq(startups.id, startupId));
+  if (!s) throw new Error("Startup not found");
+  const rs = await db.select().from(roles).where(eq(roles.startupId, startupId)).orderBy(asc(roles.createdAt));
+  return { ...toStartup(s), roles: rs.map(toRole) };
+}
+
+export async function createStartup(input: {
+  name: string;
+  domain: string;
+  oneLiner: string;
+  stage: Startup["stage"];
+  headcount: number | null;
+  industry: string;
+  website?: string | null;
+  isSample?: boolean;
+  sourceNote?: string | null;
+  fixtureKey?: string | null;
+}): Promise<Startup> {
+  await ready();
+  const row = {
+    id: newId("su"),
+    name: input.name.trim(),
+    domain: (hostOf(input.domain) ?? input.domain).trim().toLowerCase(),
+    website: input.website ?? null,
+    oneLiner: input.oneLiner.trim(),
+    stage: input.stage,
+    headcount: input.headcount ?? null,
+    industry: input.industry.trim(),
+    verified: false,
+    isSample: input.isSample ?? false,
+    sourceNote: input.sourceNote ?? null,
+    fixtureKey: input.fixtureKey ?? null,
+  };
+  await db.insert(startups).values(row);
+  return toStartup({ ...row, createdAt: new Date() });
+}
+
+/** The founder's email domain must match the startup's domain (or a subdomain of it). */
+export function emailMatchesDomain(email: string, domain: string): { ok: boolean; reason?: string } {
+  const m = email.trim().toLowerCase().match(/^[^@\s]+@([^@\s]+\.[^@\s]+)$/);
+  if (!m) return { ok: false, reason: "That does not look like an email address." };
+  const host = m[1];
+  const d = (hostOf(domain) ?? domain).toLowerCase();
+  if (host === d || host.endsWith("." + d)) return { ok: true };
+  return { ok: false, reason: `Use an email at ${d} to verify this startup.` };
+}
+
+export async function verifyStartup(startupId: string, email: string): Promise<{ ok: boolean; reason?: string }> {
+  await ready();
+  const [s] = await db.select().from(startups).where(eq(startups.id, startupId));
+  if (!s) return { ok: false, reason: "Startup not found." };
+  const r = emailMatchesDomain(email, s.domain);
+  if (r.ok) await db.update(startups).set({ verified: true }).where(eq(startups.id, startupId));
+  return r;
+}
+
+/**
+ * Model calls a founder waits on (draft parse, requirement and great-looks-like guards, the fold, the feedback
+ * guard) run in interactive mode: they give up after ~45 s with ModelBusyError ("Patron's model is busy right now.
+ * Give it a minute and try again."), which the UI should show as is. Seeds and scripts pass { batch: true }.
+ */
+export interface CallMode {
+  batch?: boolean;
+}
+const live = (m?: CallMode) => ({ interactive: !m?.batch });
+
+export async function draftRole(startupId: string, input: { url?: string; text?: string; fixtureKey?: string }, mode?: CallMode): Promise<Role> {
+  await ready();
+  const [s] = await db.select().from(startups).where(eq(startups.id, startupId));
+  if (!s) throw new Error("Startup not found");
+  const parsed = await parseRole({ url: input.url, text: input.text }, { ai: aiClient, ...live(mode) });
+  const row = {
+    id: newId("role"),
+    startupId,
+    title: parsed.title,
+    type: parsed.type,
+    location: parsed.location,
+    sourceUrl: parsed.sourceUrl,
+    rawText: parsed.rawText,
+    spec: parsed.spec,
+    shortlistSize: 3,
+    status: "draft",
+    fixtureKey: input.fixtureKey ?? null,
+  };
+  await db.insert(roles).values(row);
+  return toRole({ ...row, foldedHash: null, createdAt: new Date() });
+}
+
+/**
+ * Founder edits. Edited or new requirement texts go through the founder text guard: anything about who a person is
+ * moves to spec.notUsed with a reason instead of being matched on.
+ */
+export async function updateRole(roleId: string, patch: Partial<Pick<Role, "title" | "type" | "location" | "spec" | "shortlistSize">>, mode?: CallMode): Promise<Role> {
+  await ready();
+  const [r] = await db.select().from(roles).where(eq(roles.id, roleId));
+  if (!r) throw new Error("Role not found");
+  const set: Partial<typeof roles.$inferInsert> = {};
+  if (patch.title !== undefined) set.title = patch.title.trim();
+  if (patch.type !== undefined) set.type = patch.type;
+  if (patch.location !== undefined) set.location = patch.location.trim();
+  if (patch.shortlistSize !== undefined) set.shortlistSize = Math.max(1, Math.min(3, Math.round(patch.shortlistSize)));
+  if (patch.spec !== undefined) {
+    const prev = r.spec as RoleSpec;
+    const next: RoleSpec = { ...prev, ...patch.spec, greatLooksLike: (patch.spec.greatLooksLike ?? prev.greatLooksLike ?? []).slice(0, 3), notUsed: patch.spec.notUsed ?? prev.notUsed ?? [] };
+    const prevTexts = new Set((prev.requirements ?? []).map((q) => q.text.trim()));
+    const changed = next.requirements.filter((q) => !prevTexts.has(q.text.trim()));
+    if (changed.length) {
+      const g = await guardFounderText(aiClient, changed.map((q) => q.text), "guard:requirement-edit", live(mode));
+      const drop = new Set<string>();
+      changed.forEach((q, i) => {
+        if (!g[i].usable) {
+          drop.add(q.id);
+          next.notUsed = [...next.notUsed, { text: q.text, why: g[i].why ?? "Not about the work." }];
+          if (g[i].workCriterion) {
+            // Keep the job-related part as the requirement text.
+            drop.delete(q.id);
+            q.text = /^has\b/i.test(g[i].workCriterion) ? g[i].workCriterion : `Has ${g[i].workCriterion.charAt(0).toLowerCase()}${g[i].workCriterion.slice(1)}`;
+          }
+        }
+      });
+      next.requirements = next.requirements.filter((q) => !drop.has(q.id));
+    }
+    // Ids stay unique and stable; new requirements get the next free id.
+    const used = new Set<string>();
+    let n = Math.max(0, ...next.requirements.map((q) => Number(/^r(\d+)$/.exec(q.id)?.[1] ?? 0)));
+    next.requirements = next.requirements.map((q) => {
+      let id = q.id && /^r\d+$/.test(q.id) && !used.has(q.id) ? q.id : `r${++n}`;
+      if (used.has(id)) id = `r${++n}`;
+      used.add(id);
+      return { ...q, id, weight: Math.max(1, Math.min(3, Math.round(q.weight || 1))), kind: q.kind === "must" ? "must" : "nice" };
+    });
+    set.spec = next;
+  }
+  if (Object.keys(set).length) await db.update(roles).set(set).where(eq(roles.id, roleId));
+  const [u] = await db.select().from(roles).where(eq(roles.id, roleId));
+  return toRole(u);
+}
+
+/**
+ * The one-click relax on a search's blocker: turns one must-have into a nice-to-have and starts a search on the new
+ * list. The text check, the last-must-have check and the write happen under the role's row lock, so an edit from
+ * another tab is never overwritten. The search starts after the write commits, and a running search only counts as
+ * the same search if it judged exactly this list.
+ */
+export async function relaxRequirement(
+  roleId: string,
+  requirementId: string,
+  expectedText?: string,
+  deps?: Parameters<typeof start>[1],
+): Promise<{ runId: string; role: Role }> {
+  await ready();
+  const role = await db.transaction(async (tx) => {
+    const [r] = await tx.select().from(roles).where(eq(roles.id, roleId)).for("update");
+    if (!r) throw new Error("Role not found");
+    const spec = r.spec as RoleSpec;
+    const target = spec.requirements.find((q) => q.id === requirementId);
+    if (!target || (expectedText !== undefined && target.text.trim() !== expectedText.trim())) {
+      throw new Error("That requirement was edited or removed. Reload the role and try again.");
+    }
+    if (target.kind !== "must") return toRole(r);
+    if (spec.requirements.filter((q) => q.kind === "must").length <= 1) throw new Error("This is the role's only must have, so it can't be relaxed.");
+    const next: RoleSpec = { ...spec, requirements: spec.requirements.map((q) => (q.id === requirementId ? { ...q, kind: "nice" as const } : q)) };
+    await tx.update(roles).set({ spec: next }).where(eq(roles.id, roleId));
+    return toRole({ ...r, spec: next });
+  });
+  const { runId } = await start(roleId, deps);
+  return { runId, role };
+}
+
+/** Opens a role. "What great looks like" answers are screened, then folded into the requirements. */
+export async function openRole(roleId: string, mode?: CallMode): Promise<Role> {
+  await ready();
+  const [r] = await db.select().from(roles).where(eq(roles.id, roleId));
+  if (!r) throw new Error("Role not found");
+  const spec = r.spec as RoleSpec;
+  const answers = (spec.greatLooksLike ?? []).filter((a) => a.answer.trim()).slice(0, 3);
+  const hash = createHash("sha256").update(JSON.stringify(answers)).digest("hex").slice(0, 16);
+  let next: RoleSpec = { ...spec, greatLooksLike: spec.greatLooksLike ?? [], notUsed: spec.notUsed ?? [] };
+  if (answers.length && r.foldedHash !== hash) {
+    const g = await guardFounderText(aiClient, answers.map((a) => a.answer), "guard:great-looks-like", live(mode));
+    const usable: Array<{ question: string; answer: string }> = [];
+    answers.forEach((a, i) => {
+      if (g[i].usable) usable.push(a);
+      else {
+        next.notUsed = [...next.notUsed, { text: a.answer, why: g[i].why ?? "Not about the work." }];
+        if (g[i].workCriterion) usable.push({ question: a.question, answer: g[i].workCriterion });
+      }
+    });
+    if (usable.length) next = { ...next, requirements: await foldGreatLooksLike(aiClient, next, usable, live(mode)) };
+  }
+  await db
+    .update(roles)
+    .set({ spec: next, status: r.status === "draft" || r.status === "closed" ? "open" : r.status, foldedHash: answers.length ? hash : r.foldedHash })
+    .where(eq(roles.id, roleId));
+  const [u] = await db.select().from(roles).where(eq(roles.id, roleId));
+  return toRole(u);
+}
+
+export async function closeRole(roleId: string): Promise<Role> {
+  await ready();
+  await db.update(roles).set({ status: "closed" }).where(eq(roles.id, roleId));
+  const [u] = await db.select().from(roles).where(eq(roles.id, roleId));
+  return toRole(u);
+}
+
+export async function startMatch(roleId: string): Promise<{ runId: string }> {
+  return start(roleId);
+}
+
+export async function getMatchRun(runId: string): Promise<MatchRunView> {
+  await ready();
+  const [r] = await db.select().from(matchRuns).where(eq(matchRuns.id, runId));
+  if (!r) throw new Error("Match run not found");
+  return toMatchRun(r);
+}
+
+/**
+ * The founder's shortlist: the latest run (which may still be running) and the shortlisted cards from the
+ * latest finished run, after a consent re-check. Cards whose student withdrew or blocked this startup become
+ * "withdrawn"; cards whose student unpublished, changed preferences or hid the cited work are left out while
+ * that lasts.
+ */
+export async function getShortlist(
+  roleId: string,
+): Promise<{ run: MatchRunView | null; shortlistRun: MatchRunView | null; candidates: FounderCandidate[] }> {
+  await ready();
+  const latest = await latestRun(roleId);
+  const done = latest?.status === "done" ? latest : await latestRun(roleId, "done");
+  if (!done) return { run: latest ? toMatchRun(latest) : null, shortlistRun: null, candidates: [] };
+  const [role] = await db.select().from(roles).where(eq(roles.id, roleId));
+  const [s] = await db.select().from(startups).where(eq(startups.id, role.startupId));
+  const rows = await db
+    .select()
+    .from(candidates)
+    .where(and(eq(candidates.matchRunId, done.id), eq(candidates.verdict, "shortlisted")))
+    .orderBy(asc(candidates.rank));
+  // Candidates already approved keep their card: consent was given to this startup.
+  const approved = rows.length
+    ? await db.select().from(intros).where(and(inArray(intros.candidateId, rows.map((r) => r.id)), inArray(intros.status, ["approved", "closed"])))
+    : [];
+  const keep = await recheckConsent(rows, toStartup(s), new Set(approved.map((i) => i.candidateId)));
+  // `run` is the latest run (it may still be going); `shortlistRun` is the finished run these cards come from,
+  // whose `requirements` snapshot is what the levels and notes were judged against.
+  return { run: toMatchRun(latest ?? done), shortlistRun: toMatchRun(done), candidates: await founderCandidates(keep) };
+}
+
+export async function submitFeedback(
+  candidateId: string,
+  verdict: "would_interview" | "not_a_fit",
+  reason: string,
+  requirementId?: string | null,
+  mode?: CallMode,
+): Promise<{ usedInMatching: boolean; why?: string }> {
+  return feedback(aiClient, candidateId, verdict, reason, requirementId, live(mode));
+}
+
+export async function requestIntro(candidateId: string, founderNote?: string): Promise<FounderIntro> {
+  return request(candidateId, founderNote);
+}
+
+export async function getIntrosForStartup(startupId: string): Promise<FounderIntro[]> {
+  return introsForStartup(startupId);
+}
+
+export async function getRevealedProfile(introId: string): Promise<ProfileGraph> {
+  return revealed(introId);
+}
+
+export async function getIntrosForStudent(studentId: string): Promise<StudentIntro[]> {
+  return introsForStudent(studentId);
+}
+
+export async function respondToIntro(introId: string, approve: boolean): Promise<Intro> {
+  return respond(introId, approve);
+}
+
+/** Each side checks in once; a second submission changes nothing and returns the answer already stored. */
+export async function submitCheckIn(introId: string, side: "student" | "startup", worthContinuing: boolean, note: string): Promise<CheckIn> {
+  return checkIn(introId, side, worthContinuing, note);
+}
+
+export async function recordOutcome(introId: string, stage: Intro["stage"]): Promise<void> {
+  return outcome(introId, stage);
+}
+
+/** Takes back the most recent hiring stage, for a founder who clicked the wrong one. */
+export async function undoOutcome(introId: string, stage?: Parameters<typeof undoStage>[1], outcomeId?: string | null): Promise<void> {
+  // `stage` and `outcomeId` (FounderIntro.stageOutcomeId) are what the founder was looking at: if another tab undid
+  // that stage, or undid it and recorded it again, this does nothing.
+  return undoStage(introId, stage, outcomeId);
+}
+
+export async function getViewLog(studentId: string): Promise<Array<ViewLog & { startupName: string; roleTitle: string }>> {
+  return viewLog(studentId);
+}
+
+export async function withdrawFromStartup(studentId: string, startupId: string): Promise<void> {
+  return withdraw(studentId, startupId);
+}
+
+/** All match runs for a role, newest first (for a run history view). */
+export async function listMatchRuns(roleId: string): Promise<MatchRunView[]> {
+  await ready();
+  const rows = await db.select().from(matchRuns).where(eq(matchRuns.roleId, roleId)).orderBy(desc(matchRuns.startedAt));
+  return rows.map(toMatchRun);
+}
+
+/** Lint used by the role editor to warn about keyword-style requirements before saving. */
+export function checkRequirementText(text: string): string[] {
+  return requirementIssues(text);
+}

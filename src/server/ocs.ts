@@ -1,0 +1,140 @@
+/** OCS dashboard numbers, computed from real rows. The arithmetic is a pure function so it can be tested. */
+import { desc } from "drizzle-orm";
+import type { OcsStats } from "../core/types";
+
+/** The feed names roles by type only ("an internship", "a full-time role"), never by the founder-written title. */
+function roleWord(type: string): string {
+  return type === "internship" ? "an internship" : type === "full_time" ? "a full-time role" : "a role";
+}
+import { db, ready } from "../db/client";
+import { candidates, checkIns, intros, matchRuns, outcomes, roles, startups } from "../db/schema/matching";
+import { evidence, sources, students } from "../db/schema/profile";
+import { stageRank } from "../intros/rules";
+
+export interface OcsRows {
+  students: Array<{ id: string; published: boolean }>;
+  /** Student ids with at least one source Patron has read and may use, or at least one evidence item. */
+  connectedStudentIds: string[];
+  startups: Array<{ id: string; name: string; verified: boolean }>;
+  /** title is not used in the feed: founder-written text never reaches OCS. */
+  roles: Array<{ id: string; startupId: string; title?: string; type: string; status: string }>;
+  runs: Array<{ id: string; roleId: string; status: string; startedAt: Date; finishedAt: Date | null; shortlisted: number }>;
+  shortlistedCandidates: Array<{ matchRunId: string; roleId: string; verdict: string }>;
+  intros: Array<{ id: string; roleId: string; startupId: string; status: string; stage: string; requestedAt: Date; respondedAt: Date | null }>;
+  checkIns: Array<{ introId: string; side: string; worthContinuing: boolean; createdAt: Date }>;
+  outcomes: Array<{ introId: string; stage: string; at: Date }>;
+}
+
+export function computeOcsStats(r: OcsRows, recentLimit = 12): OcsStats {
+  const startupName = new Map(r.startups.map((s) => [s.id, s.name]));
+  const role = new Map(r.roles.map((x) => [x.id, x]));
+  // Shortlisted = shortlisted cards in the latest finished run of each role (re-runs do not double count).
+  const latestDone = new Map<string, { id: string; at: number }>();
+  for (const run of r.runs) {
+    if (run.status !== "done") continue;
+    const at = run.startedAt.getTime();
+    const cur = latestDone.get(run.roleId);
+    if (!cur || at > cur.at) latestDone.set(run.roleId, { id: run.id, at });
+  }
+  const latestIds = new Set([...latestDone.values()].map((x) => x.id));
+  const shortlisted = r.shortlistedCandidates.filter((c) => latestIds.has(c.matchRunId) && (c.verdict === "shortlisted" || c.verdict === "withdrawn")).length;
+  const reached = (stage: string) => r.intros.filter((i) => stageRank(i.stage as never) >= stageRank(stage as never)).length;
+  const activeStartups = new Set(r.roles.filter((x) => x.status === "open" || x.status === "matched").map((x) => x.startupId));
+
+  const byStartup = r.startups
+    .map((s) => {
+      const mine = r.intros.filter((i) => i.startupId === s.id);
+      return {
+        startupId: s.id,
+        name: s.name,
+        roles: r.roles.filter((x) => x.startupId === s.id).length,
+        intros: mine.length,
+        interviews: mine.filter((i) => stageRank(i.stage as never) >= stageRank("interviewed")).length,
+        hires: mine.filter((i) => i.stage === "hired").length,
+      };
+    })
+    .sort((a, b) => b.intros - a.intros || b.roles - a.roles || a.name.localeCompare(b.name));
+
+  // Anonymized activity: startups are named (they are customers), students never are.
+  const events: Array<{ at: Date; text: string }> = [];
+  for (const run of r.runs) {
+    if (run.status !== "done" || !run.finishedAt) continue;
+    const ro = role.get(run.roleId);
+    if (!ro) continue;
+    const n = run.shortlisted;
+    events.push({ at: run.finishedAt, text: `${startupName.get(ro.startupId) ?? "A startup"} got ${n === 0 ? "no candidates above the bar" : `${n} ${n === 1 ? "candidate" : "candidates"}`} for ${roleWord(ro.type)}` });
+  }
+  for (const i of r.intros) {
+    const name = startupName.get(i.startupId) ?? "A startup";
+    const ro = role.get(i.roleId);
+    events.push({ at: i.requestedAt, text: `${name} requested an intro for ${ro ? roleWord(ro.type) : "a role"}` });
+    if (i.respondedAt && (i.status === "approved" || i.status === "closed")) events.push({ at: i.respondedAt, text: `A student approved an intro with ${name}` });
+    if (i.respondedAt && i.status === "declined") events.push({ at: i.respondedAt, text: `A student declined an intro with ${name}` });
+  }
+  const introById = new Map(r.intros.map((i) => [i.id, i]));
+  for (const o of r.outcomes) {
+    const i = introById.get(o.introId);
+    if (!i || o.stage === "conversation") continue;
+    const name = startupName.get(i.startupId) ?? "A startup";
+    const verb = o.stage === "interviewed" ? "interviewed a student" : o.stage === "offer" ? "made an offer to a student" : o.stage === "hired" ? "hired a student" : null;
+    if (verb) events.push({ at: o.at, text: `${name} ${verb} met through Patron` });
+  }
+  for (const c of r.checkIns) {
+    const i = introById.get(c.introId);
+    if (!i) continue;
+    const name = startupName.get(i.startupId) ?? "A startup";
+    events.push({ at: c.createdAt, text: c.side === "startup" ? `${name} said a first conversation was ${c.worthContinuing ? "worth continuing" : "not worth continuing"}` : `A student said a first conversation with ${name} was ${c.worthContinuing ? "worth continuing" : "not worth continuing"}` });
+  }
+  events.sort((a, b) => b.at.getTime() - a.at.getTime());
+
+  return {
+    students: {
+      signedUp: r.students.length,
+      connectedWork: new Set(r.connectedStudentIds.filter((id) => r.students.some((s) => s.id === id))).size,
+      published: r.students.filter((s) => s.published).length,
+    },
+    startups: { active: activeStartups.size, verified: r.startups.filter((s) => s.verified).length },
+    roles: { open: r.roles.filter((x) => x.status === "open").length, matched: r.roles.filter((x) => x.status === "matched").length },
+    funnel: {
+      shortlisted,
+      introsRequested: r.intros.length,
+      approved: r.intros.filter((i) => i.status === "approved" || i.status === "closed").length,
+      declined: r.intros.filter((i) => i.status === "declined").length,
+      conversations: reached("conversation"),
+      interviews: reached("interviewed"),
+      offers: reached("offer"),
+      hires: reached("hired"),
+    },
+    worthContinuing: { yes: r.checkIns.filter((c) => c.worthContinuing).length, no: r.checkIns.filter((c) => !c.worthContinuing).length },
+    byStartup,
+    recent: events.slice(0, recentLimit).map((e) => ({ at: e.at.toISOString(), text: e.text })),
+  };
+}
+
+export async function getOcsStats(): Promise<OcsStats> {
+  await ready();
+  const [st, src, ev, su, ro, runs, cands, ins, chk, outs] = await Promise.all([
+    db.select({ id: students.id, published: students.published }).from(students),
+    db.select({ studentId: sources.studentId, status: sources.status, readAllowed: sources.readAllowed }).from(sources),
+    db.selectDistinct({ studentId: evidence.studentId }).from(evidence),
+    db.select({ id: startups.id, name: startups.name, verified: startups.verified }).from(startups),
+    db.select({ id: roles.id, startupId: roles.startupId, type: roles.type, status: roles.status }).from(roles),
+    db.select({ id: matchRuns.id, roleId: matchRuns.roleId, status: matchRuns.status, startedAt: matchRuns.startedAt, finishedAt: matchRuns.finishedAt, shortlisted: matchRuns.shortlisted }).from(matchRuns).orderBy(desc(matchRuns.startedAt)),
+    db.select({ matchRunId: candidates.matchRunId, roleId: candidates.roleId, verdict: candidates.verdict }).from(candidates),
+    db.select({ id: intros.id, roleId: intros.roleId, startupId: intros.startupId, status: intros.status, stage: intros.stage, requestedAt: intros.requestedAt, respondedAt: intros.respondedAt }).from(intros),
+    db.select({ introId: checkIns.introId, side: checkIns.side, worthContinuing: checkIns.worthContinuing, createdAt: checkIns.createdAt }).from(checkIns),
+    db.select({ introId: outcomes.introId, stage: outcomes.stage, at: outcomes.at }).from(outcomes),
+  ]);
+  const connected = new Set<string>([...src.filter((s) => s.status === "read" && s.readAllowed).map((s) => s.studentId), ...ev.map((e) => e.studentId)]);
+  return computeOcsStats({
+    students: st,
+    connectedStudentIds: [...connected],
+    startups: su,
+    roles: ro,
+    runs,
+    shortlistedCandidates: cands.filter((c) => c.verdict === "shortlisted" || c.verdict === "withdrawn"),
+    intros: ins,
+    checkIns: chk,
+    outcomes: outs,
+  });
+}

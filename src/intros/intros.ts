@@ -1,0 +1,902 @@
+/**
+ * Intros, feedback, check-ins, outcomes, view log, consent re-checks and the founder/student views.
+ * Identity leaves the server only through `buildFounderCandidate` / `buildFounderIntro` with approved = true.
+ */
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import type { Ai } from "../ai/gemini";
+import { id as newId } from "../core/ids";
+import type { CheckIn, Intro, ProfileGraph, Role, RoleSpec, RoleType, Startup, ViewLog } from "../core/types";
+import { db, ready } from "../db/client";
+import { candidates, checkIns, founderFeedback, intros, outcomes, roles, startups, viewLogs, withdrawals } from "../db/schema/matching";
+import { students } from "../db/schema/profile";
+import { isBlocked, type EligibilityStartup } from "../match/eligibility";
+import { identityFor, loadBundles, visibleEvidenceIds, WORK_NODE_TYPES, type StudentBundle } from "../match/store";
+import {
+  assertNoIdentity,
+  buildFounderCandidate,
+  buildFounderIntro,
+  identifyingStrings,
+  type CandidateRecord,
+  type FounderCandidate,
+  type FounderFeedbackView,
+  type FounderIntro,
+  type RevealedEvidence,
+  type StudentIntro,
+} from "../match/views";
+import { guardFounderText } from "../roles/guard";
+import { citedEvidenceIds, NOT_AVAILABLE, studentAccess, visibleOnly, withoutReasons, type StudentAccess } from "./access";
+import { assertApproved, assertCanApprove, furthest, INTRO_CAP, introMessage } from "./rules";
+
+type CandidateRow = typeof candidates.$inferSelect;
+type IntroRow = typeof intros.$inferSelect;
+
+export function toRecord(c: CandidateRow): CandidateRecord {
+  return {
+    id: c.id,
+    matchRunId: c.matchRunId,
+    roleId: c.roleId,
+    studentId: c.studentId,
+    alias: c.alias,
+    rank: c.rank,
+    score: c.score,
+    workFit: c.workFit,
+    mutualFit: c.mutualFit,
+    verdict: c.verdict as CandidateRecord["verdict"],
+    filterReason: c.filterReason,
+    headline: c.headline,
+    why: c.why ?? [],
+    gaps: c.gaps ?? [],
+    requirementResults: c.requirementResults ?? [],
+    previews: (c.previews ?? {}) as CandidateRecord["previews"],
+  };
+}
+
+export function toIntro(i: IntroRow): Intro {
+  return {
+    id: i.id,
+    candidateId: i.candidateId,
+    roleId: i.roleId,
+    startupId: i.startupId,
+    studentId: i.studentId,
+    status: i.status as Intro["status"],
+    founderNote: i.founderNote,
+    requestedAt: i.requestedAt.toISOString(),
+    respondedAt: i.respondedAt ? i.respondedAt.toISOString() : null,
+    stage: i.stage as Intro["stage"],
+  };
+}
+
+/* ---------- consent re-check ---------- */
+
+type AccessStartup = EligibilityStartup;
+const accessStartup = (s: Pick<Startup, "id" | "name" | "domain" | "website" | "stage" | "industry" | "oneLiner">): AccessStartup => ({
+  id: s.id,
+  name: s.name,
+  domain: s.domain,
+  website: s.website,
+  stage: s.stage,
+  industry: s.industry,
+  oneLiner: s.oneLiner,
+});
+
+/** Why a card can no longer be shown or requested, or null when it still can. Checks every evidence id the card cites. */
+export function consentProblem(c: CandidateRecord, access: StudentAccess): string | null {
+  if (access.barred) return access.barred;
+  if (access.unavailable) return access.unavailable;
+  if (citedEvidenceIds(c).some((id) => !access.visible.has(id))) return "Student hid or removed work this card relied on";
+  return null;
+}
+
+/** What a card with no intro of its own says when the student declined this startup on another role. */
+export const DECLINED_BEFORE = "Student declined an introduction with this startup before";
+
+/**
+ * Loads what the access check needs for a set of students and one startup. On top of `studentAccess`, a card with no
+ * intro of its own is unavailable once the student has declined this startup on another role (matching's
+ * "declined_before" rule), so an older card cannot bring the startup back. Intros that already exist are untouched.
+ */
+async function accessFor(studentIds: string[], startup: AccessStartup, roleTypes: Map<string, RoleType>) {
+  const ids = [...new Set(studentIds)];
+  const [bundles, wd, ins] = ids.length
+    ? await Promise.all([
+        loadBundles(ids),
+        db.select().from(withdrawals).where(and(inArray(withdrawals.studentId, ids), eq(withdrawals.startupId, startup.id))),
+        db.select({ studentId: intros.studentId, roleId: intros.roleId, status: intros.status }).from(intros).where(and(inArray(intros.studentId, ids), eq(intros.startupId, startup.id))),
+      ])
+    : [[], [], []];
+  const byStudent = new Map(bundles.map((b) => [b.student.id, b]));
+  const withdrawn = new Set(wd.map((w) => w.studentId));
+  const declinedElsewhere = (studentId: string, roleId: string | null) => {
+    const mine = ins.filter((i) => i.studentId === studentId);
+    if (roleId && mine.some((i) => i.roleId === roleId)) return false;
+    return mine.some((i) => i.status === "declined");
+  };
+  return {
+    bundle: (studentId: string) => byStudent.get(studentId),
+    access: (studentId: string, roleId: string | null): StudentAccess => {
+      const a = studentAccess(byStudent.get(studentId), startup, roleId && roleTypes.has(roleId) ? { type: roleTypes.get(roleId)! } : null, withdrawn.has(studentId) ? new Set([startup.id]) : new Set());
+      return !a.barred && !a.unavailable && declinedElsewhere(studentId, roleId) ? { ...a, unavailable: DECLINED_BEFORE } : a;
+    },
+  };
+}
+
+async function roleTypesFor(roleIds: string[]): Promise<Map<string, RoleType>> {
+  const ids = [...new Set(roleIds)];
+  const rows = ids.length ? await db.select({ id: roles.id, type: roles.type }).from(roles).where(inArray(roles.id, ids)) : [];
+  return new Map(rows.map((r) => [r.id, r.type as RoleType]));
+}
+
+/**
+ * Re-checks consent for shortlisted cards and returns the ones that may be shown and requested now. Cards with an
+ * approved or closed intro (protectedIds) keep their place unless the student has since withdrawn from or blocked
+ * the startup. Only a bar (withdrawal or block) is written to the card as "withdrawn"; the other problems (unpublished,
+ * preferences changed, cited work hidden) are applied at read time only, so a student who republishes or shows the
+ * work again comes back, and a profile rebuild that briefly re-points evidence at new work nodes cannot retire cards.
+ */
+export async function recheckConsent(rows: CandidateRow[], startup: Startup, protectedIds: Set<string> = new Set()): Promise<CandidateRow[]> {
+  if (!rows.length) return [];
+  const acc = await accessFor(rows.map((r) => r.studentId), accessStartup(startup), await roleTypesFor(rows.map((r) => r.roleId)));
+  const keep: CandidateRow[] = [];
+  for (const r of rows) {
+    const a = acc.access(r.studentId, r.roleId);
+    if (protectedIds.has(r.id)) {
+      if (!a.barred) keep.push(r);
+      continue;
+    }
+    const problem = consentProblem(toRecord(r), a);
+    if (!problem) keep.push(r);
+    else if (a.barred) await db.update(candidates).set({ verdict: "withdrawn", filterReason: problem, withdrawnAt: new Date() }).where(eq(candidates.id, r.id));
+  }
+  return keep;
+}
+
+/* ---------- identity guard on Patron-written text ---------- */
+
+function leaks(value: unknown, terms: GuardTerms): boolean {
+  try {
+    assertNoIdentity(value, terms);
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * The last identity check on an anonymous card. Only the text Patron wrote is checked (headline, why lines with their
+ * previews, gaps, requirement notes, the feedback explanation); the founder's own words are theirs. A field that would
+ * leak is blanked, or the line dropped, and the card is still returned: a founder never loses a row to the guard.
+ */
+export function guardCard(view: FounderCandidate, terms: GuardTerms): FounderCandidate {
+  const v: FounderCandidate = { ...view };
+  const blanked: string[] = [];
+  if (leaks(v.headline, terms)) {
+    v.headline = "";
+    blanked.push("headline");
+  }
+  const why = v.why.filter((w) => !leaks(w, terms));
+  if (why.length !== v.why.length) blanked.push(`${v.why.length - why.length} why line(s)`);
+  v.why = why;
+  const gaps = v.gaps.filter((g) => !leaks(g, terms));
+  if (gaps.length !== v.gaps.length) blanked.push("gap(s)");
+  v.gaps = gaps;
+  v.requirementResults = v.requirementResults.map((r) => (r.note && leaks(r.note, terms) ? (blanked.push(`note ${r.requirementId}`), { ...r, note: "" }) : r));
+  if (v.feedback?.why && leaks(v.feedback.why, terms)) {
+    v.feedback = { ...v.feedback, why: null };
+    blanked.push("feedback explanation");
+  }
+  const patronText = { alias: v.alias, headline: v.headline, why: v.why, gaps: v.gaps, notes: v.requirementResults.map((r) => r.note), filterReason: v.filterReason, unavailable: v.unavailable, fbWhy: v.feedback?.why ?? null };
+  if (leaks(patronText, terms)) {
+    Object.assign(v, { headline: "", why: [], gaps: [], requirementResults: v.requirementResults.map((r) => ({ ...r, note: "" })) });
+    blanked.push("everything but the alias and status");
+  }
+  if (blanked.length) console.error(`[intros] blanked ${blanked.join(", ")} on card ${v.id}: it would have identified the student`);
+  return v;
+}
+
+/** The same guard for an intro: Patron's card text is checked, the founder's note and check-in note are not. */
+export function guardIntro(view: FounderIntro, terms: GuardTerms): FounderIntro {
+  const c = { ...view.candidate };
+  const blanked: string[] = [];
+  if (leaks(c.headline, terms)) {
+    c.headline = "";
+    blanked.push("headline");
+  }
+  const why = c.why.filter((w) => !leaks(w, terms));
+  if (why.length !== c.why.length) blanked.push(`${c.why.length - why.length} why line(s)`);
+  c.why = why;
+  const gaps = c.gaps.filter((g) => !leaks(g, terms));
+  if (gaps.length !== c.gaps.length) blanked.push("gap(s)");
+  c.gaps = gaps;
+  if (leaks({ alias: c.alias, headline: c.headline, why: c.why, gaps: c.gaps, unavailable: view.unavailable ?? null }, terms)) {
+    Object.assign(c, { headline: "", why: [], gaps: [] });
+    blanked.push("everything but the alias and status");
+  }
+  if (blanked.length) console.error(`[intros] blanked ${blanked.join(", ")} on intro ${view.id}: it would have identified the student`);
+  return { ...view, candidate: c };
+}
+
+/** The smallest intro view a founder can act on: alias, status and their own note. Used only if the full view fails. */
+function minimalIntroView(r: IntroRow, role: { id: string; title: string }, c: CandidateRow): FounderIntro {
+  return {
+    id: r.id,
+    status: r.status as Intro["status"],
+    stage: r.stage as Intro["stage"],
+    founderNote: r.founderNote,
+    requestedAt: r.requestedAt.toISOString(),
+    respondedAt: r.respondedAt ? r.respondedAt.toISOString() : null,
+    role,
+    candidate: { id: c.id, alias: c.alias, headline: "", why: [], gaps: [] },
+    checkIns: { startup: null, student: null },
+    revealed: null,
+    canViewProfile: false,
+    unavailable: null,
+  };
+}
+
+/* ---------- founder views ---------- */
+
+function revealedEvidenceFor(b: StudentBundle): Map<string, RevealedEvidence> {
+  const vis = visibleEvidenceIds(b);
+  const art = new Map(b.artifacts.map((a) => [a.id, a]));
+  const m = new Map<string, RevealedEvidence>();
+  for (const e of b.evidence) {
+    if (!vis.has(e.id)) continue;
+    const a = art.get(e.artifactId);
+    m.set(e.id, { title: a?.title ?? "", url: a?.url ?? null, locator: e.locator, quote: e.quote, claim: e.claim });
+  }
+  return m;
+}
+
+async function founderContextFor(rows: CandidateRow[]): Promise<{
+  feedback: Map<string, FounderFeedbackView>;
+  introByCandidate: Map<string, IntroRow>;
+  introByStudentRole: Map<string, IntroRow>;
+}> {
+  const ids = rows.map((r) => r.id);
+  const studentIds = [...new Set(rows.map((r) => r.studentId))];
+  const roleIds = [...new Set(rows.map((r) => r.roleId))];
+  const [fb, ins] = await Promise.all([
+    ids.length ? db.select().from(founderFeedback).where(inArray(founderFeedback.candidateId, ids)) : [],
+    studentIds.length ? db.select().from(intros).where(and(inArray(intros.studentId, studentIds), inArray(intros.roleId, roleIds))) : [],
+  ]);
+  return {
+    feedback: new Map(fb.map((f) => [f.candidateId, { verdict: f.verdict as FounderFeedbackView["verdict"], reason: f.reason, requirementId: f.requirementId, usedInMatching: f.usedInMatching, why: f.why }])),
+    introByCandidate: new Map(ins.map((i) => [i.candidateId, i])),
+    introByStudentRole: new Map(ins.map((i) => [`${i.studentId}:${i.roleId}`, i])),
+  };
+}
+
+/** Approved means identity may be shown. Closed intros keep what was already revealed, unless the student has since withdrawn or blocked. */
+const revealedStatus = (s: string) => s === "approved" || s === "closed";
+
+const identityOf = (b: StudentBundle) => ({ name: b.student.name, email: b.student.email, classYear: b.student.classYear, major: b.student.major });
+
+/** Founder cards for rows already past `recheckConsent`. Every card is built against the student's access right now. */
+export async function founderCandidates(rows: CandidateRow[]): Promise<FounderCandidate[]> {
+  if (!rows.length) return [];
+  const ctx = await founderContextFor(rows);
+  const startupByRole = await startupsForRoles(rows.map((r) => r.roleId));
+  const roleTypes = await roleTypesFor(rows.map((r) => r.roleId));
+  const out: FounderCandidate[] = [];
+  for (const r of rows) {
+    const su = startupByRole.get(r.roleId);
+    if (!su) continue;
+    const acc = await accessFor([r.studentId], su, roleTypes);
+    const a = acc.access(r.studentId, r.roleId);
+    const b = acc.bundle(r.studentId);
+    const intro = ctx.introByCandidate.get(r.id) ?? ctx.introByStudentRole.get(`${r.studentId}:${r.roleId}`) ?? null;
+    const view = cardViewFor(toRecord(r), a, b, intro, ctx.feedback.get(r.id) ?? null);
+    if (!view) continue;
+    out.push(view.revealed ? view : guardCard(view, await identityGuardStrings(r.studentId)));
+  }
+  return out;
+}
+
+/**
+ * One founder card, built against the student's access right now. Null when the card must not be shown: the student
+ * is barred, or the card was never consented to and is no longer allowed. Pure, so the privacy rules are unit-tested.
+ */
+export function cardViewFor(
+  c: CandidateRecord,
+  a: StudentAccess,
+  b: StudentBundle | undefined,
+  intro: Pick<IntroRow, "id" | "status" | "stage"> | null,
+  feedback: FounderFeedbackView | null,
+): FounderCandidate | null {
+  const consented = !!intro && revealedStatus(intro.status);
+  if (a.barred || (!consented && consentProblem(c, a))) return null;
+  const approved = consented && !!b;
+  // Contact details the student consented to stay; project titles, links, quotes and the full profile only show
+  // while the student is published.
+  const published = approved && b!.student.published;
+  const view = buildFounderCandidate(visibleOnly(c, a.visible), {
+    approved,
+    identity: approved ? identityOf(b!) : null,
+    revealedEvidence: published ? revealedEvidenceFor(b!) : null,
+    feedback,
+    intro: intro ? { id: intro.id, status: intro.status as Intro["status"], stage: intro.stage as Intro["stage"] } : null,
+    unavailable: approved && !published ? PAUSED : null,
+  });
+  view.canViewProfile = published && intro?.status === "approved";
+  return view;
+}
+
+/** Shown on approved cards and intros while the student is unpublished: contact details stay, the profile does not. */
+export const PAUSED = "The student has paused their profile, so the full profile is hidden.";
+
+/**
+ * One founder intro row, built against the student's access right now. Barred students (withdrew, blocked, left)
+ * show nothing, whatever the intro's status; intros not yet approved lose their reasons when the student is no
+ * longer allowed (unpublished, preferences changed, cited work hidden). Pure, so the privacy rules are unit-tested.
+ */
+export function introViewFor(
+  r: Pick<IntroRow, "id" | "status" | "stage" | "founderNote" | "requestedAt" | "respondedAt"> & Partial<Pick<IntroRow, "closedReason">>,
+  c: CandidateRecord,
+  role: { id: string; title: string },
+  checks: Array<Pick<CheckIn, "side" | "worthContinuing" | "note">>,
+  a: StudentAccess,
+  b: StudentBundle | undefined,
+): FounderIntro {
+  const consented = revealedStatus(r.status);
+  const strip = !!a.barred || (!consented && !!consentProblem(c, a));
+  const showIdentity = consented && !a.barred && !!b;
+  const published = showIdentity && b!.student.published;
+  const record = strip ? withoutReasons(c) : visibleOnly(c, a.visible);
+  const unavailable = strip ? NOT_AVAILABLE : showIdentity && !published ? PAUSED : null;
+  // A founder barred from this student gets no free text at all: their own notes could name the student's work.
+  const notes = a.barred ? checks.map((x) => ({ ...x, note: "" })) : checks;
+  const view = buildFounderIntro(
+    {
+      id: r.id,
+      status: r.status as Intro["status"],
+      stage: r.stage as Intro["stage"],
+      founderNote: a.barred ? null : r.founderNote,
+      requestedAt: r.requestedAt.toISOString(),
+      respondedAt: r.respondedAt ? r.respondedAt.toISOString() : null,
+    },
+    role,
+    record,
+    notes,
+    { approved: showIdentity, identity: showIdentity ? identityOf(b!) : null, revealedEvidence: published ? revealedEvidenceFor(b!) : null, feedback: null, intro: null, unavailable },
+  );
+  // Closed intros keep the contact details the student consented to; the profile button is for approved ones.
+  if (r.status === "closed" && showIdentity) view.revealed = identityOf(b!);
+  view.closedNote = r.status === "closed" && !a.barred && r.closedReason === HIRE_UNDONE_AT_CAP ? HIRE_UNDONE_AT_CAP_LINE : null;
+  return view;
+}
+
+async function startupsForRoles(roleIds: string[]): Promise<Map<string, AccessStartup>> {
+  const ids = [...new Set(roleIds)];
+  if (!ids.length) return new Map();
+  const rows = await db.select({ roleId: roles.id, s: startups }).from(roles).innerJoin(startups, eq(startups.id, roles.startupId)).where(inArray(roles.id, ids));
+  return new Map(rows.map((r) => [r.roleId, accessStartup(toStartup(r.s))]));
+}
+
+const guardCache = new Map<string, { at: number; terms: GuardTerms }>();
+async function identityGuardStrings(studentId: string): Promise<GuardTerms> {
+  const hit = guardCache.get(studentId);
+  if (hit && Date.now() - hit.at < 30_000) return hit.terms;
+  const [b] = await loadBundles([studentId]);
+  if (!b) return { strings: [studentId], exact: [] };
+  const terms = guardTermsFor(b);
+  guardCache.set(studentId, { at: Date.now(), terms });
+  return terms;
+}
+
+export interface GuardTerms {
+  /** Matched case-insensitively. */
+  strings: string[];
+  /** Matched case-sensitively (proper nouns that are also ordinary words, like "Tabs"). */
+  exact: string[];
+}
+
+/**
+ * Everything the final leak check looks for in a founder view that must stay anonymous: name, email, handles and
+ * links, plus the student's current work labels, repo names and organisations (the same terms the founder text was
+ * linted against), so a standalone project title is caught too.
+ */
+export function guardTermsFor(b: StudentBundle): GuardTerms {
+  const idn = identityFor(b);
+  const strings = identifyingStrings({ studentId: b.student.id, name: b.student.name, email: b.student.email, handles: idn.handles, urls: idn.urls });
+  return { strings: [...new Set([...strings, ...idn.terms.phrases, ...idn.terms.looseTokens])], exact: idn.terms.exactTokens };
+}
+
+/* ---------- feedback ---------- */
+
+export async function submitFeedback(
+  ai: Ai,
+  candidateId: string,
+  verdict: "would_interview" | "not_a_fit",
+  reason: string,
+  requirementId?: string | null,
+  opts: { interactive?: boolean } = {},
+): Promise<{ usedInMatching: boolean; why?: string }> {
+  await ready();
+  const [c] = await db.select().from(candidates).where(eq(candidates.id, candidateId));
+  if (!c) throw new Error("Candidate not found");
+  const text = (reason ?? "").trim();
+  let usedInMatching = verdict === "not_a_fit" && text.length > 0;
+  let why: string | null = null;
+  let workCriterion: string | null = null;
+  if (text) {
+    const [g] = await guardFounderText(ai, [text], "guard:feedback", opts);
+    if (!g.usable) {
+      usedInMatching = false;
+      why = g.why;
+    }
+    workCriterion = g.usable ? g.workCriterion : g.workCriterion || null;
+    // A mixed reason keeps its job-related part for matching.
+    if (!g.usable && g.workCriterion && verdict === "not_a_fit") {
+      usedInMatching = true;
+      why = g.why;
+    }
+    // Only reasons the model actually screened reach the judge; the pattern check alone is not enough.
+    if (g.checked === false && usedInMatching) {
+      usedInMatching = false;
+      workCriterion = null;
+      why = "Patron could not check this reason right now, so it is saved but not used in matching.";
+    }
+  }
+  const row = {
+    id: newId("fb"),
+    candidateId,
+    roleId: c.roleId,
+    studentId: c.studentId,
+    verdict,
+    reason: text,
+    requirementId: requirementId ?? null,
+    usedInMatching,
+    workCriterion,
+    why,
+  };
+  await db
+    .insert(founderFeedback)
+    .values(row)
+    .onConflictDoUpdate({ target: founderFeedback.candidateId, set: { verdict, reason: text, requirementId: row.requirementId, usedInMatching, workCriterion, why, createdAt: new Date() } });
+  return why ? { usedInMatching, why } : { usedInMatching };
+}
+
+/* ---------- intros ---------- */
+
+async function roleAndStartup(roleId: string) {
+  const [role] = await db.select().from(roles).where(eq(roles.id, roleId));
+  if (!role) throw new Error("Role not found");
+  const [startup] = await db.select().from(startups).where(eq(startups.id, role.startupId));
+  if (!startup) throw new Error("Startup not found");
+  return { role, startup: toStartup(startup) };
+}
+
+export function toStartup(s: typeof startups.$inferSelect): Startup {
+  return {
+    id: s.id,
+    name: s.name,
+    domain: s.domain,
+    website: s.website,
+    oneLiner: s.oneLiner,
+    stage: s.stage as Startup["stage"],
+    headcount: s.headcount,
+    industry: s.industry,
+    verified: s.verified,
+    isSample: s.isSample,
+    sourceNote: s.sourceNote,
+  };
+}
+
+export async function requestIntro(candidateId: string, founderNote?: string | null): Promise<FounderIntro> {
+  await ready();
+  const [c] = await db.select().from(candidates).where(eq(candidates.id, candidateId));
+  if (!c) throw new Error("Candidate not found");
+  const { role, startup } = await roleAndStartup(c.roleId);
+  // Idempotent per student + role.
+  const [existing] = await db.select().from(intros).where(and(eq(intros.studentId, c.studentId), eq(intros.roleId, c.roleId)));
+  if (existing) return (await founderIntroViews([existing]))[0] ?? minimalIntroView(existing, { id: role.id, title: role.title }, c);
+  if (c.verdict !== "shortlisted") throw new Error("Only shortlisted candidates can be introduced");
+  // The final availability check and the insert run under the student row lock that respondToIntro takes, so a
+  // decline on another role cannot commit between the check (declined_before) and the insert.
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`select id from students where id = ${c.studentId} for update`);
+    const [again] = await tx.select({ id: intros.id }).from(intros).where(and(eq(intros.studentId, c.studentId), eq(intros.roleId, c.roleId)));
+    if (again) return;
+    // Read after the lock: a decline committed before it is visible, one that waits for it comes after the insert.
+    const ok = await recheckConsent([c], startup);
+    if (!ok.length) throw new Error("This candidate is no longer available");
+    await tx
+      .insert(intros)
+      .values({ id: newId("intro"), candidateId, roleId: c.roleId, startupId: startup.id, studentId: c.studentId, status: "requested", founderNote: founderNote?.trim() || null })
+      .onConflictDoNothing();
+  });
+  const [saved] = await db.select().from(intros).where(and(eq(intros.studentId, c.studentId), eq(intros.roleId, c.roleId)));
+  return (await founderIntroViews([saved]))[0] ?? minimalIntroView(saved, { id: role.id, title: role.title }, c);
+}
+
+/** Approve or decline. Approval runs in a transaction that locks the student row, so two approvals cannot pass five. */
+export async function respondToIntro(introId: string, approve: boolean): Promise<Intro> {
+  await ready();
+  const result = await db.transaction(async (tx) => {
+    const [pre] = await tx.select().from(intros).where(eq(intros.id, introId));
+    if (!pre) throw new Error("Intro not found");
+    await tx.execute(sql`select id from students where id = ${pre.studentId} for update`);
+    const [i] = await tx.select().from(intros).where(eq(intros.id, introId));
+    if (i.status !== "requested") {
+      if ((approve && i.status === "approved") || (!approve && i.status === "declined")) return i;
+      throw new Error(`This introduction is already ${i.status}`);
+    }
+    if (approve) {
+      const active = await tx.select({ n: sql<number>`count(*)::int` }).from(intros).where(and(eq(intros.studentId, i.studentId), eq(intros.status, "approved")));
+      assertCanApprove(Number(active[0]?.n ?? 0));
+    }
+    const [u] = await tx
+      .update(intros)
+      .set({ status: approve ? "approved" : "declined", respondedAt: new Date() })
+      .where(eq(intros.id, introId))
+      .returning();
+    return u;
+  });
+  return toIntro(result);
+}
+
+/** Locks the intro row for the rest of the transaction and returns it. */
+async function lockIntro(tx: Tx, introId: string): Promise<IntroRow> {
+  const [i] = await tx.select().from(intros).where(eq(intros.id, introId)).for("update");
+  if (!i) throw new Error("Intro not found");
+  return i;
+}
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/**
+ * A check-in, with the stage it implies, under the intro's row lock: a check-in never writes a stage it read before
+ * an undo or another write finished. Each side checks in once: a second submission (a stale tab, a double click)
+ * changes nothing and returns the answer already stored, so a "no" can never be turned into a "yes".
+ */
+export async function submitCheckIn(introId: string, side: "student" | "startup", worthContinuing: boolean, note: string): Promise<CheckIn> {
+  await ready();
+  return db.transaction(async (tx) => {
+    const i = await lockIntro(tx, introId);
+    if (i.status !== "approved" && i.status !== "closed") throw new Error("Check-ins open after the student approves the introduction");
+    const [made] = await tx
+      .insert(checkIns)
+      .values({ id: newId("chk"), introId, side, worthContinuing, note: (note ?? "").trim() })
+      .onConflictDoNothing({ target: [checkIns.introId, checkIns.side] })
+      .returning();
+    if (!made) {
+      const [first] = await tx.select().from(checkIns).where(and(eq(checkIns.introId, introId), eq(checkIns.side, side)));
+      return toCheckIn(first);
+    }
+    // A check-in follows the first conversation.
+    const stage = furthest(i.stage as Intro["stage"], "conversation");
+    const patch: Partial<IntroRow> = { stage };
+    if (stage !== i.stage) await tx.insert(outcomes).values({ id: newId("out"), introId, stage }).onConflictDoNothing();
+    if (!worthContinuing && i.status === "approved") Object.assign(patch, { status: "closed", closedReason: `${side} said not worth continuing`, closedAt: new Date() });
+    await tx.update(intros).set(patch).where(eq(intros.id, introId));
+    return toCheckIn(made);
+  });
+}
+
+function toCheckIn(r: typeof checkIns.$inferSelect): CheckIn {
+  return { id: r.id, introId: r.introId, side: r.side as CheckIn["side"], worthContinuing: r.worthContinuing, note: r.note, createdAt: r.createdAt.toISOString() };
+}
+
+/**
+ * Moves the intro forward to `stage`, under the intro's row lock. A stage at or behind the current one is a no-op,
+ * so two tabs marking "hired" write one outcome and close the intro once.
+ */
+export async function recordOutcome(introId: string, stage: Intro["stage"]): Promise<void> {
+  await ready();
+  await db.transaction(async (tx) => {
+    const i = await lockIntro(tx, introId);
+    if (i.status !== "approved" && i.status !== "closed") throw new Error("Outcomes are recorded after the student approves the introduction");
+    const next = furthest(i.stage as Intro["stage"], stage);
+    if (next === i.stage) return;
+    await tx.insert(outcomes).values({ id: newId("out"), introId, stage: next }).onConflictDoNothing();
+    const patch: Partial<IntroRow> = { stage: next };
+    if (next === "hired" && i.status === "approved") Object.assign(patch, { status: "closed", closedReason: "hired", closedAt: new Date() });
+    await tx.update(intros).set(patch).where(eq(intros.id, introId));
+  });
+}
+
+/**
+ * closedReason when a hire is undone but the intro cannot reopen because the student has since filled their five
+ * active introductions. The founder sees `closedNote` (HIRE_UNDONE_AT_CAP_LINE) on the intro.
+ */
+export const HIRE_UNDONE_AT_CAP = "hire undone; student at the intro cap";
+export const HIRE_UNDONE_AT_CAP_LINE = "They have since taken other introductions, so this one stays closed.";
+
+/**
+ * Takes back the most recent hiring stage, for a founder who clicked the wrong one. Removes the newest outcome row
+ * above the floor and sets the intro's stage to the furthest stage still recorded. The floor is "conversation" once
+ * either side has checked in (a check-in means a first conversation happened), else "none"; undo never goes below
+ * it. Nothing to undo is a no-op.
+ *
+ * The row removed is the one for the intro's current stage (read under the row lock), not the newest by time: a
+ * transaction's now() is its start, so a hire that began before an offer but committed after it would sort first.
+ * There is one row per stage (unique index outcomes_intro_stage_uq).
+ *
+ * `stage` and `outcomeId` are what the founder was looking at (FounderIntro.stage and stageOutcomeId). When given,
+ * nothing happens unless they still name the current stage's row, so a stale tab cannot remove a stage that was
+ * undone and recorded again since it loaded, and two tabs cannot remove two different stages.
+ *
+ * Undoing "hired" reopens the intro only when the hire is what closed it and the resulting stage is below hired, and
+ * only if nothing since then would have closed it anyway. The outcome is always corrected; the intro stays closed:
+ * - the student withdrew from or blocked the startup (closedReason "student withdrew"),
+ * - either side said "not worth continuing" (closedReason "<side> said not worth continuing"),
+ * - the student is at the five-intro cap (closedReason HIRE_UNDONE_AT_CAP, counted under the same student lock that
+ *   respondToIntro uses, so an undo and an approval cannot pass five together).
+ * The OCS funnel reads intros.stage and the activity feed reads outcome rows, so both drop the undone stage.
+ */
+export async function undoOutcome(introId: string, stage?: Intro["stage"], outcomeId?: string | null): Promise<void> {
+  await ready();
+  await db.transaction(async (tx) => {
+    // Student row first, then the intro row: the same order as respondToIntro, so the two cannot deadlock.
+    const [pre] = await tx.select({ studentId: intros.studentId }).from(intros).where(eq(intros.id, introId));
+    if (!pre) throw new Error("Intro not found");
+    await tx.execute(sql`select id from students where id = ${pre.studentId} for update`);
+    const i = await lockIntro(tx, introId);
+    if (i.status !== "approved" && i.status !== "closed") throw new Error("Outcomes are recorded after the student approves the introduction");
+    const checks = await tx.select().from(checkIns).where(eq(checkIns.introId, introId));
+    const floor: Intro["stage"] = checks.length ? "conversation" : "none";
+    const rows = await tx.select().from(outcomes).where(eq(outcomes.introId, introId));
+    const last = undoableOutcome(i, checks.length > 0, rows);
+    if (!last || (stage && last.stage !== stage) || (outcomeId && last.id !== outcomeId)) return;
+    await tx.delete(outcomes).where(eq(outcomes.id, last.id));
+    const next = rows.filter((r) => r.id !== last.id && furthest(r.stage as Intro["stage"], i.stage as Intro["stage"]) === i.stage).reduce<Intro["stage"]>((s2, r) => furthest(s2, r.stage as Intro["stage"]), floor);
+    const patch: Partial<IntroRow> = { stage: next };
+    if (i.status === "closed" && i.closedReason === "hired" && next !== "hired") {
+      const keepClosed = await reasonToStayClosed(tx, i, checks);
+      if (keepClosed) Object.assign(patch, { closedReason: keepClosed });
+      else Object.assign(patch, { status: "approved", closedReason: null, closedAt: null });
+    }
+    await tx.update(intros).set(patch).where(eq(intros.id, introId));
+  });
+}
+
+/**
+ * The outcome row an undo would remove: the row for the intro's current stage, when that stage is above the floor
+ * ("conversation" once anyone has checked in, else "none"). null when there is nothing to undo.
+ */
+function undoableOutcome<T extends { id: string; stage: string }>(i: Pick<IntroRow, "stage">, checkedIn: boolean, rows: T[]): T | null {
+  const floor: Intro["stage"] = checkedIn ? "conversation" : "none";
+  if (furthest(floor, i.stage as Intro["stage"]) === floor) return null;
+  return rows.find((r) => r.stage === i.stage) ?? null;
+}
+
+/** Why an intro whose hire was undone must stay closed, as the closedReason to store, or null when it may reopen. */
+async function reasonToStayClosed(tx: Tx, i: IntroRow, checks: Array<typeof checkIns.$inferSelect>): Promise<string | null> {
+  const [w] = await tx.select({ id: withdrawals.id }).from(withdrawals).where(and(eq(withdrawals.studentId, i.studentId), eq(withdrawals.startupId, i.startupId))).limit(1);
+  const [stu] = await tx.select({ preferences: students.preferences }).from(students).where(eq(students.id, i.studentId));
+  const [su] = await tx.select().from(startups).where(eq(startups.id, i.startupId));
+  const blocked = !!stu && !!su && isBlocked(((stu.preferences ?? {}) as { blockedCompanies?: string[] }).blockedCompanies ?? [], su);
+  if (w || blocked || !stu) return "student withdrew";
+  const no = checks.find((c) => !c.worthContinuing);
+  if (no) return `${no.side} said not worth continuing`;
+  const active = await tx.select({ n: sql<number>`count(*)::int` }).from(intros).where(and(eq(intros.studentId, i.studentId), eq(intros.status, "approved")));
+  if (Number(active[0]?.n ?? 0) >= INTRO_CAP) return HIRE_UNDONE_AT_CAP;
+  return null;
+}
+
+export async function getRevealedProfile(introId: string): Promise<ProfileGraph> {
+  await ready();
+  const [i] = await db.select().from(intros).where(eq(intros.id, introId));
+  if (!i) throw new Error("Intro not found");
+  assertApproved({ status: i.status as Intro["status"] });
+  const su = (await startupsForRoles([i.roleId])).get(i.roleId);
+  if (!su) throw new Error("Startup not found");
+  const acc = await accessFor([i.studentId], su, await roleTypesFor([i.roleId]));
+  const a = acc.access(i.studentId, i.roleId);
+  const b = acc.bundle(i.studentId);
+  // Withdrew, blocked, left, or paused their profile: the full profile is not shown.
+  if (!b || a.barred || !b.student.published) throw new Error(NOT_AVAILABLE);
+  await db.insert(viewLogs).values({ id: newId("view"), studentId: i.studentId, startupId: i.startupId, roleId: i.roleId, what: "full_profile" });
+  return revealedProfile(b);
+}
+
+/** Node meta a founder may see on a revealed profile; extraction bookkeeping (ids, trust, source kinds) stays server-side. */
+const NODE_META_KEYS = ["timeframe", "role", "teamSize", "org", "url", "strength"];
+
+/**
+ * The profile a founder sees after approval. Built only from evidence visible right now: sources and artifacts
+ * appear only if they hold visible evidence, so a hidden project's name and link never show. Internal extraction
+ * metadata (artifact meta, content hashes, claim keys, read status) and the student's matching settings
+ * (blocked companies, stages, industries) are left out.
+ */
+export function revealedProfile(b: StudentBundle): ProfileGraph {
+  const vis = visibleEvidenceIds(b);
+  const visEvidence = b.evidence.filter((e) => vis.has(e.id));
+  const artIds = new Set(visEvidence.map((e) => e.artifactId));
+  const arts = b.artifacts.filter((a) => artIds.has(a.id));
+  const srcIds = new Set(arts.map((a) => a.sourceId));
+  const srcs = b.sources.filter((s) => s.readAllowed && srcIds.has(s.id));
+  // Work nodes come from the evidence that survives, not the node's own visible flag: a project whose only source was
+  // turned off keeps visible=true until the background rebuild, but has nothing left to show.
+  const backed = new Set(visEvidence.map((e) => e.workNodeId).filter((id): id is string => !!id));
+  const visibleWork = new Set(b.nodes.filter((n) => WORK_NODE_TYPES.includes(n.type) && n.visible && backed.has(n.id)).map((n) => n.id));
+  const prefs = b.student.preferences;
+  const graph = graphFor(b, visibleWork, vis);
+  return {
+    student: {
+      id: b.student.id,
+      name: b.student.name,
+      email: b.student.email,
+      classYear: b.student.classYear,
+      major: b.student.major,
+      isSample: b.student.isSample,
+      published: b.student.published,
+      autoApplyUpdates: false,
+      preferences: { openTo: prefs?.openTo ?? ["internship", "full_time"], roleKinds: prefs?.roleKinds ?? [], stages: [], domains: [], blockedCompanies: [], note: prefs?.note ?? "" },
+      anonymizedHeadline: b.student.anonymizedHeadline,
+      anonymizedBullets: b.student.anonymizedBullets ?? [],
+      createdAt: b.student.createdAt.toISOString(),
+    },
+    sources: srcs.map((s) => ({
+      id: s.id,
+      studentId: s.studentId,
+      kind: s.kind as ProfileGraph["sources"][number]["kind"],
+      label: s.label,
+      locator: s.kind === "text" ? "" : s.locator,
+      readAllowed: true,
+      status: "read" as const,
+      error: null,
+      contentHash: null,
+      lastReadAt: null,
+    })),
+    evidence: visEvidence.map((e) => ({
+      id: e.id,
+      studentId: e.studentId,
+      artifactId: e.artifactId,
+      claim: e.claim,
+      quote: e.quote,
+      locator: e.locator,
+      kind: e.kind as ProfileGraph["evidence"][number]["kind"],
+      trust: e.trust as ProfileGraph["evidence"][number]["trust"],
+      status: e.status as "done" | "planned" | "unclear",
+      actor: e.actor as "student" | "team" | "unclear",
+      claimKey: null,
+    })),
+    artifacts: arts.map((a) => ({ id: a.id, sourceId: a.sourceId, studentId: a.studentId, kind: a.kind as ProfileGraph["artifacts"][number]["kind"], title: a.title, url: a.url, trust: a.trust as ProfileGraph["artifacts"][number]["trust"], meta: {} })),
+    nodes: graph.nodes.map((n) => ({ ...n, meta: Object.fromEntries(Object.entries(n.meta ?? {}).filter(([k]) => NODE_META_KEYS.includes(k))) })),
+    edges: graph.edges,
+  };
+}
+
+/** Visible work nodes, the skill / signal / interest nodes they connect to, and those edges (evidence filtered to visible). */
+export function graphFor(b: StudentBundle, visibleWork: Set<string>, vis: Set<string>): Pick<ProfileGraph, "nodes" | "edges"> {
+  const edges = b.edges
+    .filter((e) => visibleWork.has(e.fromId))
+    .map((e) => ({ ...e, evidenceIds: (e.evidenceIds ?? []).filter((id) => vis.has(id)) }))
+    .filter((e) => e.evidenceIds.length > 0);
+  const linked = new Set(edges.map((e) => e.toId));
+  const nodes = b.nodes.filter((n) => (WORK_NODE_TYPES.includes(n.type) ? visibleWork.has(n.id) : linked.has(n.id)));
+  return {
+    nodes: nodes.map((n) => ({ id: n.id, studentId: n.studentId, type: n.type as ProfileGraph["nodes"][number]["type"], label: n.label, summary: n.summary, visible: n.visible, signalKey: (n.signalKey as ProfileGraph["nodes"][number]["signalKey"]) ?? null, meta: n.meta ?? {} })),
+    edges: edges.map((e) => ({ id: e.id, studentId: e.studentId, from: e.fromId, to: e.toId, type: e.type as ProfileGraph["edges"][number]["type"], strength: e.strength, evidenceIds: e.evidenceIds })),
+  };
+}
+
+/* ---------- withdraw ---------- */
+
+export async function withdrawFromStartup(studentId: string, startupId: string): Promise<void> {
+  await ready();
+  const [s] = await db.select().from(startups).where(eq(startups.id, startupId));
+  if (!s) throw new Error("Startup not found");
+  await db.insert(withdrawals).values({ id: newId("wd"), studentId, startupId }).onConflictDoNothing();
+  const [st] = await db.select().from(students).where(eq(students.id, studentId));
+  if (st) {
+    const prefs = st.preferences ?? ({} as typeof st.preferences);
+    const blocked = new Set(prefs.blockedCompanies ?? []);
+    if (!isBlocked([...blocked], s)) {
+      blocked.add(s.name);
+      await db.update(students).set({ preferences: { ...prefs, blockedCompanies: [...blocked] } }).where(eq(students.id, studentId));
+    }
+  }
+  const roleIds = (await db.select({ id: roles.id }).from(roles).where(eq(roles.startupId, startupId))).map((r) => r.id);
+  if (roleIds.length) {
+    await db
+      .update(candidates)
+      .set({ verdict: "withdrawn", filterReason: "Student withdrew from this startup", withdrawnAt: new Date() })
+      .where(and(eq(candidates.studentId, studentId), inArray(candidates.roleId, roleIds), inArray(candidates.verdict, ["shortlisted", "qualified_not_selected"])));
+  }
+  await db.update(intros).set({ status: "withdrawn", respondedAt: new Date() }).where(and(eq(intros.studentId, studentId), eq(intros.startupId, startupId), eq(intros.status, "requested")));
+  await db
+    .update(intros)
+    .set({ status: "closed", closedReason: "student withdrew", closedAt: new Date() })
+    .where(and(eq(intros.studentId, studentId), eq(intros.startupId, startupId), eq(intros.status, "approved")));
+}
+
+/* ---------- views ---------- */
+
+export async function founderIntroViews(rows: IntroRow[]): Promise<FounderIntro[]> {
+  if (!rows.length) return [];
+  const candIds = rows.map((r) => r.candidateId);
+  const [cands, roleRows, chk, outs] = await Promise.all([
+    db.select().from(candidates).where(inArray(candidates.id, candIds)),
+    db.select().from(roles).where(inArray(roles.id, [...new Set(rows.map((r) => r.roleId))])),
+    db.select().from(checkIns).where(inArray(checkIns.introId, rows.map((r) => r.id))),
+    db.select({ id: outcomes.id, introId: outcomes.introId, stage: outcomes.stage }).from(outcomes).where(inArray(outcomes.introId, rows.map((r) => r.id))),
+  ]);
+  const startupByRole = await startupsForRoles(rows.map((r) => r.roleId));
+  const roleTypes = new Map(roleRows.map((r) => [r.id, r.type as RoleType]));
+  const out: FounderIntro[] = [];
+  for (const r of rows) {
+    const c = cands.find((x) => x.id === r.candidateId);
+    const role = roleRows.find((x) => x.id === r.roleId);
+    const su = startupByRole.get(r.roleId);
+    if (!c || !role || !su) continue;
+    const acc = await accessFor([r.studentId], su, roleTypes);
+    const checks = chk.filter((x) => x.introId === r.id).map((x) => ({ side: x.side as CheckIn["side"], worthContinuing: x.worthContinuing, note: x.note }));
+    const view = introViewFor(r, toRecord(c), { id: role.id, title: role.title }, checks, acc.access(r.studentId, r.roleId), acc.bundle(r.studentId));
+    view.stageOutcomeId = undoableOutcome(r, checks.length > 0, outs.filter((o) => o.introId === r.id))?.id ?? null;
+    out.push(view.revealed ? view : guardIntro(view, await identityGuardStrings(r.studentId)));
+  }
+  return out;
+}
+
+export async function getIntrosForStartup(startupId: string): Promise<FounderIntro[]> {
+  await ready();
+  const rows = await db.select().from(intros).where(eq(intros.startupId, startupId)).orderBy(desc(intros.requestedAt));
+  return founderIntroViews(rows);
+}
+
+export async function getIntrosForStudent(studentId: string): Promise<StudentIntro[]> {
+  await ready();
+  const rows = await db.select().from(intros).where(eq(intros.studentId, studentId)).orderBy(desc(intros.requestedAt));
+  if (!rows.length) return [];
+  const [cands, roleRows, startupRows, chk, [b]] = await Promise.all([
+    db.select().from(candidates).where(inArray(candidates.id, rows.map((r) => r.candidateId))),
+    db.select().from(roles).where(inArray(roles.id, [...new Set(rows.map((r) => r.roleId))])),
+    db.select().from(startups).where(inArray(startups.id, [...new Set(rows.map((r) => r.startupId))])),
+    db.select().from(checkIns).where(inArray(checkIns.introId, rows.map((r) => r.id))),
+    loadBundles([studentId]),
+  ]);
+  const active = rows.filter((r) => r.status === "approved").length;
+  const evById = new Map((b?.evidence ?? []).map((e) => [e.id, e]));
+  const artById = new Map((b?.artifacts ?? []).map((a) => [a.id, a]));
+  const srcById = new Map((b?.sources ?? []).map((s) => [s.id, s]));
+  const nodeById = new Map((b?.nodes ?? []).map((n) => [n.id, n]));
+  return rows.flatMap((r): StudentIntro[] => {
+    const c = cands.find((x) => x.id === r.candidateId);
+    const role = roleRows.find((x) => x.id === r.roleId);
+    const st = startupRows.find((x) => x.id === r.startupId);
+    if (!c || !role || !st) return [];
+    const spec = role.spec as RoleSpec;
+    const mine = chk.find((x) => x.introId === r.id && x.side === "student");
+    const theirs = chk.find((x) => x.introId === r.id && x.side === "startup");
+    return [
+      {
+        id: r.id,
+        status: r.status as Intro["status"],
+        stage: r.stage as Intro["stage"],
+        founderNote: r.founderNote,
+        requestedAt: r.requestedAt.toISOString(),
+        respondedAt: r.respondedAt ? r.respondedAt.toISOString() : null,
+        message: introMessage(st),
+        startup: { id: st.id, name: st.name, oneLiner: st.oneLiner, stage: st.stage as Startup["stage"], industry: st.industry, headcount: st.headcount, website: st.website, isSample: st.isSample },
+        role: { id: role.id, title: role.title, type: role.type as Role["type"], location: role.location, summary: spec.summary, outcomes: spec.outcomes ?? [] },
+        caughtEye: (c.why ?? []).map((w) => ({
+          line: w.text,
+          evidence: w.evidenceIds.flatMap((eid) => {
+            const e = evById.get(eid);
+            if (!e) return [];
+            const a = artById.get(e.artifactId);
+            const s = a ? srcById.get(a.sourceId) : undefined;
+            return [{ evidenceId: e.id, claim: e.claim, quote: e.quote, workLabel: (e.workNodeId && nodeById.get(e.workNodeId)?.label) || e.workLabel || null, artifactTitle: a?.title ?? "", url: a?.url ?? null, sourceLabel: s?.label ?? null }];
+          }),
+        })),
+        checkIn: { mine: mine ? { worthContinuing: mine.worthContinuing, note: mine.note } : null, theirs: theirs ? { worthContinuing: theirs.worthContinuing } : null },
+        activeIntros: active,
+        cap: INTRO_CAP,
+        canApprove: r.status === "requested" && active < INTRO_CAP,
+      },
+    ];
+  });
+}
+
+export async function getViewLog(studentId: string): Promise<Array<ViewLog & { startupName: string; roleTitle: string }>> {
+  await ready();
+  const rows = await db
+    .select({ v: viewLogs, startupName: startups.name, roleTitle: roles.title })
+    .from(viewLogs)
+    .innerJoin(startups, eq(startups.id, viewLogs.startupId))
+    .innerJoin(roles, eq(roles.id, viewLogs.roleId))
+    .where(eq(viewLogs.studentId, studentId))
+    .orderBy(desc(viewLogs.at));
+  return rows.map((r) => ({ id: r.v.id, studentId: r.v.studentId, startupId: r.v.startupId, roleId: r.v.roleId, what: r.v.what as ViewLog["what"], at: r.v.at.toISOString(), startupName: r.startupName, roleTitle: r.roleTitle }));
+}
