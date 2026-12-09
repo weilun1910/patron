@@ -49,15 +49,25 @@ There is no login. Pick a side in the top bar (Student, Startup, Yale OCS), then
 
 ## The model key and its limits
 
-The key in `.env.local` is on Gemini's free tier, which caps calls per minute and per day. When a cap is hit the app waits, then says the model is busy.
+The key in `.env.local` is on a paid Gemini tier since 9 Dec 2026, with prepaid credit. The app keeps its own count of what the calls cost and stops at `GEMINI_SPEND_CAP_USD`.
 
 ```bash
 npm run spend
 ```
 
-`npm run spend` shows how many calls each model has taken and which ones are out for the day. The daily caps reset at midnight Pacific.
+`npm run spend` shows how many calls each model has taken and what they cost.
 
-To lift the caps, set up billing on the key's project in AI Studio (API Keys, then "Set up billing"), then switch `.env.local` to the lines under "WHEN BILLING IS TURNED ON" in `.env.example`. After that, `npm run seed` rebuilds everything on the stronger models.
+The models and limits in use are listed under "WHEN BILLING IS TURNED ON" in `.env.example`, with the reason for each choice. On a free-tier key, leave those lines out: the app then uses the small models, waits when a per-minute cap is hit, and says the model is busy when a daily cap runs out.
+
+### Rebuilding on different models
+
+The app saves every model answer and replays it when the same question comes up, and a saved answer is not tied to the model that gave it. So after changing models, `npm run seed` would replay the old answers.
+
+```bash
+npm run seed:fresh
+```
+
+`npm run seed:fresh` asks the models again for every profile and every search, and saves the new answers over the old ones. On the paid settings it takes about half an hour and costs roughly $20.
 
 ## Checks
 

@@ -14,6 +14,7 @@
     "seed:students": "tsx scripts/seed-students.ts",
     "seed:startups": "tsx scripts/seed-startups.ts",
     "seed": "npm run seed:students && npm run seed:startups",
+    "seed:fresh": "GEMINI_CACHE_READ=off GEMINI_CACHE_WRITE=replace PATRON_SEED_MATCH_CONCURRENCY=3 sh -c 'npm run seed:students -- --yes --concurrency=4 && npm run seed:startups'",
     "eval": "tsx scripts/eval.ts",
     "smoke:ai": "tsx scripts/smoke-ai.ts",
     "spend": "tsx scripts/spend.ts"
