@@ -239,6 +239,41 @@ describe.skipIf(!ok)("remove and put back (test database)", () => {
     await expect(m.owner.startupPage(startupId)).resolves.toBeUndefined();
   });
 
+  it("frees an approved intro slot when its startup is removed, and hides its pending request too", async () => {
+    const sid = await seedStudent("cap");
+    const gone = await seedStartup("gone");
+    const { roleId, startupId } = await seedStartup("stays");
+    const add = async (role: string, startup: string, status: "approved" | "requested") => {
+      const candidateId = await seedCard(role, sid, role + "_run");
+      const id = role + "_intro";
+      await m.db.insert(m.s.intros).values({ id, candidateId, roleId: role, startupId: startup, studentId: sid, status });
+      return id;
+    };
+    const approved = await add(gone.roleId, gone.startupId, "approved");
+    const pending = await add(roleId, startupId, "requested");
+    const [template] = await m.db.select().from(m.s.roles).where(m.orm.eq(m.s.roles.id, roleId));
+    const extraRole = async (suffix: string, owner: string) => {
+      const id = P + "role_cap_" + suffix;
+      await m.db.insert(m.s.roles).values({ ...template, id, startupId: owner });
+      return id;
+    };
+    const hidden = await add(await extraRole("hidden", gone.startupId), gone.startupId, "requested");
+    for (let i = 0; i < 4; i++) await add(await extraRole(String(i), startupId), startupId, "approved");
+    const inbox = () => m.intros.getIntrosForStudent(sid);
+    expect((await inbox()).find((i) => i.id === pending)).toMatchObject({ activeIntros: 5, canApprove: false });
+    await expect(m.intros.respondToIntro(pending, true)).rejects.toThrow(/5 active/);
+    await m.admin.removeSubject("startup", gone.startupId);
+    const visible = await inbox();
+    expect(visible.map((i) => i.id)).not.toContain(approved);
+    expect(visible.map((i) => i.id)).not.toContain(hidden);
+    expect(visible.find((i) => i.id === pending)).toMatchObject({ activeIntros: 4, canApprove: true });
+    expect((await m.store.loadPool(roleId)).find((s) => s.id === sid)?.activeIntros).toBe(4);
+    await m.admin.putBackSubject("startup", gone.startupId);
+    expect((await inbox()).find((i) => i.id === hidden)).toMatchObject({ activeIntros: 5, canApprove: false });
+    await m.admin.removeSubject("startup", gone.startupId);
+    await expect(m.intros.respondToIntro(pending, true)).resolves.toMatchObject({ status: "approved" });
+  });
+
   it("refuses every admin action on a hosted copy, and checks the id it is given", async () => {
     const sid = await seedStudent("d");
     vi.stubEnv("VERCEL", "1");

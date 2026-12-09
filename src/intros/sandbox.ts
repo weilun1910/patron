@@ -5,7 +5,7 @@
  * `introSeer`). When Patron itself acts for a copy, as in a search on one of its roles or an approval of an intro it
  * sent, it is the copy's sandbox: every copy that shares the copy's owner key, which is every copy one browser opened.
  *
- * null means "no filter": a page with the owner check off, where everything shows, as before. Patron's own seer (the
+ * null means "no sandbox filter": removed startups are hidden from every seer. Patron's own seer (the
  * two functions below) is never null. It doesn't depend on the check, so a seed or eval run with the check off against
  * a database that has copies still leaves the copies' intros out of every sample search. With no copies it changes
  * nothing.
@@ -48,22 +48,25 @@ export async function seerForRole(roleId: string, q: Q = db): Promise<Seer> {
 }
 
 /**
- * The intros `seer` may see, in the order given. Only a sample student's intros from copies are ever left out. With
+ * The intros `seer` may see, in the order given. Removed startups are left out before applying the copy rules. With
  * the check on, an intro whose startup no longer exists counts as a copy's, so a copy deleted halfway through
  * something never shows. With it off nothing gets deleted that way, and such an intro counts as it always did.
  */
 export async function introsSeen<T extends { studentId: string; startupId: string }>(rows: T[], seer: Seer, q: Q = db): Promise<T[]> {
-  if (!seer || !rows.length) return rows;
-  const studentIds = [...new Set(rows.map((r) => r.studentId))];
+  if (!rows.length) return rows;
+  const startupIds = [...new Set(rows.map((r) => r.startupId))];
+  const known = await q.select({ id: startups.id, sampleOf: startups.sampleOf, removedAt: startups.removedAt }).from(startups).where(inArray(startups.id, startupIds));
+  const removed = new Set(known.filter((s) => s.removedAt).map((s) => s.id));
+  const visible = rows.filter((r) => !removed.has(r.startupId));
+  if (!seer || !visible.length) return visible;
+  const studentIds = [...new Set(visible.map((r) => r.studentId))];
   const samples = new Set(
     (await q.select({ id: students.id }).from(students).where(and(inArray(students.id, studentIds), eq(students.isSample, true)))).map((r) => r.id),
   );
-  if (!samples.size) return rows;
-  const startupIds = [...new Set(rows.filter((r) => samples.has(r.studentId)).map((r) => r.startupId))];
-  const known = await q.select({ id: startups.id, sampleOf: startups.sampleOf }).from(startups).where(inArray(startups.id, startupIds));
+  if (!samples.size) return visible;
   const plain = new Set(known.filter((k) => !k.sampleOf).map((k) => k.id));
   const copies = new Set(ownerCheckOn() ? startupIds.filter((id) => !plain.has(id)) : known.filter((k) => k.sampleOf).map((k) => k.id));
-  return introsSeenBy(rows, samples, copies, seer);
+  return introsSeenBy(visible, samples, copies, seer);
 }
 
 /** A student's approved intros as `seer` sees them: what the five-at-once limit counts. */
