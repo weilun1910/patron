@@ -77,7 +77,7 @@ export function FeedList({ items }: { items: FeedItem[] }) {
         {items.map((item) => {
           const Icon = iconFor(item);
           return (
-            <li key={item.key} className="flex items-start gap-3 px-5 py-3">
+            <li key={item.key} className="flex items-start gap-3 px-4 py-3 sm:px-5">
               <span
                 className={cx(
                   "mt-0.5 grid size-7 shrink-0 place-items-center rounded-full",
@@ -92,8 +92,10 @@ export function FeedList({ items }: { items: FeedItem[] }) {
                   {item.subjects.some((s) => s.isSample) ? <SampleTag className="ml-1.5 align-[1px]" /> : null}
                 </p>
                 {item.detail ? <p className="mt-0.5 text-label text-ink-3">{item.detail}</p> : null}
+                {/* On a phone the time sits under the line, so the sentence keeps the width. */}
+                <p className="mt-0.5 text-label tabular-nums text-ink-4 sm:hidden">{when(item.at)}</p>
               </div>
-              <span className="shrink-0 pt-0.5 text-label tabular-nums text-ink-3">{when(item.at)}</span>
+              <span className="hidden shrink-0 pt-0.5 text-label tabular-nums text-ink-3 sm:block">{when(item.at)}</span>
             </li>
           );
         })}

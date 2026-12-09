@@ -17,6 +17,7 @@ import { and, count, desc, eq, gte, inArray, isNotNull, isNull, sql, type SQL } 
 import { db, ready } from "@/db/client";
 import { adminActions, candidates, evidence, graphNodes, intros, matchRuns, profileRuns, roles, sources, startups, students } from "@/db/schema";
 import { id as newId } from "@/core/ids";
+import { publicMessage } from "@/lib/action-result";
 import { blobConfigured, deleteUpload, uploadPathname } from "@/ingest/upload-store";
 import { FIXTURES_DIR, UPLOADS_DIR } from "@/ingest/paths";
 import { canGrantOpen, grantOpen } from "./admin-access";
@@ -141,6 +142,7 @@ export interface AdminStudentDetail extends AdminStudentRow {
   wants: string[];
   works: number;
   sourceList: Array<{ id: string; kind: string; label: string; status: string; addedAt: string; private: boolean; upload: boolean }>;
+  /** error is only the short sentence the student saw, never the raw error. */
   builds: Array<{ id: string; kind: string; status: string; startedAt: string; finishedAt: string | null; works: number | null; evidence: number | null; error: string | null }>;
   cards: Array<{ id: string; roleTitle: string; startupName: string; verdict: string; at: string }>;
   intros: Array<{ id: string; roleTitle: string; startupName: string; status: string; at: string }>;
@@ -217,7 +219,7 @@ export async function adminStudent(studentId: string): Promise<AdminStudentDetai
     builds: builds.map((r) => {
       const stats = (r.stats ?? {}) as Record<string, unknown>;
       const num = (k: string) => (typeof stats[k] === "number" ? (stats[k] as number) : null);
-      return { id: r.id, kind: r.kind, status: r.status, startedAt: r.startedAt.toISOString(), finishedAt: iso(r.finishedAt), works: num("nodes"), evidence: num("evidence"), error: r.error };
+      return { id: r.id, kind: r.kind, status: r.status, startedAt: r.startedAt.toISOString(), finishedAt: iso(r.finishedAt), works: num("nodes"), evidence: num("evidence"), error: r.status === "failed" ? publicMessage(r.error) : null };
     }),
     cards: [...latest.values()]
       .sort((a, b) => +b.run.startedAt - +a.run.startedAt)

@@ -13,6 +13,11 @@ export const dynamic = "force-dynamic";
 const SOURCE_WORD: Record<string, string> = { github_repo: "GitHub repo", url: "Link", pdf: "PDF", text: "In their words", sample_pack: "Sample documents" };
 const INTRO_WORD: Record<string, string> = { withdrawn: "Withdrawn" };
 
+/** "a, b and c" */
+function listWords(parts: string[]): string {
+  return parts.length <= 1 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+}
+
 function seconds(a: string, b: string | null): string | null {
   if (!b) return null;
   const s = Math.round((new Date(b).getTime() - new Date(a).getTime()) / 1000);
@@ -26,6 +31,7 @@ export default async function AdminStudent({ params }: { params: Promise<{ id: s
   if (!s) notFound();
   // Delete for good is offered only once the row is removed.
   const words = s.removedAt ? deleteWords(await deletePreview("student", s.id)) : null;
+  const shortlisted = s.cards.filter((c) => c.verdict === "shortlisted").length;
 
   return (
     <>
@@ -38,7 +44,7 @@ export default async function AdminStudent({ params }: { params: Promise<{ id: s
             {s.removedAt ? <Pill tone="rust">Removed</Pill> : s.published ? <Pill tone="moss" dot>Published</Pill> : <Pill>Not published</Pill>}
           </div>
           <Facts items={[s.email, `Class of ${s.classYear}`, s.major, `Joined ${day(s.createdAt)}`]} />
-          {s.wants.length ? <p className="mt-1 text-small text-ink-3">Wants {s.wants.join(", ")}.</p> : null}
+          {s.wants.length ? <p className="mt-1 text-small text-ink-3">Wants {listWords(s.wants)}.</p> : null}
         </div>
         <div className="flex flex-wrap items-start gap-2">
           {s.removedAt ? (
@@ -58,7 +64,7 @@ export default async function AdminStudent({ params }: { params: Promise<{ id: s
           { value: s.sources, label: s.sources === 1 ? "source" : "sources" },
           { value: s.evidence, label: s.evidence === 1 ? "piece of evidence" : "pieces of evidence" },
           { value: s.works, label: s.works === 1 ? "piece of work shown" : "pieces of work shown" },
-          { value: s.cards.filter((c) => c.verdict === "shortlisted").length, label: "shortlists" },
+          { value: shortlisted, label: shortlisted === 1 ? "shortlist" : "shortlists" },
         ]}
       />
 
@@ -91,7 +97,7 @@ export default async function AdminStudent({ params }: { params: Promise<{ id: s
               side: <Status value={b.status} />,
               sub:
                 b.status === "failed"
-                  ? `It failed: ${b.error ?? "no reason was saved"}`
+                  ? `The student saw: "${b.error}"`
                   : [b.works != null ? plural(b.works, "piece of work", "pieces of work") : null, b.evidence != null ? plural(b.evidence, "piece of evidence", "pieces of evidence") : null, seconds(b.startedAt, b.finishedAt)].filter(Boolean).join(", ") || undefined,
             }))}
           />
