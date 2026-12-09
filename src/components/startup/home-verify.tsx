@@ -33,7 +33,7 @@ export function VerifyCard({ startupId, name, domain }: { startupId: string; nam
         </span>
         <div>
           <p className="text-heading font-semibold text-ink">Check that you work at {name}</p>
-          <p className="mt-0.5 text-small text-ink-2">Students only see requests from verified startups. Use your email at {domain} and Patron checks the domain matches.</p>
+          <p className="mt-0.5 text-small text-ink-2">Students only see requests from verified startups. Use your email at {domain} and Patron checks the domain matches. No email is sent in this build, so any address at {domain} works.</p>
         </div>
       </div>
       <form onSubmit={submit} noValidate className="w-full md:max-w-[380px]">
