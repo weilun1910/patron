@@ -3,9 +3,6 @@
 /**
  * The receipts. Opens from anything in the profile view and shows the exact quotes behind it:
  * what was claimed, the words Patron found, and where they are.
- *
- * The drawer is the one raised surface here, so nothing in it is a card of its own. Each claim is a few lines with a
- * hairline above it, and the words Patron kept are a well cut into the drawer.
  */
 import { useState } from "react";
 import { stripMarkup, tidyQuote } from "@/lib/quote";
@@ -14,8 +11,6 @@ import { getEvidenceDetailAction, setEvidenceReviewAction } from "@/app/actions"
 import { Button, Pill, TrustChip, cx, plural } from "../ui";
 import { PRIVATE_TRUST_LINE } from "@/core/private-copy";
 import { Drawer, ErrorNote, useAct } from "../ui-client";
-import { Well } from "../kit";
-import { Strip } from "../kit/student";
 import type { FlowTarget } from "./profile-flow";
 import { type EvidenceLite, type FlowModel, SIGNAL_WORD, WORK_WORD } from "./profile-model";
 
@@ -146,12 +141,12 @@ function WorkBody({ model, id, hidden, readOnly, busy, onRemove, onUpdate }: { m
         {/* A founder gets no quote from a private repo, only the line Patron checked. */}
         {[...byEvidence.keys()].every((k) => !model.evidence.get(k)?.quote) && byEvidence.size ? `${plural(byEvidence.size, "line")} Patron checked` : `${plural(byEvidence.size, "quote")} behind this work`}
       </SectionLabel>
-      <div className={LIST}>
+      <div className="space-y-2.5">
         {[...byEvidence.entries()].map(([evId, shows]) => {
           const ev = model.evidence.get(evId);
           return ev ? <EvidenceCard key={evId} ev={ev} model={model} shows={shows} readOnly={readOnly} /> : null;
         })}
-        {byEvidence.size === 0 ? <p className="py-4 text-small text-ink-3">The quotes load once Patron has finished reading.</p> : null}
+        {byEvidence.size === 0 ? <p className="text-small text-ink-3">The quotes load once Patron has finished reading.</p> : null}
       </div>
     </div>
   );
@@ -165,9 +160,7 @@ function ShowsBody({ model, id, hidden, readOnly }: { model: FlowModel; id: stri
     <div>
       {node.summary ? <p className="text-ink-2">{node.summary}</p> : null}
       {edges.length > 0 && visibleEdges.length === 0 ? (
-        <Strip as="p" className="mt-3 px-3.5 py-2.5 text-small">
-          Only hidden work shows this, so startups won&apos;t see it and Patron won&apos;t match you on it.
-        </Strip>
+        <p className="mt-3 rounded-control bg-sunken px-3 py-2 text-small text-ink-2">Only hidden work shows this, so startups won&apos;t see it and Patron won&apos;t match you on it.</p>
       ) : null}
       {edges.map((edge) => {
         const work = model.nodes.get(edge.from);
@@ -179,7 +172,7 @@ function ShowsBody({ model, id, hidden, readOnly }: { model: FlowModel; id: stri
               Shown by {work.label}
               {off ? " (hidden)" : ""}
             </SectionLabel>
-            <div className={LIST}>
+            <div className="space-y-2.5">
               {edge.evidenceIds.map((evId) => {
                 const ev = model.evidence.get(evId);
                 return ev ? <EvidenceCard key={evId} ev={ev} model={model} readOnly={readOnly} /> : null;
@@ -201,9 +194,7 @@ function SourceBody({ model, id, readOnly, busy, onRemove }: { model: FlowModel;
   return (
     <div>
       {source.kind === "text" ? (
-        <Well as="blockquote" className="px-3.5 py-3 text-small leading-relaxed text-ink-2">
-          {source.locator}
-        </Well>
+        <blockquote className="border-l-2 border-line pl-3 text-small text-ink-2">{source.locator}</blockquote>
       ) : (
         <p className="break-all font-mono text-label text-ink-3">{source.kind === "github_repo" ? `github.com/${source.locator.replace(/^https?:\/\/github\.com\//, "")}` : source.locator}</p>
       )}
@@ -241,17 +232,14 @@ function SourceBody({ model, id, readOnly, busy, onRemove }: { model: FlowModel;
 
       <SectionLabel>What Patron read here</SectionLabel>
       {artifacts.length ? (
-        // A record of what was read, so it is cut in.
-        <Well>
-          <ul className="divide-y divide-hairline">
-            {artifacts.map((a) => (
-              <li key={a.id} className="flex min-h-10 items-center gap-2 px-3.5 py-2">
-                <span className="min-w-0 flex-1 truncate text-small text-ink">{a.title ?? "Untitled"}</span>
-                {a.trust ? <TrustChip trust={a.trust} short /> : null}
-              </li>
-            ))}
-          </ul>
-        </Well>
+        <ul className="divide-y divide-hairline rounded-card border border-hairline">
+          {artifacts.map((a) => (
+            <li key={a.id} className="flex items-center gap-2 px-3 py-2">
+              <span className="min-w-0 flex-1 truncate text-small text-ink">{a.title ?? "Untitled"}</span>
+              {a.trust ? <TrustChip trust={a.trust} short /> : null}
+            </li>
+          ))}
+        </ul>
       ) : (
         <p className="text-small text-ink-3">{source.status === "read" ? "Nothing readable was found here." : "Not read yet."}</p>
       )}
@@ -270,19 +258,9 @@ function SourceBody({ model, id, readOnly, busy, onRemove }: { model: FlowModel;
   );
 }
 
-/** A part of the drawer: a small heading that is still stronger than the hints under it. */
 function SectionLabel({ children }: { children: React.ReactNode }) {
-  return <h3 className="mb-1 mt-8 text-small font-semibold text-ink">{children}</h3>;
+  return <p className="mb-2 mt-6 text-label font-medium text-ink-3">{children}</p>;
 }
-
-/** A run of claims, each under a hairline. */
-const LIST = "divide-y divide-hairline border-t border-hairline";
-const ITEM = "py-4";
-/** The words Patron kept, cut into the drawer. */
-const QUOTE = "mt-2.5 px-3.5 py-3 text-small leading-relaxed";
-
-/** What one quote shows, each named once: a skill and an interest can share a name. */
-const named = (shows: string[] | undefined) => [...new Set(shows ?? [])].slice(0, 4);
 
 function EvidenceCard({ ev, model, shows, readOnly }: { ev: EvidenceLite; model: FlowModel; shows?: string[]; readOnly?: boolean }) {
   return ev.private ? <PrivateEvidenceCard ev={ev} shows={shows} readOnly={readOnly} /> : <PublicEvidenceCard ev={ev} model={model} shows={shows} readOnly={readOnly} />;
@@ -307,11 +285,10 @@ function PublicEvidenceCard({ ev, model, shows, readOnly }: { ev: EvidenceLite; 
   const at = context && quote ? context.indexOf(quote) : -1;
 
   return (
-    <article className={ITEM}>
-      <p className="font-medium text-ink">{ev.claim}</p>
+    <article className="rounded-card border border-hairline bg-surface p-3.5">
+      <p className="text-small font-medium leading-snug text-ink">{ev.claim}</p>
       {context ? (
-        // The lines around the quote, with the quote itself marked in ember.
-        <Well className={cx(QUOTE, "text-ink-3")}>
+        <p className="mt-2 border-l-2 border-ember pl-3 text-small leading-relaxed text-ink-3">
           {at >= 0 ? (
             <>
               {stripMarkup(context.slice(0, at))}
@@ -321,23 +298,21 @@ function PublicEvidenceCard({ ev, model, shows, readOnly }: { ev: EvidenceLite; 
           ) : (
             stripMarkup(context)
           )}
-        </Well>
+        </p>
       ) : quote ? (
-        <Well as="blockquote" className={cx(QUOTE, "text-ink-2")}>
-          {tidyQuote(quote)}
-        </Well>
+        <blockquote className="mt-2 border-l-2 border-ember pl-3 text-small leading-relaxed text-ink-2">{tidyQuote(quote)}</blockquote>
       ) : null}
-      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
         <TrustChip trust={ev.trust} />
         {ev.status && ev.status !== "done" ? <Pill>{ev.status === "planned" ? "Planned, not done yet" : "Unclear if it happened"}</Pill> : null}
         {ev.actor === "team" ? <Pill>Team work</Pill> : null}
-        {named(shows).map((s) => (
+        {(shows ?? []).slice(0, 4).map((s) => (
           <Pill key={s} tone="neutral">
             {s}
           </Pill>
         ))}
       </div>
-      <div className="mt-2.5 flex items-center gap-3 text-label text-ink-3">
+      <div className="mt-2 flex items-center gap-3 text-label text-ink-3">
         <span className="min-w-0 truncate font-mono text-[11px]">
           {artifact?.title ?? "Source"}
           {ev.locator ? `, ${ev.locator}` : ""}
@@ -363,15 +338,11 @@ function PublicEvidenceCard({ ev, model, shows, readOnly }: { ev: EvidenceLite; 
 function PrivateEvidenceCard({ ev, shows, readOnly }: { ev: EvidenceLite; shows?: string[]; readOnly?: boolean }) {
   const [act, busy, error] = useAct();
   return (
-    <article className={ITEM}>
-      <p className="font-medium text-ink">{ev.claim}</p>
-      {ev.quote ? (
-        <Well as="blockquote" className={cx(QUOTE, "text-ink-3")}>
-          {tidyQuote(ev.quote)}
-        </Well>
-      ) : null}
+    <article className="rounded-card border border-hairline bg-surface p-3.5">
+      <p className="text-small font-medium leading-snug text-ink">{ev.claim}</p>
+      {ev.quote ? <blockquote className="mt-2 border-l-2 border-line pl-3 text-small leading-relaxed text-ink-3">{tidyQuote(ev.quote)}</blockquote> : null}
       {/* A founder after an intro gets the claim with no quote: they read what the label means instead. */}
-      <p className="mt-2.5 text-label leading-snug text-ink-3">
+      <p className="mt-2 text-label leading-snug text-ink-3">
         {ev.quote ? "Founders see the line above with a private repo label. They never see this quote, the file or the repo, even after an intro." : PRIVATE_TRUST_LINE}
       </p>
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
@@ -381,13 +352,13 @@ function PrivateEvidenceCard({ ev, shows, readOnly }: { ev: EvidenceLite; shows?
         </Pill>
         <TrustChip trust={ev.trust} />
         {ev.actor === "team" ? <Pill>Team work</Pill> : null}
-        {named(shows).map((s) => (
+        {(shows ?? []).slice(0, 4).map((s) => (
           <Pill key={s} tone="neutral">
             {s}
           </Pill>
         ))}
       </div>
-      <div className={cx("mt-2.5 flex items-center gap-3 text-label text-ink-3", !ev.quote && readOnly && "hidden")}>
+      <div className={cx("mt-2 flex items-center gap-3 text-label text-ink-3", !ev.quote && readOnly && "hidden")}>
         <span className="min-w-0 flex-1">
           {ev.locator ? <span className="font-mono text-[11px]">In {ev.locator}. </span> : null}
           Patron doesn&apos;t keep a copy of your code, so there&apos;s nothing around this quote to show.

@@ -139,7 +139,7 @@ function Consent({ studentId, notice, gone, disconnected, onClose }: { studentId
 
       <div className="mt-5 flex items-center gap-1.5">
         {/* A plain link: GitHub's install page has to open in this tab, with the signed cookie set on the way. */}
-        <a href={ready ? connect : undefined} aria-disabled={!ready} onClick={(e) => !ready && e.preventDefault()} className={cx("inline-flex h-9 items-center gap-1.5 rounded-full bg-ink px-4 text-small font-medium text-on-ink transition-colors duration-150 hover:bg-ink/88", !ready && "pointer-events-none opacity-40")}>
+        <a href={ready ? connect : undefined} aria-disabled={!ready} onClick={(e) => !ready && e.preventDefault()} className={cx("inline-flex h-9 items-center gap-1.5 rounded-full bg-ink px-4 text-small font-medium text-paper transition-opacity hover:bg-[#33312a]", !ready && "pointer-events-none opacity-40")}>
           Connect GitHub
         </a>
         <Button variant="quiet" onClick={onClose}>

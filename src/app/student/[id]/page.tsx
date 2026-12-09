@@ -49,7 +49,6 @@ export default async function StudentHome({ params, searchParams }: { params: Pr
       suggestions={suggestions.filter((s) => s.status === "open")}
       tips={tips}
       readOnly={readOnly}
-      theirs={shown}
       running={running}
       privateRepos={privateRepos}
       githubNotice={githubNotice}

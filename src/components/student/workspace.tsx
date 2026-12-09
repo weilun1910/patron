@@ -3,15 +3,11 @@
 /**
  * The student's home: their profile as Patron reads it, with the controls to change it.
  * While Patron is reading, this page plays the run back as it happens.
- *
- * Three places, each on its own ground. On the paper: what Patron read, as three numerals, with the page's actions.
- * On the floor: the map from sources to work to what it shows, where everything is a card to open or a switch. On
- * the paper again: what would count for more with something to open.
  */
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { IconAlert, IconCheck, IconMinus, IconPlus, IconRefresh, IconUpload } from "../icons";
+import { IconAlert, IconCheck, IconLightbulb, IconMinus, IconPlus, IconRefresh, IconUpload } from "../icons";
 import type { GraphEdge, GraphNode, ProfileGraph, RunEvent, Suggestion } from "@/core/types";
 import {
   addSourceAction,
@@ -25,15 +21,13 @@ import {
   startRecheckAction,
   updateNodeAction,
 } from "@/app/actions";
-import { Button, Pill, TextArea, TextInput, cx, plural } from "../ui";
+import { Button, Card, Pill, TextArea, TextInput, Title, cx, plural } from "../ui";
 import { ErrorNote, Segmented, Working, arrive, useAct } from "../ui-client";
 import { useRun } from "../use-run";
-import { Arrive, Count, Raised, Section, SectionHeading, Seen, raisedClass } from "../kit";
-import { IconTile, Slot, Strip, slotClass } from "../kit/student";
 import { EvidenceDrawer } from "./evidence-drawer";
 import { type GithubNotice, type PrivateRepoStatus, PrivateRepoPanel, PrivateRepoTabLine, PrivateSourceNote } from "./private-repo-panel";
 import { PrivateReview } from "./private-review";
-import { FLOW_COLUMNS_ABOVE, type FlowTarget, type LiveSource, ProfileFlow } from "./profile-flow";
+import { type FlowTarget, type LiveSource, ProfileFlow } from "./profile-flow";
 import { type ArtifactLite, type EvidenceLite, buildModel } from "./profile-model";
 
 interface Tip {
@@ -155,14 +149,12 @@ function reduceRun(events: RunEvent[]) {
 }
 
 /** `readOnly`: a sample profile on a shared copy of Patron. Everything shows, and nothing can be changed or started. */
-/** `theirs`: someone else's real profile on a shared copy, read by a visitor, so the heading talks about the student. */
 /** `running`: a build or re-check the server says is still going, for a visit that has no memory of starting it. */
 export function StudentWorkspace({
   graph,
   suggestions,
   tips,
   readOnly = false,
-  theirs = false,
   running = null,
   privateRepos = null,
   githubNotice = null,
@@ -171,7 +163,6 @@ export function StudentWorkspace({
   suggestions: Suggestion[];
   tips: Tip[];
   readOnly?: boolean;
-  theirs?: boolean;
   running?: { id: string; kind: "build" | "recheck" } | null;
   /** Whether private repos are on here, and the student's GitHub connection. Null on a read-only profile. */
   privateRepos?: PrivateRepoStatus | null;
@@ -295,199 +286,146 @@ export function StudentWorkspace({
   const readable = sources.filter((s) => s.readAllowed).length;
   const published = graph.student.published;
   const shownWork = model.work.length - hidden.size;
-  const sourcesRead = graph.sources.filter((s) => s.status === "read").length;
-  // While a build plays, the three numerals count what it has read and found so far.
-  const liveRead = building && live ? [...live.sources.values()].filter((s) => s.state === "done").length : null;
-
-  const status = hasWork ? (
-    <Pill tone={published ? "moss" : "neutral"} dot>
-      {published ? "Matching anonymously" : "Not matching yet"}
-    </Pill>
-  ) : null;
-  const actions = run ? null : readOnly ? (
-    status
-  ) : hasWork ? (
-    // A phone has no room for the three side by side, so the row may wrap inside the width of the page.
-    <div className="flex max-w-[calc(100vw-3rem)] flex-wrap items-center gap-x-2 gap-y-3">
-      <span className="flex basis-full sm:basis-auto">{status}</span>
-      {/* On a phone the buttons get a row of their own, pulled left so their words line up with the page. */}
-      <div className="-ml-4 flex items-center gap-2 sm:ml-0">
-        <Button variant="quiet" disabled={busy || !readable} onClick={() => begin("recheck")} title="Look at each source again and suggest what changed">
-          <IconRefresh className="size-3.5" />
-          Check for updates
-        </Button>
-        {published ? (
-          <Button variant="quiet" disabled={busy} onClick={() => act(() => setPublishedAction(studentId, false))}>
-            Unpublish
-          </Button>
-        ) : (
-          <Button variant="primary" disabled={busy || shownWork === 0} onClick={() => act(() => setPublishedAction(studentId, true))}>
-            Publish to startups
-          </Button>
-        )}
-      </div>
-    </div>
-  ) : (
-    <Button variant="primary" size="lg" disabled={busy || !readable} onClick={() => begin("build")}>
-      Read my work
-    </Button>
-  );
 
   return (
-    <>
-      {/* ---------- what Patron read, and what the student can do about it ---------- */}
-      <Section tight>
-        <SectionHeading
-          as="h1"
-          lead={
-            theirs
-              ? hasWork
-                ? "Patron read their sources and kept the exact line behind each claim. It matches them on the work they leave visible."
-                : "Patron hasn't read this profile's sources yet."
-              : hasWork && !building
-                ? "Patron read your sources and kept the exact line behind each claim. It matches you on the work you leave visible."
-                : "Add links to your work and Patron will read them. It pulls out what you did and quotes the exact line behind each claim, so you can check every one."
-          }
-          aside={actions}
-        >
-          {theirs ? "What their work shows" : hasWork || building ? "What your work shows" : "Link your work once"}
-        </SectionHeading>
-        <ErrorNote>{error}</ErrorNote>
+    <div>
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+        <div className="max-w-[640px]">
+          <Title>{hasWork || building ? "What your work shows" : "Link your work once"}</Title>
+          <p className="mt-1.5 text-ink-2">
+            {hasWork && !building
+              ? `Patron read ${plural(graph.sources.filter((s) => s.status === "read").length, "source")} and found ${plural(model.work.length, "piece", "pieces")} of work, backed by ${plural(model.evidenceCount, "quote")}. Patron matches you on the work you leave visible.`
+              : "Add links to your work and Patron will read them. It pulls out what you did and quotes the exact line behind each claim, so you can check every one."}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {run ? null : readOnly ? (
+            hasWork ? (
+              <Pill tone={published ? "moss" : "neutral"} dot>
+                {published ? "Matching anonymously" : "Not matching yet"}
+              </Pill>
+            ) : null
+          ) : hasWork ? (
+            <>
+              <Pill tone={published ? "moss" : "neutral"} dot>
+                {published ? "Matching anonymously" : "Not matching yet"}
+              </Pill>
+              <Button variant="quiet" disabled={busy || !readable} onClick={() => begin("recheck")} title="Look at each source again and suggest what changed">
+                <IconRefresh className="size-3.5" />
+                Check for updates
+              </Button>
+              {published ? (
+                <Button variant="quiet" disabled={busy} onClick={() => act(() => setPublishedAction(studentId, false))}>
+                  Unpublish
+                </Button>
+              ) : (
+                <Button variant="primary" disabled={busy || shownWork === 0} onClick={() => act(() => setPublishedAction(studentId, true))}>
+                  Publish to startups
+                </Button>
+              )}
+            </>
+          ) : (
+            <Button variant="primary" size="lg" disabled={busy || !readable} onClick={() => begin("build")}>
+              Read my work
+            </Button>
+          )}
+        </div>
+      </div>
+      <ErrorNote>{error}</ErrorNote>
 
-        <AnimatePresence>{run && live ? <RunBanner key="run" kind={run.kind} live={live} onDismiss={() => setRun(null)} /> : null}</AnimatePresence>
+      <AnimatePresence>{run && live ? <RunBanner key="run" kind={run.kind} live={live} onDismiss={() => setRun(null)} /> : null}</AnimatePresence>
 
-        {hasWork || building ? (
-          // The three stand over the three columns of the map under them: sources, work, and the quotes that back it.
-          <div className={cx("mt-10 grid grid-cols-3 gap-x-5 md:mt-12", FLOW_COLUMNS_ABOVE)}>
-            <Count
-              i={2}
-              rule={1}
-              value={liveRead ?? sourcesRead}
-              label={(liveRead ?? sourcesRead) === 1 ? "Source read" : "Sources read"}
-              hint={<span className="hidden sm:inline">{liveRead !== null ? `of ${live!.sources.size}` : sourcesRead < graph.sources.length ? `of the ${graph.sources.length} added` : "Every link and file added"}</span>}
-            />
-            <Count
-              i={3}
-              rule={1}
-              // Ember is the one highlight on a screen. A change waiting for an answer, or a source being read, takes it.
-              accent={!run && !suggestions.length}
-              value={model.work.length}
-              label={model.work.length === 1 ? "Piece of work" : "Pieces of work"}
-              hint={<span className="hidden sm:inline">{building ? "so far" : hidden.size ? `${shownWork} switched on for matching` : "All switched on for matching"}</span>}
-            />
-            <Count i={4} rule={1} value={model.evidenceCount} label={model.evidenceCount === 1 ? "Quote" : "Quotes"} hint={<span className="hidden sm:inline">{building ? "so far" : "The exact line behind each claim"}</span>} />
-          </div>
-        ) : null}
-
-        <AnimatePresence initial={false}>
-          {!run && !readOnly && suggestions.length ? (
-            <motion.div key="suggestions" className="mt-10 md:mt-12" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={arrive}>
-              <h2 className="text-heading font-semibold text-ink">Patron noticed {plural(suggestions.length, "change")} in your sources</h2>
-              {graph.student.autoApplyUpdates ? null : <p className="mt-0.5 text-small text-ink-3">Nothing changes until you say so.</p>}
-              <div className="mt-4 grid gap-3 md:grid-cols-2">
-                <AnimatePresence initial={false}>
-                  {suggestions.map((s) => (
-                    <motion.div key={s.id} layout exit={{ opacity: 0, scale: 0.98 }} transition={arrive}>
-                      <Raised className="flex h-full items-start gap-3.5 p-5">
-                        <IconTile tone="ember">{s.kind === "stale_work" ? <IconMinus className="size-4" /> : s.kind === "changed_work" ? <IconRefresh className="size-4" /> : <IconPlus className="size-4" />}</IconTile>
-                        <div className="min-w-0 flex-1">
-                          <p className="font-medium text-ink">{s.title}</p>
-                          <p className="mt-0.5 text-small text-ink-2">{s.detail}</p>
-                          <div className="mt-3.5 flex gap-1.5">
-                            <Button size="sm" variant="secondary" disabled={busy} onClick={() => act(() => resolveSuggestionAction(s.id, true))}>
-                              {/* Accepting a "no longer found" suggestion takes that work and its quotes off the profile. */}
-                              {s.kind === "stale_work" ? "Remove it" : s.kind === "changed_work" ? "Update it" : "Add it"}
-                            </Button>
-                            <Button size="sm" variant="quiet" disabled={busy} onClick={() => act(() => resolveSuggestionAction(s.id, false))}>
-                              Dismiss
-                            </Button>
-                          </div>
+      <AnimatePresence initial={false}>
+        {!run && !readOnly && suggestions.length ? (
+          <motion.section key="suggestions" className="mt-6" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={arrive}>
+            <p className="mb-2 text-small font-semibold text-ink">
+              Patron noticed {plural(suggestions.length, "change")} in your sources
+              {graph.student.autoApplyUpdates ? "" : ". Nothing changes until you say so."}
+            </p>
+            <div className="grid gap-2.5 md:grid-cols-2">
+              <AnimatePresence initial={false}>
+                {suggestions.map((s) => (
+                  <motion.div key={s.id} layout exit={{ opacity: 0, scale: 0.98 }} transition={arrive}>
+                    <Card className="flex h-full items-start gap-3 p-3.5">
+                      <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-ember-soft text-ember-ink">
+                        {s.kind === "stale_work" ? <IconMinus className="size-3.5" /> : s.kind === "changed_work" ? <IconRefresh className="size-3.5" /> : <IconPlus className="size-3.5" />}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-small font-medium text-ink">{s.title}</p>
+                        <p className="mt-0.5 text-small text-ink-2">{s.detail}</p>
+                        <div className="mt-2.5 flex gap-1.5">
+                          <Button size="sm" variant="secondary" disabled={busy} onClick={() => act(() => resolveSuggestionAction(s.id, true))}>
+                            {/* Accepting a "no longer found" suggestion takes that work and its quotes off the profile. */}
+                            {s.kind === "stale_work" ? "Remove it" : s.kind === "changed_work" ? "Update it" : "Add it"}
+                          </Button>
+                          <Button size="sm" variant="quiet" disabled={busy} onClick={() => act(() => resolveSuggestionAction(s.id, false))}>
+                            Dismiss
+                          </Button>
                         </div>
-                      </Raised>
-                    </motion.div>
-                  ))}
-                </AnimatePresence>
-              </div>
-            </motion.div>
-          ) : null}
-        </AnimatePresence>
-      </Section>
+                      </div>
+                    </Card>
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+            </div>
+          </motion.section>
+        ) : null}
+      </AnimatePresence>
 
-      {/* ---------- the map: sources, the work in them, and what it shows ---------- */}
-      <Section tone="floor">
-        <SectionHeading
-          lead={
-            hasWork || building ? (
+      <div className="no-scrollbar -mx-6 mt-8 overflow-x-auto px-6 lg:mx-0 lg:overflow-visible lg:px-0">
+        <ProfileFlow
+          model={model}
+          hidden={hidden}
+          readOnly={readOnly}
+          live={run ? live?.sources : null}
+          building={building}
+          onOpen={setTarget}
+          onToggleWork={(id, visible) => toggle(id, visible, setWorkOverride, () => setNodeVisibleAction(id, visible))}
+          onToggleSource={(id, allowed) => toggle(id, allowed, setSourceOverride, () => setSourceReadAllowedAction(id, allowed))}
+          waitingCheck={(s) => s.access === "private" && (graph.privateReview?.[s.id]?.pending ?? 0) > 0}
+          sourceExtra={(s) =>
+            s.access === "private" && !readOnly && !run ? <PrivateSourceNote source={s} counts={graph.privateReview?.[s.id]} connection={privateRepos?.connection ?? null} onCheck={() => setReviewing(s.id)} /> : null
+          }
+          sourcesFooter={
+            run || readOnly ? null : (
               <>
-                <span className="hidden md:inline">Hover anything to follow its lines, or click it to read the quotes.</span>
-                <span className="md:hidden">Tap anything to read the quotes behind it.</span>
+                <SourceComposer studentId={studentId} empty={sources.length === 0} privateRepos={privateOn ? privateRepos : null} onPrivate={() => setPrivateOpen(true)} />
+                {hasWork ? (
+                  <button type="button" disabled={busy || !readable} onClick={() => begin("build")} className="mt-2.5 px-1 text-label font-medium text-ink-3 underline decoration-line underline-offset-2 transition-colors hover:text-ink disabled:opacity-40">
+                    Read everything again from scratch
+                  </button>
+                ) : null}
               </>
-            ) : (
-              "Patron fills in the work and what it shows once it has read the sources."
             )
           }
-        >
-          {hasWork || building ? "Where each claim comes from" : "What Patron will read"}
-        </SectionHeading>
-        {/* On a laptop the map starts below the first screen, so it waits there and comes in when it is scrolled to. */}
-        <Seen className="mt-10 md:mt-12">
-          {/* Between a phone and a laptop the three columns scroll sideways. The room around them keeps the cards' shadows whole. */}
-          <div className="no-scrollbar -mx-6 -my-4 overflow-x-auto px-6 py-4 lg:m-0 lg:overflow-visible lg:p-0">
-            <ProfileFlow
-              model={model}
-              hidden={hidden}
-              readOnly={readOnly}
-              live={run ? live?.sources : null}
-              building={building}
-              onOpen={setTarget}
-              onToggleWork={(id, visible) => toggle(id, visible, setWorkOverride, () => setNodeVisibleAction(id, visible))}
-              onToggleSource={(id, allowed) => toggle(id, allowed, setSourceOverride, () => setSourceReadAllowedAction(id, allowed))}
-              waitingCheck={(s) => s.access === "private" && (graph.privateReview?.[s.id]?.pending ?? 0) > 0}
-              sourceExtra={(s) =>
-                s.access === "private" && !readOnly && !run ? <PrivateSourceNote source={s} counts={graph.privateReview?.[s.id]} connection={privateRepos?.connection ?? null} onCheck={() => setReviewing(s.id)} /> : null
-              }
-              sourcesFooter={
-                run || readOnly ? null : (
-                  <>
-                    <SourceComposer studentId={studentId} empty={sources.length === 0} privateRepos={privateOn ? privateRepos : null} onPrivate={() => setPrivateOpen(true)} />
-                    {hasWork ? (
-                      <button type="button" disabled={busy || !readable} onClick={() => begin("build")} className="mt-3 px-1 text-label font-medium text-ink-3 underline decoration-line underline-offset-2 transition-colors hover:text-ink disabled:opacity-40">
-                        Read everything again from scratch
-                      </button>
-                    ) : null}
-                  </>
-                )
-              }
-              emptyWork={
-                <Slot className="px-6 py-9">
-                  <p className="text-heading font-semibold text-ink">Nothing read yet</p>
-                  <p className="mt-1 text-small text-ink-2">
-                    {readOnly ? "Patron hasn't read this profile's sources yet." : sources.length ? "Press Read my work. It takes about a minute, and you can watch it happen." : "Add a repo, a portfolio link or a paper on the left to start."}
-                  </p>
-                </Slot>
-              }
-            />
-          </div>
-        </Seen>
-      </Section>
+          emptyWork={
+            <div className="rounded-card border border-dashed border-line px-5 py-8">
+              <p className="font-medium text-ink">Nothing read yet</p>
+              <p className="mt-1 text-small text-ink-2">
+                {readOnly ? "Patron hasn't read this profile's sources yet." : sources.length ? "Press Read my work. It takes about a minute, and you can watch it happen." : "Add a repo, a portfolio link or a paper on the left to start."}
+              </p>
+            </div>
+          }
+        />
+      </div>
 
-      {/* ---------- what would count for more with something to open ---------- */}
       {!run && tips.length ? (
-        <Section>
-          <SectionHeading lead="For now these only come from your own description. Adding one link or file that Patron can open would make each one count for more.">Worth backing up</SectionHeading>
-          <ul className="mt-10 border-b border-hairline md:mt-12">
-            {tips.slice(0, 6).map((t, index) => (
-              <Arrive as="li" key={t.nodeId} i={2 + Math.min(index, 6)} className="grid gap-x-10 gap-y-1.5 border-t border-hairline py-5 md:grid-cols-[minmax(0,5fr)_minmax(0,8fr)_minmax(0,8fr)] md:py-6">
-                <p className="text-heading font-semibold text-ink">{t.label}</p>
-                <p className="text-ink-2">{t.reason}</p>
-                <p className="flex items-start gap-2 text-ink">
-                  <IconPlus className="mt-1 size-3.5 text-ink-3" />
-                  <span className="min-w-0">{t.ask}</span>
-                </p>
-              </Arrive>
+        <section className="mt-12">
+          <p className="flex items-center gap-1.5 text-small font-semibold text-ink">
+            <IconLightbulb className="size-4 text-ember" />
+            Worth backing up
+          </p>
+          <p className="text-label text-ink-3">For now these only come from your own description. Adding one link or file that Patron can open would make each one count for more.</p>
+          <div className="mt-3 grid gap-2.5 md:grid-cols-2 lg:grid-cols-3">
+            {tips.slice(0, 6).map((t) => (
+              <Card key={t.nodeId} className="p-3.5">
+                <p className="text-small font-medium text-ink">{t.label}</p>
+                <p className="mt-0.5 text-small text-ink-2">{t.reason}</p>
+                <p className="mt-2 border-l-2 border-ember pl-2.5 text-small text-ink">{t.ask}</p>
+              </Card>
             ))}
-          </ul>
-        </Section>
+          </div>
+        </section>
       ) : null}
 
       <EvidenceDrawer
@@ -510,7 +448,7 @@ export function StudentWorkspace({
       />
       {privateOn ? <PrivateRepoPanel studentId={studentId} status={privateRepos!} notice={notice} open={privateOpen} onClose={() => setPrivateOpen(false)} /> : null}
       {!readOnly ? <PrivateReview sourceId={reviewing} label={graph.sources.find((s) => s.id === reviewing)?.label ?? "this repo"} onClose={() => setReviewing(null)} /> : null}
-    </>
+    </div>
   );
 }
 
@@ -534,28 +472,26 @@ function RunBanner({ kind, live, onDismiss }: { kind: RunKind; live: ReturnType<
 
   return (
     <motion.div initial={{ opacity: 0, y: -6, height: 0 }} animate={{ opacity: 1, y: 0, height: "auto" }} exit={{ opacity: 0, height: 0 }} transition={arrive} className="overflow-hidden">
-      {/* Cut in while Patron is still going. Moss once it is done, rust if it stopped. */}
-      <Strip tone={failed ? "rust" : done ? "moss" : "plain"} className="mt-8 flex min-h-14 items-center gap-4 px-5 py-3.5">
+      <div className={cx("mt-6 flex items-center gap-4 rounded-card border px-4 py-3", failed ? "border-rust/30 bg-rust-soft" : done ? "border-moss/30 bg-moss-soft" : "border-hairline bg-surface")}>
         {done ? (
-          <span className="grid size-5 shrink-0 place-items-center rounded-full bg-moss text-on-moss">
+          <span className="grid size-5 shrink-0 place-items-center rounded-full bg-moss text-white">
             <IconCheck className="size-3" strokeWidth={2.6} />
           </span>
         ) : failed ? (
-          <IconAlert className="size-5 shrink-0" />
+          <IconAlert className="size-5 shrink-0 text-rust" />
         ) : (
           <Working>{null}</Working>
         )}
         {/* The next line fades in as the last one fades out, so the row is never blank between updates. */}
         <div className="relative min-w-0 flex-1">
           <AnimatePresence mode="popLayout" initial={false}>
-            <motion.p key={String(line)} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={{ duration: 0.2 }} className={cx("w-full font-medium", done || failed ? "" : "truncate text-ink")}>
+            <motion.p key={String(line)} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={{ duration: 0.2 }} className={cx("w-full truncate text-small font-medium", failed ? "text-rust" : done ? "text-moss-ink" : "text-ink")}>
               {line}
             </motion.p>
           </AnimatePresence>
         </div>
-        {/* A build's counts are the numerals under this. A check for updates has none of its own, so it says them here. */}
-        {!done && !failed && total && kind === "recheck" ? (
-          <span className="hidden shrink-0 text-label tabular-nums text-ink-3 sm:inline">
+        {!done && !failed && total ? (
+          <span className="shrink-0 text-label tabular-nums text-ink-3">
             {read} of {total} sources, {plural(live.evidence.length, "quote")} so far
           </span>
         ) : null}
@@ -564,7 +500,7 @@ function RunBanner({ kind, live, onDismiss }: { kind: RunKind; live: ReturnType<
             Close
           </Button>
         ) : null}
-      </Strip>
+      </div>
     </motion.div>
   );
 }
@@ -633,17 +569,15 @@ function SourceComposer({ studentId, empty, privateRepos, onPrivate }: { student
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className={slotClass({ press: true, extra: "flex h-12 w-full items-center gap-3 px-3.5 text-small font-medium" })}>
-        <span className="grid size-8 shrink-0 place-items-center">
-          <IconPlus className="size-4" />
-        </span>
+      <button type="button" onClick={() => setOpen(true)} className="flex h-11 w-full items-center gap-2 rounded-card border border-dashed border-line px-3 text-small font-medium text-ink-2 transition-colors hover:border-ink-3 hover:text-ink">
+        <IconPlus className="size-4" />
         Add a source
       </button>
     );
   }
 
   return (
-    <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={arrive} className={raisedClass({ extra: "p-4" })}>
+    <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={arrive} className="rounded-card border border-line bg-raised p-3">
       <Segmented
         size="sm"
         value={kind}
@@ -658,7 +592,7 @@ function SourceComposer({ studentId, empty, privateRepos, onPrivate }: { student
           { value: "text", label: "Describe" },
         ]}
       />
-      <div className="mt-3 space-y-2">
+      <div className="mt-2.5 space-y-2">
         {kind === "github_repo" ? (
           <>
             <TextInput autoFocus value={value} onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()} placeholder="owner/repo" className="font-mono text-small" />
@@ -689,9 +623,8 @@ function SourceComposer({ studentId, empty, privateRepos, onPrivate }: { student
         ) : null}
       </div>
       <ErrorNote>{localError ?? error}</ErrorNote>
-      <div className="mt-3 flex items-center gap-1.5">
-        {/* The page's black button is Read my work or Publish, so this one is outlined. */}
-        <Button variant="secondary" size="sm" disabled={busy || uploading} onClick={submit}>
+      <div className="mt-2.5 flex items-center gap-1.5">
+        <Button variant="primary" size="sm" disabled={busy || uploading} onClick={submit}>
           {uploading ? "Uploading" : busy ? "Adding" : "Add"}
         </Button>
         {!empty ? (
@@ -700,7 +633,7 @@ function SourceComposer({ studentId, empty, privateRepos, onPrivate }: { student
           </Button>
         ) : null}
       </div>
-      <div className="mt-4 border-t border-hairline pt-3">
+      <div className="mt-3 border-t border-hairline pt-2.5">
         <p className="text-label text-ink-3">Coming later, so new work is picked up without you adding it</p>
         <div className="mt-1.5 flex gap-1.5">
           <Pill>Google Calendar</Pill>
