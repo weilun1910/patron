@@ -11,21 +11,25 @@ export interface Frame {
   /** The step playing now. -1 before the first. */
   cur: number;
   beats: Beat[];
-  /** Reduced motion: the finished picture, with the current step marked and nothing moving. */
-  calm: boolean;
+  /**
+   * Reduced motion: nothing eases. A step shows finished the moment it starts, so the picture cuts from one step to
+   * the next and still follows the clock and the caption. The finished picture is the playhead at the end.
+   */
+  snap: boolean;
 }
 
-/** Has this step started? With reduced motion everything already has. */
+/** Has this step started? */
 export function seen(f: Frame, step: number | undefined): boolean {
   if (step === undefined || step < 0) return false;
-  return f.calm || step <= f.cur;
+  return step <= f.cur;
 }
 
 /** How far into its beat a step is, 0 to 1. Steps before the current one are done, after it not started. */
 export function prog(f: Frame, step: number | undefined): number {
   if (step === undefined || step < 0) return 0;
-  if (f.calm || step < f.cur) return 1;
+  if (step < f.cur) return 1;
   if (step > f.cur) return 0;
+  if (f.snap) return 1;
   const b = f.beats[step];
   if (!b || b.dur <= 0) return 1;
   return Math.max(0, Math.min(1, (f.t - b.start) / b.dur));
@@ -34,7 +38,7 @@ export function prog(f: Frame, step: number | undefined): number {
 /** Is this the step the eye should be on: playing now, or finished within `hold` ms? */
 export function fresh(f: Frame, step: number | undefined, hold = 700): boolean {
   if (step === undefined || step < 0 || step > f.cur) return false;
-  if (f.calm) return step === f.cur;
+  if (f.snap) return step === f.cur;
   const b = f.beats[step];
   return !!b && f.t - (b.start + b.dur) < hold;
 }

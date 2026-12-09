@@ -35,7 +35,7 @@ export function SearchWeb({ rec, frame: f, layout: L, script: S, hideNames, rest
 
   // Each person's level on each requirement as of this frame, raised where a second look found more.
   const levels = new Map<string, { level: Level; at: number; lifted: boolean }>();
-  for (let i = 0; i <= Math.min(f.calm ? rec.steps.length - 1 : f.cur, rec.steps.length - 1); i++) {
+  for (let i = 0; i <= Math.min(f.cur, rec.steps.length - 1); i++) {
     const s = rec.steps[i];
     if (s.kind === "level") levels.set(`${s.alias}|${s.requirementId}`, { level: s.level, at: i, lifted: false });
     if (s.kind === "second_look") for (const l of s.lifted) levels.set(`${s.alias}|${l.requirementId}`, { level: l.level, at: i, lifted: true });
@@ -69,7 +69,7 @@ export function SearchWeb({ rec, frame: f, layout: L, script: S, hideNames, rest
     : filter
       ? `${filter.eligible} of ${cast.pool} people can be considered`
       : `${cast.pool} people`;
-  const rolePrg = f.calm ? 1 : prog(f, S.roleAt);
+  const rolePrg = prog(f, S.roleAt);
   const restThread = restKey ? levels.get(restKey) : undefined;
 
   return (
@@ -121,7 +121,7 @@ export function SearchWeb({ rec, frame: f, layout: L, script: S, hideNames, rest
       {cast.requirements.map((r, i) => {
         const b = L.requirements.get(r.id);
         if (!b || !seen(f, S.roleAt)) return null;
-        const p = f.calm ? 1 : part(prog(f, S.roleAt) - i * 0.08, 0.4);
+        const p = part(prog(f, S.roleAt) - i * 0.08, 0.4);
         const on = focusReq === r.id && (!ended || !!restKey);
         // As many lines as the box holds, and the whole requirement over the box on hover or focus when it doesn't fit.
         const padY = tall ? 12 : 16;
@@ -159,7 +159,7 @@ export function SearchWeb({ rec, frame: f, layout: L, script: S, hideNames, rest
         const b = L.candidates.get(alias);
         const at = S.candidateAt.get(alias);
         if (!b || !seen(f, at)) return null;
-        const p = f.calm ? 1 : part(prog(f, at), 0.3);
+        const p = part(prog(f, at), 0.3);
         const j = judged.get(alias);
         const look = looked.get(alias);
         const lookNow = look && fresh(f, S.lookAt.get(alias), 300);
@@ -282,7 +282,7 @@ function LevelMark({ level, tone }: { level: Level; tone: string }) {
 function Reason({ rec, card, layout: L, frame: f, name, terms, hideNames, fade }: { rec: Recording; card: Card; layout: SearchLayout; frame: Frame; name: (a: string) => string; terms: string[]; hideNames: boolean; fade: number | null }) {
   const box = L.card(card.requirementId, card.alias);
   const tall = L.stage.tall;
-  const p = fade ?? (f.calm ? 1 : part(prog(f, card.at), 0.2));
+  const p = fade ?? (part(prog(f, card.at), 0.2));
   const first = card.cited.find((c) => c.quote) ?? card.cited[0];
   const text = card.lifted ? card.passage || first?.quote || "" : first?.quote || "";
   const code = !!first?.code && !card.lifted;

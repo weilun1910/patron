@@ -78,14 +78,11 @@ export function ProfileWeb({
 
   // The quotes whose words are on screen: the last three spoken ones, until Patron starts sorting them into work.
   const reading: Array<{ q: RecQuote; age: number; step: number }> = [];
-  if (!f.calm && !grouping) {
+  if (!grouping) {
     for (let i = Math.min(f.cur, rec.steps.length - 1); i >= 0 && reading.length < 3; i--) {
       const s = rec.steps[i];
       if (s.kind === "quote" && spoken.has(i) && s.quote.quote) reading.push({ q: s.quote, age: reading.length, step: i });
     }
-  } else if (f.calm && !proof) {
-    const s = rec.steps[f.cur];
-    if (s?.kind === "quote" && s.quote.quote) reading.push({ q: s.quote, age: 0, step: f.cur });
   }
   const newest = reading[0];
   const words = newest ? L.words(newest.q.id) : null;
@@ -151,7 +148,7 @@ export function ProfileWeb({
           })}
         </g>
         {/* the newest quote's words, tied to its dot */}
-        {newest && words && !f.calm ? (
+        {newest && words ? (
           <path
             d={curve(L.dots.get(newest.q.id) ?? { x: 0, y: 0 }, tall ? { x: words.x + 14, y: words.y } : { x: words.x - 6, y: words.y + 12 }, tall)}
             fill="none"
@@ -174,7 +171,7 @@ export function ProfileWeb({
             const hot = (fresh(f, at, 500) || freshNode(q.workId)) && !proof;
             const unused = grouping && !q.workId;
             const self = q.trust === "self_reported";
-            const r = d.r * (f.calm ? 1 : part(p, 0.3)) * (hot ? 1.3 : 1);
+            const r = d.r * part(p, 0.3) * (hot ? 1.3 : 1);
             const tone = hot ? "var(--color-ember)" : unused ? "var(--color-ink-4)" : "var(--color-ink-3)";
             return <circle key={q.id} cx={d.x} cy={d.y} r={Math.max(0, r)} fill={self && !hot ? "var(--color-paper)" : tone} stroke={tone} strokeWidth={self ? 0.9 : 0} opacity={(unused ? 0.6 : 1) * mix(1, 0.55, fade)} />;
           })}
@@ -185,7 +182,7 @@ export function ProfileWeb({
             const at = S.nodeAt.get(id);
             if (!seen(f, at) || id === pShow) return null;
             const hot = fresh(f, at, 500) && !proof;
-            return <circle key={id} cx={b.dot.x} cy={b.dot.y} r={(hot ? 3.4 : 2.8) * (f.calm ? 1 : part(prog(f, at), 0.3))} fill={hot ? "var(--color-ember)" : "var(--color-ink-2)"} opacity={mix(1, 0.45, fade)} />;
+            return <circle key={id} cx={b.dot.x} cy={b.dot.y} r={(hot ? 3.4 : 2.8) * part(prog(f, at), 0.3)} fill={hot ? "var(--color-ember)" : "var(--color-ink-2)"} opacity={mix(1, 0.45, fade)} />;
           })}
         </g>
         {/* a phone counts what the work shows as a row of small dots, filled in as each is named */}
@@ -261,7 +258,7 @@ export function ProfileWeb({
       {/* the words being read */}
       {words
         ? reading.map(({ q, age, step }) => {
-            const p = f.calm ? 1 : part(prog(f, step), 0.25);
+            const p = part(prog(f, step), 0.25);
             const src = rec.sources.find((x) => x.id === q.sourceId);
             const lift = tall ? 0 : age * 78;
             return (
@@ -303,7 +300,7 @@ export function ProfileWeb({
         const n = nodes.get(id);
         const at = S.nodeAt.get(id);
         if (!n || !seen(f, at)) return null;
-        const p = f.calm ? 1 : part(prog(f, at), 0.3);
+        const p = part(prog(f, at), 0.3);
         const hot = fresh(f, at, 400) && !proof;
         const kept = pWork === id;
         const quotes = cast.quotes.filter((q) => q.workId === id).length;
@@ -371,7 +368,7 @@ export function ProfileWeb({
         if (!n || !seen(f, at) || isWorkNode(n)) return null;
         const hot = fresh(f, at, 500) && !proof;
         const kept = pShow === id;
-        const p = f.calm ? 1 : part(prog(f, at), 0.3);
+        const p = part(prog(f, at), 0.3);
         const w = b.w - 12;
         const clipped = textWidth(n.label, L.showText) > w;
         const focusable = !!onFocusNode || clipped;
