@@ -4,25 +4,141 @@ The visual source of truth is the Figma file "Matching System" (page "Design gui
 
 ## The look
 
-Startup-clean, in the family of the YC directory and Granola: a warm paper page, near-black ink, hairline borders, one orange accent, lots of space. Minimal and grown-up. No gradients, no drop shadows on cards, no emoji, no cartoon shapes.
+Startup-clean, in the family of the YC directory and Granola: a warm paper page, near-black ink, one orange accent, lots of space. Minimal and grown-up. No gradients, no glow, no frosted glass, no emoji, no cartoon shapes.
 
-- **Colour** (Tailwind names from `src/app/globals.css`): `paper` page, `surface` cards, `raised` inputs and floating panels, `sunken` wells and hover. `hairline` borders, `line` stronger borders. `ink`, `ink-2`, `ink-3`, `ink-4` for text from strongest to faintest.
-- **Ember** (`ember`, `ember-soft`, `ember-ink`) is the brand and the one highlight on a screen. Never a button colour.
-- **Moss** means verified or approved. **Slate** means an uploaded document. A **dashed grey outline** means self-described. **Rust** means decline, remove or an error.
-- **Type**: Hanken Grotesk for everything. Newsreader (`font-serif`) only for the page title, once per screen, through `<Title>`. JetBrains Mono (`font-mono`) only for raw data like file paths.
-- **Sizes**: `text-display`, `text-title`, `text-heading`, `text-body` (default), `text-small`, `text-label`. Headers are stronger than hints: a hint is `text-label text-ink-3` or `text-small text-ink-3`, never the same weight and size as the thing it explains.
-- **Shape**: cards `rounded-card` (12), controls `rounded-control` (8), buttons and chips are pills. Cards are flat with a hairline border. Only floating panels (drawer, popover) get `shadow-float`.
+Inner pages use "the mix", which Felix chose on 9 Dec 2026. A page opens on the dark ground with its title in white. A paper sheet comes up over it with a round corner. On the paper, the things you can act on are raised cards, and counts are big serif numerals. Each section is its own place with its own ground and a heading large enough to own it, so a page doesn't read as one long document. The home page has its own look (a film hero) and shares the same tokens.
+
+- **Colour** (Tailwind names from `src/app/globals.css`): `paper` is the page, `floor` a step below it, `surface` flat cards, `raised` raised cards, inputs and floating panels, `sunken` wells and hover. `hairline` borders, `line` stronger borders. `ink`, `ink-2`, `ink-3`, `ink-4` for text from strongest to faintest.
+- **Night** (`bg-night`, `#1a1611`) is the one dark ground. It stays slightly warm on purpose. Never define a second dark. Put the class `night` on a dark block and the ink, border and surface tokens re-point to their light-on-dark values, so the same classes work inside it. `day` puts them back for something that stays lit on the dark: a logo, a photo, a menu.
+- **Ember** (`ember`, `ember-soft`, `ember-ink`) is the brand and the one highlight on a screen: the count the page led to, the person who is waiting, the mark on a kept quote. Pick one. Never a button colour.
+- **Moss** means a student's yes, or evidence Patron read itself. Don't spend it on a status every row shares. If every startup in a list is verified, say so once for the list and mark only the one that isn't. **Slate** means an uploaded document. A **dashed grey outline** means self-described. **Rust** means decline, remove or an error.
+- **Shape**: cards `rounded-card` (12), controls `rounded-control` (8), buttons and chips are pills, and the sheet's corner is `rounded-t-sheet` (28).
 - **Buttons**: the primary button is a black pill, and a screen has one. Everything else is `secondary` (outlined) or `quiet`. `approve` (moss) is only for a student saying yes. `danger` (rust text) is for remove and decline.
+
+## Type
+
+Hanken Grotesk for everything, except the three things below. JetBrains Mono (`font-mono`) only for raw data like file paths.
+
+Newsreader (`font-serif`, weight 400, never italic) is for the page title, section headings and numerals. They come from `<Opening>`, `<SectionHeading>` and `<Numeral>` or `<Count>`, so a page never writes `font-serif` itself. Card titles, names in a list, buttons and quotes stay in the sans.
+
+| Class | Size / line | On a phone | Used for |
+| --- | --- | --- | --- |
+| `text-hero` | 60 / 64 | | The home page's headline. Nowhere else. |
+| `text-display` | 48 / 54 | 36 / 42 | A page's title, in `<Opening>`. |
+| `text-chapter` | 36 / 42 | 30 / 36 | A section's heading, in `<SectionHeading>`. |
+| `text-numeral-lg` | 88 / 88 | 64 / 64 | Counts, in the section they are the point of. |
+| `text-numeral` | 64 / 64 | 44 / 44 | Counts anywhere else, like beside a page's title. |
+| `text-statement` | 24 / 32 | 20 / 28 | The one sentence a card or a section is about, in `<Statement>`. Sans. |
+| `text-lead` | 17 / 27 | | The line under a title or a section heading. |
+| `text-heading` | 18 / 26 | | A card's title. Sans, semibold. |
+| `text-body` | 15 / 23 | | Everything else. |
+| `text-small`, `text-label` | 13 / 19, 12 / 16 | | Hints, chips, captions. |
+
+Headers are stronger than hints: a hint is `text-label text-ink-3` or `text-small text-ink-3`, never the same weight and size as the thing it explains. `text-title` (30 / 36) and `<Title>` are what pages used before the kit. A page that hasn't moved yet keeps them.
+
+## Surfaces
+
+From the lowest to the highest:
+
+- **Night**: the dark ground. The top bar, a page's opening, and at most one more section on a long page.
+- **Floor** (`<Section tone="floor">`): a step below the paper, where a set of raised cards stands. The section right under an opening is paper, because the sheet is paper, so the floor never comes first.
+- **Paper** (`<Section>`): where you read.
+- **Raised** (`<Raised>`, `<RaisedLink>`): white, with a soft shadow in place of a border. For something you can act on or open: a card in a chooser, a candidate, a role, a source you can switch off, a form. A card that is itself a link rises a little under the pointer (`lift`).
+- **Well** (`<Well>`): cut into the card it is in. For something kept and read, not acted on: a quote from someone's work, a file path, a record.
+- **Smoked** (`<Smoked>`): a panel on night. Raised cards don't go on night.
+- **Flat card** (`<Card>`, hairline border, no shadow): a note you only read, like "What happens next" or an empty state.
+- **Floating** (drawer, popover): `shadow-float`, and always lit, also when opened from the dark.
+
+Choosing between them: if you can act on it or open it, it is raised. If it is quoted or recorded, it is a well inside the card it belongs to. If it is neither, it probably doesn't need a box, so put it on the paper. No raised card inside a raised card, and no well straight on the floor.
+
+## Where the dark goes
+
+- **The top bar** is night on every inner page. It follows the route (`barTone` in `src/components/kit/bar-tone.ts`), so a new page gets it without doing anything. The home page keeps its own bar.
+- **The opening** of a page: its title, one line under it, a few facts as chips, and a count or two at most.
+- **Once more, at most**, on a long page: `<Section tone="night">` for the one thing the page is about. Not as a footer, and not to break up a list. A short page has none.
+- **Not on night**: a form, long reading, a table, or the primary button. See "Known gaps on night" below.
+- **Lit on night**: logos and photos (`<Opening mark>` does it, anywhere else wrap them in `day`), and every menu and drawer.
 
 ## The kit
 
 Use these before writing anything new. Do not edit them from a page; add a new component next to your page instead.
 
+- `src/components/kit` (works in server and client components) is the frame of an inner page: `Opening`, `Section`, `SectionHeading`, `Statement`, `Lead`, `Raised`, `RaisedLink`, `raisedClass`, `Well`, `Smoked`, `Numeral`, `Count`, the entrances `Arrive`, `Rule`, `Mark` and `Seen`, and `barTone`. "Building a page" below says when to reach for each.
 - `src/components/ui.tsx` (works in server and client components): `Page`, `Card`, `Title`, `Heading`, `Eyebrow`, `Hint`, `Button`, `LinkButton`, `Pill`, `TrustChip`, `TrustDot`, `Redacted`, `LevelBar`, `Field`, `TextInput`, `TextArea`, `SampleTag`, `EmptyState`, `Divider`, `Stat`, and the helpers `cx`, `plural`, `timeAgo`, `stageWord`, `roleTypeWord`.
 - `src/components/ui-client.tsx` (client only): `useAct` (run a server action, refresh, expose pending and error), `ErrorNote`, `Toggle`, `Segmented`, `SubNav`, `Drawer`, `Popover`, `Reveal` (a redaction bar that lifts), `TagInput`, `Working`, and the motion presets `settle`, `arrive`, `fade`, `stagger`, `rise`.
-- `src/components/faces.tsx` (server and client): `StartupLogo` and `Avatar`, the small mark beside a startup's or a student's name. Use one of the fixed sizes: 20 in a dense line, 28 in a list row, 40 in a card header, 64 in a page header. A student's photo is only passed where their name is already shown. `RevealFace` in `src/components/face-reveal.tsx` is the photo behind a dark disc that lifts with the redaction bars.
+- `src/components/faces.tsx` (server and client): `StartupLogo` and `Avatar`, the small mark beside a startup's or a student's name. Use one of the fixed sizes: 20 in a dense line, 28 in a list row, 40 in a card header, 64 in a page's opening. A student's photo is only passed where their name is already shown. `RevealFace` in `src/components/face-reveal.tsx` is the photo behind a dark disc that lifts with the redaction bars.
 - `src/components/use-run.ts`: `useRun(runId)` follows a profile build or a match and releases its events at a readable pace.
 - `src/components/student/profile-flow.tsx`: the three-column profile view. Pass `readOnly` to show someone's profile without controls.
+
+## Building a page
+
+A page is an opening and then a short stack of sections. Nothing else sits at the top level, and there is no `<Page>` wrapper around them.
+
+```tsx
+<>
+  <Opening eyebrow="Roles at Phinity Labs" title={role.title} lead="..." aside={<Count value={2} label="Sent to you" accent />}>
+    {/* a few facts as chips */}
+  </Opening>
+  <Section>
+    <SectionHeading lead="One line that says what this section is for.">How Patron got to two people</SectionHeading>
+    ...
+  </Section>
+  <Section tone="floor">
+    <SectionHeading>Two people worth meeting</SectionHeading>
+    <Raised className="mt-8 p-6">...</Raised>
+  </Section>
+</>
+```
+
+**How the page opens**
+
+- A page of its own (a chooser, the career office dashboard, admin, a form): `<Opening title lead>` on night. Add `tall` when it is a page someone lands on from the top bar.
+- A page under `/startup/[id]`: the layout already draws the startup's tabs on night. The page brings its own `<Opening>` with its own title, and the night carries on from the tabs into it. Use `eyebrow` for where the page sits ("Roles at Phinity Labs") and `mark` for the startup's logo at 64 on the startup's own page.
+- A page under `/student/[id]`: the layout's opening already shows the student's photo, name and tabs, so the page brings none. It starts on the sheet with `<Section tight>` and `<SectionHeading as="h1">` as its title.
+- `tone="paper"` puts the title on the sheet instead. Keep it for a page with almost nothing on it, like "That page isn't here". A form still opens on night, with the form in a raised card on the sheet.
+- The opening holds the title, one `lead` line, a few chips as children, and a count or two in `aside`. Actions go on the sheet, in the first section's `SectionHeading aside`.
+- A layout's own notices (the view-only line, the owner's edit link) go in the opening's `notes` slot.
+
+**Sections**
+
+- The first section is paper. After that, two neighbours never share a ground: paper, then floor, then paper. Use the floor for the section that holds the page's set of raised cards.
+- Every section starts with a `<SectionHeading>`, and its `lead` is one plain line saying what the section is for. Its `aside` is the section's one action.
+- `tight` is for the first section under a layout's opening and for a short section. `narrow` is a 760 column for a form or for reading.
+- Once a page uses the kit, everything in it is inside a `<Section>`. The layout's page column steps aside for a kit page, so loose content would run edge to edge. A page that hasn't moved yet keeps working in the column as it is.
+
+**Headings**
+
+- The page: `<Opening title>` (display).
+- A section: `<SectionHeading>` (chapter).
+- A card: `<Heading>` or `text-heading font-semibold`, in the sans.
+- The one sentence a card is about, like a candidate's headline: `<Statement>`.
+
+**Counts**
+
+- `<Count value label>` is a numeral with what it counts under it. `hint` is a second line, and `note` is a reason when the count needs one.
+- `size="lg"` in the section the numbers are the point of, like the search funnel. The default size in an opening's `aside`.
+- `rule` stands the numeral on a hairline. Pass each count's share of the largest in its row and the row reads as a narrowing.
+- `accent` makes it ember. One per screen: the number the rest led to.
+
+**Entrances**
+
+- The kit's headings, leads and numerals already come in. For your own content wrap it in `<Arrive i={n}>`. `i` is its place in the order: the heading is 0, the lead 1, your content from 2. In a grid use `i={2 + index}`, and stop counting at about 6.
+- `<Rule>` is a hairline that draws from the left. `<Mark>` draws the ember wash across a kept quote, once on a screen.
+- A `<Section>` below the fold holds its entrances until it scrolls into view. A `<Seen>` does the same for a block that isn't a section.
+- Don't fade server-rendered content in with `motion` and `initial={{ opacity: 0 }}`. It hides the content until the script has run. `motion` is for things that change state after that.
+
+**Things that trip people up**
+
+- There is no class merging. `className` on a kit piece is for spacing and layout only: never a background, a border, a shadow or a text size. If you need another look, add a variant to the kit.
+- The sheet's top edge is drawn once, by the last night block above the paper: the top bar on a page with no opening, a layout's opening for its pages, or the page's own opening. `globals.css` hides the others, so never draw one yourself.
+- A layout that wraps its pages in a column marks the column `data-sheet`, which is what lets a kit page run the full width.
+
+**Known gaps on night**
+
+The `night` class doesn't re-point everything yet, so keep these off the dark for now:
+
+- `Button variant="primary"` is light on light, because `paper` isn't re-pointed. Use `secondary` or `quiet`.
+- `Pill tone="slate"` and `tone="rust"`, and the "Uploaded document" chip, keep their paper colours.
 
 ## Motion
 
@@ -31,6 +147,7 @@ Elegant and quick, never decorative.
 - **Settle** (`settle`, spring 320/32) for anything that changes state in place: toggles, tabs, the drawer.
 - **Arrive** (`arrive`, spring 220/26) for anything entering, with children 40 ms apart (`stagger` + `rise`).
 - **Fade** (`fade`, 180 ms) for the rest.
+- **Entrances** on an inner page are CSS (`data-arrive`, through the kit's `<Arrive>`). They run once, take about 640 ms on `ease-out-soft` with 80 ms between one thing and the next, and never bounce. The content is in the page from the start, so nothing is hidden before the script runs, and under reduced motion nothing moves at all.
 - Nothing loops while idle. The one exception is the `.reading` sweep while Patron is reading something.
 - Respect reduced motion (`useReducedMotion` from `motion/react`).
 - The four moments that carry the product: reading your work (profile page), hiding a project (links retract), finding people (the pool narrows to a few cards), and the yes (redaction bars lift when a student approves).
