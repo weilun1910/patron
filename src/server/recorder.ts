@@ -60,20 +60,42 @@ async function aliasMap(): Promise<Map<string, string>> {
 export const PRIVATE_LABEL = "Private repo";
 
 /**
+ * A student's private sources: one added as a private repo, or one anything was read from as private. Their handles,
+ * names and paths stay on the server: they screen what goes out, and never go into a recording themselves.
+ */
+async function privateSourceIds(studentIds: string[]): Promise<Set<string>> {
+  if (!studentIds.length) return new Set();
+  const viaSource = await db.select({ id: sources.id }).from(sources).where(and(inArray(sources.studentId, studentIds), eq(sources.access, "private")));
+  const viaArtifact = await db.select({ id: artifacts.sourceId }).from(artifacts).where(and(inArray(artifacts.studentId, studentIds), eq(artifacts.isPrivate, true)));
+  return new Set([...viaSource, ...viaArtifact].map((r) => r.id));
+}
+
+const repoPath = (locator: string) => locator.replace(/^https?:\/\/(www\.)?github\.com\//, "");
+
+/**
  * What identifies these students' private repos, for the last guard on a recording. The same rules as a founder view
- * (src/core/private-evidence.ts): owner and repo names, file paths and the private quotes themselves.
+ * (src/core/private-evidence.ts): owner and repo names, file paths and the private quotes themselves. A handle that
+ * only shows up on a private repo is screened too, so a recording never names the owner of a repo the student kept
+ * private.
  */
 async function privateIdentityOf(studentIds: string[]): Promise<PrivateIdentity> {
   if (!studentIds.length) return { terms: [], quotes: [] };
+  const priv = await privateSourceIds(studentIds);
+  const all = await db.select({ id: sources.id, studentId: sources.studentId, kind: sources.kind, locator: sources.locator, label: sources.label }).from(sources).where(inArray(sources.studentId, studentIds));
+  const privSources = all.filter((s) => priv.has(s.id));
   const arts = await db.select({ id: artifacts.id, sourceId: artifacts.sourceId, title: artifacts.title, meta: artifacts.meta, isPrivate: artifacts.isPrivate }).from(artifacts).where(and(inArray(artifacts.studentId, studentIds), eq(artifacts.isPrivate, true)));
-  const privSources = await db.select({ id: sources.id, kind: sources.kind, locator: sources.locator, label: sources.label }).from(sources).where(and(inArray(sources.studentId, studentIds), eq(sources.access, "private")));
-  const srcIds = [...new Set([...arts.map((a) => a.sourceId), ...privSources.map((s) => s.id)])];
-  const srcs = srcIds.length ? await db.select({ id: sources.id, kind: sources.kind, locator: sources.locator }).from(sources).where(inArray(sources.id, srcIds)) : [];
   const ev = arts.length ? await db.select({ artifactId: evidence.artifactId, quote: evidence.quote, locator: evidence.locator, isPrivate: evidence.isPrivate }).from(evidence).where(inArray(evidence.artifactId, arts.map((a) => a.id))) : [];
-  const fromRows = storedPrivateIdentity({ artifacts: arts.map((a) => ({ ...a, meta: a.meta ?? {} })), sources: srcs.map((x) => ({ ...x, locator: x.locator.replace(/^https?:\/\/(www\.)?github\.com\//, "") })), evidence: ev.map((e) => ({ ...e, isPrivate: true })) });
+  const fromRows = storedPrivateIdentity({ artifacts: arts.map((a) => ({ ...a, meta: a.meta ?? {} })), sources: privSources.map((x) => ({ ...x, locator: repoPath(x.locator) })), evidence: ev.map((e) => ({ ...e, isPrivate: true })) });
   // A private source whose artifact isn't stored yet still names its repo.
-  const fromSources: PrivateIdentity = { terms: privSources.flatMap((x) => [x.label, x.locator.replace(/^https?:\/\/(www\.)?github\.com\//, "")]).filter((t) => t && t.length >= 4), quotes: [] };
-  return mergeIdentities([fromRows, fromSources]);
+  const fromSources: PrivateIdentity = { terms: privSources.flatMap((x) => [x.label, repoPath(x.locator)]).filter((t) => t && t.length >= 4), quotes: [] };
+  // Handles seen only on a student's private repos. A handle that is also on a public source is already public.
+  const onlyPrivate: string[] = [];
+  for (const id of studentIds) {
+    const mine = all.filter((s) => s.studentId === id);
+    const pub = new Set(handlesOf(mine.filter((s) => !priv.has(s.id))).map((h) => h.toLowerCase()));
+    for (const h of handlesOf(mine.filter((s) => priv.has(s.id)))) if (!pub.has(h.toLowerCase()) && h.length >= 3) onlyPrivate.push(h);
+  }
+  return mergeIdentities([fromRows, fromSources, { terms: onlyPrivate, quotes: [] }]);
 }
 
 /**
@@ -99,8 +121,12 @@ function handlesOf(srcs: Array<{ kind: string; locator: string; label: string }>
   return [...out];
 }
 
-function person(stu: { id: string; name: string; email: string; isSample: boolean }, alias: string, srcs: Array<{ kind: string; locator: string; label: string }>): RecPerson {
-  return { studentId: stu.id, name: stu.name, alias, isSample: stu.isSample, terms: nameTerms({ name: stu.name, email: stu.email, handles: handlesOf(srcs) }) };
+/**
+ * A student as a recording holds them. `publicSources` must leave out their private repos: `terms` is the masking
+ * dictionary the player uses, so a handle that only owns a private repo would travel in it.
+ */
+function person(stu: { id: string; name: string; email: string; isSample: boolean }, alias: string, publicSources: Array<{ kind: string; locator: string; label: string }>): RecPerson {
+  return { studentId: stu.id, name: stu.name, alias, isSample: stu.isSample, terms: nameTerms({ name: stu.name, email: stu.email, handles: handlesOf(publicSources) }) };
 }
 
 /** What to call a source on screen, the way the student's own page does: a repo by its name. */
@@ -437,7 +463,7 @@ async function recordProfile(run: ProfileRunRow): Promise<Recording | null> {
     startedAt: run.startedAt.toISOString(),
     finishedAt: run.finishedAt?.toISOString() ?? null,
     ms: run.finishedAt ? run.finishedAt.getTime() - run.startedAt.getTime() : null,
-    student: person(stu, aliases.get(stu.id) ?? studentAlias(0), srcRows),
+    student: person(stu, aliases.get(stu.id) ?? studentAlias(0), srcRows.filter((s) => !priv.has(s.id))),
     startup: null,
     role: null,
     people: [],
@@ -475,11 +501,12 @@ async function recordSearch(run: MatchRunRow): Promise<Recording | null> {
   // The people behind the aliases, and the words that would name them.
   const ids = [...new Set(judged.map((c) => c.studentId))];
   const stuRows = ids.length ? await db.select().from(students).where(inArray(students.id, ids)) : [];
-  const srcRows = ids.length ? await db.select({ studentId: sources.studentId, kind: sources.kind, locator: sources.locator, label: sources.label }).from(sources).where(inArray(sources.studentId, ids)) : [];
+  const srcRows = ids.length ? await db.select({ id: sources.id, studentId: sources.studentId, kind: sources.kind, locator: sources.locator, label: sources.label }).from(sources).where(inArray(sources.studentId, ids)) : [];
+  const privSrc = await privateSourceIds(ids);
   const people: RecPerson[] = [];
   for (const c of judged) {
     const s = stuRows.find((x) => x.id === c.studentId);
-    if (s) people.push(person(s, c.alias, srcRows.filter((x) => x.studentId === s.id)));
+    if (s) people.push(person(s, c.alias, srcRows.filter((x) => x.studentId === s.id && !privSrc.has(x.id))));
   }
 
   // The evidence the judge cited, and the words a second look found.

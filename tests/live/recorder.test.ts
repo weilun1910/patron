@@ -29,6 +29,8 @@ const P = "tlive_";
 const STU = `${P}stu`;
 /** A word planted in every field of a private repo's rows. It must never reach a recording. */
 const MARKER = "Zirconwharf";
+/** The owner of a second private repo, a handle on none of the student's public sources. It must never reach a recording either. */
+const PRIVATE_OWNER = "Brindlecove";
 const README = "Ledger keeps the books. First it imports bank feeds every night. Then it reconciles them against invoices. It also exports a monthly close report.";
 
 describe.skipIf(!ok)("recorder (test database)", () => {
@@ -119,6 +121,9 @@ describe.skipIf(!ok)("recorder (test database)", () => {
     await db.insert(S.artifacts).values({ id: `${P}artp`, sourceId: `${P}srcp`, studentId: STU, kind: "repo", title: MARKER, url: `https://github.com/quinnz/${MARKER}`, text: "", trust: "verified", contentHash: "hp", isPrivate: true, meta: { repo: MARKER, filesRead: [`src/${MARKER}/core.ts`] } } as never);
     await db.insert(S.graphNodes).values({ id: `${P}privwork`, studentId: STU, type: "project", label: `${MARKER} engine`, summary: `Built ${MARKER}.`, visible: true, key: `${P}priv` } as never);
     await db.insert(S.evidence).values({ id: `${P}evp`, studentId: STU, artifactId: `${P}artp`, claim: `Wrote the ${MARKER} scheduler`, quote: `the ${MARKER} scheduler runs every job twice`, locator: `src/${MARKER}/core.ts`, kind: "built", trust: "verified", status: "done", actor: "student", workNodeId: `${P}privwork`, isPrivate: true, createdAt: new Date("2026-12-01T10:07:00Z") } as never);
+    // A second private repo whose owner shows up nowhere public: not in a public source, the name or the email.
+    await db.insert(S.sources).values({ id: `${P}srcq`, studentId: STU, kind: "github_repo", label: `${PRIVATE_OWNER}/tidepool`, locator: `https://github.com/${PRIVATE_OWNER}/tidepool`, readAllowed: true, status: "read", access: "private", createdAt: new Date("2026-12-01T10:03:00Z") } as never);
+    await db.insert(S.artifacts).values({ id: `${P}artq`, sourceId: `${P}srcq`, studentId: STU, kind: "repo", title: "tidepool", url: `https://github.com/${PRIVATE_OWNER}/tidepool`, text: "", trust: "verified", contentHash: "hq", isPrivate: true, meta: { repo: "tidepool" } } as never);
     await db.insert(S.graphEdges).values({ id: `${P}edge`, studentId: STU, fromId: `${P}work`, toId: `${P}skill`, type: "demonstrates", strength: 0.8, evidenceIds: [`${P}ev1`, `${P}ev2`] } as never);
     await db.insert(S.profileRuns).values({ id: `${P}build`, studentId: STU, kind: "profile", status: "done", startedAt: new Date("2026-12-01T10:00:00Z"), finishedAt: new Date("2026-12-01T10:01:38Z") } as never);
 
@@ -176,7 +181,7 @@ describe.skipIf(!ok)("recorder (test database)", () => {
     expect(r.kind).toBe("profile");
     expect(r.status).toBe("done");
     expect(r.ms).toBe(98_000);
-    expect(r.sources.map((s) => s.title)).toEqual(["ledger", "Bookkeeping internship", "Private repo"]);
+    expect(r.sources.map((s) => s.title)).toEqual(["ledger", "Bookkeeping internship", "Private repo", "Private repo"]);
     const quotes = r.steps.filter((s) => s.kind === "quote").map((s) => (s.kind === "quote" ? s.quote.id : ""));
     expect(quotes.slice(0, 3)).toEqual([`${P}ev1`, `${P}ev2`, `${P}ev3`]);
     const kinds = r.steps.map((s) => s.kind);
@@ -208,6 +213,19 @@ describe.skipIf(!ok)("recorder (test database)", () => {
     const search = (await rec.recordRun(`${P}search`))!;
     const level = search.steps.find((s) => s.kind === "level" && s.requirementId === "r2");
     expect(level?.kind === "level" && level.cited.find((c) => c.evidenceId === `${P}evp`)).toMatchObject({ quote: "", claim: "", where: "", from: "Private repo" });
+  });
+
+  it("never carries the owner of a private-only repo, not even in the words it masks", async () => {
+    for (const run of [`${P}build`, `${P}search`]) {
+      const r = (await rec.recordRun(run))!;
+      expect(JSON.stringify(r).toLowerCase()).not.toContain(PRIVATE_OWNER.toLowerCase());
+    }
+    // The public handle still masks, so Hide names keeps working.
+    const build = (await rec.recordRun(`${P}build`))!;
+    expect(build.student?.terms).toContain("quinnz");
+    const search = (await rec.recordRun(`${P}search`))!;
+    expect(search.people[0].terms).toContain("quinnz");
+    expect(search.people[0].terms.map((t) => t.toLowerCase())).not.toContain(PRIVATE_OWNER.toLowerCase());
   });
 
   it("drops anything that names a private term", async () => {
