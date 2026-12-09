@@ -8,6 +8,7 @@ import { IconCheck, IconChevronsUpDown, IconPlus } from "./icons";
 import type { DirectoryEntry } from "@/lib/directory";
 import { Popover, settle } from "./ui-client";
 import { LogoMark } from "./logo-mark";
+import { StartupLogo, type FaceSize } from "./faces";
 import { SampleTag, cx } from "./ui";
 
 type Persona = "student" | "startup" | "ocs";
@@ -38,6 +39,11 @@ async function fetchStudents(): Promise<DirectoryEntry[] | null> {
   } catch {
     return null;
   }
+}
+
+/** A startup's logo in the picker. */
+function Mark({ entry, persona, size }: { entry: DirectoryEntry; persona: "student" | "startup"; size: FaceSize }) {
+  return persona === "startup" ? <StartupLogo name={entry.name} logo={entry.logo} size={size} /> : null;
 }
 
 /**
@@ -132,7 +138,10 @@ export function TopBar({ startups }: { startups: DirectoryEntry[] }) {
                 {loading ? (
                   <span className="h-2.5 w-12 rounded-full bg-sunken sm:w-24" aria-hidden />
                 ) : (
-                  <span className="max-w-[56px] truncate font-medium text-ink sm:max-w-[180px]">{current?.name ?? (persona === "student" ? "Choose a student" : "Choose a startup")}</span>
+                  <>
+                    {current ? <Mark entry={current} persona={persona} size={20} /> : null}
+                    <span className="max-w-[56px] truncate font-medium text-ink sm:max-w-[180px]">{current?.name ?? (persona === "student" ? "Choose a student" : "Choose a startup")}</span>
+                  </>
                 )}
                 <IconChevronsUpDown className="size-3.5 text-ink-3" />
               </button>
@@ -144,6 +153,7 @@ export function TopBar({ startups }: { startups: DirectoryEntry[] }) {
                 {list.map((e) => {
                   const row = (
                     <>
+                      <Mark entry={e} persona={persona} size={28} />
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-1.5">
                           <span className="truncate text-small font-medium text-ink">{e.name}</span>

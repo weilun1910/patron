@@ -12,10 +12,13 @@ import { IconBuilding, IconLink, IconLock, IconMail, IconPerson } from "../icons
 import { withdrawFromStartupAction } from "@/app/actions";
 import { Button, Card, Pill, timeAgo } from "../ui";
 import { ErrorNote, arrive, fade, useAct } from "../ui-client";
+import { StartupLogo } from "../faces";
+import type { LogoRef } from "@/core/types";
 
 export interface ViewerGroup {
   startupId: string;
   startupName: string;
+  startupLogo: LogoRef | null;
   withdrawn: boolean;
   views: Array<{ roleId: string; roleTitle: string; what: "anonymized_summary" | "full_profile"; at: string }>;
 }
@@ -80,7 +83,10 @@ function ViewerRow({ studentId, group }: { studentId: string; group: ViewerGroup
   return (
     <li className="py-3.5 first:pt-1 last:pb-0">
       <div className="flex items-center justify-between gap-3">
-        <p className="min-w-0 truncate font-medium text-ink">{group.startupName}</p>
+        <p className="flex min-w-0 items-center gap-2.5">
+          <StartupLogo name={group.startupName} logo={group.startupLogo} size={24} />
+          <span className="truncate font-medium text-ink">{group.startupName}</span>
+        </p>
         {group.withdrawn ? (
           <Pill>Withdrawn</Pill>
         ) : confirm ? null : (

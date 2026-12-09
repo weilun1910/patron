@@ -4,6 +4,7 @@ import { IconArrowUpRight, IconChevronRight, IconPlus, IconVerified } from "@/co
 import type { Role } from "@/core/types";
 import { Button, EmptyState, Heading, LinkButton, Pill, SampleTag, Title, plural, roleTypeWord, stageWord, timeAgo } from "@/components/ui";
 import { Working } from "@/components/ui-client";
+import { StartupLogo } from "@/components/faces";
 import { VerifyCard } from "@/components/startup/home-verify";
 import { CopyNote } from "@/components/startup/copy-note";
 import { type MatchRunView, getShortlist, getStartup } from "@/server/startups";
@@ -42,30 +43,39 @@ export default async function StartupHome({ params }: { params: Promise<{ id: st
 
   return (
     <div>
-      <div className="max-w-[720px]">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <Title>{startup.name}</Title>
-          {startup.isSample || startup.sampleOf ? <SampleTag className="mt-1.5" /> : null}
-        </div>
-        <p className="mt-1.5 text-ink-2">{startup.oneLiner}</p>
-        <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          <Pill>{stageWord(startup.stage)}</Pill>
-          {startup.headcount ? <Pill>{`${startup.headcount.toLocaleString("en-US")} ${startup.headcount === 1 ? "person" : "people"}`}</Pill> : null}
-          {startup.industry ? <Pill>{startup.industry}</Pill> : null}
-          {startup.verified ? (
-            <Pill tone="moss">
-              <IconVerified className="-ml-0.5 size-3.5" />
-              Verified
-            </Pill>
-          ) : (
-            <Pill>Not verified yet</Pill>
-          )}
-          {website ? (
-            <a href={startup.website!} target="_blank" rel="noreferrer" className="ml-1 inline-flex items-center gap-0.5 text-small text-ink-3 underline decoration-line underline-offset-2 hover:text-ink">
-              {website}
-              <IconArrowUpRight className="size-3" />
-            </a>
-          ) : null}
+      <div className="flex max-w-[800px] items-start gap-5">
+        {/* On a phone the logo sits in the title row, smaller. */}
+        <span className="mt-1 hidden sm:block">
+          <StartupLogo name={startup.name} logo={startup.logo} size={64} />
+        </span>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="sm:hidden">
+              <StartupLogo name={startup.name} logo={startup.logo} size={40} />
+            </span>
+            <Title>{startup.name}</Title>
+            {startup.isSample || startup.sampleOf ? <SampleTag className="mt-1.5" /> : null}
+          </div>
+          <p className="mt-1.5 text-ink-2">{startup.oneLiner}</p>
+          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+            <Pill>{stageWord(startup.stage)}</Pill>
+            {startup.headcount ? <Pill>{`${startup.headcount.toLocaleString("en-US")} ${startup.headcount === 1 ? "person" : "people"}`}</Pill> : null}
+            {startup.industry ? <Pill>{startup.industry}</Pill> : null}
+            {startup.verified ? (
+              <Pill tone="moss">
+                <IconVerified className="-ml-0.5 size-3.5" />
+                Verified
+              </Pill>
+            ) : (
+              <Pill>Not verified yet</Pill>
+            )}
+            {website ? (
+              <a href={startup.website!} target="_blank" rel="noreferrer" className="ml-1 inline-flex items-center gap-0.5 text-small text-ink-3 underline decoration-line underline-offset-2 hover:text-ink">
+                {website}
+                <IconArrowUpRight className="size-3" />
+              </a>
+            ) : null}
+          </div>
         </div>
       </div>
 

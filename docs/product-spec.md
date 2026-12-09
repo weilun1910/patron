@@ -56,6 +56,10 @@ No payments are built. Show the pricing in copy only.
 - **Mutual fit is the most important criterion.** Measure it (the "worth continuing?" answers) and show it.
 - On team projects, credit only the student's own commits and sections. If a source says who did what, Patron goes by that.
 
+## Logos and photos
+
+A startup or a person is easier to place with a face next to the name. Each sample startup shows its logo wherever its name is a label: on the chooser, in the "Viewing as" picker, at the top of its own pages, on a role page, in a student's intros and "Who has your summary", on the career office's table and on the admin page. The logos come from each company's own website, and `public/logos/CREDITS.md` says where each one came from. A visitor's copy of a sample shows the sample's logo. A startup with no logo file, including any startup someone adds, shows its first letter on a plain tile instead.
+
 ## What Patron learns from founders
 
 - Patron learns from the reasons a founder gives about someone's work, on the shortlist (either way), when an intro doesn't go further, and when they hire someone. It never learns from counts of interviews, offers or hires.

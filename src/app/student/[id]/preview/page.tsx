@@ -46,7 +46,7 @@ export default async function PreviewPage({ params }: { params: Promise<{ id: st
   for (const v of log) {
     let g = groups.find((x) => x.startupId === v.startupId);
     if (!g) {
-      g = { startupId: v.startupId, startupName: v.startupName, withdrawn: blocked.has(v.startupName.trim().toLowerCase()), views: [] };
+      g = { startupId: v.startupId, startupName: v.startupName, startupLogo: v.startupLogo, withdrawn: blocked.has(v.startupName.trim().toLowerCase()), views: [] };
       groups.push(g);
     }
     if (!g.views.some((x) => x.roleId === v.roleId && x.what === v.what)) g.views.push({ roleId: v.roleId, roleTitle: v.roleTitle, what: v.what, at: v.at });

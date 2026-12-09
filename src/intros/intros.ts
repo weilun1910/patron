@@ -5,7 +5,7 @@
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Ai } from "../ai/gemini";
 import { id as newId } from "../core/ids";
-import type { CheckIn, Intro, ProfileGraph, Role, RoleSpec, RoleType, Startup, ViewLog } from "../core/types";
+import type { CheckIn, Intro, LogoRef, ProfileGraph, Role, RoleSpec, RoleType, Startup, ViewLog } from "../core/types";
 import { db, ready } from "../db/client";
 import { candidates, checkIns, founderFeedback, intros, outcomeReasons, outcomes, roles, startups, viewLogs, withdrawals } from "../db/schema/matching";
 import { students } from "../db/schema/profile";
@@ -31,6 +31,7 @@ import { detachSource, learnFrom, reasonResults, type LearnOpts, type ReasonItem
 import type { NoteResult } from "../learning/lines";
 import { assertApproved, assertCanApprove, furthest, INTRO_CAP, introMessage } from "./rules";
 import { isCopy } from "../core/sample-copies";
+import { logoOf } from "../core/logos";
 import { activeIntrosFor, introsSeen, seerForStartup, type Seer } from "./sandbox";
 
 type CandidateRow = typeof candidates.$inferSelect;
@@ -529,6 +530,7 @@ export function toStartup(s: typeof startups.$inferSelect): Startup {
     isSample: s.isSample,
     sourceNote: s.sourceNote,
     sampleOf: s.sampleOf ?? null,
+    logo: logoOf(s),
   };
 }
 
@@ -1097,7 +1099,7 @@ export async function getIntrosForStudent(studentId: string, seer: Seer = null):
         respondedAt: r.respondedAt ? r.respondedAt.toISOString() : null,
         message: introMessage(st),
         // A copy of a sample startup is sample data too.
-        startup: { id: st.id, name: st.name, oneLiner: st.oneLiner, stage: st.stage as Startup["stage"], industry: st.industry, headcount: st.headcount, website: st.website, isSample: st.isSample || isCopy(st) },
+        startup: { id: st.id, name: st.name, oneLiner: st.oneLiner, stage: st.stage as Startup["stage"], industry: st.industry, headcount: st.headcount, website: st.website, isSample: st.isSample || isCopy(st), logo: logoOf(st) },
         fromCopy: isCopy(st),
         role: { id: role.id, title: role.title, type: role.type as Role["type"], location: role.location, summary: spec.summary, outcomes: spec.outcomes ?? [] },
         caughtEye: (c.why ?? []).map((w) => ({
@@ -1122,10 +1124,10 @@ export async function getIntrosForStudent(studentId: string, seer: Seer = null):
 }
 
 /** Who has seen the student's summary or full profile. `seer` works as in getIntrosForStudent. */
-export async function getViewLog(studentId: string, seer: Seer = null): Promise<Array<ViewLog & { startupName: string; roleTitle: string }>> {
+export async function getViewLog(studentId: string, seer: Seer = null): Promise<Array<ViewLog & { startupName: string; startupLogo: LogoRef | null; roleTitle: string }>> {
   await ready();
   const all = await db
-    .select({ v: viewLogs, startupName: startups.name, roleTitle: roles.title })
+    .select({ v: viewLogs, startupName: startups.name, roleTitle: roles.title, domain: startups.domain, isSample: startups.isSample, sampleOf: startups.sampleOf })
     .from(viewLogs)
     .innerJoin(startups, eq(startups.id, viewLogs.startupId))
     .innerJoin(roles, eq(roles.id, viewLogs.roleId))
@@ -1135,5 +1137,5 @@ export async function getViewLog(studentId: string, seer: Seer = null): Promise<
     all.map((r) => ({ ...r, studentId: r.v.studentId, startupId: r.v.startupId })),
     seer,
   );
-  return rows.map((r) => ({ id: r.v.id, studentId: r.v.studentId, startupId: r.v.startupId, roleId: r.v.roleId, what: r.v.what as ViewLog["what"], at: r.v.at.toISOString(), startupName: r.startupName, roleTitle: r.roleTitle }));
+  return rows.map((r) => ({ id: r.v.id, studentId: r.v.studentId, startupId: r.v.startupId, roleId: r.v.roleId, what: r.v.what as ViewLog["what"], at: r.v.at.toISOString(), startupName: r.startupName, startupLogo: logoOf(r), roleTitle: r.roleTitle }));
 }

@@ -17,6 +17,8 @@ import { and, count, desc, eq, gte, inArray, isNotNull, isNull } from "drizzle-o
 import { db, ready } from "@/db/client";
 import { adminActions, candidates, evidence, graphNodes, intros, matchRuns, profileRuns, roles, sources, startups, students } from "@/db/schema";
 import { id as newId } from "@/core/ids";
+import { logoOf } from "@/core/logos";
+import type { LogoRef } from "@/core/types";
 import { publicMessage } from "@/lib/action-result";
 import { blobConfigured, deleteUpload, uploadPathname } from "@/ingest/upload-store";
 import { FIXTURES_DIR, UPLOADS_DIR } from "@/ingest/paths";
@@ -61,6 +63,8 @@ export interface AdminStartupRow {
   sampleOf: string | null;
   /** For a sample, how many visitors' copies of it are on Patron. */
   copies: number;
+  /** The sample's logo, for a sample or a visitor's copy of one (src/core/logos.ts). */
+  logo: LogoRef | null;
 }
 
 export interface AdminActionRow {
@@ -151,6 +155,7 @@ export async function adminStartups(which: "live" | "removed" | { id: string } |
     intros: ins.get(s.id) ?? 0,
     sampleOf: s.sampleOf,
     copies: copies.get(s.id) ?? 0,
+    logo: logoOf(s),
   }));
 }
 

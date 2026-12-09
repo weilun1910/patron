@@ -1,7 +1,8 @@
-import type { OcsStats, Startup } from "@/core/types";
+import type { LogoRef, OcsStats, Startup } from "@/core/types";
 import { type IconComponent, IconBriefcase, IconBuilding, IconPeople } from "@/components/icons";
 import { Card, EmptyState, Heading, Page, SampleTag, Stat, Title, cx, plural, timeAgo } from "@/components/ui";
 import { FunnelBars, SplitBar } from "@/components/ocs/bars";
+import { StartupLogo } from "@/components/faces";
 import { getOcsStats } from "@/server/ocs";
 import { listStartups } from "@/server/startups";
 import { introSeer } from "@/server/ownership";
@@ -12,11 +13,13 @@ export const dynamic = "force-dynamic";
 export default async function OcsDashboard() {
   let stats: OcsStats | null = null;
   let samples = new Set<string>();
+  let logos = new Map<string, LogoRef | null>();
   try {
     // A visitor's own copies of sample startups show here, and nobody else's (src/server/ocs.ts).
     const [s, startups] = await Promise.all([introSeer().then(getOcsStats), listStartups().catch((): Startup[] => [])]);
     stats = s;
     samples = new Set(startups.filter((x) => x.isSample || x.sampleOf).map((x) => x.id));
+    logos = new Map(startups.map((x) => [x.id, x.logo ?? null]));
   } catch {
     stats = null;
   }
@@ -26,7 +29,7 @@ export default async function OcsDashboard() {
       <Title>How Patron is working for Yale students</Title>
       <p className="mt-1.5 max-w-[680px] text-ink-2">Students link their work once. Startups post roles and get a few people back, each with reasons tied to real work. A student&apos;s name reaches a startup only after they say yes, and never appears on this page.</p>
 
-      {stats ? <Dashboard stats={stats} samples={samples} /> : (
+      {stats ? <Dashboard stats={stats} samples={samples} logos={logos} /> : (
         <EmptyState className="mt-8" title="Patron couldn't load the numbers">
           Reload the page in a moment.
         </EmptyState>
@@ -37,7 +40,7 @@ export default async function OcsDashboard() {
   );
 }
 
-function Dashboard({ stats, samples }: { stats: OcsStats; samples: Set<string> }) {
+function Dashboard({ stats, samples, logos }: { stats: OcsStats; samples: Set<string>; logos: Map<string, LogoRef | null> }) {
   const f = stats.funnel;
   const funnel = [
     { label: "Shortlisted", value: f.shortlisted },
@@ -154,7 +157,8 @@ function Dashboard({ stats, samples }: { stats: OcsStats; samples: Set<string> }
                 {stats.byStartup.map((s) => (
                   <tr key={s.startupId} className="transition-colors hover:bg-sunken/50">
                     <td className="px-5 py-2.5">
-                      <span className="inline-flex items-center gap-2">
+                      <span className="flex items-center gap-2">
+                        <StartupLogo name={s.name} logo={logos.get(s.startupId)} size={20} className="mr-0.5" />
                         <span className="font-medium text-ink">{s.name}</span>
                         {samples.has(s.startupId) ? <SampleTag /> : null}
                       </span>

@@ -21,5 +21,5 @@ export default async function RolePage({ params, searchParams }: { params: Promi
   // The two are read one after the other, so a search that finishes in between can come back as "running" in
   // one and finished in the other. When they are the same search, the finished row is the true one.
   const run = latest && shortlistRun && latest.id === shortlistRun.id ? shortlistRun : latest;
-  return <RoleWorkspace startup={{ id: startup.id, name: startup.name, verified: startup.verified, isSample: startup.isSample }} role={role} run={run} finished={shortlistRun} judged={shortlistRun?.requirements ?? null} startEditing={edit === "1"} candidates={candidates} notes={notes} suggestions={suggestions} />;
+  return <RoleWorkspace startup={{ id: startup.id, name: startup.name, verified: startup.verified, isSample: startup.isSample, logo: startup.logo ?? null }} role={role} run={run} finished={shortlistRun} judged={shortlistRun?.requirements ?? null} startEditing={edit === "1"} candidates={candidates} notes={notes} suggestions={suggestions} />;
 }

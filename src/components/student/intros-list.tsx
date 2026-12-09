@@ -12,6 +12,7 @@ import { studentEndingLine } from "@/intros/lines";
 import { respondToIntroAction, submitCheckInAction } from "@/app/actions";
 import { Button, Card, EmptyState, Eyebrow, LinkButton, Pill, SampleTag, TextArea, Title, cx, plural, roleTypeWord, stageWord, timeAgo } from "../ui";
 import { ErrorNote, arrive, fade, useAct } from "../ui-client";
+import { StartupLogo } from "../faces";
 
 const STAGE_DONE: Record<string, string> = { conversation: "Talked", interviewed: "Interviewed", offer: "Offer", hired: "Hired" };
 
@@ -165,7 +166,10 @@ function WaitingCard({ intro }: { intro: StudentIntro }) {
   return (
     <Card as="article" className="p-6">
       <div className="flex items-start justify-between gap-4">
-        <h3 className="text-heading font-semibold text-ink">{intro.message}</h3>
+        <div className="flex min-w-0 items-start gap-3">
+          <StartupLogo name={startup.name} logo={startup.logo} size={40} />
+          <h3 className="pt-1.5 text-heading font-semibold text-ink">{intro.message}</h3>
+        </div>
         <span className="mt-1 flex shrink-0 items-center gap-2">
           {startup.isSample ? <SampleTag /> : null}
           <span className="text-label text-ink-4">{timeAgo(intro.requestedAt)}</span>
@@ -284,12 +288,15 @@ function IntroducedCard({ intro }: { intro: StudentIntro }) {
   return (
     <Card as="article" className="flex h-full flex-col p-6">
       <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h3 className="truncate text-heading font-semibold text-ink">{startup.name}</h3>
-          <p className="mt-0.5 text-small text-ink-3">
-            {role.title}, {roleTypeWord(role.type).toLowerCase()}
-            {role.location ? `, ${role.location}` : ""}
-          </p>
+        <div className="flex min-w-0 items-start gap-3">
+          <StartupLogo name={startup.name} logo={startup.logo} size={40} />
+          <div className="min-w-0">
+            <h3 className="truncate text-heading font-semibold text-ink">{startup.name}</h3>
+            <p className="mt-0.5 text-small text-ink-3">
+              {role.title}, {roleTypeWord(role.type).toLowerCase()}
+              {role.location ? `, ${role.location}` : ""}
+            </p>
+          </div>
         </div>
         <span className="mt-1 flex shrink-0 items-center gap-2">
           {stage ? <Pill>{stage}</Pill> : null}
@@ -411,7 +418,10 @@ function whatHappened(i: StudentIntro): string {
 function EarlierRow({ intro }: { intro: StudentIntro }) {
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3">
-      <span className="font-medium text-ink">{intro.startup.name}</span>
+      <span className="flex items-center gap-2.5">
+        <StartupLogo name={intro.startup.name} logo={intro.startup.logo} size={20} />
+        <span className="font-medium text-ink">{intro.startup.name}</span>
+      </span>
       <span className="min-w-0 truncate text-small text-ink-3">{intro.role.title}</span>
       {intro.startup.isSample ? <SampleTag /> : null}
       <span className="ml-auto text-small text-ink-2">{whatHappened(intro)}</span>

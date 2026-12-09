@@ -167,6 +167,18 @@ export type Suggestion = z.infer<typeof Suggestion>;
 
 /* ---------- startup side ---------- */
 
+/**
+ * A startup's logo as a file under public/logos (src/core/logos.ts). "bleed" is the company's own square app icon and
+ * fills the tile. "inset" is a bare mark, drawn smaller on a tile of the `tile` colour: a dark mark needs "light", a
+ * white mark "dark".
+ */
+export const LogoRef = z.object({
+  src: z.string(),
+  fit: z.enum(["bleed", "inset"]),
+  tile: z.enum(["light", "dark"]),
+});
+export type LogoRef = z.infer<typeof LogoRef>;
+
 export const Startup = z.object({
   id: z.string(),
   name: z.string(),
@@ -181,6 +193,8 @@ export const Startup = z.object({
   sourceNote: z.string().nullable(), // where the public facts came from
   /** A visitor's own copy of a sample startup: the sample's id (src/core/sample-copies.ts). */
   sampleOf: z.string().nullable().optional(),
+  /** The sample's logo, for a sample or a visitor's copy of one (src/core/logos.ts). Null for everything else. */
+  logo: LogoRef.nullable().optional(),
 });
 export type Startup = z.infer<typeof Startup>;
 

@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { ai as realAi, type Ai } from "../ai/gemini";
 import { id as newId } from "../core/ids";
-import type { CheckIn, Intro, ProfileGraph, Role, RoleSpec, Startup, ViewLog } from "../core/types";
+import type { CheckIn, Intro, LogoRef, ProfileGraph, Role, RoleSpec, Startup, ViewLog } from "../core/types";
 import { db, ready } from "../db/client";
 import { candidates, intros, learningNotes, matchRuns, roles, startups } from "../db/schema/matching";
 import {
@@ -443,7 +443,7 @@ export async function undoEnding(introId: string): Promise<void> {
   return undoEnd(introId);
 }
 
-export async function getViewLog(studentId: string, seer: Seer = null): Promise<Array<ViewLog & { startupName: string; roleTitle: string }>> {
+export async function getViewLog(studentId: string, seer: Seer = null): Promise<Array<ViewLog & { startupName: string; startupLogo: LogoRef | null; roleTitle: string }>> {
   return viewLog(studentId, seer);
 }
 

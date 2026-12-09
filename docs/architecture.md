@@ -201,6 +201,12 @@ Approved and closed cards and intros run through `dropRemovedPrivate` in `src/in
 
 The founder only ever reads `NOT_AVAILABLE`, "This student is no longer available to your startup.", and never the reason. Founder views are assembled field by field in `src/match/views.ts`, with nothing spread from a database row, so a new column can't leak by accident. As a last step, `guardCard` and `guardIntro` serialize the finished view and blank any Patron-written field that contains an identifying string.
 
+## Logos and photos
+
+`src/components/faces.tsx` draws the small mark beside a name. `StartupLogo` is a rounded square and `Avatar` is a circle, so a company and a person read differently at a glance. Both come in five fixed sizes (20, 24, 28, 40 and 64 px), load lazily with their size set, and fall back to a monogram on a paper tile with a hairline edge when there is no file. The mark is hidden from screen readers because the name is always written next to it.
+
+Logos are static files in `public/logos/`, about 256 px. The list is `LOGOS` in `src/core/logos.ts`, keyed by the sample's email domain, so a visitor's copy (which keeps the domain) finds its sample's logo with no extra query. `logoOf` returns nothing for a startup that isn't a sample or a copy of one, so a startup someone adds never borrows a sample's logo by typing its domain. `toStartup` in `src/intros/intros.ts` sets `Startup.logo`, and the student's intro views and view log carry it from there. A logo is `fit: "bleed"` when the file is already a full square icon and `"inset"` when it's a mark that needs room around it, and `tile` says whether it sits on a light or a dark square. `tests/ui/logos.test.ts` checks that every file in the list exists and has a line in `public/logos/CREDITS.md`.
+
 ## Notes from founder feedback
 
 A founder gives reasons in three places: a shortlist answer (either way), an intro they ended themselves, and a hire. Each is saved first, in `founder_feedback` or `outcome_reasons`, and then `learnFrom` in `src/learning/learn.ts` turns it into what Patron learns.
@@ -344,6 +350,7 @@ Sample students stay shared and read-only. An intro from a copy to a sample stud
 - To add **a source type**, add the kind to `SourceKind` in `src/core/types.ts`, write a reader in `src/ingest/`, add a case to `readSource` in `src/profile/build.ts`, add the kind to `PUBLIC_SOURCE_KINDS` in `src/app/server-actions.ts`, and add it to the add-source form (`Kind` in `src/components/student/workspace.tsx`) and `SOURCE_ICON` in `src/components/student/profile-flow.tsx`.
 - To add **a page**, add a `page.tsx` under `src/app/` that reads through `src/server/*.ts`. If it writes anything, add the action to both action files.
 - To change **how a reason becomes a note**, edit `NOTE_SYSTEM` and `checkNote` in `src/learning/writer.ts`. The lines a founder reads under a reason are in `src/learning/lines.ts`.
+- To add **a startup's logo**, save its own icon as a square file of about 256 px in `public/logos/`, add a line to `LOGOS` in `src/core/logos.ts` keyed by its domain, and say where it came from in `public/logos/CREDITS.md`.
 - To change **the colours**, edit the `@theme` block at the top of `src/app/globals.css`. [design.md](design.md) says where each colour may be used.
 - To change **how long a replay on the Live tab takes**, edit `REPLAY_MIN_MS`, `REPLAY_MAX_MS`, `QUOTES_READ_ALOUD` and `naturalBeat` in `src/core/recording.ts`. The picture's columns and sizes are constants at the top of each layout in `src/components/live/layout.ts`.
 - To change **the models or their limits**, set `GEMINI_FAST_MODELS`, `GEMINI_SMART_MODELS`, `GEMINI_RPM`, `GEMINI_RPD` or `GEMINI_TPM` in `.env.local`, or edit `DEFAULT_CHAINS` and the default limits in `src/ai/gemini.ts`.

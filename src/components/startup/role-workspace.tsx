@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { IconArrowLeft, IconMapPin } from "../icons";
-import type { Requirement, Role } from "@/core/types";
+import type { LogoRef, Requirement, Role } from "@/core/types";
 import type { FounderCandidate } from "@/match/views";
 import type { MatchRunView } from "@/server/startups";
 import { findPeopleAction, relaxRequirementAction, setNoteOnAction, updateRoleAction } from "@/app/actions";
@@ -16,6 +16,7 @@ import type { RoleNote } from "@/learning/learned";
 import type { FounderNoteView } from "@/learning/lines";
 import { Button, Pill, SampleTag, Title, plural, roleTypeWord, timeAgo } from "../ui";
 import { ErrorNote, arrive, useAct, leave } from "../ui-client";
+import { StartupLogo } from "../faces";
 import { useRun } from "../use-run";
 import { CandidateShortlist } from "./candidate-shortlist";
 import { asideCounts, EMPTY_FUNNEL, type FunnelState, MATCH_PACE, MatchFunnel, reduceMatch, settledFunnel } from "./match-funnel";
@@ -38,7 +39,7 @@ export function RoleWorkspace({
   notes = [],
   suggestions = [],
 }: {
-  startup: { id: string; name: string; verified: boolean; isSample?: boolean };
+  startup: { id: string; name: string; verified: boolean; isSample?: boolean; logo?: LogoRef | null };
   role: Role;
   run: MatchRunView | null;
   /** The last search that finished (often `run` itself). Its results are what `candidates` holds. */
@@ -261,6 +262,7 @@ export function RoleWorkspace({
       <div>
         <Link href={`/startup/${startup.id}`} className="inline-flex items-center gap-1 text-small font-medium text-ink-3 hover:text-ink">
           <IconArrowLeft className="size-3.5" />
+          <StartupLogo name={startup.name} logo={startup.logo} size={20} className="ml-0.5 mr-1" />
           Roles at {startup.name}
         </Link>
         <div className="mt-3 flex flex-wrap items-end justify-between gap-x-8 gap-y-4">

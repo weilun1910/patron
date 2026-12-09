@@ -2,6 +2,7 @@ import Link from "next/link";
 import { IconArrowRight, IconPlus, IconVerified } from "@/components/icons";
 import type { Startup } from "@/core/types";
 import { EmptyState, Page, Pill, SampleTag, Title, stageWord } from "@/components/ui";
+import { StartupLogo } from "@/components/faces";
 import { startupLink } from "@/core/sample-copies";
 import { listStartups } from "@/server/startups";
 import { copyBySample, ownerCheckOn, visibleIds } from "@/server/ownership";
@@ -38,7 +39,8 @@ export default async function ChooseStartup() {
             <li key={s.id}>
               <StartupCardLink {...startupLink(s, copies, ownerCheckOn())}>
                 <div className="flex items-start justify-between gap-3">
-                  <span className="flex min-w-0 items-center gap-2">
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <StartupLogo name={s.name} logo={s.logo} size={28} />
                     <span className="truncate text-heading font-semibold text-ink">{s.name}</span>
                     {s.isSample ? <SampleTag /> : null}
                   </span>

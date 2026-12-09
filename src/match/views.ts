@@ -256,7 +256,7 @@ export interface StudentIntro {
   respondedAt: string | null;
   /** "Sapien, a Series A enterprise finance startup, wants to meet you." */
   message: string;
-  startup: Pick<Startup, "id" | "name" | "oneLiner" | "stage" | "industry" | "headcount" | "website" | "isSample">;
+  startup: Pick<Startup, "id" | "name" | "oneLiner" | "stage" | "industry" | "headcount" | "website" | "isSample" | "logo">;
   role: { id: string; title: string; type: Role["type"]; location: string; summary: string; outcomes: string[] };
   /** Which of the student's own work caught the founder's eye: the why-lines with their real evidence. */
   caughtEye: Array<{

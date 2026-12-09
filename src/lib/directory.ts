@@ -1,4 +1,5 @@
 import "server-only";
+import type { LogoRef } from "@/core/types";
 import { listStudents } from "@/server/students";
 import { listStartups } from "@/server/startups";
 import { startupLink } from "@/core/sample-copies";
@@ -16,6 +17,8 @@ export interface DirectoryEntry {
   fullLoad?: boolean;
   /** The visitor's copy of this sample, so the picker shows the sample as current while they work in the copy. */
   copyId?: string | null;
+  /** A startup's logo (src/core/logos.ts). */
+  logo?: LogoRef | null;
 }
 
 /**
@@ -36,7 +39,7 @@ export async function loadDirectory(): Promise<{ startups: DirectoryEntry[]; err
       startups: startups
         .slice()
         .sort((a, b) => a.name.localeCompare(b.name))
-        .map((s) => ({ id: s.id, name: s.name, detail: s.oneLiner, isSample: s.isSample, ...startupLink(s, copies, ownerCheckOn()) })),
+        .map((s) => ({ id: s.id, name: s.name, detail: s.oneLiner, isSample: s.isSample, logo: s.logo ?? null, ...startupLink(s, copies, ownerCheckOn()) })),
       error: null,
     };
   } catch (e) {

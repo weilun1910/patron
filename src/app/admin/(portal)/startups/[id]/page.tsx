@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Pill, Title, plural, roleTypeWord, stageWord } from "@/components/ui";
 import { AdminHistory, BackLink, Counts, Facts, Lines, RemovedNote, Section, Status } from "@/components/admin/detail";
 import { KindTag, day, startupName } from "@/components/admin/rows";
+import { StartupLogo } from "@/components/faces";
 import { OpenWorkspaceButton, PutBackButton, RemoveButton } from "@/components/admin/subject-buttons";
 import { adminStartup, deletePreview } from "@/server/admin";
 import { DeleteForGood } from "@/components/admin/delete-for-good";
@@ -27,6 +28,7 @@ export default async function AdminStartup({ params }: { params: Promise<{ id: s
       <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
+            <StartupLogo name={s.name} logo={s.logo} size={40} className="mr-0.5" />
             <Title className="min-w-0 break-words">{startupName(s)}</Title>
             <KindTag isSample={s.isSample || !!s.sampleOf} />
             {s.removedAt ? <Pill tone="rust">Removed</Pill> : s.sampleOf ? null : s.verified ? <Pill tone="moss" dot>Verified</Pill> : <Pill>Not verified</Pill>}
@@ -109,9 +111,12 @@ export default async function AdminStartup({ params }: { params: Promise<{ id: s
               items={s.copyList.map((c) => ({
                 key: c.id,
                 main: (
-                  <Link href={`/admin/startups/${c.id}`} className="font-medium hover:underline hover:decoration-ink-4 hover:underline-offset-4">
-                    {startupName(c)}
-                  </Link>
+                  <span className="flex items-center gap-2">
+                    <StartupLogo name={c.name} logo={c.logo} size={20} />
+                    <Link href={`/admin/startups/${c.id}`} className="font-medium hover:underline hover:decoration-ink-4 hover:underline-offset-4">
+                      {startupName(c)}
+                    </Link>
+                  </span>
                 ),
                 side: `Made ${day(c.createdAt)}`,
                 sub: `${plural(c.roles, "role")}, ${plural(c.searches, "search", "searches")}, ${plural(c.intros, "intro")}`,
