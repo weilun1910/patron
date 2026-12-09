@@ -6,6 +6,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "../db/client";
 import { artifacts, evidence, graphEdges, graphNodes, sources, students } from "../db/schema/profile";
 import { founderFeedback, intros, withdrawals } from "../db/schema/matching";
+import { introsSeen, seerForRole } from "../intros/sandbox";
 import type { StudentPreferences } from "../core/types";
 import { privateTerms } from "../ingest/types";
 import { storedPrivateIdentity } from "../core/private-evidence";
@@ -217,7 +218,13 @@ export async function loadPool(roleId: string): Promise<PoolStudent[]> {
   if (!ids.length) return [];
   const [bundles, introRows, fb, wd] = await Promise.all([
     loadBundles(ids),
-    db.select().from(intros).where(inArray(intros.studentId, ids)),
+    // A sample student's intros from copies of sample startups count only inside the copy's sandbox: a search on
+    // someone's copy sees that visitor's own requests and no one else's (src/intros/sandbox.ts).
+    db
+      .select()
+      .from(intros)
+      .where(inArray(intros.studentId, ids))
+      .then(async (rows) => introsSeen(rows, await seerForRole(roleId))),
     db.select().from(founderFeedback).where(and(eq(founderFeedback.roleId, roleId), eq(founderFeedback.verdict, "not_a_fit"))),
     db.select().from(withdrawals).where(inArray(withdrawals.studentId, ids)),
   ]);

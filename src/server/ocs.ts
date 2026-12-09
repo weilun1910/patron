@@ -1,5 +1,5 @@
 /** OCS dashboard numbers, computed from real rows. The arithmetic is a pure function so it can be tested. */
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, isNotNull } from "drizzle-orm";
 import type { OcsStats } from "../core/types";
 
 /** The feed names roles by type only ("an internship", "a full-time role"), never by the founder-written title. */
@@ -10,6 +10,7 @@ import { db, ready } from "../db/client";
 import { candidates, checkIns, intros, matchRuns, outcomeReasons, outcomes, roles, startups } from "../db/schema/matching";
 import { evidence, sources, students } from "../db/schema/profile";
 import { stageRank } from "../intros/rules";
+import type { Seer } from "../intros/sandbox";
 
 export interface OcsRows {
   students: Array<{ id: string; published: boolean }>;
@@ -115,7 +116,32 @@ export function computeOcsStats(r: OcsRows, recentLimit = 12): OcsStats {
   };
 }
 
-export async function getOcsStats(): Promise<OcsStats> {
+/**
+ * A visitor's copies of sample startups (src/core/sample-copies.ts) are theirs alone: the page leaves out everyone
+ * else's copies, with their roles, searches and intros, and names the visitor's own as "Your copy of ...".
+ * `copies` maps each copy to its sample. With `mine` null (the owner check is off) nothing changes.
+ */
+export function withoutOthersCopies(r: OcsRows, copies: ReadonlyMap<string, string>, mine: Seer): OcsRows {
+  if (!mine || !copies.size) return r;
+  const gone = new Set([...copies.keys()].filter((id) => !mine.has(id)));
+  const goneRoles = new Set(r.roles.filter((x) => gone.has(x.startupId)).map((x) => x.id));
+  const kept = r.intros.filter((i) => !gone.has(i.startupId));
+  const introIds = new Set(kept.map((i) => i.id));
+  return {
+    ...r,
+    startups: r.startups.filter((s) => !gone.has(s.id)).map((s) => (copies.has(s.id) ? { ...s, name: `Your copy of ${s.name}` } : s)),
+    roles: r.roles.filter((x) => !goneRoles.has(x.id)),
+    runs: r.runs.filter((x) => !goneRoles.has(x.roleId)),
+    shortlistedCandidates: r.shortlistedCandidates.filter((c) => !goneRoles.has(c.roleId)),
+    intros: kept,
+    checkIns: r.checkIns.filter((c) => introIds.has(c.introId)),
+    outcomes: r.outcomes.filter((o) => introIds.has(o.introId)),
+    ended: r.ended?.filter((e) => introIds.has(e.introId)),
+  };
+}
+
+/** `mine`: the visitor's copies of sample startups, from introSeer() in src/server/ownership.ts. */
+export async function getOcsStats(mine: Seer = null): Promise<OcsStats> {
   await ready();
   const [st, src, ev, su, ro, runs, cands, ins, chk, outs, ended] = await Promise.all([
     db.select({ id: students.id, published: students.published, removedAt: students.removedAt }).from(students),
@@ -130,7 +156,8 @@ export async function getOcsStats(): Promise<OcsStats> {
     db.select({ introId: outcomes.introId, stage: outcomes.stage, at: outcomes.at }).from(outcomes),
     db.select({ introId: outcomeReasons.introId, stage: outcomeReasons.stage }).from(outcomeReasons).where(eq(outcomeReasons.kind, "ended")),
   ]);
-  return computeOcsStats(withoutRemoved({ st, src, ev, su, ro, runs, cands, ins, chk, outs, ended }));
+  const copies = mine ? new Map((await db.select({ id: startups.id, sampleOf: startups.sampleOf }).from(startups).where(isNotNull(startups.sampleOf))).map((c) => [c.id, c.sampleOf!])) : new Map<string, string>();
+  return computeOcsStats(withoutOthersCopies(withoutRemoved({ st, src, ev, su, ro, runs, cands, ins, chk, outs, ended }), copies, mine));
 }
 
 type Loaded = {

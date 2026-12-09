@@ -30,6 +30,8 @@ import { ENDED_BY, ENDED_REASON, isEndedReason, type EndedBy, type IntroEnding }
 import { detachSource, learnFrom, reasonResults, type LearnOpts, type ReasonItem } from "../learning/learn";
 import type { NoteResult } from "../learning/lines";
 import { assertApproved, assertCanApprove, furthest, INTRO_CAP, introMessage } from "./rules";
+import { isCopy } from "../core/sample-copies";
+import { activeIntrosFor, introsSeen, seerForStartup, type Seer } from "./sandbox";
 
 type CandidateRow = typeof candidates.$inferSelect;
 type IntroRow = typeof intros.$inferSelect;
@@ -518,6 +520,7 @@ export function toStartup(s: typeof startups.$inferSelect): Startup {
     verified: s.verified,
     isSample: s.isSample,
     sourceNote: s.sourceNote,
+    sampleOf: s.sampleOf ?? null,
   };
 }
 
@@ -548,7 +551,10 @@ export async function requestIntro(candidateId: string, founderNote?: string | n
   return (await founderIntroViews([saved]))[0] ?? minimalIntroView(saved, { id: role.id, title: role.title }, c);
 }
 
-/** Approve or decline. Approval runs in a transaction that locks the student row, so two approvals cannot pass five. */
+/**
+ * Approve or decline. Approval runs in a transaction that locks the student row, so two approvals cannot pass five.
+ * For a sample student, the five count only the intros the asking startup's owner can see (src/intros/sandbox.ts).
+ */
 export async function respondToIntro(introId: string, approve: boolean): Promise<Intro> {
   await ready();
   const result = await db.transaction(async (tx) => {
@@ -560,10 +566,7 @@ export async function respondToIntro(introId: string, approve: boolean): Promise
       if ((approve && i.status === "approved") || (!approve && i.status === "declined")) return i;
       throw new Error(`This introduction is already ${i.status}`);
     }
-    if (approve) {
-      const active = await tx.select({ n: sql<number>`count(*)::int` }).from(intros).where(and(eq(intros.studentId, i.studentId), eq(intros.status, "approved")));
-      assertCanApprove(Number(active[0]?.n ?? 0));
-    }
+    if (approve) assertCanApprove(await activeIntrosFor(i.studentId, await seerForStartup(i.startupId, tx), tx));
     const [u] = await tx
       .update(intros)
       .set({ status: approve ? "approved" : "declined", respondedAt: new Date() })
@@ -713,8 +716,7 @@ async function reasonToStayClosed(tx: Tx, i: IntroRow, checks: Array<typeof chec
   if (w || blocked || !stu) return "student withdrew";
   const no = checks.find((c) => !c.worthContinuing);
   if (no) return `${no.side} said not worth continuing`;
-  const active = await tx.select({ n: sql<number>`count(*)::int` }).from(intros).where(and(eq(intros.studentId, i.studentId), eq(intros.status, "approved")));
-  if (Number(active[0]?.n ?? 0) >= INTRO_CAP) return HIRE_UNDONE_AT_CAP;
+  if ((await activeIntrosFor(i.studentId, await seerForStartup(i.startupId, tx), tx)) >= INTRO_CAP) return HIRE_UNDONE_AT_CAP;
   return null;
 }
 
@@ -1048,9 +1050,13 @@ export async function getIntrosForStartup(startupId: string): Promise<FounderInt
   return founderIntroViews(rows);
 }
 
-export async function getIntrosForStudent(studentId: string): Promise<StudentIntro[]> {
+/**
+ * A student's intros, newest first. `seer` is whose view it is (src/intros/sandbox.ts): a sample student's intros from
+ * copies of sample startups show only to the copy's owner, and only those count toward the five. null shows all.
+ */
+export async function getIntrosForStudent(studentId: string, seer: Seer = null): Promise<StudentIntro[]> {
   await ready();
-  const rows = await db.select().from(intros).where(eq(intros.studentId, studentId)).orderBy(desc(intros.requestedAt));
+  const rows = await introsSeen(await db.select().from(intros).where(eq(intros.studentId, studentId)).orderBy(desc(intros.requestedAt)), seer);
   if (!rows.length) return [];
   const [cands, roleRows, startupRows, chk, [b], ends] = await Promise.all([
     db.select().from(candidates).where(inArray(candidates.id, rows.map((r) => r.candidateId))),
@@ -1082,7 +1088,9 @@ export async function getIntrosForStudent(studentId: string): Promise<StudentInt
         requestedAt: r.requestedAt.toISOString(),
         respondedAt: r.respondedAt ? r.respondedAt.toISOString() : null,
         message: introMessage(st),
-        startup: { id: st.id, name: st.name, oneLiner: st.oneLiner, stage: st.stage as Startup["stage"], industry: st.industry, headcount: st.headcount, website: st.website, isSample: st.isSample },
+        // A copy of a sample startup is sample data too.
+        startup: { id: st.id, name: st.name, oneLiner: st.oneLiner, stage: st.stage as Startup["stage"], industry: st.industry, headcount: st.headcount, website: st.website, isSample: st.isSample || isCopy(st) },
+        fromCopy: isCopy(st),
         role: { id: role.id, title: role.title, type: role.type as Role["type"], location: role.location, summary: spec.summary, outcomes: spec.outcomes ?? [] },
         caughtEye: (c.why ?? []).map((w) => ({
           line: w.text,
@@ -1105,14 +1113,19 @@ export async function getIntrosForStudent(studentId: string): Promise<StudentInt
   });
 }
 
-export async function getViewLog(studentId: string): Promise<Array<ViewLog & { startupName: string; roleTitle: string }>> {
+/** Who has seen the student's summary or full profile. `seer` works as in getIntrosForStudent. */
+export async function getViewLog(studentId: string, seer: Seer = null): Promise<Array<ViewLog & { startupName: string; roleTitle: string }>> {
   await ready();
-  const rows = await db
+  const all = await db
     .select({ v: viewLogs, startupName: startups.name, roleTitle: roles.title })
     .from(viewLogs)
     .innerJoin(startups, eq(startups.id, viewLogs.startupId))
     .innerJoin(roles, eq(roles.id, viewLogs.roleId))
     .where(and(eq(viewLogs.studentId, studentId), isNull(startups.removedAt)))
     .orderBy(desc(viewLogs.at));
+  const rows = await introsSeen(
+    all.map((r) => ({ ...r, studentId: r.v.studentId, startupId: r.v.startupId })),
+    seer,
+  );
   return rows.map((r) => ({ id: r.v.id, studentId: r.v.studentId, startupId: r.v.startupId, roleId: r.v.roleId, what: r.v.what as ViewLog["what"], at: r.v.at.toISOString(), startupName: r.startupName, roleTitle: r.roleTitle }));
 }

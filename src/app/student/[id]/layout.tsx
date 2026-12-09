@@ -1,7 +1,7 @@
 import { SubNav } from "@/components/ui-client";
 import { OwnerLink, ViewOnlyNote } from "@/components/owner-link";
 import { getIntrosForStudent } from "@/server/startups";
-import { studentView } from "@/server/ownership";
+import { introSeer, studentView } from "@/server/ownership";
 
 export default async function StudentLayout({ children, params }: { children: React.ReactNode; params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -17,11 +17,12 @@ export default async function StudentLayout({ children, params }: { children: Re
   }
   let waiting = 0;
   try {
-    waiting = (await getIntrosForStudent(id)).filter((i) => i.status === "requested").length;
+    // A sample student's requests from other visitors' copies of sample startups aren't this visitor's to see.
+    waiting = (await getIntrosForStudent(id, await introSeer())).filter((i) => i.status === "requested").length;
   } catch {}
   return (
     <div className="mx-auto w-full max-w-[1200px] px-6 pt-3">
-      {access === "view" ? <ViewOnlyNote>This is a sample profile. You can look around every page, and nothing here can be changed.</ViewOnlyNote> : null}
+      {access === "view" ? <ViewOnlyNote>This is a sample profile, so you can look around but not change it. If your copy of a sample startup asks this student for an intro, you can answer that request as them on Intros.</ViewOnlyNote> : null}
       {owner ? <OwnerLink subjectId={id} what="profile" /> : null}
       <SubNav
         items={[

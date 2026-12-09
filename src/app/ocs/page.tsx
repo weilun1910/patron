@@ -4,6 +4,7 @@ import { Card, EmptyState, Heading, Page, SampleTag, Stat, Title, cx, plural, ti
 import { FunnelBars, SplitBar } from "@/components/ocs/bars";
 import { getOcsStats } from "@/server/ocs";
 import { listStartups } from "@/server/startups";
+import { introSeer } from "@/server/ownership";
 
 // Reads live data on every request. Without this the production build freezes the page at build time.
 export const dynamic = "force-dynamic";
@@ -12,9 +13,10 @@ export default async function OcsDashboard() {
   let stats: OcsStats | null = null;
   let samples = new Set<string>();
   try {
-    const [s, startups] = await Promise.all([getOcsStats(), listStartups().catch((): Startup[] => [])]);
+    // A visitor's own copies of sample startups show here, and nobody else's (src/server/ocs.ts).
+    const [s, startups] = await Promise.all([introSeer().then(getOcsStats), listStartups().catch((): Startup[] => [])]);
     stats = s;
-    samples = new Set(startups.filter((x) => x.isSample).map((x) => x.id));
+    samples = new Set(startups.filter((x) => x.isSample || x.sampleOf).map((x) => x.id));
   } catch {
     stats = null;
   }

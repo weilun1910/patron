@@ -269,6 +269,8 @@ export interface StudentIntro {
   canApprove: boolean;
   /** Who ended the intro and at which stage, when it ended before a hire. Never the founder's reason. */
   ending?: IntroEnding | null;
+  /** Sent from a visitor's own copy of a sample startup (src/core/sample-copies.ts). Its owner may answer it for a sample student. */
+  fromCopy?: boolean;
 }
 
 /* ---------- leak guard ---------- */

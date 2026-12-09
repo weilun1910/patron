@@ -36,7 +36,12 @@ const fold = (gap: number) => ({ opacity: 0, height: 0, marginBottom: -gap, tran
 const closed = { opacity: 0, height: 0 };
 const open = { opacity: 1, height: "auto", transition: { duration: 0.42, ease: EASE, opacity: { duration: 0.3, delay: 0.14 } } };
 
-export function IntrosView({ studentId, published, intros }: { studentId: string; published: boolean; intros: StudentIntro[] }) {
+/**
+ * `sample`: a sample profile someone else is looking at. Only the requests sent from their own copies of sample
+ * startups (`fromCopy`) can be answered; every other button is switched off.
+ */
+export function IntrosView({ studentId, published, intros, sample = false }: { studentId: string; published: boolean; intros: StudentIntro[]; sample?: boolean }) {
+  const readOnly = (i: StudentIntro) => sample && !i.fromCopy;
   const active = intros[0]?.activeIntros ?? 0;
   const cap = intros[0]?.cap ?? 5;
   const waiting = intros.filter((i) => i.status === "requested");
@@ -74,7 +79,9 @@ export function IntrosView({ studentId, published, intros }: { studentId: string
                   <AnimatePresence initial={false}>
                     {waiting.map((i) => (
                       <motion.div key={i.id} className="overflow-hidden" exit={fold(16)}>
-                        <WaitingCard intro={i} />
+                        <fieldset disabled={readOnly(i)} className="min-w-0">
+                          <WaitingCard intro={i} />
+                        </fieldset>
                       </motion.div>
                     ))}
                   </AnimatePresence>
@@ -89,7 +96,9 @@ export function IntrosView({ studentId, published, intros }: { studentId: string
                   <AnimatePresence initial={false}>
                     {introduced.map((i) => (
                       <motion.div key={i.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: fade }} transition={{ ...arrive, delay: 0.14 }}>
-                        <IntroducedCard intro={i} />
+                        <fieldset disabled={readOnly(i)} className="h-full min-w-0">
+                          <IntroducedCard intro={i} />
+                        </fieldset>
                       </motion.div>
                     ))}
                   </AnimatePresence>

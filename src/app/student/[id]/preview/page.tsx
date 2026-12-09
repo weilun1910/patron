@@ -5,7 +5,7 @@ import { PreviewCard, type PreviewLink, type PreviewWork } from "@/components/st
 import { HiddenUntilApproved, PreviewViewers, type ViewerGroup } from "@/components/student/preview-viewers";
 import { getViewLog } from "@/server/startups";
 import { getAnonymizedPreview, getProfile } from "@/server/students";
-import { studentPreviewAccess } from "@/server/ownership";
+import { introSeer, studentPreviewAccess } from "@/server/ownership";
 
 const WORK_TYPES = new Set(["project", "experience", "writing", "course"]);
 
@@ -17,7 +17,7 @@ export default async function PreviewPage({ params }: { params: Promise<{ id: st
   if (access === "preview") return <AnonymousPreview id={id} />;
   const graph = await getProfile(id).catch(() => null);
   if (!graph) notFound();
-  const [preview, log] = await Promise.all([getAnonymizedPreview(id).catch(() => null), getViewLog(id)]);
+  const [preview, log] = await Promise.all([getAnonymizedPreview(id).catch(() => null), getViewLog(id, await introSeer())]);
 
   const { student } = graph;
   // An unbuilt profile still returns a placeholder headline, so "built" comes from the stored one.

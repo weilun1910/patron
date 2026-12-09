@@ -31,6 +31,7 @@ import {
 import { answerSuggestion, deleteNote as learnDelete, editNote as learnEdit, learnFrom, setNoteOn as learnSetOn, settleSuggestions, suggestionChange, type LearnOpts, type ReasonSource } from "../learning/learn";
 import { learnedFor, roleNotesFor, roleSuggestionsFor, type Learned, type RoleNote } from "../learning/learned";
 import type { FounderNoteView, NoteResult } from "../learning/lines";
+import type { Seer } from "../intros/sandbox";
 import { hostOf } from "../match/eligibility";
 import { latestRun, startMatch as start, toMatchRun, type MatchRunRecord } from "../match/run";
 import type { FounderCandidate, FounderIntro, StudentIntro } from "../match/views";
@@ -348,8 +349,9 @@ export async function getRevealedProfile(introId: string): Promise<ProfileGraph>
   return revealed(introId);
 }
 
-export async function getIntrosForStudent(studentId: string): Promise<StudentIntro[]> {
-  return introsForStudent(studentId);
+/** `seer`: whose view it is, from introSeer() in src/server/ownership.ts. See src/intros/sandbox.ts. */
+export async function getIntrosForStudent(studentId: string, seer: Seer = null): Promise<StudentIntro[]> {
+  return introsForStudent(studentId, seer);
 }
 
 export async function respondToIntro(introId: string, approve: boolean): Promise<Intro> {
@@ -441,8 +443,8 @@ export async function undoEnding(introId: string): Promise<void> {
   return undoEnd(introId);
 }
 
-export async function getViewLog(studentId: string): Promise<Array<ViewLog & { startupName: string; roleTitle: string }>> {
-  return viewLog(studentId);
+export async function getViewLog(studentId: string, seer: Seer = null): Promise<Array<ViewLog & { startupName: string; roleTitle: string }>> {
+  return viewLog(studentId, seer);
 }
 
 export async function withdrawFromStartup(studentId: string, startupId: string): Promise<void> {
