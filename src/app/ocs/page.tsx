@@ -1,8 +1,8 @@
 import type { LogoRef, OcsStats, Startup } from "@/core/types";
-import { IconBriefcase, IconBuilding, IconLock, IconPeople } from "@/components/icons";
-import { Arrive, Count, Lead, Opening, Raised, Rule, Section, SectionHeading, Smoked, Statement } from "@/components/kit";
-import { Feed, Funnel, Key, Ledger, Split, StartupTable } from "@/components/ocs/parts";
-import { plural } from "@/components/ui";
+import { type IconComponent, IconBriefcase, IconBuilding, IconPeople } from "@/components/icons";
+import { Card, EmptyState, Heading, Page, SampleTag, Stat, Title, cx, plural, timeAgo } from "@/components/ui";
+import { FunnelBars, SplitBar } from "@/components/ocs/bars";
+import { StartupLogo } from "@/components/faces";
 import { getOcsStats } from "@/server/ocs";
 import { listStartups } from "@/server/startups";
 import { introSeer } from "@/server/ownership";
@@ -25,22 +25,18 @@ export default async function OcsDashboard() {
   }
 
   return (
-    <main>
-      <Opening tall title="How Patron is working for Yale students" lead="Students link their work once. Startups post roles and get a few people back, each with reasons tied to real work.">
-        <p className="flex max-w-[62ch] items-start gap-2.5 text-small text-ink-3">
-          <IconLock className="mt-[3px] size-3.5 shrink-0" />
-          A student&apos;s name reaches a startup only after they say yes, and never appears on this page.
-        </p>
-      </Opening>
-      {stats ? (
-        <Dashboard stats={stats} samples={samples} logos={logos} />
-      ) : (
-        <Section>
-          <SectionHeading lead="Reload the page in a moment.">Patron couldn&apos;t load the numbers</SectionHeading>
-          <Pricing />
-        </Section>
+    <Page>
+      <Title>How Patron is working for Yale students</Title>
+      <p className="mt-1.5 max-w-[680px] text-ink-2">Students link their work once. Startups post roles and get a few people back, each with reasons tied to real work. A student&apos;s name reaches a startup only after they say yes, and never appears on this page.</p>
+
+      {stats ? <Dashboard stats={stats} samples={samples} logos={logos} /> : (
+        <EmptyState className="mt-8" title="Patron couldn't load the numbers">
+          Reload the page in a moment.
+        </EmptyState>
       )}
-    </main>
+
+      <p className="mt-12 text-small text-ink-3">Students use Patron free. Startups post roles free and pay $1,000 only when they hire. Yale&apos;s license is $5,000 a year.</p>
+    </Page>
   );
 }
 
@@ -53,129 +49,152 @@ function Dashboard({ stats, samples, logos }: { stats: OcsStats; samples: Set<st
     { label: "First conversations", value: f.conversations },
     { label: "Interviews", value: f.interviews },
     { label: "Offers", value: f.offers },
-    // The step the rest led to. It takes the page's one accent once there is a hire to show.
-    { label: "Hires", value: f.hires, accent: f.hires > 0 },
+    { label: "Hires", value: f.hires, tone: "moss" as const },
   ];
   const funnelEmpty = funnel.every((r) => r.value === 0);
-  const ended = endedLine(stats.ended);
   const wc = stats.worthContinuing;
   const answered = wc.yes + wc.no;
 
   return (
     <>
-      <Section>
-        <SectionHeading lead="This is how many students, startups and roles are on Patron today.">Who is on Patron</SectionHeading>
-        <Ledger
-          rows={[
-            {
-              title: "Students",
-              icon: IconPeople,
-              counts: [
-                { value: stats.students.signedUp, label: "Signed up" },
-                { value: stats.students.connectedWork, label: "Linked their work" },
-                { value: stats.students.published, label: "Open to matching" },
-              ],
-            },
-            {
-              title: "Startups",
-              icon: IconBuilding,
-              counts: [
-                { value: stats.startups.active, label: "With a live role" },
-                { value: stats.startups.verified, label: "Verified" },
-              ],
-            },
-            {
-              title: "Roles",
-              icon: IconBriefcase,
-              counts: [
-                // "open" is a role nobody has searched yet and "matched" is one that has been, so together they are every live role.
-                { value: stats.roles.open + stats.roles.matched, label: "Open" },
-                { value: stats.roles.matched, label: "Searched" },
-              ],
-            },
-          ]}
-        />
-      </Section>
+      <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[3fr_2fr_2fr]">
+        <StatGroup title="Students" icon={IconPeople}>
+          <Stat value={stats.students.signedUp} label="signed up" />
+          <Stat value={stats.students.connectedWork} label="linked their work" />
+          <Stat value={stats.students.published} label="open to matching" />
+        </StatGroup>
+        <StatGroup title="Startups" icon={IconBuilding}>
+          <Stat value={stats.startups.active} label="with a live role" />
+          <Stat value={stats.startups.verified} label="verified" />
+        </StatGroup>
+        <StatGroup title="Roles" icon={IconBriefcase}>
+          {/* "open" is a role nobody has searched yet and "matched" is one that has been, so together they are every live role. */}
+          <Stat value={stats.roles.open + stats.roles.matched} label="open" />
+          <Stat value={stats.roles.matched} label="searched" />
+        </StatGroup>
+      </div>
 
-      <Section tone="night">
-        <SectionHeading lead="Every step after the shortlist needs the student's yes first.">From shortlist to hire</SectionHeading>
-        {funnelEmpty ? (
-          <Arrive i={2} className="mt-10">
-            <Smoked className="px-6 py-7">
-              <p className="text-heading font-medium text-ink">No students shortlisted yet.</p>
-              <p className="mt-1 text-ink-2">The first shortlist a startup gets will show up here.</p>
-            </Smoked>
-          </Arrive>
-        ) : (
-          <Funnel steps={funnel} />
-        )}
-        {f.declined > 0 || ended ? (
-          <Arrive i={8} className="mt-10 space-y-1.5 text-small text-ink-3 md:mt-12">
-            {f.declined > 0 ? <p>Students declined {plural(f.declined, "request")}. Patron doesn&apos;t tell the startup why.</p> : null}
-            {ended ? <p>{ended}</p> : null}
-          </Arrive>
-        ) : null}
-      </Section>
+      <div className="mt-3 grid grid-cols-[minmax(0,1fr)] items-start gap-3 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <div className="grid gap-3">
+          <Card as="section" className="p-5">
+            <Heading>From shortlist to hire</Heading>
+            <p className="text-small text-ink-3">A founder can ask for an intro. Every step after that needs the student&apos;s yes.</p>
+            <div className="mt-5">
+              {funnelEmpty ? (
+                <p className="rounded-control bg-sunken px-4 py-6 text-center text-small text-ink-2">No students shortlisted yet. The first shortlist a startup gets will show up here.</p>
+              ) : (
+                <FunnelBars rows={funnel} />
+              )}
+            </div>
+            {f.declined > 0 ? (
+              <p className="mt-4 border-t border-hairline pt-3 text-small text-ink-3">
+                Students declined {plural(f.declined, "request")}. Patron doesn&apos;t tell the startup why.
+              </p>
+            ) : null}
+            {endedLine(stats.ended) ? <p className={cx("text-small text-ink-3", f.declined > 0 ? "mt-1.5" : "mt-4 border-t border-hairline pt-3")}>{endedLine(stats.ended)}</p> : null}
+          </Card>
 
-      <Section>
-        <SectionHeading lead="After a first conversation, the student and the startup each say whether it was worth continuing.">Worth continuing</SectionHeading>
-        {/* On a phone the bar sits right under its two counts. From a laptop up it runs the full width under both columns. */}
-        <div className="mt-10 grid grid-cols-[minmax(0,1fr)] items-end gap-x-16 gap-y-8 md:mt-14 lg:grid-cols-2">
-          {answered ? (
-            <>
-              <div className="flex gap-x-12 sm:gap-x-20 lg:col-start-1 lg:row-start-1">
-                <Count size="lg" i={2} value={wc.yes} label={<Key tone="yes">Said yes</Key>} />
-                <Count size="lg" i={3} value={wc.no} label={<Key tone="no">Said no</Key>} />
-              </div>
-              <Split yes={wc.yes} no={wc.no} i={4} className="-mt-2 lg:col-span-2 lg:row-start-2 lg:mt-0" />
-            </>
+          <Card as="section" className="p-5">
+            <Heading>Worth continuing</Heading>
+            <p className="text-small text-ink-3">After a first conversation, the student and the startup each say whether it was worth continuing. These answers are how Patron checks that its matches work for both sides.</p>
+            <div className="mt-4">
+              {answered ? (
+                <>
+                  <SplitBar yes={wc.yes} no={wc.no} />
+                  <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-1 text-small">
+                    <span className="inline-flex items-center gap-1.5 text-ink">
+                      <span className="size-2 rounded-full bg-moss" />
+                      {wc.yes} said yes
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-ink-2">
+                      <span className="size-2 rounded-full bg-ink-4" />
+                      {wc.no} said no
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <p className="text-small text-ink-2">No one has answered yet. Answers come in after the first conversations.</p>
+              )}
+            </div>
+          </Card>
+        </div>
+
+        <Card as="section" className="p-5">
+          <Heading>Lately</Heading>
+          {stats.recent.length ? (
+            <ul className="mt-3 space-y-2.5">
+              {stats.recent.map((r, i) => (
+                <li key={i} className="flex items-baseline gap-3">
+                  <span className="min-w-0 flex-1 text-small text-ink">{r.text}</span>
+                  <span className="shrink-0 text-label tabular-nums text-ink-3">{timeAgo(r.at)}</span>
+                </li>
+              ))}
+            </ul>
           ) : (
-            <Arrive i={2} className="lg:col-start-1 lg:row-start-1">
-              <Lead>No one has answered yet. Answers come in after the first conversations.</Lead>
-            </Arrive>
+            <p className="mt-1 text-small text-ink-2">Nothing yet. Shortlists, intros and hires will show up here as they happen.</p>
           )}
-          <Arrive i={4} className="lg:col-start-2 lg:row-start-1">
-            <Statement className="max-w-[26ch] lg:pb-1">It&apos;s the clearest sign a match was right for both sides.</Statement>
-          </Arrive>
-        </div>
-      </Section>
+        </Card>
+      </div>
 
-      <Section tone="floor">
-        <SectionHeading lead="Startups that have joined Patron and what came of their roles.">By startup</SectionHeading>
+      <Card as="section" className="mt-3 overflow-hidden">
+        <div className="px-5 pb-3 pt-5">
+          <Heading>By startup</Heading>
+          <p className="text-small text-ink-3">Startups that have joined Patron and what came of their roles.</p>
+        </div>
         {stats.byStartup.length ? (
-          <Arrive i={2} className="mt-8 md:mt-10">
-            <Raised className="overflow-hidden">
-              <StartupTable rows={stats.byStartup.map((s) => ({ ...s, logo: logos.get(s.startupId), sample: samples.has(s.startupId) }))} />
-            </Raised>
-          </Arrive>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[560px] text-small">
+              <thead>
+                <tr className="border-y border-hairline text-left text-label text-ink-3">
+                  <th className="px-5 py-2 font-medium">Startup</th>
+                  <Num head>Roles</Num>
+                  <Num head>Intros</Num>
+                  <Num head>Interviews</Num>
+                  <Num head>Hires</Num>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-hairline">
+                {stats.byStartup.map((s) => (
+                  <tr key={s.startupId} className="transition-colors hover:bg-sunken/50">
+                    <td className="px-5 py-2.5">
+                      <span className="flex items-center gap-2">
+                        <StartupLogo name={s.name} logo={logos.get(s.startupId)} size={20} className="mr-0.5" />
+                        <span className="font-medium text-ink">{s.name}</span>
+                        {samples.has(s.startupId) ? <SampleTag /> : null}
+                      </span>
+                    </td>
+                    <Num>{s.roles}</Num>
+                    <Num>{s.intros}</Num>
+                    <Num>{s.interviews}</Num>
+                    <Num moss={s.hires > 0}>{s.hires}</Num>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ) : (
-          <Arrive i={2} className="mt-8">
-            <Lead>No startups have joined yet.</Lead>
-          </Arrive>
+          <p className="px-5 pb-5 text-small text-ink-2">No startups have joined yet.</p>
         )}
-      </Section>
-
-      <Section>
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-          <SectionHeading className="self-start" lead={stats.recent.length ? "Shortlists, intros and hires show up here as they happen." : "Nothing yet. Shortlists, intros and hires will show up here as they happen."}>
-            Lately
-          </SectionHeading>
-          {stats.recent.length ? <Feed items={stats.recent} /> : null}
-        </div>
-        <Pricing />
-      </Section>
+      </Card>
     </>
   );
 }
 
-/** What Patron costs each side. The quiet last line of the page. */
-function Pricing() {
+function StatGroup({ title, icon: Icon, children }: { title: string; icon: IconComponent; children: React.ReactNode }) {
   return (
-    <div className="mt-14 md:mt-20">
-      <Rule />
-      <p className="mt-5 text-small text-ink-3">Students use Patron free. Startups post roles free and pay $1,000 only when they hire. Yale&apos;s license is $5,000 a year.</p>
-    </div>
+    <Card as="section" className="p-5">
+      <p className="flex items-center gap-2 text-small font-semibold text-ink">
+        <Icon className="size-4 text-ink-3" />
+        {title}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-x-10 gap-y-4">{children}</div>
+    </Card>
   );
+}
+
+function Num({ children, head, moss }: { children: React.ReactNode; head?: boolean; moss?: boolean }) {
+  if (head) return <th className="w-[110px] px-5 py-2 text-right font-medium">{children}</th>;
+  return <td className={cx("px-5 py-2.5 text-right tabular-nums", moss ? "font-semibold text-moss-ink" : children === 0 ? "text-ink-4" : "text-ink")}>{children}</td>;
 }
 
 /** "3 intros ended without a hire: 1 after the first conversation and 2 after the interview." Counts only. */
