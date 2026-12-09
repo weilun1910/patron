@@ -84,3 +84,371 @@
     opacity: 0;
   }
 }
+
+/* ==========================================================================================================
+ * Hero film (test page /home-film). Everything from here to the end of the file belongs to the film hero
+ * and the side bands, and nothing above it was changed.
+ * ========================================================================================================== */
+
+/*
+ * The film panel and its look. This block is the only place the look is set, so it is the same for whatever
+ * footage is listed in public/film/clips.json. It is a light touch: contrast comes down a little, colour comes
+ * down a little, the blacks are lifted a few points toward a warm brown, and there is fine grain on top. It adds
+ * no colour of its own. The film is there for atmosphere, so each layout then sets it back a step further: a
+ * veil of the page's own paper where it sits beside the words (soft), or a darker veil where words sit on it (dim).
+ */
+.hv2-film {
+  position: relative;
+  isolation: isolate;
+  /* Clipped, and not a box that can be scrolled: the grain is larger than the panel, and focus must not be able to slide the picture sideways. */
+  overflow: hidden;
+  overflow: clip;
+  border-radius: 16px;
+  /* What the panel holds before any picture arrives. */
+  background: var(--color-sunken, #eeece3);
+}
+/* Holds the still and the videos, under the look. */
+.hv2-film-reel {
+  position: absolute;
+  inset: 0;
+}
+.hv2-film-shot {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.hv2-film[data-graded="true"] .hv2-film-shot {
+  filter: contrast(0.95) saturate(0.9);
+}
+/* The still waits until film.tsx has framed it, so it never shows in one place and then jumps to another. */
+.hv2-film-still {
+  opacity: 0;
+  transition: opacity 240ms ease-out;
+}
+.hv2-film-still[data-aimed="true"] {
+  opacity: 1;
+}
+/* One video per file. film.tsx shows the one whose shot is up. */
+.hv2-film-clip {
+  opacity: 0;
+  z-index: 1;
+}
+.hv2-film-clip[data-on="true"] {
+  opacity: 1;
+}
+.hv2-film-lift,
+.hv2-film-veil,
+.hv2-film-grain {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+/* Lifts the blacks a few points instead of leaving them at zero. */
+.hv2-film-lift {
+  background: #2b2118;
+  mix-blend-mode: screen;
+  opacity: 0.4;
+}
+/* Nothing until a layout sets the film back (soft, dim and melt, below). */
+.hv2-film-veil {
+  display: none;
+}
+.hv2-film-grain {
+  inset: -72px;
+  z-index: 4;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 240px 240px;
+  mix-blend-mode: overlay;
+  opacity: 0.16;
+}
+@keyframes hv2-grain {
+  0% {
+    transform: translate(0, 0);
+  }
+  20% {
+    transform: translate(-31px, 17px);
+  }
+  40% {
+    transform: translate(23px, -41px);
+  }
+  60% {
+    transform: translate(-47px, -13px);
+  }
+  80% {
+    transform: translate(37px, 29px);
+  }
+}
+/* The grain only moves while the picture does. */
+.hv2-film[data-playing="true"] .hv2-film-grain {
+  animation: hv2-grain 600ms steps(1) infinite;
+}
+.hv2-film[data-graded="false"] .hv2-film-lift,
+.hv2-film[data-graded="false"] .hv2-film-veil,
+.hv2-film[data-graded="false"] .hv2-film-grain {
+  display: none;
+}
+/* Pause and play. Small and quiet until the pointer or the keyboard reaches it. */
+.hv2-film-control {
+  color: var(--color-ink, #1b1a16);
+  background: rgb(246 245 239 / 0.42);
+  opacity: 0.7;
+  transition:
+    opacity 160ms ease-out,
+    background-color 160ms ease-out;
+}
+/* A larger area to press than the mark itself. */
+.hv2-film-control::before {
+  content: "";
+  position: absolute;
+  inset: -10px;
+}
+.hv2-film-control:hover,
+.hv2-film-control:focus-visible {
+  background: rgb(246 245 239 / 0.94);
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hv2-film[data-playing="true"] .hv2-film-grain {
+    animation: none;
+  }
+}
+
+/* Soft: beside the words. A veil of paper and a little less contrast, so the cards and the type stay the sharpest things on the page. */
+.hv2-film-soft[data-graded="true"] .hv2-film-shot {
+  filter: contrast(0.88) saturate(0.8);
+}
+.hv2-film-soft .hv2-film-veil {
+  display: block;
+  background: var(--color-paper, #f6f5ef);
+  opacity: 0.2;
+}
+.hv2-film-soft {
+  box-shadow: inset 0 0 0 1px rgb(27 26 22 / 0.06);
+}
+/*
+ * Further back again, for a film wide enough to fill the first screen: more paper over it and a touch out of
+ * focus, so it reads as the room the page sits in.
+ */
+.hv2-film-far[data-graded="true"] .hv2-film-shot {
+  filter: contrast(0.84) saturate(0.72) blur(1.2px);
+}
+.hv2-film-far .hv2-film-veil {
+  opacity: 0.34;
+}
+.hv2-film-far .hv2-film-reel {
+  inset: -8px;
+}
+
+/*
+ * Dim: behind white words. The picture is darkened and taken a little out of focus all over, and darkened further
+ * only on the side the words sit. --hv2-film-shade is that darker side.
+ */
+.hv2-film-dim {
+  background: #2a251d;
+  --hv2-film-shade: linear-gradient(to right, rgb(20 15 9 / 0.56) 0%, rgb(20 15 9 / 0.42) 40%, rgb(20 15 9 / 0.1) 72%, rgb(20 15 9 / 0.1) 100%);
+}
+.hv2-film-dim[data-graded="true"] .hv2-film-shot {
+  filter: brightness(0.74) contrast(0.9) saturate(0.8) blur(1.5px);
+}
+.hv2-film-dim .hv2-film-veil {
+  display: block;
+  background: var(--hv2-film-shade);
+}
+/* A card with the headline in its lower left corner: the shade gathers in that corner. */
+.hv2-film-corner {
+  --hv2-film-shade: linear-gradient(to top, rgb(20 15 9 / 0.62) 0%, rgb(20 15 9 / 0.3) 36%, rgb(20 15 9 / 0) 62%), linear-gradient(to right, rgb(20 15 9 / 0.34) 0%, rgb(20 15 9 / 0) 60%);
+}
+/* On a phone the headline runs the width of the card, so the shade comes up further behind it. */
+@media (max-width: 639px) {
+  .hv2-film-corner {
+    --hv2-film-shade: linear-gradient(to top, rgb(20 15 9 / 0.68) 0%, rgb(20 15 9 / 0.5) 44%, rgb(20 15 9 / 0) 80%);
+  }
+}
+/* A small line of words that stands on the film away from the shade gets a quiet backing of its own. */
+.hv2-on-film-chip {
+  border-radius: 999px;
+  padding: 3px 10px;
+  margin-left: 6px;
+  color: var(--color-paper, #f6f5ef);
+  background: rgb(20 15 9 / 0.42);
+}
+/* The film as the back of a whole section, edge to edge. */
+.hv2-film.hv2-film-back {
+  position: absolute;
+  inset: 0;
+  border-radius: 0;
+}
+/*
+ * Behind a whole section the film is only light and colour: softer than in a card, and the reel reaches past the
+ * panel so the blur never thins out at an edge. On a phone the panel is tall, which crops the footage to one
+ * large figure, so there it is blurred until it is tone and nothing else.
+ */
+.hv2-film-back .hv2-film-reel {
+  inset: -16px;
+}
+.hv2-film-back[data-graded="true"] .hv2-film-shot {
+  filter: brightness(0.7) contrast(0.9) saturate(0.78) blur(3px);
+}
+@media (max-width: 639px) {
+  .hv2-film-back[data-graded="true"] .hv2-film-shot {
+    filter: brightness(0.6) contrast(0.9) saturate(0.72) blur(9px);
+  }
+}
+/* White words on the film get a faint shadow of their own, for the frames where the picture behind them is pale. */
+.hv2-on-film {
+  text-shadow: 0 1px 14px rgb(20 15 9 / 0.35);
+}
+.hv2-film-dim .hv2-film-control {
+  color: var(--color-paper, #f6f5ef);
+  background: rgb(20 15 9 / 0.3);
+}
+.hv2-film-dim .hv2-film-control:hover,
+.hv2-film-dim .hv2-film-control:focus-visible {
+  background: rgb(20 15 9 / 0.62);
+}
+
+/*
+ * Melt: the film with no frame. It runs off the top right corner of the window, under the top bar, and fades into
+ * the paper toward the words on its left and toward the cards below. The fade is a mask on the film, so what shows
+ * through is the page's own paper. The footage is flipped left to right here, so the opening shot's sunlit wall,
+ * which is nearly the paper's colour, is the side that fades.
+ */
+.hv2-melt {
+  --hv2-melt-h: clamp(168px, 22vh, 220px);
+}
+.hv2-melt-box {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: var(--hv2-melt-h);
+}
+.hv2-melt-words {
+  padding-top: calc(var(--hv2-melt-h) * 0.7);
+}
+.hv2-film.hv2-film-melt {
+  border-radius: 0;
+  background: transparent;
+  --hv2-melt-down: linear-gradient(to bottom, #000 0%, #000 34%, rgb(0 0 0 / 0.94) 42%, rgb(0 0 0 / 0.8) 50%, rgb(0 0 0 / 0.6) 58%, rgb(0 0 0 / 0.4) 66%, rgb(0 0 0 / 0.22) 74%, rgb(0 0 0 / 0.08) 84%, transparent 96%);
+  -webkit-mask-image: var(--hv2-melt-down);
+  mask-image: var(--hv2-melt-down);
+}
+.hv2-film-melt .hv2-film-reel {
+  transform: scaleX(-1);
+}
+/*
+ * Everything drawn in the film stops short of the bottom edge, where the fade has already reached nothing. A
+ * browser drawing the page at a fractional scale can leave the last row of a faded layer unfaded, which shows
+ * as a hairline across the page; with nothing in that row there is nothing to leave.
+ */
+.hv2-film-melt .hv2-film-reel,
+.hv2-film-melt .hv2-film-lift,
+.hv2-film-melt .hv2-film-veil,
+.hv2-film-melt .hv2-film-grain {
+  bottom: 10px;
+}
+/* Set back like the soft panel: less contrast, and a thin veil of paper over the part that is clear. */
+.hv2-film-melt[data-graded="true"] .hv2-film-shot {
+  filter: contrast(0.88) saturate(0.8);
+}
+.hv2-film-melt[data-graded="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 10px;
+  z-index: 3;
+  pointer-events: none;
+  background: var(--color-paper, #f6f5ef);
+  opacity: 0.14;
+}
+/*
+ * Where the picture goes out, its colour is drawn toward the paper's. A cool shadow mixed with warm paper comes
+ * out a grey-green; with its colour taken toward the paper's first, it goes out through the paper's own greys.
+ */
+.hv2-film-melt .hv2-film-veil {
+  display: block;
+  background: #8c877c;
+  mix-blend-mode: color;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 36%, #000 78%);
+  mask-image: linear-gradient(to bottom, transparent 36%, #000 78%);
+}
+@media (min-width: 640px) {
+  .hv2-melt {
+    --hv2-melt-h: clamp(200px, 30vh, 300px);
+  }
+}
+@media (min-width: 1024px) {
+  .hv2-melt {
+    --hv2-melt-h: clamp(440px, 66vh, 620px);
+  }
+  .hv2-melt-box {
+    inset: 0 0 auto auto;
+    width: min(62vw, 1180px);
+  }
+  .hv2-melt-words {
+    padding-top: 3.5rem;
+  }
+  /* The picture starts lower than the words, so the clear part of the film is above it. */
+  .hv2-melt-picture {
+    padding-top: calc(var(--hv2-melt-h) * 0.4);
+  }
+  .hv2-film.hv2-film-melt {
+    --hv2-melt-side: linear-gradient(to right, transparent 0%, rgb(0 0 0 / 0.06) 8%, rgb(0 0 0 / 0.2) 16%, rgb(0 0 0 / 0.42) 24%, rgb(0 0 0 / 0.66) 32%, rgb(0 0 0 / 0.86) 40%, #000 50%);
+    -webkit-mask-image: var(--hv2-melt-down), var(--hv2-melt-side);
+    mask-image: var(--hv2-melt-down), var(--hv2-melt-side);
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+  }
+  .hv2-film-melt .hv2-film-veil {
+    -webkit-mask-image: linear-gradient(to bottom, transparent 36%, #000 78%), linear-gradient(to left, transparent 52%, #000 86%);
+    mask-image: linear-gradient(to bottom, transparent 36%, #000 78%), linear-gradient(to left, transparent 52%, #000 86%);
+  }
+}
+
+/* The numbers that flip between layouts on the test page. */
+.hv2-switch {
+  position: fixed;
+  right: 10px;
+  bottom: 10px;
+  z-index: 40;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--color-hairline, #e2dfd4);
+  border-radius: 999px;
+  background: rgb(253 252 249 / 0.86);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-3, #736f66);
+  opacity: 0.8;
+  transition: opacity 160ms ease-out;
+}
+.hv2-switch:hover,
+.hv2-switch:focus-within {
+  opacity: 1;
+}
+.hv2-switch a {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+}
+.hv2-switch a:hover {
+  color: var(--color-ink, #1b1a16);
+  background: var(--color-sunken, #eeece3);
+}
+.hv2-switch a[aria-current="page"] {
+  color: var(--color-paper, #f6f5ef);
+  background: var(--color-ink, #1b1a16);
+}
+@media (min-width: 640px) {
+  .hv2-switch {
+    right: 16px;
+    bottom: 16px;
+  }
+}
