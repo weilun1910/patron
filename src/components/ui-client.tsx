@@ -96,16 +96,17 @@ export function Toggle({ on, onChange, label, disabled, size = "md" }: { on: boo
 
 /* ---------- segmented control ---------- */
 
-export function Segmented<T extends string>({ value, onChange, options, size = "md" }: { value: T; onChange: (v: T) => void; options: Array<{ value: T; label: React.ReactNode }>; size?: "sm" | "md" }) {
+export function Segmented<T extends string>({ value, onChange, options, size = "md", label }: { value: T; onChange: (v: T) => void; options: Array<{ value: T; label: React.ReactNode }>; size?: "sm" | "md"; /** Names the group for a screen reader, like "Kind of source". */ label?: string }) {
   const group = useId();
   return (
-    <div className={cx("inline-flex rounded-full bg-sunken p-0.5", size === "sm" ? "h-8" : "h-9")}>
+    <div role="group" aria-label={label} className={cx("inline-flex rounded-full bg-sunken p-0.5", size === "sm" ? "h-8" : "h-9")}>
       {options.map((o) => {
         const active = o.value === value;
         return (
           <button
             key={o.value}
             type="button"
+            aria-pressed={active}
             onClick={() => onChange(o.value)}
             className={cx("relative rounded-full px-3 text-small font-medium transition-colors", active ? "text-ink" : "text-ink-3 hover:text-ink-2")}
           >
