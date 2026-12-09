@@ -6,6 +6,7 @@ import { Button, EmptyState, Heading, LinkButton, Pill, SampleTag, Title, plural
 import { Working } from "@/components/ui-client";
 import { VerifyCard } from "@/components/startup/home-verify";
 import { type MatchRunView, getShortlist, getStartup } from "@/server/startups";
+import { startupPage } from "@/server/ownership";
 
 interface RoleRow {
   role: Role;
@@ -15,6 +16,7 @@ interface RoleRow {
 
 export default async function StartupHome({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  await startupPage(id);
   const startup = await getStartup(id).catch(() => null);
   if (!startup) notFound();
 

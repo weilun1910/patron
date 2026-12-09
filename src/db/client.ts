@@ -59,7 +59,9 @@ export async function ready(): Promise<void> {
       const sql = sqlClient();
       const rows = await sql<{ table_name: string }[]>`select table_name from information_schema.tables where table_schema = 'public'`;
       const have = new Set(rows.map((r) => r.table_name));
-      const missing = REQUIRED_TABLES.filter((t) => !have.has(t));
+      // owner_keys is only read when the owner check is on, so a laptop without it keeps working as before.
+      const required = process.env.PATRON_REQUIRE_OWNER === "1" ? [...REQUIRED_TABLES, "owner_keys"] : REQUIRED_TABLES;
+      const missing = required.filter((t) => !have.has(t));
       if (missing.length === 0) return;
       if (process.env.NEXT_RUNTIME) {
         throw new Error(`Database schema missing tables (${missing.join(", ")}). Run \`npm run db:push\`.`);

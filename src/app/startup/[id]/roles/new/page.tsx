@@ -4,6 +4,7 @@ import { IconArrowLeft } from "@/components/icons";
 import { Card, EmptyState, LinkButton, Title } from "@/components/ui";
 import { NewRoleForm } from "@/components/startup/new-role-form";
 import { getStartup } from "@/server/startups";
+import { startupPage } from "@/server/ownership";
 
 const NEXT_STEPS = [
   "Patron turns the posting into four to seven requirements. Each one describes something a person has done, so Patron can check it against real work.",
@@ -13,6 +14,7 @@ const NEXT_STEPS = [
 
 export default async function PostRole({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  await startupPage(id);
   const startup = await getStartup(id).catch(() => null);
   if (!startup) notFound();
 

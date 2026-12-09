@@ -5,11 +5,16 @@ import { PreviewCard, type PreviewLink, type PreviewWork } from "@/components/st
 import { HiddenUntilApproved, PreviewViewers, type ViewerGroup } from "@/components/student/preview-viewers";
 import { getViewLog } from "@/server/startups";
 import { getAnonymizedPreview, getProfile } from "@/server/students";
+import { studentPreviewAccess } from "@/server/ownership";
 
 const WORK_TYPES = new Set(["project", "experience", "writing", "course"]);
 
 export default async function PreviewPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  // With the owner check on, someone else's profile gets the founder's view only (src/server/ownership.ts).
+  const access = await studentPreviewAccess(id);
+  if (access === "none") notFound();
+  if (access === "preview") return <AnonymousPreview id={id} />;
   const graph = await getProfile(id).catch(() => null);
   if (!graph) notFound();
   const [preview, log] = await Promise.all([getAnonymizedPreview(id).catch(() => null), getViewLog(id)]);
@@ -73,6 +78,39 @@ export default async function PreviewPage({ params }: { params: Promise<{ id: st
           <HiddenUntilApproved />
           <PreviewViewers studentId={id} published={student.published} groups={groups} />
         </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Someone else's profile, as a founder sees it in a shortlist before the student says yes: no name, email, links or
+ * view log, and nothing at all until the student has published.
+ */
+async function AnonymousPreview({ id }: { id: string }) {
+  const graph = await getProfile(id).catch(() => null);
+  if (!graph) notFound();
+  const { student } = graph;
+  const preview = student.published && student.anonymizedHeadline ? await getAnonymizedPreview(id).catch(() => null) : null;
+  return (
+    <div>
+      <Title>What a startup sees before this student says yes</Title>
+      <p className="mt-1.5 max-w-[640px] text-ink-2">Founders see a card like this in their shortlist, with reasons written for their role. The student&apos;s name, email and links stay hidden until they approve an intro.</p>
+      <div className="mt-9 max-w-[780px]">
+        {preview?.headline ? (
+          <PreviewCard
+            anonymousOnly
+            name=""
+            email=""
+            headline={preview.headline}
+            bullets={preview.bullets ?? []}
+            evidence={preview.evidence.map((e, i) => ({ ...e, evidenceId: `e${i}`, revealed: null }))}
+            links={[]}
+            work={[]}
+          />
+        ) : (
+          <EmptyState title="This student hasn't shared a summary yet">Their card shows up here once they publish it to startups.</EmptyState>
+        )}
       </div>
     </div>
   );

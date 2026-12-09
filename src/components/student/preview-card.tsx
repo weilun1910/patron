@@ -42,6 +42,7 @@ export function PreviewCard({
   evidence,
   links,
   work,
+  anonymousOnly = false,
 }: {
   name: string;
   email: string;
@@ -50,30 +51,36 @@ export function PreviewCard({
   evidence: EvidencePreview[];
   links: PreviewLink[];
   work: PreviewWork[];
+  /** Someone else's profile on a shared copy of Patron: the card before approval only, with no switch. */
+  anonymousOnly?: boolean;
 }) {
   const [mode, setMode] = useState<Mode>("before");
   const reduce = useReducedMotion();
-  const before = mode === "before";
+  const before = anonymousOnly || mode === "before";
   const delayAt = (i: number) => Math.min(i, MAX_STEPS) * STEP;
   const workDelay = delayAt(evidence.length + 2);
 
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Segmented
-          value={mode}
-          onChange={setMode}
-          options={[
-            { value: "before", label: "Before you approve" },
-            { value: "after", label: "After you approve" },
-          ]}
-        />
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.p key={mode} initial={{ opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -3 }} transition={fade} className="text-small text-ink-3">
-            {before ? "This is what a founder sees, plus reasons written for their role." : "Only the startup you approve sees this."}
-          </motion.p>
-        </AnimatePresence>
-      </div>
+      {anonymousOnly ? (
+        <p className="text-small text-ink-3">This is what a founder sees, plus reasons written for their role.</p>
+      ) : (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Segmented
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: "before", label: "Before you approve" },
+              { value: "after", label: "After you approve" },
+            ]}
+          />
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.p key={mode} initial={{ opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -3 }} transition={fade} className="text-small text-ink-3">
+              {before ? "This is what a founder sees, plus reasons written for their role." : "Only the startup you approve sees this."}
+            </motion.p>
+          </AnimatePresence>
+        </div>
+      )}
 
       <Card as="article" className="relative mt-4 overflow-hidden p-6">
         <motion.span aria-hidden className="absolute inset-x-0 top-0 h-0.5 origin-left bg-moss" initial={false} animate={{ scaleX: before ? 0 : 1 }} transition={settle} />

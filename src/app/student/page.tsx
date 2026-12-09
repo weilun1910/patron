@@ -3,6 +3,7 @@ import { IconArrowRight, IconPlus } from "@/components/icons";
 import type { Student } from "@/core/types";
 import { EmptyState, Hint, Page, Pill, SampleTag, Title } from "@/components/ui";
 import { listStudents } from "@/server/students";
+import { visibleIds } from "@/server/ownership";
 
 // Reads live data on every request. Without this the production build freezes the page at build time.
 export const dynamic = "force-dynamic";
@@ -11,7 +12,8 @@ export default async function ChooseStudent() {
   let students: Student[] = [];
   let failed = false;
   try {
-    students = (await listStudents()).slice().sort((a, b) => Number(a.isSample) - Number(b.isSample) || a.name.localeCompare(b.name));
+    // With the owner check on, only the samples and the profiles this browser made (src/server/ownership.ts).
+    students = (await visibleIds(await listStudents())).slice().sort((a, b) => Number(a.isSample) - Number(b.isSample) || a.name.localeCompare(b.name));
   } catch {
     failed = true;
   }

@@ -3,6 +3,7 @@ import { IconArrowRight, IconPlus, IconVerified } from "@/components/icons";
 import type { Startup } from "@/core/types";
 import { EmptyState, Page, Pill, SampleTag, Title, stageWord } from "@/components/ui";
 import { listStartups } from "@/server/startups";
+import { visibleIds } from "@/server/ownership";
 
 const people = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "person" : "people"}`;
 
@@ -13,7 +14,8 @@ export default async function ChooseStartup() {
   let startups: Startup[] = [];
   let failed = false;
   try {
-    startups = await listStartups();
+    // With the owner check on, only the samples and the startups this browser added (src/server/ownership.ts).
+    startups = await visibleIds(await listStartups());
   } catch {
     failed = true;
   }

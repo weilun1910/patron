@@ -1,6 +1,7 @@
 import "server-only";
 import { listStudents } from "@/server/students";
 import { listStartups } from "@/server/startups";
+import { visibleIds } from "@/server/ownership";
 
 export interface DirectoryEntry {
   id: string;
@@ -14,11 +15,12 @@ export interface DirectoryEntry {
  * not, so their names are never part of a founder or OCS page. The student picker asks for them separately
  * (see loadStudentDirectory) and only on the student side.
  *
- * There is no login in the MVP, so the picker stands in for one.
+ * There is no login in the MVP, so the picker stands in for one. With the owner check on (src/server/ownership.ts),
+ * both lists hold only the samples and what this browser made, since nothing else would open.
  */
 export async function loadDirectory(): Promise<{ startups: DirectoryEntry[]; error: string | null }> {
   try {
-    const startups = await listStartups();
+    const startups = await visibleIds(await listStartups());
     return {
       startups: startups
         .slice()
@@ -33,7 +35,7 @@ export async function loadDirectory(): Promise<{ startups: DirectoryEntry[]; err
 
 /** Who a student can sign in as. Only the student side of the app asks for this. */
 export async function loadStudentDirectory(): Promise<DirectoryEntry[]> {
-  const students = await listStudents();
+  const students = await visibleIds(await listStudents());
   return students
     .slice()
     .sort((a, b) => Number(a.isSample) - Number(b.isSample) || a.name.localeCompare(b.name))

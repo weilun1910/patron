@@ -66,3 +66,15 @@ export const llmModelState = pgTable("llm_model_state", {
   reason: text("reason"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Who may change a profile or a startup on a shared copy of Patron (PATRON_REQUIRE_OWNER=1). One row per student or
+ * startup made while the check was on: the SHA-256 of the secret key in its owner's cookie and edit link. The key
+ * itself is never stored. A profile with no row belongs to nobody until `npm run owner-link` makes it a key.
+ */
+export const ownerKeys = pgTable("owner_keys", {
+  subjectId: text("subject_id").primaryKey(),
+  kind: text("kind").notNull(), // student | startup
+  keyHash: text("key_hash").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});

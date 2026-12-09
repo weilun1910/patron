@@ -3,9 +3,11 @@ import type { FounderIntro } from "@/match/views";
 import { EmptyState, LinkButton, Title } from "@/components/ui";
 import { IntrosList } from "@/components/startup/intros-list";
 import { getIntrosForStartup, getStartup } from "@/server/startups";
+import { startupPage } from "@/server/ownership";
 
 export default async function StartupIntros({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  await startupPage(id);
   const startup = await getStartup(id).catch(() => null);
   if (!startup) notFound();
   let intros: FounderIntro[] = [];

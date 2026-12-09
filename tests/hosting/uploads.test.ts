@@ -3,6 +3,9 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+// The route checks ownership first (src/server/ownership.ts). With the check off, as here, that check returns at once.
+vi.mock("server-only", () => ({}));
+
 // A stand-in Blob store: put, get and del act on this map. Nothing here reaches Vercel.
 const store = vi.hoisted(() => ({ blobs: new Map<string, { bytes: Buffer; access: string; contentType?: string }>(), calls: [] as string[] }));
 vi.mock("@vercel/blob", () => ({

@@ -5,9 +5,11 @@ import type { FounderIntro } from "@/match/views";
 import { Card, EmptyState, Heading, LinkButton, Pill, Title, TrustChip, buttonClass } from "@/components/ui";
 import { RevealedProfile } from "@/components/startup/revealed-profile";
 import { getIntrosForStartup, getRevealedProfile } from "@/server/startups";
+import { startupPage } from "@/server/ownership";
 
 export default async function RevealedProfilePage({ params }: { params: Promise<{ id: string; introId: string }> }) {
   const { id, introId } = await params;
+  await startupPage(id);
 
   // The intro has to belong to this startup and be approved before the profile is opened (and the view logged).
   let intro: FounderIntro | undefined;

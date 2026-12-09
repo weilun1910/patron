@@ -146,7 +146,8 @@ function reduceRun(events: RunEvent[]) {
   return { sources, artifacts, evidence, nodes, edges, phase, reading, stats, message };
 }
 
-export function StudentWorkspace({ graph, suggestions, tips }: { graph: ProfileGraph; suggestions: Suggestion[]; tips: Tip[] }) {
+/** `readOnly`: a sample profile on a shared copy of Patron. Everything shows, and nothing can be changed or started. */
+export function StudentWorkspace({ graph, suggestions, tips, readOnly = false }: { graph: ProfileGraph; suggestions: Suggestion[]; tips: Tip[]; readOnly?: boolean }) {
   const router = useRouter();
   const studentId = graph.student.id;
   const [act, busy, error] = useAct();
@@ -265,7 +266,13 @@ export function StudentWorkspace({ graph, suggestions, tips }: { graph: ProfileG
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {run ? null : hasWork ? (
+          {run ? null : readOnly ? (
+            hasWork ? (
+              <Pill tone={published ? "moss" : "neutral"} dot>
+                {published ? "Matching anonymously" : "Not matching yet"}
+              </Pill>
+            ) : null
+          ) : hasWork ? (
             <>
               <Pill tone={published ? "moss" : "neutral"} dot>
                 {published ? "Matching anonymously" : "Not matching yet"}
@@ -296,7 +303,7 @@ export function StudentWorkspace({ graph, suggestions, tips }: { graph: ProfileG
       <AnimatePresence>{run && live ? <RunBanner key="run" kind={run.kind} live={live} onDismiss={() => setRun(null)} /> : null}</AnimatePresence>
 
       <AnimatePresence initial={false}>
-        {!run && suggestions.length ? (
+        {!run && !readOnly && suggestions.length ? (
           <motion.section key="suggestions" className="mt-6" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={arrive}>
             <p className="mb-2 text-small font-semibold text-ink">
               Patron noticed {plural(suggestions.length, "change")} in your sources
@@ -336,13 +343,14 @@ export function StudentWorkspace({ graph, suggestions, tips }: { graph: ProfileG
         <ProfileFlow
           model={model}
           hidden={hidden}
+          readOnly={readOnly}
           live={run ? live?.sources : null}
           building={building}
           onOpen={setTarget}
           onToggleWork={(id, visible) => toggle(id, visible, setWorkOverride, () => setNodeVisibleAction(id, visible))}
           onToggleSource={(id, allowed) => toggle(id, allowed, setSourceOverride, () => setSourceReadAllowedAction(id, allowed))}
           sourcesFooter={
-            run ? null : (
+            run || readOnly ? null : (
               <>
                 <SourceComposer studentId={studentId} empty={sources.length === 0} />
                 {hasWork ? (
@@ -356,7 +364,9 @@ export function StudentWorkspace({ graph, suggestions, tips }: { graph: ProfileG
           emptyWork={
             <div className="rounded-card border border-dashed border-line px-5 py-8">
               <p className="font-medium text-ink">Nothing read yet</p>
-              <p className="mt-1 text-small text-ink-2">{sources.length ? "Press Read my work. It takes about a minute, and you can watch it happen." : "Add a repo, a portfolio link or a paper on the left to start."}</p>
+              <p className="mt-1 text-small text-ink-2">
+                {readOnly ? "Patron hasn't read this profile's sources yet." : sources.length ? "Press Read my work. It takes about a minute, and you can watch it happen." : "Add a repo, a portfolio link or a paper on the left to start."}
+              </p>
             </div>
           }
         />
@@ -385,6 +395,7 @@ export function StudentWorkspace({ graph, suggestions, tips }: { graph: ProfileG
         target={target}
         model={model}
         hidden={hidden}
+        readOnly={readOnly}
         busy={busy}
         error={target ? error : null}
         onClose={() => setTarget(null)}

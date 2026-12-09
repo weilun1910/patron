@@ -7,11 +7,15 @@
  * Client components do not import this file. They import src/app/actions.ts, which calls these and puts
  * the message back on a failure. Each action here returns a problem as a value (see guard below), because
  * a production build hides the message of anything thrown on the server.
+ *
+ * Each one checks first that the visitor may make this change (src/server/ownership.ts). The checks do nothing
+ * unless PATRON_REQUIRE_OWNER=1.
  */
 import type { Role, StudentPreferences, Intro, FounderFeedback } from "@/core/types";
 import { type Failed, publicMessage } from "@/lib/action-result";
 import * as students from "@/server/students";
 import * as startups from "@/server/startups";
+import * as owner from "@/server/ownership";
 
 async function guard<T>(fn: () => Promise<T>): Promise<T | Failed> {
   try {
@@ -27,12 +31,15 @@ async function guard<T>(fn: () => Promise<T>): Promise<T | Failed> {
 
 export async function createStudentAction(input: { name: string; email: string; classYear: number; major: string }) {
   return guard(async () => {
-    return students.createStudent(input);
+    const s = await students.createStudent(input);
+    await owner.grantOwnership("student", s.id);
+    return s;
   });
 }
 const PUBLIC_SOURCE_KINDS = ["github_repo", "url", "pdf", "text"] as const;
 export async function addSourceAction(studentId: string, input: { kind: "github_repo" | "url" | "pdf" | "text"; label: string; locator: string }) {
   return guard(async () => {
+    await owner.requireStudentEdit(studentId);
     // The types above vanish at runtime, so check again here: only the four kinds a student can add,
     // and a PDF only from this student's own upload folder (never any other path on the server).
     if (!PUBLIC_SOURCE_KINDS.includes(input?.kind)) throw new Error("Patron can't read that kind of source yet.");
@@ -48,72 +55,86 @@ export async function addSourceAction(studentId: string, input: { kind: "github_
 }
 export async function setSourceReadAllowedAction(sourceId: string, allowed: boolean) {
   return guard(async () => {
+    await owner.requireSourceEdit(sourceId);
     await students.setSourceReadAllowed(sourceId, allowed);
   });
 }
 export async function removeSourceAction(sourceId: string) {
   return guard(async () => {
+    await owner.requireSourceEdit(sourceId);
     await students.removeSource(sourceId);
   });
 }
 export async function startProfileBuildAction(studentId: string) {
   return guard(async () => {
+    await owner.requireStudentEdit(studentId);
     return students.startProfileBuild(studentId);
   });
 }
 export async function startRecheckAction(studentId: string) {
   return guard(async () => {
+    await owner.requireStudentEdit(studentId);
     return students.startRecheck(studentId);
   });
 }
 export async function setNodeVisibleAction(nodeId: string, visible: boolean) {
   return guard(async () => {
+    await owner.requireNodeEdit(nodeId);
     await students.setNodeVisible(nodeId, visible);
   });
 }
 export async function updateNodeAction(nodeId: string, patch: { label?: string; summary?: string }) {
   return guard(async () => {
+    await owner.requireNodeEdit(nodeId);
     await students.updateNode(nodeId, patch);
   });
 }
 export async function removeNodeAction(nodeId: string) {
   return guard(async () => {
+    await owner.requireNodeEdit(nodeId);
     await students.removeNode(nodeId);
   });
 }
 export async function updatePreferencesAction(studentId: string, prefs: StudentPreferences) {
   return guard(async () => {
+    await owner.requireStudentEdit(studentId);
     await students.updatePreferences(studentId, prefs);
   });
 }
 export async function setPublishedAction(studentId: string, published: boolean) {
   return guard(async () => {
+    await owner.requireStudentEdit(studentId);
     await students.setPublished(studentId, published);
   });
 }
 export async function setAutoApplyAction(studentId: string, on: boolean) {
   return guard(async () => {
+    await owner.requireStudentEdit(studentId);
     await students.setAutoApply(studentId, on);
   });
 }
 export async function resolveSuggestionAction(suggestionId: string, accept: boolean) {
   return guard(async () => {
+    await owner.requireSuggestionEdit(suggestionId);
     await students.resolveSuggestion(suggestionId, accept);
   });
 }
 export async function getEvidenceDetailAction(evidenceId: string) {
   return guard(async () => {
+    await owner.requireEvidenceRead(evidenceId);
     return students.getEvidenceDetail(evidenceId);
   });
 }
 export async function respondToIntroAction(introId: string, approve: boolean) {
   return guard(async () => {
+    await owner.requireIntroEdit(introId, "student");
     const intro = await startups.respondToIntro(introId, approve);
     return { status: intro.status as Intro["status"] };
   });
 }
 export async function withdrawFromStartupAction(studentId: string, startupId: string) {
   return guard(async () => {
+    await owner.requireStudentEdit(studentId);
     await startups.withdrawFromStartup(studentId, startupId);
   });
 }
@@ -122,6 +143,7 @@ export async function withdrawFromStartupAction(studentId: string, startupId: st
 
 export async function submitCheckInAction(introId: string, side: "student" | "startup", worthContinuing: boolean, note: string) {
   return guard(async () => {
+    await owner.requireIntroEdit(introId, side === "startup" ? "startup" : "student");
     await startups.submitCheckIn(introId, side, worthContinuing, note);
   });
 }
@@ -130,28 +152,34 @@ export async function submitCheckInAction(introId: string, side: "student" | "st
 
 export async function createStartupAction(input: { name: string; domain: string; oneLiner: string; stage: "pre_seed" | "seed" | "series_a" | "series_b" | "growth"; headcount: number | null; industry: string; website?: string }) {
   return guard(async () => {
-    return startups.createStartup(input);
+    const s = await startups.createStartup(input);
+    await owner.grantOwnership("startup", s.id);
+    return s;
   });
 }
 export async function verifyStartupAction(startupId: string, email: string) {
   return guard(async () => {
+    await owner.requireStartupEdit(startupId);
     return startups.verifyStartup(startupId, email);
   });
 }
 export async function draftRoleAction(startupId: string, input: { url?: string; text?: string }) {
   return guard(async () => {
+    await owner.requireStartupEdit(startupId);
     const role = await startups.draftRole(startupId, input);
     return { id: role.id };
   });
 }
 export async function updateRoleAction(roleId: string, patch: Partial<Pick<Role, "title" | "type" | "location" | "spec" | "shortlistSize">>) {
   return guard(async () => {
+    await owner.requireRoleEdit(roleId);
     const role = await startups.updateRole(roleId, patch);
     return { id: role.id };
   });
 }
 export async function findPeopleAction(roleId: string) {
   return guard(async () => {
+    await owner.requireRoleEdit(roleId);
     await startups.openRole(roleId);
     return startups.startMatch(roleId);
   });
@@ -162,6 +190,7 @@ export async function findPeopleAction(roleId: string) {
  */
 export async function relaxRequirementAction(roleId: string, requirementId: string, expectedText: string) {
   return guard(async () => {
+    await owner.requireRoleEdit(roleId);
     // The check, the change and the write happen together under the role's lock, in one place.
     const { runId } = await startups.relaxRequirement(roleId, requirementId, String(expectedText ?? ""));
     return { runId };
@@ -169,23 +198,42 @@ export async function relaxRequirementAction(roleId: string, requirementId: stri
 }
 export async function submitFeedbackAction(candidateId: string, verdict: FounderFeedback["verdict"], reason: string, requirementId?: string) {
   return guard(async () => {
+    await owner.requireCandidateEdit(candidateId);
     return startups.submitFeedback(candidateId, verdict, reason, requirementId);
   });
 }
 export async function requestIntroAction(candidateId: string, founderNote?: string) {
   return guard(async () => {
+    await owner.requireCandidateEdit(candidateId);
     const intro = await startups.requestIntro(candidateId, founderNote);
     return { id: intro.id, status: intro.status };
   });
 }
 export async function recordOutcomeAction(introId: string, stage: Intro["stage"]) {
   return guard(async () => {
+    await owner.requireIntroEdit(introId, "startup");
     await startups.recordOutcome(introId, stage);
   });
 }
 /** `stage` and `outcomeId` are what the founder was looking at, so an Undo from a stale tab can't remove a newer outcome. */
 export async function undoOutcomeAction(introId: string, stage?: Intro["stage"], outcomeId?: string | null) {
   return guard(async () => {
+    await owner.requireIntroEdit(introId, "startup");
     await startups.undoOutcome(introId, stage, outcomeId);
+  });
+}
+
+/* ---------- owner keys (only with PATRON_REQUIRE_OWNER=1) ---------- */
+
+/** Puts the key from an edit link (/claim/<id>#<key>) in this browser. Returns the page to open next. */
+export async function claimOwnershipAction(subjectId: string, key: string) {
+  return guard(async () => {
+    return { href: await owner.claimOwnership(String(subjectId ?? ""), String(key ?? "")) };
+  });
+}
+/** The owner's edit link, read from their own cookie, so they can copy it again. */
+export async function getOwnerLinkAction(subjectId: string) {
+  return guard(async () => {
+    return { link: await owner.ownerLink(String(subjectId ?? "")) };
   });
 }

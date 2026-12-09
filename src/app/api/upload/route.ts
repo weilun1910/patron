@@ -1,4 +1,5 @@
 import { blobConfigured, saveUpload, uploadLimitBytes } from "@/ingest/upload-store";
+import { NotOwnerError, requireStudentEdit } from "@/server/ownership";
 
 /**
  * Saves an uploaded PDF and returns the locator to put on the source: data/uploads/<studentId>/<file>. On a laptop
@@ -11,6 +12,12 @@ export async function POST(request: Request) {
   const file = form.get("file");
   const studentId = String(form.get("studentId") ?? "");
   if (!/^stu_[a-zA-Z0-9_-]{1,60}$/.test(studentId)) return Response.json({ error: "Open a student profile before uploading." }, { status: 400 });
+  try {
+    await requireStudentEdit(studentId);
+  } catch (e) {
+    if (e instanceof NotOwnerError) return Response.json({ error: e.message }, { status: 403 });
+    throw e;
+  }
   if (!(file instanceof File)) return Response.json({ error: "No file was sent." }, { status: 400 });
   const limit = uploadLimitBytes();
   if (file.size > limit) return Response.json({ error: `That file is over ${limit / (1024 * 1024)} MB.` }, { status: 400 });

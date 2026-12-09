@@ -47,6 +47,7 @@ Checks: `npm run typecheck`, `npx eslint src`, `npm test`. `npm run spend` shows
 
 - Next.js 16: `params` are Promises, and the React Compiler lint rules apply (no ref writes during render, no synchronous `setState` in an effect).
 - Client components call server actions through `useAct()` and follow long jobs with `useRun(runId, { owner })`, which polls `/api/runs/[runId]`. `owner` is the student id or role id the run belongs to, and the route returns 404 without it.
+- Owner keys (`PATRON_REQUIRE_OWNER=1`, on the shared online copy only). Every server action that changes a student, startup, role or intro starts with a check from `src/server/ownership.ts`, and every page under `/student/[id]` and `/startup/[id]` calls `studentPage` or `startupPage` itself, since a layout check alone doesn't protect a page. A new action or page needs the same. With the setting off, every check returns at once.
 - There is no class merging. Add a variant to a kit component instead of overriding its box classes from outside.
 - Copy: plain hyphens only, no middle dots, sentence case, fit shown as words (Not shown, Some sign, Solid, Strong) and never as a percentage.
 - Words a person reads (screens, the homepage, the README, anything shown to the team or the class) are written in Felix's voice. On his machine the guide is `~/.claude/voice/README.md`, with samples next to it. Read it before writing or changing that text, and tell any agent you brief to do the same. The copy rules in [docs/design.md](docs/design.md) still apply on top.
