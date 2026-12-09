@@ -16,6 +16,7 @@ import { type Failed, publicMessage } from "@/lib/action-result";
 import * as students from "@/server/students";
 import * as startups from "@/server/startups";
 import * as owner from "@/server/ownership";
+import * as github from "@/server/private-repos";
 import { sitePassed } from "@/server/site-pass";
 
 async function guard<T>(fn: () => Promise<T>): Promise<T | Failed> {
@@ -66,6 +67,38 @@ export async function removeSourceAction(sourceId: string) {
   return guard(async () => {
     await owner.requireSourceEdit(sourceId);
     await students.removeSource(sourceId);
+  });
+}
+/* ---------- private repos (src/profile/private-repos.ts) ---------- */
+
+export async function privateRepoStatusAction(studentId: string) {
+  return guard(async () => {
+    await owner.requireStudentEdit(studentId);
+    return github.privateRepoStatus(studentId);
+  });
+}
+export async function listPrivateReposAction(studentId: string) {
+  return guard(async () => {
+    await owner.requireStudentEdit(studentId);
+    return github.listPickableRepos(studentId);
+  });
+}
+export async function addPrivateRepoAction(studentId: string, repoId: string) {
+  return guard(async () => {
+    await owner.requireStudentEdit(studentId);
+    return github.addPrivateRepo(studentId, String(repoId ?? ""));
+  });
+}
+export async function checkPrivateSourceAction(sourceId: string) {
+  return guard(async () => {
+    await owner.requireSourceEdit(sourceId);
+    return github.checkPrivateSource(sourceId);
+  });
+}
+export async function disconnectGithubAction(studentId: string) {
+  return guard(async () => {
+    await owner.requireStudentEdit(studentId);
+    await github.disconnect(studentId);
   });
 }
 export async function startProfileBuildAction(studentId: string) {
