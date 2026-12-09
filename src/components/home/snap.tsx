@@ -21,7 +21,10 @@
  * - A gesture we have cancelled the start of may be ignored by the browser to its end, so once it is ours we scroll
  *   the rest of it ourselves, and we check that the browser has picked up again afterwards (see `doubt`).
  *
- * It is off on a touch screen, for a visitor who asks for less motion, and with ?snap=0 in the address.
+ * It is switched off for now (SNAP_ON below). Felix: "roll back the opinionated scrolling for now but keep the code
+ * in case i want an instant switch back". Set SNAP_ON to true to bring it back for everyone; ?snap=1 in the address
+ * turns it on for one visit and ?snap=0 turns it off. It never runs on a touch screen or for a visitor who asks for
+ * less motion.
  */
 import { useEffect } from "react";
 import { type Layout, type Primed, readLayout, rubber, settle, type Spring, spring, step } from "./snap-rules";
@@ -42,11 +45,15 @@ const KEYS = new Set(["ArrowDown", "ArrowUp", "PageDown", "PageUp", " ", "Spaceb
 
 type Phase = "resist" | "travel" | "hold" | "follow" | "park" | null;
 
+/** The one switch for the page's resist-and-spring scroll. False: the page scrolls like any other. */
+const SNAP_ON = false;
+
 export function SectionSnap() {
   useEffect(() => {
     const page = document.querySelector<HTMLElement>(".hv2-page");
     if (!page) return;
-    if (new URLSearchParams(window.location.search).get("snap") === "0") return;
+    const asked = new URLSearchParams(window.location.search).get("snap");
+    if (asked === "0" || (!SNAP_ON && asked !== "1")) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     if (window.matchMedia("(hover: none) and (pointer: coarse)").matches) return;
 
