@@ -22,6 +22,11 @@ export const JUDGE_ALL_THRESHOLD = envInt("PATRON_JUDGE_ALL_THRESHOLD", 5);
 export const KEEP_TOP = envInt("PATRON_JUDGE_KEEP_TOP", 4);
 export const BEST_PER_MUST = envInt("PATRON_JUDGE_BEST_PER_MUST", 1);
 export const MAX_JUDGED = envInt("PATRON_JUDGE_MAX", 5);
+/**
+ * The most evidence rows one judge call reads. The closest four per requirement go in first; the rest of the
+ * candidate's work fills what is left, so a result that sits in another row about the same work still gets read.
+ */
+export const JUDGE_MAX_EVIDENCE = envInt("PATRON_JUDGE_MAX_EVIDENCE", 30);
 
 export interface RetrievalRequirement {
   id: string;

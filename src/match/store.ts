@@ -124,7 +124,7 @@ export function identityFor(b: StudentBundle): { terms: IdentityTerms; nameTerms
     banned: privateTerms(),
     major: b.student.major,
   });
-  const nameTerms = [...b.student.name.split(/\s+/).filter((p) => p.length >= 2), b.student.email, b.student.email.split("@")[0], ...handles];
+  const nameTerms = [b.student.name.trim(), ...b.student.name.split(/\s+/).filter((p) => p.length >= 2), b.student.email, b.student.email.split("@")[0], ...handles];
   return { terms, nameTerms, handles: [...handles], urls: [...new Set(urls)] };
 }
 

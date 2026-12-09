@@ -24,7 +24,8 @@ import {
   supportPrompt,
   type PromptEvidence,
 } from "./prompts";
-import { retrieveStudent, selectForJudging, type RetrievalRequirement, type StudentRetrieval } from "./retrieval";
+import { JUDGE_MAX_EVIDENCE, retrieveStudent, selectForJudging, type RetrievalRequirement, type StudentRetrieval } from "./retrieval";
+import { privateTerms } from "../ingest/types";
 import { mutualFit, orderingScore, qualification, rankAndSelect, shortfall, shortfallNote, type Shortfall } from "./score";
 import type { CandidateRecord, StoredPreview, StoredWhyLine } from "./views";
 import { cosine } from "./vector";
@@ -156,6 +157,8 @@ function redactNames(text: string, terms: string[]): string {
     if (!term || term.length < 2) continue;
     t = t.replace(new RegExp(`(?<![\\p{L}\\p{N}])${term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "giu"), "the candidate");
   }
+  // A first and last name side by side would otherwise read "the candidate the candidate".
+  t = t.replace(/\bthe candidate(?:\s+the candidate)+\b/gi, "the candidate");
   return t.replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "an email address");
 }
 
@@ -492,7 +495,11 @@ function lowerHas(t: string): string {
  * Name parts and emails are already replaced in what the model reads, so they are not repeated here.
  */
 export function avoidTerms(s: PoolStudent): string[] {
+  // Private terms stay in the lint (identity.phrases) but are never written into a prompt: they are skipped at
+  // ingestion, so no candidate's evidence contains them, and naming one to the model for every student would spread it.
+  const hidden = new Set(privateTerms().map((t) => t.toLowerCase()));
   return [...new Set([...s.identity.phrases, ...s.identity.looseTokens, ...s.identity.exactTokens])]
+    .filter((t) => !hidden.has(t.toLowerCase()))
     .filter((t) => !s.nameTerms.some((n) => n.toLowerCase() === t.toLowerCase()) && !t.includes("@") && !s.name.toLowerCase().includes(t.toLowerCase()))
     .sort();
 }
@@ -520,25 +527,62 @@ export function cleanNotes(reqs: Requirement[], results: RequirementResult[], id
 
 /* ---------- judge ---------- */
 
-async function judgeOne(ctx: MatchContext, s: PoolStudent, r: StudentRetrieval, deps: MatchDeps) {
+/** Kinds of evidence that say what came of the work, which is what separates a 2 from a 3. */
+const RESULT_KINDS = new Set<string>(["measured_result", "shipped", "customer_work"]);
+
+/**
+ * What one judge call reads about one candidate. The closest rows per requirement come first, listed under their
+ * requirement. Then the rest of the candidate's work fills up to JUDGE_MAX_EVIDENCE rows: results first, and rows from
+ * work already retrieved before rows from other work.
+ *
+ * Why the rest is included: a requirement's wording sits closest to a plain "Built X" row, while the proof of how well
+ * X worked ("reached 78% of the reference server's throughput") is a different row about the same work. With only the
+ * top four per requirement, the deciding row ranked 9th to 17th in 5 of 14 cases a blind grader checked
+ * (tmp/judge-bakeoff/results.md, 9 Dec 2026), so no model could see it.
+ */
+export function buildJudgeInput(ctx: Pick<MatchContext, "role" | "feedback">, s: PoolStudent, r: StudentRetrieval) {
   const reqs = ctx.role.spec.requirements;
   const evById = new Map(s.evidence.map((e) => [e.id, e]));
   const refOf = new Map<string, string>();
   const ordered: PoolEvidence[] = [];
+  const add = (e: PoolEvidence) => {
+    refOf.set(e.id, `E${refOf.size + 1}`);
+    ordered.push(e);
+  };
   for (const q of reqs) {
     for (const h of r.perRequirement[q.id] ?? []) {
-      if (!refOf.has(h.evidenceId) && evById.has(h.evidenceId)) {
-        refOf.set(h.evidenceId, `E${refOf.size + 1}`);
-        ordered.push(evById.get(h.evidenceId)!);
-      }
+      if (!refOf.has(h.evidenceId) && evById.has(h.evidenceId)) add(evById.get(h.evidenceId)!);
     }
   }
   const retrieved: Record<string, string[]> = {};
   for (const q of reqs) retrieved[q.id] = (r.perRequirement[q.id] ?? []).map((h) => refOf.get(h.evidenceId)!).filter(Boolean);
+  const more: string[] = [];
+  if (ordered.length > 0) {
+    const claimOf = (e: PoolEvidence) => e.claimKey ?? `id:${e.id}`;
+    const seenClaims = new Set(ordered.map(claimOf));
+    const retrievedWork = new Set(ordered.map((e) => e.artifactId));
+    const rest = s.evidence
+      .filter((e) => !refOf.has(e.id))
+      .map((e, i) => ({ e, i, rank: (RESULT_KINDS.has(e.kind) ? 0 : 1) + (retrievedWork.has(e.artifactId) ? 0 : 2) }))
+      .sort((a, b) => a.rank - b.rank || a.i - b.i);
+    for (const { e } of rest) {
+      if (ordered.length >= JUDGE_MAX_EVIDENCE) break;
+      if (seenClaims.has(claimOf(e))) continue;
+      seenClaims.add(claimOf(e));
+      add(e);
+      more.push(refOf.get(e.id)!);
+    }
+  }
   const promptEvidence = ordered.map((e) => toPromptEvidence(refOf.get(e.id)!, e, s));
-  const prompt = judgePrompt({ roleTitle: ctx.role.title, spec: ctx.role.spec, requirements: reqs, retrieved, evidence: promptEvidence, feedback: ctx.feedback, avoid: avoidTerms(s) });
+  const prompt = judgePrompt({ roleTitle: ctx.role.title, spec: ctx.role.spec, requirements: reqs, retrieved, more, evidence: promptEvidence, feedback: ctx.feedback, avoid: avoidTerms(s) });
   const refs = new Map<string, LevelEvidence>();
   for (const e of ordered) refs.set(refOf.get(e.id)!, levelEvidence(e, s.artifacts[e.artifactId]));
+  return { prompt, refs, ordered, refOf, retrieved, more };
+}
+
+async function judgeOne(ctx: MatchContext, s: PoolStudent, r: StudentRetrieval, deps: MatchDeps) {
+  const reqs = ctx.role.spec.requirements;
+  const { prompt, refs, ordered } = buildJudgeInput(ctx, s, r);
   if (ordered.length === 0) {
     return { results: reqs.map((q) => ({ requirementId: q.id, level: 0 as const, evidenceIds: [], note: "No evidence to read." })), adjustments: [], droppedRefs: 0 };
   }

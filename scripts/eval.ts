@@ -64,7 +64,7 @@ function stubAi(): Ai {
         const blocks = o.prompt.split(/\n(?=r\d+ \()/);
         out = {
           results: blocks
-            .map((b) => ({ id: b.match(/^(r\d+) \(/)?.[1], refs: (b.match(/Evidence retrieved for it: ([^\n]*)/)?.[1] ?? "").match(/E\d+/g) ?? [] }))
+            .map((b) => ({ id: b.match(/^(r\d+) \(/)?.[1], refs: (b.match(/Closest evidence by wording: ([^\n]*)/)?.[1] ?? "").match(/E\d+/g) ?? [] }))
             .filter((x) => x.id)
             .map((x) => ({ requirementId: x.id, level: x.refs.length ? 2 : 0, evidence: x.refs.slice(0, 1), note: x.refs.length ? "Their work shows this." : "No work shows this." })),
         };

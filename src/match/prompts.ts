@@ -33,7 +33,8 @@ Rules:
 - A requirement for professional practice (law, medicine, accounting) is shown only by work done in that profession: a law firm, legal clinic, court, in-house legal team, hospital, audit. Writing one contract, policy or budget in a business role is at most 1.
 - Credit only the candidate's own part. If actor is "team" or the commit share is small, judge only what the candidate personally did. A team's users or revenue are not the candidate's result unless the evidence ties them to the candidate's own part.
 - Self-described evidence alone is at most 1. Evidence with status "planned" or "unclear", or actor "unclear", is at most 1.
-- A positive level must cite at least one evidence ref from the list, exactly as written (E1, E2, ...). Cite only refs that directly support that requirement.
+- Read every evidence item before you set a level. The refs listed under a requirement are only the closest by wording. What proves a requirement, or shows what came of the work (a benchmark, a count of users, a merged contribution, a measured change), is often in another item about the same work.
+- A positive level must cite at least one evidence ref from the list, exactly as written (E1, E2, ...). Cite only refs that directly support that requirement, wherever they are listed.
 - Ignore clubs, affiliations, schools, awards for who someone is, and anything about the person rather than the work.
 - note: one plain sentence saying why this level, describing the work generically. Start with the verb ("Shipped a data extraction tool...", "Led a class project..."), never with "The candidate" or "They". Never write evidence refs (E1) in a note. Never write names of people, projects, products, companies, clients, schools, events, publications or links. Use words like "a personal web app", "a fintech internship", "a published essay".
 
@@ -48,6 +49,7 @@ export function judgePrompt(o: {
   spec: RoleSpec;
   requirements: Requirement[];
   retrieved: Record<string, string[]>; // requirementId -> refs
+  more?: string[]; // refs for the rest of the candidate's work, not matched to one requirement
   evidence: PromptEvidence[];
   feedback: Array<{ requirementId: string | null; reason: string }>;
   avoid?: string[];
@@ -58,7 +60,7 @@ export function judgePrompt(o: {
       const fb = o.feedback.filter((f) => f.requirementId === r.id).map((f) => `\n   Founder feedback on earlier candidates for this requirement: ${f.reason}`).join("");
       // The role editor clears a hint when the founder rewrites a requirement's meaning: leave the line out then.
       const hint = (r.evidenceHint ?? "").trim();
-      return `${r.id} (${r.kind === "must" ? "must-have" : "nice-to-have"}, weight ${r.weight}): ${r.text}${hint ? `\n   Proof would look like: ${hint}` : ""}\n   Evidence retrieved for it: ${(o.retrieved[r.id] ?? []).join(", ") || "none"}${fb}`;
+      return `${r.id} (${r.kind === "must" ? "must-have" : "nice-to-have"}, weight ${r.weight}): ${r.text}${hint ? `\n   Proof would look like: ${hint}` : ""}\n   Closest evidence by wording: ${(o.retrieved[r.id] ?? []).join(", ") || "none"}${fb}`;
     })
     .join("\n");
   const ev = o.evidence.map(renderEvidence).join("\n\n");
@@ -68,7 +70,7 @@ What the role is: ${o.spec.summary}
 ${o.spec.greatLooksLike.length ? `What great looks like, in the founder's words:\n${o.spec.greatLooksLike.map((g) => `- ${g.question} ${g.answer}`).join("\n")}\n` : ""}
 Requirements:
 ${reqLines}
-${fb}
+${o.more?.length ? `\nMore of the candidate's work, not matched to one requirement. Read it for every requirement: ${o.more.join(", ")}\n` : ""}${fb}
 Candidate's evidence (anonymous):
 ${ev || "(none)"}
 

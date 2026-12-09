@@ -3,7 +3,8 @@ import type { Ai, JsonRequest } from "../../src/ai/gemini";
 import type { RoleSpec } from "../../src/core/types";
 import { validateMatchEvent } from "../../src/match/events";
 import { buildIdentityTerms } from "../../src/match/lint";
-import { runPipeline, type PoolEvidence, type PoolStudent } from "../../src/match/pipeline";
+import { buildJudgeInput, runPipeline, type PoolEvidence, type PoolStudent } from "../../src/match/pipeline";
+import { JUDGE_MAX_EVIDENCE } from "../../src/match/retrieval";
 import { EXPLAIN_SYSTEM, SUPPORT_SYSTEM } from "../../src/match/prompts";
 import { assertNoIdentity, buildFounderCandidate, identifyingStrings, IdentityLeakError } from "../../src/match/views";
 import { computeOcsStats } from "../../src/server/ocs";
@@ -42,8 +43,8 @@ function makeStub(log: string[]): Ai {
         const lines = o.prompt.split("\n");
         out = {
           results: reqIds.map((rid) => {
-            const line = lines.find((l) => l.includes("Evidence retrieved for it:") && lines[lines.indexOf(l) - 2]?.startsWith(rid)) ?? "";
-            const refs = refsIn(line.split("Evidence retrieved for it:")[1] ?? "").slice(0, 2);
+            const line = lines.find((l) => l.includes("Closest evidence by wording:") && lines[lines.indexOf(l) - 2]?.startsWith(rid)) ?? "";
+            const refs = refsIn(line.split("Closest evidence by wording:")[1] ?? "").slice(0, 2);
             return { requirementId: rid, level: refs.length ? 3 : 0, evidence: refs.length ? refs : ["E99"], note: "Built it, per the code." };
           }),
         };
@@ -638,5 +639,62 @@ describe("restated why lines", () => {
     );
     const c = out.candidates.find((x) => x.studentId === "stu_strong")!;
     expect(c.why.map((w) => w.text)).toEqual(["Wrote the nightly jobs that load the warehouse, which have run for months.", "Kept a backend codebase going with 200+ commits."]);
+  });
+});
+
+describe("what the judge reads", () => {
+  const reqs = [
+    { id: "r1", kind: "must" as const, weight: 3, text: "Has built an inference server", evidenceHint: "" },
+    { id: "r2", kind: "nice" as const, weight: 1, text: "Has run experiments with metrics", evidenceHint: "" },
+  ];
+  const ctx = { role: { id: "role_1", title: "Research engineer", type: "internship" as const, shortlistSize: 3, spec: { summary: "Builds inference systems.", greatLooksLike: [], requirements: reqs } as unknown as RoleSpec }, feedback: [] };
+  const hit = (e: PoolEvidence) => ({ evidenceId: e.id, similarity: 0.9 });
+
+  it("adds the rest of the candidate's work after the closest rows, results first, the same accomplishment once", () => {
+    const built = evidence({ claim: "Built a batching inference server in Rust", artifactId: "art_1", claimKey: "server" });
+    const builtAgain = evidence({ claim: "Built the inference server (from the resume)", artifactId: "art_2", claimKey: "server" });
+    const design = evidence({ claim: "Designed the request queue", artifactId: "art_1", kind: "designed" });
+    const bench = evidence({ claim: "Benchmarked it against a reference server, reaching 78% of its throughput", artifactId: "art_1", kind: "measured_result" });
+    const other = evidence({ claim: "Wrote a course essay on scheduling", artifactId: "art_2", kind: "wrote" });
+    const otherResult = evidence({ claim: "Won second place at a hackathon", artifactId: "art_2", kind: "measured_result" });
+    const s = student("stu_j", "Jo Reyes", [built, builtAgain, design, bench, other, otherResult]);
+    const out = buildJudgeInput(ctx, s, { key: s.id, perRequirement: { r1: [hit(built)], r2: [] }, best: { r1: 0.9, r2: 0 }, coarse: 2.7 });
+    // E1 is the retrieved row. Then: the result from the same work, the rest of that work, results elsewhere, the rest.
+    expect(out.ordered.map((e) => e.id)).toEqual([built.id, bench.id, design.id, otherResult.id, other.id]);
+    expect(out.retrieved).toEqual({ r1: ["E1"], r2: [] });
+    expect(out.more).toEqual(["E2", "E3", "E4", "E5"]);
+    expect(out.prompt).toContain("Closest evidence by wording: E1");
+    expect(out.prompt).toContain("More of the candidate's work, not matched to one requirement. Read it for every requirement: E2, E3, E4, E5");
+    expect(out.prompt).toContain("reaching 78% of its throughput");
+    expect(out.prompt).not.toContain("from the resume");
+    expect([...out.refs.keys()]).toEqual(["E1", "E2", "E3", "E4", "E5"]);
+  });
+
+  it("stops at the row limit, and adds nothing when no row was retrieved", () => {
+    const first = evidence({ claim: "Built an inference server" });
+    const many = Array.from({ length: 60 }, (_, i) => evidence({ claim: `Did separate thing number ${i}` }));
+    const s = student("stu_k", "Kit Moss", [first, ...many]);
+    const out = buildJudgeInput(ctx, s, { key: s.id, perRequirement: { r1: [hit(first)], r2: [] }, best: { r1: 0.9, r2: 0 }, coarse: 2.7 });
+    expect(out.ordered).toHaveLength(JUDGE_MAX_EVIDENCE);
+    const none = buildJudgeInput(ctx, s, { key: s.id, perRequirement: { r1: [], r2: [] }, best: { r1: 0, r2: 0 }, coarse: 0 });
+    expect(none.ordered).toHaveLength(0);
+  });
+
+  it("writes a full name as one 'the candidate', and never names a private term in the prompt", () => {
+    const prev = process.env.PATRON_PRIVATE_TERMS;
+    process.env.PATRON_PRIVATE_TERMS = "zzsecretproject";
+    try {
+      const e = evidence({ claim: "Built a scheduler", quote: "Written by Jo Reyes with a co-founder", context: "Written by Jo Reyes with a co-founder" });
+      const s = student("stu_j", "Jo Reyes", [e], { identity: buildIdentityTerms({ name: "Jo Reyes", email: "jo@example.edu", handles: [], hosts: [], workLabels: ["Ledgerlite"], artifactTitles: [], extra: [], banned: ["zzsecretproject"] }) });
+      expect(s.identity.phrases).toContain("zzsecretproject");
+      const out = buildJudgeInput(ctx, s, { key: s.id, perRequirement: { r1: [hit(e)], r2: [] }, best: { r1: 0.9, r2: 0 }, coarse: 2.7 });
+      expect(out.prompt).toContain("Written by the candidate with a co-founder");
+      expect(out.prompt).not.toContain("the candidate the candidate");
+      expect(out.prompt).not.toContain("zzsecretproject");
+      expect(out.prompt).toContain('"Ledgerlite"');
+    } finally {
+      if (prev === undefined) delete process.env.PATRON_PRIVATE_TERMS;
+      else process.env.PATRON_PRIVATE_TERMS = prev;
+    }
   });
 });
