@@ -16,13 +16,17 @@ import { runIsStalled } from "../match/activity";
 import { TEXT_CAP } from "../ingest/text";
 import { isBanned } from "../ingest/types";
 import { toArtifactNoText, toEdge, toEvidence, toNode, toSource, toStudent, toSuggestion, WORK_TYPES } from "./store";
+import { keepAlive } from "../core/keep-alive";
 
-type G = { __patronJobs?: Map<string, Promise<unknown>>; __patronSummaryTimers?: Map<string, NodeJS.Timeout> };
+/** A summary refresh waiting out its debounce. `settle` lets go of the request that is keeping it alive. */
+type PendingRefresh = { timer: NodeJS.Timeout; settle: () => void };
+type G = { __patronJobs?: Map<string, Promise<unknown>>; __patronSummaryRefresh?: Map<string, PendingRefresh> };
 const g = globalThis as unknown as G;
 const jobs = (g.__patronJobs ??= new Map());
-const summaryTimers = (g.__patronSummaryTimers ??= new Map());
+const summaryRefresh = (g.__patronSummaryRefresh ??= new Map());
 
-function background(key: string, fn: () => Promise<unknown>) {
+/** Starts a job and remembers it under `key` until it ends. The promise never rejects: a failure is logged. */
+function startJob(key: string, fn: () => Promise<unknown>): Promise<unknown> {
   const p = fn()
     .catch((e) => console.error(`[profile] background job ${key} failed:`, e instanceof Error ? e.message : e))
     .finally(() => {
@@ -32,22 +36,39 @@ function background(key: string, fn: () => Promise<unknown>) {
   return p;
 }
 
-/** Graph and summary go stale when evidence leaves; rebuild quietly in the background. */
-function scheduleGraphRebuild(studentId: string) {
-  if (jobs.has(`graph:${studentId}`) || jobs.has(`build:${studentId}`)) return;
-  void background(`graph:${studentId}`, () => rebuildGraph(studentId, null));
+/**
+ * Starts a job that outlives the request, and registers it so a hosted function waits for it (src/core/keep-alive.ts).
+ * Resolves once it is registered, not when the job ends.
+ */
+function background(key: string, fn: () => Promise<unknown>): Promise<void> {
+  return keepAlive(startJob(key, fn));
 }
 
-function scheduleSummaryRefresh(studentId: string, delayMs = 2500) {
-  const t = summaryTimers.get(studentId);
-  if (t) clearTimeout(t);
-  summaryTimers.set(
-    studentId,
-    setTimeout(() => {
-      summaryTimers.delete(studentId);
-      void background(`summary:${studentId}`, () => refreshSummary(studentId));
-    }, delayMs),
-  );
+/** Graph and summary go stale when evidence leaves; rebuild quietly in the background. */
+async function scheduleGraphRebuild(studentId: string): Promise<void> {
+  if (jobs.has(`graph:${studentId}`) || jobs.has(`build:${studentId}`)) return;
+  await background(`graph:${studentId}`, () => rebuildGraph(studentId, null));
+}
+
+/**
+ * Rewrites the summary a moment after the last edit, so a run of quick edits costs one model call. Each call
+ * replaces the one waiting before it and lets go of the request that was keeping that one alive. The request that
+ * made the last edit stays alive until the rewrite is done.
+ */
+async function scheduleSummaryRefresh(studentId: string, delayMs = 2500): Promise<void> {
+  const before = summaryRefresh.get(studentId);
+  if (before) {
+    clearTimeout(before.timer);
+    before.settle();
+  }
+  let settle!: () => void;
+  const done = new Promise<void>((resolve) => (settle = resolve));
+  const timer = setTimeout(() => {
+    if (summaryRefresh.get(studentId)?.timer === timer) summaryRefresh.delete(studentId);
+    void startJob(`summary:${studentId}`, () => refreshSummary(studentId)).finally(settle);
+  }, delayMs);
+  summaryRefresh.set(studentId, { timer, settle });
+  await keepAlive(done);
 }
 
 function stripInternalMeta(meta: Record<string, unknown>): Record<string, unknown> {
@@ -149,7 +170,7 @@ export async function setSourceReadAllowed(sourceId: string, allowed: boolean): 
     if (arts.length) {
       await db.delete(evidence).where(inArray(evidence.artifactId, arts.map((a) => a.id)));
       await db.delete(artifacts).where(eq(artifacts.sourceId, sourceId));
-      scheduleGraphRebuild(s.studentId);
+      await scheduleGraphRebuild(s.studentId);
     }
   }
 }
@@ -162,7 +183,7 @@ export async function removeSource(sourceId: string): Promise<void> {
   if (arts.length) await db.delete(evidence).where(inArray(evidence.artifactId, arts.map((a) => a.id)));
   await db.delete(artifacts).where(eq(artifacts.sourceId, sourceId));
   await db.delete(sources).where(eq(sources.id, sourceId));
-  if (arts.length) scheduleGraphRebuild(s.studentId);
+  if (arts.length) await scheduleGraphRebuild(s.studentId);
 }
 
 /* ---------------- builds ---------------- */
@@ -199,7 +220,7 @@ export async function startProfileBuild(studentId: string, opts: { pace?: number
   const runId = id("run");
   // The row exists before the id is returned, so the page's first poll always finds the run.
   await db.insert(profileRuns).values({ id: runId, studentId, kind: "profile", status: "running" }).onConflictDoNothing();
-  void background(`build:${studentId}:${runId}`, () => buildProfile(studentId, runId, { pace: opts.pace ?? 60 }));
+  await background(`build:${studentId}:${runId}`, () => buildProfile(studentId, runId, { pace: opts.pace ?? 60 }));
   return { runId };
 }
 
@@ -212,7 +233,7 @@ export async function startRecheck(studentId: string): Promise<{ runId: string }
   if (live) return { runId: live };
   const runId = id("run");
   await db.insert(profileRuns).values({ id: runId, studentId, kind: "recheck", status: "running" }).onConflictDoNothing();
-  void background(`recheck:${studentId}:${runId}`, () => recheckSources(studentId, runId));
+  await background(`recheck:${studentId}:${runId}`, () => recheckSources(studentId, runId));
   return { runId };
 }
 
@@ -229,7 +250,7 @@ export async function setNodeVisible(nodeId: string, visible: boolean): Promise<
   const n = await nodeRow(nodeId);
   // meta.userVisible records the student's choice so a rebuild keeps it.
   await db.update(graphNodes).set({ visible, meta: { ...((n.meta ?? {}) as Record<string, unknown>), userVisible: visible } }).where(eq(graphNodes.id, nodeId));
-  if (WORK_TYPES.has(n.type)) scheduleSummaryRefresh(n.studentId);
+  if (WORK_TYPES.has(n.type)) await scheduleSummaryRefresh(n.studentId);
 }
 
 export async function updateNode(nodeId: string, patch: { label?: string; summary?: string }): Promise<void> {
@@ -248,7 +269,7 @@ export async function updateNode(nodeId: string, patch: { label?: string; summar
   }
   set.meta = { ...meta, userEdited: edited };
   await db.update(graphNodes).set(set).where(eq(graphNodes.id, nodeId));
-  if (WORK_TYPES.has(n.type) && set.label) scheduleSummaryRefresh(n.studentId);
+  if (WORK_TYPES.has(n.type) && set.label) await scheduleSummaryRefresh(n.studentId);
 }
 
 export async function removeNode(nodeId: string): Promise<void> {
@@ -266,7 +287,7 @@ export async function removeNode(nodeId: string): Promise<void> {
     const nodes = await db.select().from(graphNodes).where(eq(graphNodes.studentId, n.studentId));
     const orphans = nodes.filter((x) => !WORK_TYPES.has(x.type) && !connected.has(x.id) && !(x.meta as Record<string, unknown>)?.unbacked).map((x) => x.id);
     if (orphans.length) await db.delete(graphNodes).where(inArray(graphNodes.id, orphans));
-    scheduleSummaryRefresh(n.studentId);
+    await scheduleSummaryRefresh(n.studentId);
   }
 }
 
@@ -342,7 +363,7 @@ export async function resolveSuggestion(suggestionId: string, accept: boolean): 
     return;
   }
   await applySuggestion(suggestionId, { rebuild: false });
-  scheduleGraphRebuild(s.studentId);
+  await scheduleGraphRebuild(s.studentId);
 }
 
 /* ---------------- evidence ---------------- */
