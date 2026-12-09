@@ -1,10 +1,13 @@
 /**
  * The player's picture is laid out from the recording alone: the same recording always gives the same picture, and
- * everything stays on the stage at the sizes the brief asks for (6 sources, 80 quotes, 40 nodes). No database.
+ * everything stays on the stage at the sizes the brief asks for (6 sources, 80 quotes, 40 nodes). The picture rests
+ * on a path made of real edges and evidence, and the homepage band reaches its first piece of work quickly. No
+ * database.
  */
 import { describe, expect, it } from "vitest";
-import { BAND, PHONE, ROOM, layoutProfile, layoutSearch, type Box, type Stage } from "../../src/components/live/layout";
-import type { RecNode, RecQuote, Recording, Step } from "../../src/core/recording";
+import { BAND, PHONE, ROOM, keptProof, layoutProfile, layoutSearch, type Box, type Stage } from "../../src/components/live/layout";
+import { Recording as RecordingSchema, isWorkNode, pace, type RecNode, type RecQuote, type Recording, type Step } from "../../src/core/recording";
+import saved from "../../src/components/home/replay/sample-build.json";
 
 const SOURCES = 6;
 const PER_SOURCE = 13;
@@ -29,7 +32,10 @@ function busyProfile(): Recording {
   const types: RecNode["type"][] = ["signal", "skill", "interest"];
   for (let s = 0; s < SHOWS; s++) {
     steps.push({ kind: "node", at: null, node: node(`show_${s}`, types[s < 6 ? 0 : s < 26 ? 1 : 2], `Something it shows ${s}`), evidenceIds: [] });
-    steps.push({ kind: "edge", at: null, from: `work_${s % WORKS}`, to: `show_${s}`, strength: 0.5, evidenceIds: [] });
+    // Each edge cites the quotes of its work that come from the first source, so the kept path has real evidence.
+    const work = s % WORKS;
+    const evidence = Array.from({ length: PER_SOURCE }, (_, k) => k).filter((k) => k % WORKS === work).map((k) => `ev_${k}`);
+    steps.push({ kind: "edge", at: null, from: `work_${work}`, to: `show_${s}`, strength: s === 4 ? 0.9 : 0.5, evidenceIds: evidence });
   }
   steps.push({ kind: "end", at: 2000, ok: true, message: null });
   return { version: 1, kind: "profile", runId: "run_busy", status: "done", startedAt: "2026-12-09T15:00:00.000Z", finishedAt: "2026-12-09T15:00:02.000Z", ms: 2000, student: null, startup: null, role: null, people: [], sources, pool: 0, steps, notes: [] };
@@ -62,21 +68,77 @@ describe("the player's layout", () => {
       const rec = busyProfile();
       const a = layoutProfile(rec, stage);
       const b = layoutProfile(structuredClone(rec), stage);
-      for (const k of ["sources", "dots", "works", "shows"] as const) expect(plain(a[k])).toBe(plain(b[k]));
+      for (const k of ["sources", "dots", "works", "shows", "tally"] as const) expect(plain(a[k])).toBe(plain(b[k]));
+      // A phone's picture is as tall as what it holds; everything else keeps the stage it was given.
+      const S = a.stage;
+      if (!stage.tall) expect(S).toEqual(stage);
+      expect(S.w).toBe(stage.w);
 
       expect(a.dots.size).toBe(SOURCES * PER_SOURCE);
-      for (const d of a.dots.values()) expect(d.x >= 0 && d.x <= stage.w && d.y >= 0 && d.y <= stage.h).toBe(true);
-      const out = [...a.sources.entries(), ...a.works.entries(), ...a.shows.entries()].filter(([, box]) => !inside(box, stage)).map(([id, box]) => `${id} ${Math.round(box.x)},${Math.round(box.y)} ${Math.round(box.w)}x${Math.round(box.h)}`);
+      for (const d of a.dots.values()) expect(d.x >= 0 && d.x <= S.w && d.y >= 0 && d.y <= S.h).toBe(true);
+      const out = [...a.sources.entries(), ...a.works.entries(), ...a.shows.entries()].filter(([, box]) => !inside(box, S)).map(([id, box]) => `${id} ${Math.round(box.x)},${Math.round(box.y)} ${Math.round(box.w)}x${Math.round(box.h)}`);
       expect(out).toEqual([]);
       // Six pieces of work on cards, the three hidden from matching on one card.
       expect(a.works.size).toBe(7);
       const cards = [...a.works.values()];
       for (let i = 0; i < cards.length; i++) for (let j = i + 1; j < cards.length; j++) expect(overlap(cards[i], cards[j])).toBe(false);
-      expect(a.shows.size).toBe(SHOWS);
+      if (stage.tall) {
+        // A phone counts what the work shows as a row of dots under the work instead of naming each one.
+        expect(a.shows.size).toBe(0);
+        expect(a.tally.size).toBe(SHOWS);
+        for (const p of a.tally.values()) expect(p.x >= 0 && p.x <= S.w && p.y >= 0 && p.y <= S.h).toBe(true);
+        expect(a.tallyLabel && a.tallyLabel.y < S.h).toBeTruthy();
+      } else {
+        expect(a.shows.size).toBe(SHOWS);
+      }
+      // The sentence being read sits in the same place whichever quote it is.
+      const first = a.words("ev_0");
+      expect(inside(first, S)).toBe(true);
+      if (!stage.tall) expect(a.words("ev_70")).toEqual(first);
     });
   }
 
-  for (const stage of [ROOM, PHONE]) {
+  for (const stage of [ROOM, BAND]) {
+    it(`keeps the resting sentence on the stage and clear of the cards, at ${stage.w} by ${stage.h}`, () => {
+      const rec = busyProfile();
+      const a = layoutProfile(rec, stage);
+      const proof = keptProof(rec)!;
+      const note = a.note(proof.quote.id);
+      expect(inside(note, stage)).toBe(true);
+      if (!note.backed) for (const box of [...a.sources.values(), ...a.works.values()]) expect(overlap(note, box)).toBe(false);
+    });
+  }
+
+  it("rests on a path made of a real edge and a sentence that edge cites", () => {
+    const rec = busyProfile();
+    const proof = keptProof(rec)!;
+    expect(proof).not.toBeNull();
+    const edge = rec.steps.find((s) => s.kind === "edge" && s.from === proof.work.id && s.to === proof.show?.id);
+    expect(edge?.kind === "edge" && edge.evidenceIds.includes(proof.quote.id)).toBe(true);
+    expect(proof.quote.workId).toBe(proof.work.id);
+    expect(proof.work.visible).toBe(true);
+    // The strongest edge wins.
+    expect(proof.show?.id).toBe("show_4");
+    expect(keptProof(structuredClone(rec))).toEqual(proof);
+  });
+
+  it("follows a hovered piece of work or thing it shows, and never picks a sentence from a private source", () => {
+    const rec = busyProfile();
+    expect(keptProof(rec, { work: "work_2" })?.work.id).toBe("work_2");
+    const viaShow = keptProof(rec, { show: "show_10" });
+    expect(viaShow?.show?.id).toBe("show_10");
+    rec.sources[0].private = true;
+    expect(keptProof(rec)).toBeNull();
+  });
+
+  it("rests the sample build on a sentence with a number in it, which the band also reads aloud", () => {
+    const rec = RecordingSchema.parse(saved);
+    const proof = keptProof(rec)!;
+    expect(proof.quote.quote).toMatch(/\d/);
+    const tl = pace(rec, { compact: true, read: [proof.quote.id] });
+    expect(tl.beats.find((b) => b.step.kind === "quote" && b.step.quote.id === proof.quote.id)?.spoken).toBe(true);
+  });
+  for (const stage of [ROOM, BAND, PHONE]) {
     it(`draws the same search the same way every time, on the stage, at ${stage.w} by ${stage.h}`, () => {
       const a = layoutSearch(busySearch(), stage);
       const b = layoutSearch(busySearch(), stage);
@@ -86,5 +148,46 @@ describe("the player's layout", () => {
       expect(a.candidates.size).toBe(14);
       for (const box of [...a.requirements.values(), ...a.candidates.values()]) expect(inside(box, stage)).toBe(true);
     });
+
+    it(`puts the reason for a level where it covers no requirement, person or thread, at ${stage.w} by ${stage.h}`, () => {
+      const a = layoutSearch(busySearch(), stage);
+      const strip = a.card("r0", "Candidate A");
+      expect(inside(strip, stage)).toBe(true);
+      for (const box of [...a.requirements.values(), ...a.candidates.values()]) expect(overlap(strip, box)).toBe(false);
+      // Every thread runs between a requirement and a person, all of them above the strip.
+      const lowest = Math.max(...[...a.requirements.values(), ...a.candidates.values()].map((box) => box.anchor.y));
+      expect(lowest).toBeLessThan(strip.y);
+      // The same place for every pair.
+      expect(a.card("r5", "Candidate N")).toEqual(strip);
+    });
   }
+});
+
+describe("the homepage band's pace", () => {
+  const firstWork = (tl: ReturnType<typeof pace>) => tl.beats.find((b) => b.step.kind === "node" && isWorkNode(b.step.node))!.start;
+  const recs: Array<[string, Recording]> = [
+    ["the sample build", RecordingSchema.parse(saved)],
+    ["a busy profile", busyProfile()],
+  ];
+  for (const [name, rec] of recs) {
+    it(`reaches the first piece of work within 8 seconds and loops in under half a minute, for ${name}`, () => {
+      const tl = pace(rec, { compact: true });
+      expect(firstWork(tl)).toBeLessThanOrEqual(8000);
+      expect(tl.total).toBeGreaterThanOrEqual(18_000);
+      expect(tl.total).toBeLessThanOrEqual(32_000);
+      // The longest hold is the finished picture, long enough to read the sentence it keeps.
+      const end = tl.beats[tl.beats.length - 1];
+      expect(end.step.kind).toBe("end");
+      expect(end.dur).toBeGreaterThanOrEqual(4000);
+      expect(Math.max(...tl.beats.map((b) => b.dur))).toBe(end.dur);
+      expect(pace(structuredClone(rec), { compact: true })).toEqual(tl);
+    });
+  }
+
+  it("keeps the room's pace for a search and for the admin page", () => {
+    const search = busySearch();
+    expect(pace(search, { compact: true })).toEqual(pace(search));
+    const rec = RecordingSchema.parse(saved);
+    expect(pace(rec).total).toBeGreaterThanOrEqual(40_000);
+  });
 });
