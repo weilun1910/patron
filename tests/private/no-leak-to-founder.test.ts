@@ -256,6 +256,15 @@ describe.skipIf(!ok)("no private quote reaches a founder (test database)", () =>
     expect(found(JSON.stringify(events), PLANTED)).toEqual([]);
   });
 
+  it("keeps a private repo's names out of the words the notes writer is told to avoid", async () => {
+    const { personTerms } = await import("../../src/learning/learn");
+    const { avoid, terms } = await personTerms(SID);
+    const told = avoid.join(" ").toLowerCase();
+    for (const w of PLANTED) expect(told).not.toContain(w.toLowerCase());
+    // The check on what the writer returns still knows them.
+    expect(terms.phrases.map((p) => p.toLowerCase()).some((p) => PLANTED.some((w) => p.includes(w.toLowerCase())))).toBe(true);
+  });
+
   it("takes the repo's lines off the approved card and intro once the student removes it, and says so", async () => {
     await service.removeSource(privSrc);
     await settleJobs();

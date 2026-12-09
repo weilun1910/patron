@@ -129,8 +129,9 @@ export async function personTerms(studentId: string): Promise<{ terms: IdentityT
   const [b] = await loadBundles([studentId]);
   if (!b) return { terms: EMPTY_TERMS, nameTerms: [], avoid: [] };
   const idn = identityFor(b);
-  // Private terms stay in the checks but are never written into a prompt.
-  const hidden = new Set(privateTerms().map((t) => t.toLowerCase()));
+  // Private terms, and the names in a private repo the student added, stay in the checks but are never written into a
+  // prompt (docs/architecture.md, "Reading a private repo").
+  const hidden = new Set([...privateTerms(), ...idn.privateRepoTerms].map((t) => t.toLowerCase()));
   const avoid = [...new Set([...idn.terms.phrases, ...idn.terms.looseTokens, ...idn.terms.exactTokens])]
     .filter((t) => !hidden.has(t.toLowerCase()) && !t.includes("@") && !idn.nameTerms.some((n) => n.toLowerCase() === t.toLowerCase()) && !b.student.name.toLowerCase().includes(t.toLowerCase()))
     .sort();
