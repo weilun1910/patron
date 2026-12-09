@@ -18,7 +18,7 @@ const WIDE = "mx-auto w-full max-w-[1200px] px-6";
 
 /* ---------- entrances ---------- */
 
-type ArriveTag = "div" | "p" | "span" | "li" | "ul" | "ol" | "section" | "article" | "h1" | "h2" | "h3" | "dl" | "figure" | "blockquote";
+type ArriveTag = "div" | "p" | "span" | "li" | "ul" | "ol" | "section" | "article" | "aside" | "h1" | "h2" | "h3" | "dl" | "figure" | "blockquote";
 
 /** `--i` is an element's place in the order its block arrives in: the heading is 0, the line under it 1, and so on. */
 const order = (i: number) => ({ "--i": i }) as React.CSSProperties;
