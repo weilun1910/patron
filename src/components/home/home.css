@@ -499,9 +499,21 @@ html:has(.hv2-page) body > footer {
     transform: translateY(18px);
   }
 }
+/*
+ * The inner pages' kit also plays an entrance on anything marked data-arrive (globals.css), the moment it is marked.
+ * On this page bands.tsx decides when a thing arrives, so until it says so nothing plays. Without this, whatever
+ * was already on screen faded in a second time when the page woke up.
+ */
+.hv2-page [data-arrive]:not([data-arrived="in"]) {
+  animation: none;
+}
 @media (prefers-reduced-motion: no-preference) {
   .hv2-page[data-armed] [data-arrive]:not([data-arrived]) {
     opacity: 0;
+  }
+  /* The focus is never inside something you can't see (bands.tsx also marks it as arrived). */
+  .hv2-page[data-armed] [data-arrive]:not([data-arrived]):focus-within {
+    opacity: 1;
   }
   .hv2-page[data-armed] [data-arrive][data-arrived="in"] {
     animation: hv2-rise var(--arrive-time, 640ms) var(--ease-out-soft, ease-out) both;

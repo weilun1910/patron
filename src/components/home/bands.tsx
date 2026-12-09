@@ -60,9 +60,22 @@ export function Arrivals() {
       if (el.getBoundingClientRect().top < fold) el.dataset.arrived = "there";
       else watch.observe(el);
     }
+    // Keyboard focus can reach a control before its panel has arrived. Whatever holds the focus is there at once.
+    const show = (event: FocusEvent) => {
+      let el = (event.target as Element | null)?.closest<HTMLElement>("[data-arrive]") ?? null;
+      while (el) {
+        if (el.dataset.arrived !== "there") {
+          el.dataset.arrived = "there";
+          watch.unobserve(el);
+        }
+        el = el.parentElement?.closest<HTMLElement>("[data-arrive]") ?? null;
+      }
+    };
+    page.addEventListener("focusin", show);
     page.dataset.armed = "true";
     return () => {
       watch.disconnect();
+      page.removeEventListener("focusin", show);
       delete page.dataset.armed;
       for (const el of marked) {
         delete el.dataset.arrive;
