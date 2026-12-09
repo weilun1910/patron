@@ -326,6 +326,41 @@ describe.skipIf(!ok)("recorder (test database)", () => {
     expect(listed?.startup).toMatchObject({ name: "Ledgerline", copy: true });
   });
 
+  it("checks what a search can't show about itself before it may go public", async () => {
+    // The fixture search judged a student with private repos and cited a private quote.
+    expect(await rec.publicSearchProblems(`${P}search`)).toEqual(["Someone the search judged has a private repo.", "The judge cited evidence from a private repo."]);
+    // A visitor's copy, whose pool isn't on record either.
+    const copy = await rec.publicSearchProblems(`${P}csearch`);
+    expect(copy).toContain("The search ran in a visitor's copy of a sample startup.");
+    expect(copy.join(" ")).toMatch(/only 0 are on record/);
+
+    // A clean sample search: a sample startup, one sample student in the pool, judged with public evidence only.
+    const requirements = [{ id: "r1", text: "Has kept accounts for a real business", kind: "must", weight: 3, evidenceHint: "" }];
+    await db.insert(S.startups).values({ id: `${P}su2`, name: "Tallyhouse", domain: "tallyhouse.example", oneLiner: "Accounts", stage: "seed", industry: "Fintech" } as never);
+    await db.insert(S.roles).values({ id: `${P}role2`, startupId: `${P}su2`, title: "Finance Intern", type: "internship", location: "NYC", rawText: "x", spec: { summary: "", outcomes: [], requirements, greatLooksLike: [], notUsed: [] }, status: "open" } as never);
+    await db.insert(S.sources).values({ id: `${P}rsrc`, studentId: `${P}other`, kind: "github_repo", label: "github.com/ralder/tally", locator: "https://github.com/ralder/tally", readAllowed: true, status: "read" } as never);
+    await db.insert(S.artifacts).values({ id: `${P}rart`, sourceId: `${P}rsrc`, studentId: `${P}other`, kind: "repo", title: "tally", url: "https://github.com/ralder/tally", text: "Rowan Alder kept the books for the co-op.", trust: "verified", contentHash: "hr" } as never);
+    await db.insert(S.evidence).values({ id: `${P}rev`, studentId: `${P}other`, artifactId: `${P}rart`, claim: "Kept the co-op's books", quote: "Rowan Alder kept the books for the co-op.", locator: "ralder/tally/README.md", kind: "built", trust: "verified", status: "done", actor: "student" } as never);
+    const t0 = new Date("2026-12-04T15:00:00Z");
+    await db.insert(S.matchRuns).values({ id: `${P}search2`, roleId: `${P}role2`, status: "done", pool: 1, eligible: 1, judged: 1, shortlisted: 1, filteredBy: {}, stats: { requirements }, startedAt: t0, finishedAt: new Date(t0.getTime() + 900) } as never);
+    await db.insert(S.candidates).values({ id: `${P}cand_r`, matchRunId: `${P}search2`, roleId: `${P}role2`, studentId: `${P}other`, alias: "Candidate A", rank: 1, score: 80, workFit: 80, verdict: "shortlisted", requirementResults: [{ requirementId: "r1", level: 3, evidenceIds: [`${P}rev`], note: "Rowan kept the co-op's books." }] } as never);
+    expect(await rec.publicSearchProblems(`${P}search2`)).toEqual([]);
+    const { publicRecording } = await import("../../src/core/public-recording");
+    const pub = publicRecording((await rec.recordRun(`${P}search2`))!);
+    const json = JSON.stringify(pub).toLowerCase();
+    for (const word of ["rowan", "alder", "ralder", `${P}other`]) expect(json).not.toContain(word);
+    expect(json).toContain("candidate a kept the books for the co-op.");
+
+    // The same search with one real student in its pool, filtered out before judging, is refused.
+    await db.insert(S.students).values({ id: `${P}real`, name: "Sol Mercer", email: "smercer@yale.edu", classYear: 2027, major: "Physics", published: true, isSample: false, preferences: { openTo: ["internship"], roleKinds: [], stages: [], domains: [], blockedCompanies: [], note: "" } } as never);
+    await db.insert(S.matchRuns).values({ id: `${P}search3`, roleId: `${P}role2`, status: "done", pool: 2, eligible: 1, judged: 1, shortlisted: 1, filteredBy: {}, stats: { requirements }, startedAt: new Date(t0.getTime() + 5000), finishedAt: new Date(t0.getTime() + 6000) } as never);
+    await db.insert(S.candidates).values([
+      { id: `${P}cand_r3`, matchRunId: `${P}search3`, roleId: `${P}role2`, studentId: `${P}other`, alias: "Candidate A", rank: 1, score: 80, workFit: 80, verdict: "shortlisted", requirementResults: [{ requirementId: "r1", level: 3, evidenceIds: [`${P}rev`], note: "Kept the books." }] },
+      { id: `${P}cand_s3`, matchRunId: `${P}search3`, roleId: `${P}role2`, studentId: `${P}real`, alias: "", rank: 0, score: 0, workFit: 0, verdict: "filtered", filterReason: "Not open to this kind of role" },
+    ] as never);
+    expect(await rec.publicSearchProblems(`${P}search3`)).toEqual(["One person in the pool is not a sample student, or no longer on record."]);
+  });
+
   it("finds a student's latest build and a role's latest search", async () => {
     expect(await rec.resolveRun(STU)).toBe(`${P}build`);
     expect(await rec.resolveRun(`${P}role`)).toBe(`${P}search`);

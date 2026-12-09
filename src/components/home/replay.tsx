@@ -1,15 +1,16 @@
 /**
  * A recording of Patron building one profile, played as a band on the homepage. The recording is a plain file made
  * with `npm run record` (see scripts/record.ts), so this section reads no database. The student in it is one of the
- * made-up sample students.
+ * made-up sample students, written in its public form (`npm run record -- <id> --public`).
  */
-import { Recording } from "@/core/recording";
+import { publicRecording } from "@/core/public-recording";
 import { IconPlay } from "../icons";
 import { RunPlayer } from "../live/run-player";
 import { Panel } from "./parts";
 import saved from "./replay/sample-build.json";
 
-const recording = Recording.parse(saved);
+// Checked here, at import, so a file that isn't a sample's finished public build fails the build, not the visitor.
+const recording = publicRecording(saved);
 
 export function Replay() {
   return (

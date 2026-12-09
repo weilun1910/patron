@@ -88,6 +88,8 @@ export const RecCited = z.object({
   from: z.string(),
   trust: Trust,
   code: z.boolean(),
+  /** True when it was read in a private repo: its words, place and source are blank. Older recordings leave it out. */
+  private: z.boolean().optional(),
 });
 export type RecCited = z.infer<typeof RecCited>;
 

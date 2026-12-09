@@ -522,6 +522,54 @@ async function recordProfile(run: ProfileRunRow): Promise<Recording | null> {
   return guardPrivate(rec, await privateIdentityOf([stu.id]));
 }
 
+/**
+ * What a search recording can't show about itself, checked against the database before it may be written as a public
+ * file (src/core/public-recording.ts checks the rest): who else was in the pool, whether the startup is a sample and
+ * not a visitor's copy, whether anyone judged has a private repo, and who owns each quote the judge cited. Every
+ * person in the pool must be a sample student. Returns plain reasons; empty means it may go public.
+ */
+export async function publicSearchProblems(runId: string): Promise<string[]> {
+  await ready();
+  const out: string[] = [];
+  const [run] = await db.select().from(matchRuns).where(eq(matchRuns.id, runId)).limit(1);
+  if (!run) return ["There's no search with that id."];
+  if (run.status !== "done") out.push("The search didn't finish.");
+  const [role] = await db.select().from(roles).where(eq(roles.id, run.roleId)).limit(1);
+  const [su] = role ? await db.select().from(startups).where(eq(startups.id, role.startupId)).limit(1) : [];
+  if (!su) out.push("The startup behind this search is gone.");
+  else if (isCopy(su)) out.push("The search ran in a visitor's copy of a sample startup.");
+  else if (!su.isSample) out.push("The startup is a real startup, not a sample.");
+
+  // The pool: a search writes a row for everyone it started from, filtered or not.
+  const cands = await db.select({ id: candidates.id, studentId: candidates.studentId, alias: candidates.alias, requirementResults: candidates.requirementResults, debug: candidates.debug }).from(candidates).where(eq(candidates.matchRunId, runId));
+  if (cands.length < run.pool) out.push(`The search started from ${run.pool} people but only ${cands.length} are on record, so the rest can't be checked.`);
+  const ids = [...new Set(cands.map((c) => c.studentId))];
+  const stus = ids.length ? await db.select({ id: students.id, isSample: students.isSample }).from(students).where(inArray(students.id, ids)) : [];
+  const real = ids.filter((id) => !stus.find((x) => x.id === id)?.isSample);
+  if (real.length) out.push(`${real.length === 1 ? "One person" : `${real.length} people`} in the pool ${real.length === 1 ? "is" : "are"} not a sample student${real.length === 1 ? "" : "s"}, or no longer on record.`);
+
+  // Anyone judged with a private repo, or private evidence.
+  const judgedIds = [...new Set(cands.filter((c) => c.alias).map((c) => c.studentId))];
+  if ((await privateSourceIds(judgedIds)).size) out.push("Someone the search judged has a private repo.");
+  else if (judgedIds.length) {
+    const [pe] = await db.select({ id: evidence.id }).from(evidence).where(and(inArray(evidence.studentId, judgedIds), eq(evidence.isPrivate, true))).limit(1);
+    if (pe) out.push("Someone the search judged has evidence from a private repo.");
+  }
+
+  // Each quote the judge cited belongs to the person it was cited for, and is public.
+  const cited = cands.flatMap((c) => [
+    ...((c.requirementResults ?? []) as RequirementResult[]).flatMap((r) => r.evidenceIds.map((e) => ({ e, owner: c.studentId }))),
+    ...((c.debug as { secondLook?: SecondLook } | null)?.secondLook?.looks ?? []).flatMap((l) => (l.evidenceIds ?? []).map((e) => ({ e, owner: c.studentId }))),
+  ]);
+  if (cited.length) {
+    const rows = await db.select({ id: evidence.id, studentId: evidence.studentId, isPrivate: evidence.isPrivate, artifactId: evidence.artifactId }).from(evidence).where(inArray(evidence.id, [...new Set(cited.map((c) => c.e))]));
+    if (cited.some((c) => rows.find((r) => r.id === c.e)?.studentId !== c.owner)) out.push("A quote the judge cited belongs to someone else, or is gone.");
+    const arts = rows.length ? await db.select({ id: artifacts.id, isPrivate: artifacts.isPrivate }).from(artifacts).where(inArray(artifacts.id, [...new Set(rows.map((r) => r.artifactId))])) : [];
+    if (rows.some((r) => r.isPrivate) || arts.some((a) => a.isPrivate)) out.push("The judge cited evidence from a private repo.");
+  }
+  return out;
+}
+
 /** Would these levels clear the bar? The same rule as src/match/score.ts. */
 function clearsBar(levels: Map<string, number>, reqs: Array<{ id: string; kind: string; weight: number }>): { clears: boolean; shortOn: string[] } {
   const total = reqs.reduce((n, r) => n + r.weight, 0) || 1;
@@ -572,7 +620,7 @@ async function recordSearch(run: MatchRunRow): Promise<Recording | null> {
     const a = e ? artRows.find((x) => x.id === e.artifactId) : undefined;
     if (!e || !a || isBanned(e.quote) || isBanned(e.claim) || isBanned(a.title)) return null;
     const hidden = priv.has(a.sourceId) || a.isPrivate || e.isPrivate;
-    return { evidenceId: e.id, quote: hidden ? "" : e.quote, claim: hidden ? "" : e.claim, where: hidden ? "" : cleanWhere(e.locator), from: hidden ? PRIVATE_LABEL : a.title, trust: e.trust as RecCited["trust"], code: !hidden && fromCode(a.kind, e.locator) };
+    return { evidenceId: e.id, quote: hidden ? "" : e.quote, claim: hidden ? "" : e.claim, where: hidden ? "" : cleanWhere(e.locator), from: hidden ? PRIVATE_LABEL : a.title, trust: e.trust as RecCited["trust"], code: !hidden && fromCode(a.kind, e.locator), private: hidden };
   };
   const cites = (list: string[]) => list.map(cite).filter((x): x is RecCited => !!x).slice(0, 3);
 

@@ -1,23 +1,17 @@
 {
   "version": 1,
   "kind": "profile",
-  "runId": "run_6m75xbwvfgfv",
+  "runId": "public",
   "status": "done",
   "startedAt": "2026-12-09T18:43:44.710Z",
   "finishedAt": "2026-12-09T18:45:29.413Z",
   "ms": 104703,
   "student": {
-    "studentId": "stu_omar-haddad",
+    "studentId": "student",
     "name": "Omar Haddad",
     "alias": "Student J",
     "isSample": true,
-    "terms": [
-      "Omar Haddad",
-      "omar.haddad",
-      "ohaddad",
-      "Haddad",
-      "Omar"
-    ]
+    "terms": []
   },
   "startup": null,
   "role": null,
