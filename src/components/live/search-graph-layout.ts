@@ -8,11 +8,11 @@
  * Not shown draws nothing.
  *
  * Pacing (`paceSearchGraph`) plays two or three people in full and passes the rest quickly, so a search of eleven
- * people still loops in about half a minute. The longest holds go to the sentences a viewer has to read.
+ * people still plays in about half a minute. The longest holds go to the sentences a viewer has to read.
  */
-import { pace, type Beat, type RecCited, type Recording, type Step, type Timeline } from "@/core/recording";
+import { LEVEL_WORDS, andList, pace, type Beat, type RecCited, type Recording, type Step, type Timeline } from "@/core/recording";
 import { plain } from "./frame";
-import { spread, textWidth, type Pt, type Stage } from "./layout";
+import { textWidth, type Pt, type Stage } from "./layout";
 
 export type Level = 0 | 1 | 2 | 3;
 
@@ -24,6 +24,8 @@ export interface GReq {
   text: string;
   /** The same words as a label: "Built and shipped..." instead of "Has built and shipped...". */
   label: string;
+  /** The label cut at a clause, for a line or two in the picture. The whole label shows on hover and focus. */
+  short: string;
   must: boolean;
   weight: number;
 }
@@ -34,7 +36,7 @@ export interface GLevel {
   alias: string;
   reqId: string;
   level: Level;
-  /** The citation the picture shows: the first with words, or the first at all. */
+  /** The citation the picture shows: of the passages the judge cited, the one that fits this requirement best. */
   cite: RecCited | null;
   /** The piece of work node the edge runs through, for Solid and Strong. */
   workId: string | null;
@@ -94,7 +96,12 @@ export interface GraphPlan {
   gaps: Set<number>;
   /** The path held at the end: the top person's strongest proof of a must-have. */
   hero: GLevel | null;
+  /** The strongest proof of each person a visitor can pick at rest: the first three of the shortlist. */
+  best: Map<string, GLevel>;
 }
+
+/** How many of the shortlist can be picked at rest. Each one's sentence is sent to the browser, so it stays small. */
+export const PICKABLE = 3;
 
 /** "Has built and shipped an app" reads as "Built and shipped an app". */
 export function reqLabel(text: string): string {
@@ -140,8 +147,66 @@ export function readingText(quote: string, max = 170): string {
   return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), 40)).replace(/[,;:\s-]+$/, "")}...`;
 }
 
-/** The citation a level shows: the first that can be read out, or the first at all. */
-const firstCite = (cited: RecCited[]): RecCited | null => cited.find((c) => !c.private && c.quote.trim()) ?? cited[0] ?? null;
+/**
+ * A requirement cut to a line or two: "Built or integrated an AI model or agent" for "...into a software project to
+ * solve a specific problem". It stops at a clause, never inside a word, and the picture shows the rest on hover.
+ */
+const CLAUSES = [" that ", " which ", " who ", " such as ", " so that ", " in order to ", " from ", " into ", " including ", " (", "; "];
+export function shortLabel(text: string, max = 62): string {
+  const full = reqLabel(text);
+  if (full.length <= max) return full;
+  let cut = -1;
+  for (const c of CLAUSES) {
+    for (let i = full.indexOf(c, 18); i >= 0 && i <= max; i = full.indexOf(c, i + 1)) cut = Math.max(cut, i);
+  }
+  if (cut > 0) return full.slice(0, cut).replace(/[,;:\s-]+$/, "");
+  const clip = full.slice(0, max - 3);
+  return `${clip.slice(0, Math.max(clip.lastIndexOf(" "), 20)).replace(/[,;:\s-]+$/, "")}...`;
+}
+
+const STOP = new Set(
+  "a an and or the of to in on for with by from that this these those is are was were be been has have had it its as at into their they them his her our your you we not no can could would will than then which who whose such other others any all some more most used using".split(" "),
+);
+const IRREGULAR: Record<string, string> = { built: "build", wrote: "write", written: "write", ran: "run", made: "make", led: "lead", taught: "teach" };
+/** The words of a text that carry its meaning, lowercased, each once. */
+function keywords(text: string): string[] {
+  const words = clean(text).toLowerCase().match(/[a-z0-9]+/g) ?? [];
+  return [...new Set(words.filter((w) => (w.length >= 3 || w === "ai") && !STOP.has(w)).map((w) => IRREGULAR[w] ?? w))];
+}
+/** "ship" and "shipped", "user" and "users", "agent" and "agents". */
+const sameWord = (a: string, b: string) => {
+  const n = Math.min(a.length, b.length, 6);
+  return n >= 3 && a.slice(0, n) === b.slice(0, n) && (n >= 4 || a.length === b.length || Math.abs(a.length - b.length) <= 2);
+};
+
+/**
+ * How well one cited passage fits one requirement. The judge often cites the same strong passage under several
+ * requirements, and lists it first each time, so the first citation is not the one that fits best. This prefers a
+ * passage that can be read out, shares words with the requirement, and was cited under this requirement only.
+ * `uses` is how many requirements this person's judge cited the passage under, and `pos` its place in the list.
+ */
+export function citeFit(req: string, c: RecCited, uses: number, pos: number): number {
+  const read = readability(c);
+  if (read < 0) return -10 - pos;
+  const want = keywords(req);
+  const have = keywords(`${c.quote} ${c.claim}`);
+  const shared = want.filter((w) => have.some((h) => sameWord(w, h))).length;
+  return read + 1.5 * Math.min(2, shared) + (uses <= 1 ? 1.5 : uses === 2 ? 0.5 : 0) - 0.3 * pos;
+}
+
+/** The citation a level shows: the one that fits the requirement best. With one citation, that one. */
+export function pickCite(req: string, cited: RecCited[], usesOf: (c: RecCited) => number): RecCited | null {
+  let best: RecCited | null = null;
+  let top = -Infinity;
+  cited.forEach((c, pos) => {
+    const fit = citeFit(req, c, usesOf(c), pos);
+    if (fit > top) {
+      top = fit;
+      best = c;
+    }
+  });
+  return best;
+}
 
 export function planSearch(rec: Recording): GraphPlan {
   const plan: GraphPlan = {
@@ -165,7 +230,22 @@ export function planSearch(rec: Recording): GraphPlan {
     spoken: new Set(),
     gaps: new Set(),
     hero: null,
+    best: new Map(),
   };
+  // How many requirements each person's judge cited a passage under: one is the most telling.
+  const cites = new Map<string, Set<string>>();
+  const note = (alias: string, reqId: string, cited: RecCited[]) => {
+    for (const c of cited) {
+      const key = `${alias}|${c.evidenceId}`;
+      (cites.get(key) ?? cites.set(key, new Set()).get(key)!).add(reqId);
+    }
+  };
+  for (const s of rec.steps) {
+    if (s.kind === "level") note(s.alias, s.requirementId, s.cited);
+    else if (s.kind === "second_look") for (const l of s.lifted) note(s.alias, l.requirementId, l.cited);
+  }
+  const reqText = new Map<string, string>();
+  const citeFor = (alias: string, reqId: string, cited: RecCited[]) => pickCite(reqText.get(reqId) ?? "", cited, (c) => cites.get(`${alias}|${c.evidenceId}`)?.size ?? 1);
   const people = new Map<string, GPerson>();
   const personOf = (alias: string, at: number) => {
     let p = people.get(alias);
@@ -191,7 +271,8 @@ export function planSearch(rec: Recording): GraphPlan {
     switch (s.kind) {
       case "role":
         if (plan.roleAt < 0) plan.roleAt = i;
-        plan.reqs = s.requirements.map((r) => ({ id: r.id, text: r.text, label: reqLabel(r.text), must: r.kind === "must", weight: r.weight }));
+        plan.reqs = s.requirements.map((r) => ({ id: r.id, text: r.text, label: reqLabel(r.text), short: shortLabel(r.text), must: r.kind === "must", weight: r.weight }));
+        for (const r of s.requirements) reqText.set(r.id, r.text);
         break;
       case "filter":
         plan.filterAt = i;
@@ -206,7 +287,7 @@ export function planSearch(rec: Recording): GraphPlan {
         personOf(s.alias, i);
         break;
       case "level":
-        addLevel(i, s.alias, s.requirementId, s.level, firstCite(s.cited), false);
+        addLevel(i, s.alias, s.requirementId, s.level, citeFor(s.alias, s.requirementId, s.cited), false);
         break;
       case "judged": {
         const p = personOf(s.alias, i);
@@ -217,7 +298,7 @@ export function planSearch(rec: Recording): GraphPlan {
       }
       case "second_look": {
         const p = personOf(s.alias, i);
-        for (const l of s.lifted) addLevel(i, s.alias, l.requirementId, l.level, firstCite(l.cited), true);
+        for (const l of s.lifted) addLevel(i, s.alias, l.requirementId, l.level, citeFor(s.alias, l.requirementId, l.cited), true);
         if (s.clears !== null) p.clears = s.clears;
         break;
       }
@@ -275,7 +356,74 @@ export function planSearch(rec: Recording): GraphPlan {
   // With nobody shortlisted, the path held is the closest anyone came.
   const order = byRank.length ? byRank : [...plan.people].sort((a, b) => b.strength - a.strength || a.order - b.order);
   plan.hero = order.map((p) => bestOf(p.alias)).find(Boolean) ?? null;
+  for (const p of byRank.slice(0, PICKABLE)) {
+    const b = bestOf(p.alias);
+    if (b) plan.best.set(p.alias, b);
+  }
+  if (plan.hero && !plan.best.has(plan.hero.alias)) plan.best.set(plan.hero.alias, plan.hero);
   return plan;
+}
+
+/* ---------------- what the picture reads ---------------- */
+
+/** What the picture is reading: a sentence that backs a requirement, or a must-have nobody's work backed. */
+export type Reading = { kind: "quote"; level: GLevel; text: string } | { kind: "gap"; level: GLevel };
+
+/** The longest sentence the picture reads out, in characters. */
+export const READ_MAX = 190;
+const asQuote = (level: GLevel): Reading => ({ kind: "quote", level, text: readingText(level.cite?.quote ?? "", READ_MAX) });
+
+/**
+ * What the picture reads while step `cur` plays. A person's sentence holds until they are judged. A must-have they
+ * had nothing for takes its place the moment it is judged, in the label, the sentence and the line together, so the
+ * picture never says "Strong" over a gap. From the shortlist on it is the top person's proof.
+ */
+export function readingAt(plan: GraphPlan, cur: number): Reading | null {
+  if (plan.shortlistAt >= 0 && cur >= plan.shortlistAt) return plan.hero ? asQuote(plan.hero) : null;
+  const person = plan.people.find((p) => p.judgingAt <= cur && cur <= p.judgedAt);
+  if (!person) return null;
+  let out: Reading | null = null;
+  for (const l of plan.levels) {
+    if (l.alias !== person.alias || l.at > cur) continue;
+    if (plan.gaps.has(l.at)) out = { kind: "gap", level: l };
+    else if (plan.spoken.has(l.at)) out = asQuote(l);
+  }
+  return out;
+}
+
+/** What the picture reads at rest for the person a visitor picked. */
+export function readingOf(plan: GraphPlan, alias: string): Reading | null {
+  const b = plan.best.get(alias);
+  return b ? asQuote(b) : null;
+}
+
+/** "Strong on this must-have", "Not shown for this nice-to-have": the level in words, on the real kind of requirement. */
+export function fitWords(plan: GraphPlan, l: GLevel): string {
+  const kind = plan.reqs.find((r) => r.id === l.reqId)?.must ? "must-have" : "nice-to-have";
+  return l.level === 0 ? `Not shown for this ${kind}` : `${LEVEL_WORDS[l.level]} on this ${kind}`;
+}
+
+/**
+ * The picture in sentences, for a screen reader: the search in one line, then one sentence for each path a visitor
+ * can pick, with the requirement, the level, the sentence and whose it is, and one for each must-have left open.
+ */
+export function describeSearch(plan: GraphPlan, name: (alias: string) => string = (a) => a): string[] {
+  const out: string[] = [];
+  const read = plan.people.length;
+  const picked = plan.shortlist.map(name);
+  out.push(`Patron read the work of ${read} of ${plan.pool} ${plan.pool === 1 ? "student" : "students"} for ${plan.title} at ${plan.startup}${picked.length ? ` and shortlisted ${andList(picked)}` : ""}.`);
+  const req = (id: string) => plan.reqs.find((r) => r.id === id);
+  for (const [alias, l] of plan.best) {
+    const r = req(l.reqId);
+    if (!r) continue;
+    const rank = plan.shortlist.includes(alias) ? "is shortlisted" : "came closest";
+    out.push(`${name(alias)} ${rank}. For the ${r.must ? "must-have" : "nice-to-have"} "${r.label}", Patron rated them ${LEVEL_WORDS[l.level]} from this sentence in a piece of their work: "${readingText(l.cite?.quote ?? "", READ_MAX)}"`);
+  }
+  for (const l of plan.levels) {
+    const r = req(l.reqId);
+    if (plan.gaps.has(l.at) && r) out.push(`${name(l.alias)} is not on the shortlist. Patron found nothing in their work for the must-have "${r.label}".`);
+  }
+  return out;
 }
 
 /* ---------------- what a visitor's browser is sent ---------------- */
@@ -283,30 +431,36 @@ export function planSearch(rec: Recording): GraphPlan {
 /**
  * The same search, carrying only what the graph draws. A recording holds every passage the judge cited for every
  * person, with the judge's notes, the titles of their work and where each passage sits. The graph reads out two or
- * three sentences and draws the rest as lines, so a page that shows it to visitors sends this instead: the sentences
- * it reads, and for everything else just the level and which unnamed piece of work the line runs through.
+ * three sentences and lets a visitor pick each shortlisted person's best one, and draws the rest as lines. So a page
+ * that shows it to visitors sends this instead: those sentences (four at most), and for everything else just the level
+ * and which unnamed piece of work the line runs through.
  *
  * `planSearch` gives the same plan for both, which the tests pin. Change what the graph reads and this has to follow.
  */
 export function forGraph(rec: Recording): Recording {
   if (rec.kind !== "search") return rec;
   const plan = planSearch(rec);
-  const read = new Set(plan.spoken);
-  if (plan.hero) read.add(plan.hero.at);
+  const key = (at: number, reqId: string) => `${at}|${reqId}`;
+  // The citation the plan chose for each level, so the trim keeps exactly the passage the picture would show.
+  const chosen = new Map(plan.levels.map((l) => [key(l.at, l.reqId), l.cite]));
+  const read = new Set<string>();
+  for (const l of plan.levels) if (plan.spoken.has(l.at)) read.add(key(l.at, l.reqId));
+  for (const l of plan.best.values()) read.add(key(l.at, l.reqId));
+  if (plan.hero) read.add(key(plan.hero.at, plan.hero.reqId));
   const works = new Map<string, string>();
   let n = 0;
-  const slim = (alias: string, cited: RecCited[], words: boolean): RecCited[] => {
-    const c = firstCite(cited);
+  const slim = (alias: string, at: number, reqId: string): RecCited[] => {
+    const c = chosen.get(key(at, reqId));
     if (!c) return [];
-    const key = `${alias}|${c.from || "work"}`;
-    const from = works.get(key) ?? works.set(key, `work-${works.size + 1}`).get(key)!;
-    const kept: RecCited = { evidenceId: `e${++n}`, quote: words && !c.private ? c.quote : "", claim: "", where: "", from, trust: c.trust, code: c.code };
+    const k = `${alias}|${c.from || "work"}`;
+    const from = works.get(k) ?? works.set(k, `work-${works.size + 1}`).get(k)!;
+    const kept: RecCited = { evidenceId: `e${++n}`, quote: read.has(key(at, reqId)) && !c.private ? c.quote : "", claim: "", where: "", from, trust: c.trust, code: c.code };
     if (c.private !== undefined) kept.private = c.private;
     return [kept];
   };
   const steps = rec.steps.map((s, i): Step => {
-    if (s.kind === "level") return { ...s, note: "", cited: slim(s.alias, s.cited, read.has(i)) };
-    if (s.kind === "second_look") return { ...s, lifted: s.lifted.map((l) => ({ ...l, passage: "", cited: slim(s.alias, l.cited, read.has(i)) })) };
+    if (s.kind === "level") return { ...s, note: "", cited: slim(s.alias, i, s.requirementId) };
+    if (s.kind === "second_look") return { ...s, lifted: s.lifted.map((l) => ({ ...l, passage: "", cited: slim(s.alias, i, l.requirementId) })) };
     if (s.kind === "filter") return { ...s, left: [] };
     return s;
   });
@@ -314,9 +468,6 @@ export function forGraph(rec: Recording): Recording {
 }
 
 /* ---------------- pacing ---------------- */
-
-/** About how long the band's loop runs, before the player's pause at the end. */
-export const GRAPH_LOOP_MS = 31_000;
 
 /**
  * The timeline for SearchGraph. Every step of the recording gets a beat, in order, so the player's clock, its caption
@@ -393,43 +544,45 @@ export interface TextBlock extends Box {
   lines: string[];
   px: number;
   lh: number;
-  align: "left" | "right" | "center";
 }
 
+/**
+ * The wide graph, laid out for the width it is drawn at, so its type is the size it says it is. Left to right: the
+ * job post, its requirements, the pieces of work, the people. Under the graph runs a band for the one sentence being
+ * read, tied to its piece of work by a line that drops from the node and turns along the top of the band.
+ */
 export interface GraphLayout {
   stage: Stage;
+  /** The graph's own zone, above the band. */
+  top: number;
+  bottom: number;
   post: { node: Pt; startup: TextBlock; title: TextBlock };
   reqs: Map<string, { node: Pt; port: Pt; label: TextBlock }>;
-  groups: Array<TextBlock>;
-  /** One slot per person in the pool, in pool order. Judged people take the first slots, in judging order. */
+  groups: Array<{ text: string; x: number; y: number }>;
+  /** One dot for everyone in the pool, at the head of the people column. The ones read go on to become people. */
   pool: Pt[];
-  /** The pool slots of those who ruled the role out, and of those the search set aside unread. */
   ruledOut: number[];
   unread: number[];
   poolOf: Map<string, number>;
-  poolText: TextBlock;
-  people: Map<string, { node: Pt; label: TextBlock }>;
+  /** Each person twice: where they are judged, and where they come to rest once the shortlist is in. */
+  people: Map<string, { slot: Pt; rest: Pt }>;
+  /** Where the line about the pool sits, and at rest the two lines that head the shortlist and everyone else. */
+  heads: { pool: Pt; listed: Pt; others: Pt | null };
+  nameW: number;
+  namePx: number;
   /** Pieces of work are unnamed on screen: a title can name its author, so it only shows inside a quoted sentence. */
-  works: Map<string, { node: Pt }>;
-  /** Where each read sentence shows, by level step. */
-  reading: Map<number, TextBlock>;
-  /** On a phone, the one place a sentence shows, and the gutter the active line runs down. */
-  readingSpot: Box | null;
-  gutter: number;
+  works: Map<string, Pt>;
+  /** The x between the pieces of work, kept clear for the line that drops to the sentence. */
+  lane: number;
+  band: { x: number; y: number; w: number; h: number; textX: number; textW: number; px: number; lh: number };
 }
 
-const POST_TITLE = 24;
-const REQ_PX = 12.5;
-const REQ_LH = 16;
-/** Requirement sizes on the wide stage, largest first: font size and line height. */
-const REQ_SIZES: Array<[number, number]> = [
-  [12.5, 16],
-  [12, 15],
-  [11.5, 14.5],
-];
-const PERSON_PX = 13;
-const READ_PX = 15;
-const READ_LH = 20.5;
+/** The graph is drawn at its real width between these two. Narrower, the search is told as a column instead. */
+export const GRAPH_MIN_W = 760;
+export const GRAPH_MAX_W = 1104;
+
+/** A serif sets a little narrower than the sans `textWidth` measures. */
+const SERIF = 0.9;
 
 /** Breaks text into lines no wider than `w` at `px`. A word longer than a line gets a line of its own. */
 export function wrap(text: string, w: number, px: number, maxLines = 99): string[] {
@@ -447,22 +600,38 @@ export function wrap(text: string, w: number, px: number, maxLines = 99): string
   if (lines.length > maxLines) {
     const kept = lines.slice(0, maxLines);
     let last = kept[maxLines - 1];
-    while (last.length > 1 && textWidth(`${last}...`, px) > w) last = last.slice(0, last.lastIndexOf(" ") > 0 ? last.lastIndexOf(" ") : last.length - 1);
+    while (last.includes(" ") && textWidth(`${last}...`, px) > w) last = last.slice(0, last.lastIndexOf(" "));
     kept[maxLines - 1] = `${last.replace(/[,;:\s-]+$/, "")}...`;
     return kept;
   }
   return lines;
 }
 
-function block(text: string, x: number, y: number, w: number, px: number, lh: number, align: TextBlock["align"] = "left", maxLines = 99): TextBlock {
-  const lines = wrap(text, w, px, maxLines);
-  const real = Math.min(w, Math.max(0, ...lines.map((l) => textWidth(l, px))));
-  const bx = align === "left" ? x : align === "right" ? x - real : x - real / 2;
-  return { x: bx, y, w: real, h: lines.length * lh, lines, px, lh, align };
+/** Two lines read better near the same length than as a long one and a stray word. */
+function balance(lines: string[], px: number): string[] {
+  if (lines.length !== 2) return lines;
+  let [a, b] = lines;
+  for (;;) {
+    const cut = a.lastIndexOf(" ");
+    if (cut < 0) break;
+    const na = a.slice(0, cut);
+    const nb = `${a.slice(cut + 1)} ${b}`;
+    if (textWidth(nb, px) > textWidth(na, px)) break;
+    a = na;
+    b = nb;
+  }
+  return [a, b];
 }
 
+function block(text: string, x: number, y: number, w: number, px: number, lh: number, maxLines = 99): TextBlock {
+  const lines = balance(wrap(text, w, px, maxLines), px);
+  return { x, y, w: Math.min(w, Math.max(0, ...lines.map((l) => textWidth(l, px)))), h: lines.length * lh, lines, px, lh };
+}
+
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
 /** Pool slots: which ones are ruled out, set aside, or judged. Spread evenly so the gaps read as a pattern. */
-function poolSlots(plan: GraphPlan): { ruledOut: number[]; unread: number[]; poolOf: Map<string, number> } {
+export function poolSlots(plan: GraphPlan): { n: number; ruledOut: number[]; unread: number[]; poolOf: Map<string, number> } {
   const n = Math.max(plan.pool, plan.people.length + plan.left + plan.unread);
   const ruledOut: number[] = [];
   for (let k = 0; k < plan.left; k++) ruledOut.push(Math.min(n - 1, Math.floor(((k + 0.5) * n) / plan.left)));
@@ -471,323 +640,195 @@ function poolSlots(plan: GraphPlan): { ruledOut: number[]; unread: number[]; poo
   for (let k = 0; k < plan.unread && free.length; k++) unread.push(free.splice(Math.floor(((k + 0.5) * free.length) / Math.max(1, plan.unread - k)) % free.length, 1)[0]);
   const poolOf = new Map<string, number>();
   plan.people.forEach((p, i) => poolOf.set(p.alias, free[i] ?? i));
-  return { ruledOut, unread, poolOf };
+  return { n, ruledOut, unread, poolOf };
 }
 
-export function layoutGraph(plan: GraphPlan, stage: Stage): GraphLayout {
-  return stage.tall ? layoutColumn(plan, stage) : layoutWide(plan, stage);
+/** Keeps points at least `gap` apart between `lo` and `hi`, each as near to where it wants to be as the rest allow. */
+function apart(wants: number[], gap: number, lo: number, hi: number): number[] {
+  const order = wants.map((v, i) => ({ v: clamp(v, lo, hi), i })).sort((a, b) => a.v - b.v || a.i - b.i);
+  for (let k = 1; k < order.length; k++) order[k].v = Math.max(order[k].v, order[k - 1].v + gap);
+  for (let k = order.length - 1; k >= 0; k--) order[k].v = Math.min(order[k].v, k === order.length - 1 ? hi : order[k + 1].v - gap);
+  const out: number[] = [];
+  for (const o of order) out[o.i] = o.v;
+  return out;
 }
 
-/** The line Patron draws between two nodes: a cubic with level tangents. The view draws the same one. */
+/** The line Patron draws between two nodes: a cubic with level tangents. */
 export function curve(a: Pt, b: Pt): string {
-  const c = Math.max(20, Math.abs(b.x - a.x) * 0.5);
+  const c = Math.max(16, Math.abs(b.x - a.x) * 0.5);
   return `M${a.x.toFixed(1)},${a.y.toFixed(1)} C${(a.x + c).toFixed(1)},${a.y.toFixed(1)} ${(b.x - c).toFixed(1)},${b.y.toFixed(1)} ${b.x.toFixed(1)},${b.y.toFixed(1)}`;
 }
 
-/** Points along `curve(a, b)`, for keeping sentences off the lines. */
-function curvePoints(a: Pt, b: Pt, n = 16): Pt[] {
-  const c = Math.max(20, Math.abs(b.x - a.x) * 0.5);
-  const p1 = { x: a.x + c, y: a.y };
-  const p2 = { x: b.x - c, y: b.y };
-  const out: Pt[] = [];
-  for (let i = 1; i < n; i++) {
-    const t = i / n;
-    const u = 1 - t;
-    out.push({ x: u * u * u * a.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * b.x, y: u * u * u * a.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * b.y });
-  }
-  return out;
-}
-
-const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
-const inside = (p: Pt, b: Box) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h;
-const grow = (b: Box, m: number): Box => ({ x: b.x - m, y: b.y - m, w: b.w + 2 * m, h: b.h + 2 * m });
-
-/** The box a person's name and the line under it take. */
-export function personBox(node: Pt): Box {
-  return { x: node.x - 6, y: node.y - 10, w: 6 + 11 + 112, h: 32 };
-}
-
 /**
- * Where each read sentence shows. Beside its piece of work, on the side that covers the least of what is on screen
- * while it shows: never a name, a requirement or a node, and as little of the lines as it can, least of all the path
- * it explains.
+ * The line that ties a sentence to its piece of work: out of the node into the lane between the pieces of work, down
+ * that lane so it touches no other node, a soft corner, along the top of the band to its left edge, and down the side
+ * of the sentence.
  */
-function readingBoxes(plan: GraphPlan, L: Omit<GraphLayout, "reading">, w: number): Map<number, TextBlock> {
-  const out = new Map<number, TextBlock>();
-  const { w: W, h: H } = L.stage;
-  const pad = 20;
-  const fixed: Array<{ b: Box; k: number }> = [
-    { b: L.post.startup, k: 50 },
-    { b: L.post.title, k: 50 },
-    ...L.groups.map((b) => ({ b, k: 50 })),
-    ...[...L.reqs.values()].map((r) => ({ b: grow(r.label, 4), k: 50 })),
-  ];
-  if (L.pool.length) {
-    const xs = L.pool.map((p) => p.x);
-    fixed.push({ b: { x: Math.min(...xs) - 8, y: L.pool[0].y - 8, w: Math.max(...xs) - Math.min(...xs) + 16, h: 16 }, k: 50 });
-    fixed.push({ b: { x: L.poolText.x - 200, y: L.poolText.y, w: 200 + L.poolText.w, h: L.poolText.lh }, k: 50 });
-  }
-  const levelsTo = (alias: string) => plan.levels.filter((l) => l.alias === alias && l.level >= 1);
-  const pathOf = (l: GLevel): Pt[] => {
-    const req = L.reqs.get(l.reqId)?.port;
-    const person = L.people.get(l.alias)?.node;
-    const work = l.workId ? L.works.get(l.workId)?.node : null;
-    if (!req || !person) return [];
-    return work ? [...curvePoints(req, work), work, ...curvePoints(work, person)] : curvePoints(req, person);
-  };
-
-  for (const l of plan.levels) {
-    const hero = plan.hero?.at === l.at;
-    if (!plan.spoken.has(l.at) && !hero) continue;
-    const node = l.workId ? L.works.get(l.workId)?.node : null;
-    if (!node) continue;
-    const lines = wrap(`"${readingText(l.cite?.quote ?? "")}"`, w, READ_PX, 5);
-    const h = lines.length * READ_LH + 24;
-
-    // What is on screen while it shows. The settled picture for the sentence held at the end; otherwise everyone
-    // read so far, until the next person starts.
-    const until = hero ? Infinity : Math.min(...plan.people.map((p) => p.judgingAt).filter((at) => at > l.at), plan.shortlistAt > l.at ? plan.shortlistAt : Infinity);
-    const listed = new Set(plan.shortlist);
-    const boxes = [...fixed];
-    const lines2: Array<{ p: Pt; k: number }> = [];
-    for (const p of plan.people) {
-      if (p.judgingAt >= until) continue;
-      const n = L.people.get(p.alias)!.node;
-      boxes.push({ b: personBox(n), k: 50 });
-      for (const m of levelsTo(p.alias)) {
-        if (m.at >= until || (hero && (!listed.has(p.alias) || m.level < 2))) continue;
-        // The path the sentence explains must stay in sight.
-        const k = m.at === l.at ? 800 : m.level >= 2 ? 3 : 0;
-        for (const q of pathOf(m)) lines2.push({ p: q, k });
-      }
-    }
-    // Other pieces of work may go under the sentence for a moment (the view clears them), though it's better not to.
-    for (const wk of plan.works) {
-      if (wk.at >= until) continue;
-      const b = L.works.get(wk.id)!;
-      const own = wk.id === l.workId;
-      const quiet = hero && !listed.has(wk.alias);
-      boxes.push({ b: { x: b.node.x - 7, y: b.node.y - 7, w: 14, h: 14 }, k: own ? 50 : quiet ? 0.1 : 0.5 });
-    }
-
-    // The box is as wide as its longest line, plus the rule and its gap.
-    const bw = Math.ceil(Math.max(...lines.map((t) => textWidth(t, READ_PX))) + 16);
-    let best: { x: number; y: number; s: number } | null = null;
-
-    for (let fx = 0; fx <= 12; fx++) {
-      const x = Math.round(Math.max(pad, Math.min(W - pad - bw, node.x - 14 - (bw - 28) * (fx / 12))));
-      for (const side of [1, -1]) {
-        for (let k = 0; k < 10; k++) {
-          const y = Math.round(side > 0 ? node.y + 12 + k * 9 : node.y - 12 - h - k * 9);
-          if (y < pad - 8 || y + h > H - pad + 4) continue;
-          const box = { x, y, w: bw, h };
-          const room = grow(box, 8);
-          let s = 0;
-          for (const o of boxes) s += overlap(room, o.b) * o.k * 4;
-          for (const q of lines2) if (inside(q.p, room)) s += q.k * 6;
-          s += k * k * 6 + (side < 0 ? 30 : 0) + Math.abs(fx - 3) * 4;
-          if (!best || s < best.s) best = { x, y, s };
-        }
-      }
-    }
-    if (best) out.set(l.at, { x: best.x, y: best.y, w: bw, h, lines, px: READ_PX, lh: READ_LH, align: "left" });
-  }
-  return out;
+export function leader(from: Pt, band: GraphLayout["band"], lane: number = from.x): string {
+  const r = 10;
+  const y = band.y;
+  const x = band.x;
+  const n = (v: number) => v.toFixed(1);
+  const dx = lane - from.x;
+  const j = Math.min(Math.abs(dx), 8);
+  const out = j > 0 ? ` L${n(lane - Math.sign(dx) * j)},${n(from.y)} Q${n(lane)},${n(from.y)} ${n(lane)},${n(from.y + j)}` : "";
+  return `M${n(from.x)},${n(from.y)}${out} L${n(lane)},${n(y - r)} Q${n(lane)},${n(y)} ${n(lane - r)},${n(y)} L${n(x + r)},${n(y)} Q${n(x)},${n(y)} ${n(x)},${n(y + r)} L${n(x)},${n(band.y + band.h)}`;
 }
 
-/** The post at the left, its requirements in a column beside it, and the graph opening to the right in arcs. */
-function layoutWide(plan: GraphPlan, stage: Stage): GraphLayout {
-  const { w: W, h: H } = stage;
-  const pad = 28;
-  const startup = block(plan.startup, pad, 0, 150, 12, 16);
-  // The whole title, a size smaller when a long one needs it.
-  const titlePx = [POST_TITLE, 22, 20, 18].find((px) => wrap(plan.title, 150, px).length <= 3) ?? 18;
-  const title = block(plan.title, pad, 0, 150, titlePx, Math.round(titlePx * 1.17), "left", 3);
-  const postH = startup.h + 4 + title.h;
-  startup.y = Math.round(H / 2 - postH / 2 - 6);
-  title.y = startup.y + startup.h + 4;
-  const postNode = { x: pad + Math.max(title.w, startup.w) + 22, y: title.y + Math.min(title.h, 28) / 2 + 1 };
+/** Every sentence the picture can read out: the ones it plays and the ones a visitor can pick at rest. */
+export function readTexts(plan: GraphPlan): string[] {
+  const at = new Map<string, GLevel>();
+  for (const l of plan.levels) if (plan.spoken.has(l.at)) at.set(`${l.at}|${l.reqId}`, l);
+  for (const l of plan.best.values()) at.set(`${l.at}|${l.reqId}`, l);
+  return [...at.values()].map((l) => readingText(l.cite?.quote ?? "", READ_MAX)).filter(Boolean);
+}
 
-  // Requirements: must-haves, then nice-to-haves, each a dot, a label and a port the evidence leaves from.
-  const reqX = Math.max(212, postNode.x + 46);
-  const labelW = 188;
-  // Whole requirements, a size smaller when there are many. Only past that are they cut to three lines.
-  const hasNice = plan.reqs.some((r) => !r.must);
-  const hasMust = plan.reqs.some((r) => r.must);
-  const headH = 19;
-  const rowGap = plan.reqs.length > 5 ? 9 : 15;
-  const groupGap = 20;
-  const heightAt = (px: number, lh: number) => plan.reqs.reduce((t, r) => t + wrap(r.label, labelW, px).length * lh + rowGap, 0) + 2 * headH + groupGap;
-  const fit = REQ_SIZES.find(([px, lh]) => heightAt(px, lh) <= H - 2 * pad + 8);
-  const [REQ_PX, REQ_LH] = fit ?? REQ_SIZES[REQ_SIZES.length - 1];
-  const rows = plan.reqs.map((r) => ({ r, lines: wrap(r.label, labelW, REQ_PX, fit ? 99 : 3) }));
-  const total = rows.reduce((t, x) => t + x.lines.length * REQ_LH, 0) + rowGap * Math.max(0, rows.length - 1) + (hasMust ? headH : 0) + (hasNice ? headH : 0) + (hasMust && hasNice ? groupGap - rowGap : 0);
-  let y = Math.max(pad - 4, Math.round(H / 2 - total / 2 - 6));
+export function layoutGraph(plan: GraphPlan, width: number): GraphLayout {
+  const W = Math.round(clamp(width, GRAPH_MIN_W, GRAPH_MAX_W));
+  const big = W >= 940;
+  const padL = 4;
+  const padR = 4;
+  const top = 2;
+
+  /* ---- the requirements set the graph's height ---- */
+  const roleW = clamp(W * 0.165, 128, 184);
+  const postX = padL + roleW + 18;
+  const reqX = postX + clamp(W * 0.058, 40, 68);
+  const labelX = reqX + 15;
+  const labelW = clamp(W * 0.235, 178, 262);
+  const sizes = { must: big ? 15 : 14, nice: big ? 14 : 13.5 };
+  const lhOf = (px: number) => Math.round(px * 1.36);
+  const sets = [
+    { text: "Must-have", reqs: plan.reqs.filter((r) => r.must), px: sizes.must },
+    { text: "Nice to have", reqs: plan.reqs.filter((r) => !r.must), px: sizes.nice },
+  ].filter((g) => g.reqs.length);
+  const GROUP_H = 24;
+  const GROUP_GAP = 22;
+  const rowsOf = sets.map((g) => g.reqs.map((r) => wrap(r.short, labelW, g.px, 2)));
+  const fixed = sets.length * GROUP_H + Math.max(0, sets.length - 1) * GROUP_GAP + rowsOf.reduce((t, rows, gi) => t + rows.reduce((u, lines) => u + lines.length * lhOf(sets[gi].px), 0), 0);
+  const gaps = Math.max(0, plan.reqs.length - sets.length);
+  const peopleNeed = 52 + plan.people.length * 30;
+  const minGraph = Math.max(336, peopleNeed);
+  const rowGap = clamp((minGraph - 28 - fixed) / Math.max(1, gaps), 12, 26);
+  const contentH = fixed + rowGap * gaps;
+  const graphH = Math.max(minGraph, contentH + 28);
+  const bottom = top + graphH;
+
   const reqs: GraphLayout["reqs"] = new Map();
-  const groups: TextBlock[] = [];
-  const order = [...rows.filter((x) => x.r.must), ...rows.filter((x) => !x.r.must)];
-  const portX = reqX + 12 + labelW + 16;
-  order.forEach((row, i) => {
-    if (i === 0 || row.r.must !== order[i - 1].r.must) {
-      if (i > 0) y += groupGap - rowGap;
-      groups.push(block(row.r.must ? "Must have" : "Nice to have", reqX + 12, y, 120, 10.5, 14));
-      y += headH;
-    }
-    const h = row.lines.length * REQ_LH;
-    const label: TextBlock = { x: reqX + 12, y, w: Math.max(...row.lines.map((l) => textWidth(l, REQ_PX))), h, lines: row.lines, px: REQ_PX, lh: REQ_LH, align: "left" };
-    const mid = y + REQ_LH / 2;
-    // Evidence leaves just past the end of the words, level with the first line.
-    reqs.set(row.r.id, { node: { x: reqX, y: mid }, port: { x: Math.round(label.x + label.w + 12), y: mid }, label });
-    y += h + rowGap;
+  const groups: GraphLayout["groups"] = [];
+  let y = top + (graphH - contentH) / 2;
+  sets.forEach((g, gi) => {
+    if (gi > 0) y += GROUP_GAP;
+    groups.push({ text: g.text, x: labelX, y });
+    y += GROUP_H;
+    g.reqs.forEach((r, i) => {
+      const lh = lhOf(g.px);
+      const label = block(r.short, labelX, y, labelW, g.px, lh, 2);
+      const cy = y + lh / 2;
+      // The line leaves a little past the end of the first line of the label.
+      const end = labelX + Math.min(labelW, textWidth(label.lines[0] ?? "", g.px) * 1.05) + 12;
+      reqs.set(r.id, { node: { x: reqX, y: cy }, port: { x: end, y: cy }, label });
+      y += label.h + (i < g.reqs.length - 1 ? rowGap : 0);
+    });
   });
 
-  // People in a column at the right, spread down the whole height. Each settles level with the requirements they
-  // were strongest on, so the lines run as flat as they can.
-  const personX = W - pad - 128;
-  const poolY = H - pad - 14;
-  const fieldLo = pad + 4;
-  const fieldHi = poolY - 34;
-  const n = Math.max(1, plan.people.length);
-  const step = Math.max(32, Math.min(64, (fieldHi - fieldLo) / n));
-  const wantY = plan.people.map((p, i) => {
-    let wsum = 0;
-    let ysum = 0;
-    for (const r of plan.reqs) {
-      const v = p.final.get(r.id) ?? 0;
-      if (!v) continue;
-      const k = v * v * r.weight;
-      wsum += k;
-      ysum += k * (reqs.get(r.id)?.port.y ?? H / 2);
-    }
-    return (wsum ? ysum / wsum : H / 2) + i * 0.01;
-  });
-  const ys = spread(wantY, step, 0, fieldLo + 12 - step / 2, fieldHi - 12 + step / 2);
+  /* ---- the job post, beside the middle of the graph ---- */
+  const mid = top + graphH / 2;
+  const titlePx = big ? 30 : 26;
+  const titleLh = titlePx + 4;
+  const titleLines = wrap(plan.title, roleW, titlePx * SERIF, 3);
+  const titleH = titleLines.length * titleLh;
+  const startup: TextBlock = { x: padL, y: mid - titleH / 2 - 22, w: roleW, h: 18, lines: [plan.startup], px: 13, lh: 18 };
+  const title: TextBlock = { x: padL, y: mid - titleH / 2, w: roleW, h: titleH, lines: titleLines, px: titlePx, lh: titleLh };
+
+  /* ---- the people ---- */
+  const nameW = big ? 150 : 138;
+  const namePx = big ? 15 : 14;
+  // The name starts 14 to the right of the dot.
+  const personX = W - padR - nameW - 14;
+  const headH = 40;
+  const n = plan.people.length;
+  const pitch = clamp((graphH - headH - 14) / Math.max(1, n), 24, 46);
+  const slotY = (i: number) => top + headH + pitch / 2 + i * pitch;
+  const listed = plan.people.filter((p) => p.rank > 0).sort((a, b) => a.rank - b.rank);
+  const others = plan.people.filter((p) => p.rank === 0);
+  const LISTED_PITCH = 46;
+  const listedY = (i: number) => top + 30 + LISTED_PITCH / 2 + i * LISTED_PITCH;
+  const othersHeadY = top + 30 + listed.length * LISTED_PITCH + 14;
+  const othersTop = othersHeadY + 30;
+  const othersPitch = clamp((bottom - 6 - othersTop) / Math.max(1, others.length - 0.5), 14, 28);
   const people: GraphLayout["people"] = new Map();
   plan.people.forEach((p, i) => {
-    const node = { x: personX, y: Math.round(ys[i]) };
-    people.set(p.alias, { node, label: { x: node.x + 11, y: node.y - 9, w: textWidth(p.alias, PERSON_PX), h: 30, lines: [p.alias], px: PERSON_PX, lh: 17, align: "left" } });
+    const slot = { x: personX, y: slotY(i) };
+    const rest = !listed.length ? slot : p.rank > 0 ? { x: personX, y: listedY(listed.indexOf(p)) } : { x: personX, y: othersTop + others.indexOf(p) * othersPitch };
+    people.set(p.alias, { slot, rest });
   });
 
-  // Pieces of work sit between the requirements they prove and the person they belong to.
-  const workX = Math.round(portX + (personX - portX) * 0.44);
-  const wantW = plan.works.map((w, i) => {
-    const pn = people.get(w.alias)!.node;
-    const ry = w.reqs.reduce((t, r) => t + (reqs.get(r)?.port.y ?? H / 2), 0) / Math.max(1, w.reqs.length);
-    return ry * 0.4 + pn.y * 0.6 + i * 0.01;
-  });
-  // Closer together when there are many, so they all stay on the stage.
-  const workStep = Math.min(24, (fieldHi - pad - 10) / Math.max(1, plan.works.length));
-  const wy = spread(wantW, workStep, 0, pad + 10, fieldHi);
-  const works: GraphLayout["works"] = new Map();
-  plan.works.forEach((w, i) => {
-    const node = { x: workX, y: Math.round(wy[i]) };
-    works.set(w.id, { node });
-  });
-
-  // The pool: a row along the floor under the people, where everyone starts.
   const slots = poolSlots(plan);
-  const pn = Math.max(plan.pool, plan.people.length + plan.left + plan.unread);
-  const gap = Math.max(5, Math.min(16, (W - pad - workX) / pn));
-  const pool = Array.from({ length: pn }, (_, i) => ({ x: Math.round(W - pad - 3 - (pn - 1 - i) * gap), y: poolY }));
-  const poolText = block("", W - pad, poolY + 10, 300, 11, 14, "right");
+  const poolTop = top + headH + 4;
+  const poolPitch = Math.min(20, (bottom - 10 - poolTop) / Math.max(1, slots.n - 1));
+  const pool = Array.from({ length: slots.n }, (_, i) => ({ x: personX, y: poolTop + i * poolPitch }));
 
-  const base = { stage, post: { node: postNode, startup, title }, reqs, groups, pool, ...slots, poolText, people, works, readingSpot: null, gutter: 0 };
-  return { ...base, reading: readingBoxes(plan, base, 284) };
-}
-
-/** The phone: everything in one column, read top to bottom, with one line at a time running down the gutter. */
-function layoutColumn(plan: GraphPlan, stage: Stage): GraphLayout {
-  const { w: W } = stage;
-  const pad = 14;
-  const gutter = pad + 1;
-  const textX = pad + 22;
-  const textW = W - textX - pad;
-  let y = 10;
-  const startup = block(plan.startup, textX, y, textW, 12, 16);
-  y += startup.h + 2;
-  const title = block(plan.title, textX, y, textW, 22, 26, "left", 2);
-  y += title.h;
-  const postNode = { x: pad + 7, y: startup.y + (title.y + title.h - startup.y) / 2 };
-  y += 16;
-
-  const reqs: GraphLayout["reqs"] = new Map();
-  const groups: TextBlock[] = [];
-  const order = [...plan.reqs.filter((r) => r.must), ...plan.reqs.filter((r) => !r.must)];
-  order.forEach((r, i) => {
-    if (i === 0 || r.must !== order[i - 1].must) {
-      if (i > 0) y += 6;
-      groups.push(block(r.must ? "Must have" : "Nice to have", textX, y, textW, 10.5, 14));
-      y += 18;
-    }
-    const lines = wrap(r.label, textW, REQ_PX, 3);
-    const h = lines.length * REQ_LH;
-    const mid = y + REQ_LH / 2;
-    reqs.set(r.id, { node: { x: pad + 7, y: mid }, port: { x: pad + 7, y: mid }, label: { x: textX, y, w: textW, h, lines, px: REQ_PX, lh: REQ_LH, align: "left" } });
-    y += h + 10;
+  /* ---- the pieces of work, between what they prove and whose they are ---- */
+  const portMax = labelX + labelW + 14;
+  const workX = portMax + (personX - portMax) * 0.52;
+  const wants = plan.works.map((w) => {
+    const py = people.get(w.alias)?.slot.y ?? mid;
+    const ry = w.reqs.reduce((t, id) => t + (reqs.get(id)?.node.y ?? mid), 0) / Math.max(1, w.reqs.length);
+    return ry * 0.45 + py * 0.55;
   });
+  const ys = apart(wants, Math.min(18, (graphH - 40) / Math.max(1, plan.works.length)), top + 20, bottom - 16);
+  // Top to bottom they step left and right of the column, so the line that drops from one to its sentence runs
+  // beside the others and never through them.
+  const rank = ys.map((v, i) => ({ v, i })).sort((a, b) => a.v - b.v);
+  const side = new Map(rank.map((r, k) => [r.i, k % 2 ? 11 : -11]));
+  const works: GraphLayout["works"] = new Map(plan.works.map((w, i) => [w.id, { x: workX + (side.get(i) ?? 0), y: ys[i] }]));
 
-  // One place for the sentence being read, sized for the longest one.
-  y += 8;
-  const readW = textW;
-  const reading = new Map<number, TextBlock>();
-  let readH = 0;
-  for (const l of plan.levels) {
-    if (!plan.spoken.has(l.at) && plan.hero?.at !== l.at) continue;
-    const lines = wrap(`"${readingText(l.cite?.quote ?? "")}"`, readW, 14.5, 6);
-    readH = Math.max(readH, lines.length * 20);
-    reading.set(l.at, { x: textX, y, w: readW, h: lines.length * 20, lines, px: 14.5, lh: 20, align: "left" });
-  }
-  const readingSpot = { x: textX, y, w: readW, h: readH + 22 };
-  y += readingSpot.h + 22;
-
-  // The people, in a row, with the pool they came from.
-  const slots = poolSlots(plan);
-  const n = Math.max(plan.pool, plan.people.length + plan.left + plan.unread);
-  const rowW = W - pad * 2 - 12;
-  const step = Math.min(30, rowW / Math.max(1, n));
-  const x0 = pad + 7;
-  const pool = Array.from({ length: n }, (_, i) => ({ x: x0 + i * step, y: y + 8 }));
-  const people: GraphLayout["people"] = new Map();
-  for (const p of plan.people) {
-    const slot = slots.poolOf.get(p.alias) ?? 0;
-    const node = pool[slot];
-    const letter = p.alias.replace(/^Candidate /, "");
-    people.set(p.alias, { node, label: { x: node.x - 10, y: node.y + 10, w: 20, h: 14, lines: [letter], px: 11, lh: 14, align: "center" } });
-  }
-  y += 8 + 10 + 14 + 10;
-  const poolText = block("", textX - 22, y, W - pad * 2, 11.5, 15, "left");
-  y += 15 * 2 + 8;
-
-  const works: GraphLayout["works"] = new Map();
-  for (const w of plan.works) works.set(w.id, { node: { x: gutter, y: readingSpot.y + readingSpot.h - 8 } });
+  /* ---- the band the sentence is read in ---- */
+  const px = big ? 21 : 19;
+  const lh = Math.round(px * 1.4);
+  const textX = padL + 22;
+  const textW = Math.min(W - textX - padR - 12, 800);
+  const lines = clamp(Math.max(0, ...readTexts(plan).map((t) => wrap(`"${t}"`, textW, px * SERIF).length)), 2, 5);
+  const band = { x: padL + 1, y: bottom + 12, w: W - padL - padR - 1, h: 18 + lines * lh + 38, textX, textW, px, lh };
 
   return {
-    stage: { ...stage, h: Math.max(stage.h, Math.ceil(y)) },
-    post: { node: postNode, startup, title },
+    stage: { w: W, h: Math.ceil(band.y + band.h + 2), tall: false },
+    top,
+    bottom,
+    post: { node: { x: postX, y: mid }, startup, title },
     reqs,
     groups,
     pool,
-    ...slots,
-    poolText,
+    ruledOut: slots.ruledOut,
+    unread: slots.unread,
+    poolOf: slots.poolOf,
     people,
+    heads: { pool: { x: personX - 5, y: top }, listed: { x: personX - 5, y: top + 4 }, others: listed.length && others.length ? { x: personX - 5, y: othersHeadY } : null },
+    nameW,
+    namePx,
     works,
-    reading,
-    readingSpot,
-    gutter,
+    lane: workX,
+    band,
   };
 }
 
 /* ---------------- stages ---------------- */
 
-export const GRAPH_WIDE: Stage = { w: 1000, h: 520, tall: false };
-const PHONE_W = 320;
-
 /**
- * The two stages to pass RunPlayer as `searchStage`. The wide one matches the profile band, so switching tabs doesn't
- * move the page. The phone one is as tall as its content.
+ * The stage to draw the graph on at a given width, for RunPlayer's `searchStage`. Under `GRAPH_MIN_W` there is none:
+ * the search is told as a column that flows like any other text, at the size the page sets.
  */
-export function searchGraphStages(rec: Recording): { wide: Stage; tall: Stage } {
+export function searchGraphStage(rec: Recording): (width: number) => Stage | null {
   const plan = planSearch(rec);
-  const tall = layoutColumn(plan, { w: PHONE_W, h: 0, tall: true });
-  return { wide: GRAPH_WIDE, tall: { w: PHONE_W, h: tall.stage.h, tall: true } };
+  const made = new Map<number, Stage>();
+  return (width) => {
+    if (width < GRAPH_MIN_W) return null;
+    const w = Math.round(clamp(width, GRAPH_MIN_W, GRAPH_MAX_W));
+    const hit = made.get(w);
+    if (hit) return hit;
+    const stage = layoutGraph(plan, w).stage;
+    made.set(w, stage);
+    return stage;
+  };
 }

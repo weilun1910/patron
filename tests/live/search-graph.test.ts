@@ -3,12 +3,11 @@
  * homepage. Pure, so these run without a browser. A small search and a large one, at the band's stage and a phone's.
  */
 import { describe, expect, it } from "vitest";
-import type { RecCited, Recording, Step } from "../../src/core/recording";
-import { textWidth } from "../../src/components/live/layout";
+import { LEVEL_WORDS, type RecCited, type Recording, type Step } from "../../src/core/recording";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { publicRecording } from "../../src/core/public-recording";
-import { GRAPH_WIDE, forGraph, layoutGraph, paceSearchGraph, personBox, planSearch, searchGraphStages, type Box, type GraphLayout, type Level } from "../../src/components/live/search-graph-layout";
+import { GRAPH_MAX_W, GRAPH_MIN_W, READ_MAX, describeSearch, fitWords, forGraph, layoutGraph, paceSearchGraph, planSearch, readingAt, readingOf, readingText, searchGraphStage, shortLabel, type GraphLayout, type Level } from "../../src/components/live/search-graph-layout";
 import savedSearch from "../../src/components/home/replay/sample-search.json";
 
 const QUOTES = [
@@ -67,30 +66,6 @@ function search(n: number, r: number, shortlist: number): Recording {
 }
 
 const plainLayout = (L: GraphLayout) => JSON.stringify(L, (_, v) => (v instanceof Map ? [...v.entries()] : v));
-const onStage = (b: Box, w: number, h: number) => b.x >= -0.5 && b.y >= -0.5 && b.x + b.w <= w + 0.5 && b.y + b.h <= h + 0.5;
-const meets = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-const show = (name: string, b: Box) => `${name} ${Math.round(b.x)},${Math.round(b.y)} ${Math.round(b.w)}x${Math.round(b.h)}`;
-
-/** Every word on screen in the settled picture, named, with the box it takes. */
-function settledWords(rec: Recording, L: GraphLayout, tall: boolean): Array<[string, Box]> {
-  const plan = planSearch(rec);
-  const words: Array<[string, Box]> = [
-    ["startup", L.post.startup],
-    ["title", L.post.title],
-    ...L.groups.map((g, i): [string, Box] => [`group ${i}`, g]),
-    ...[...L.reqs.entries()].map(([id, r]): [string, Box] => [`requirement ${id}`, r.label]),
-  ];
-  for (const [alias, p] of L.people) {
-    if (tall) {
-      // On a phone each person is a letter under their dot.
-      const w = textWidth(alias.replace(/^Candidate /, ""), 11);
-      words.push([alias, { x: p.node.x - w / 2, y: p.node.y + 10, w, h: 14 }]);
-    } else words.push([alias, personBox(p.node)]);
-  }
-  const hero = plan.hero ? L.reading.get(plan.hero.at) : undefined;
-  if (hero) words.push(["the held sentence", hero]);
-  return words;
-}
 
 const CASES = [
   { name: "a small search, 3 people and 2 requirements", rec: () => search(3, 2, 1) },
@@ -100,63 +75,77 @@ const CASES = [
 describe("the search graph", () => {
   for (const c of CASES) {
     describe(c.name, () => {
-      const stages = searchGraphStages(c.rec());
-      for (const stage of [stages.wide, stages.tall]) {
-        const where = `${stage.w} by ${stage.h}`;
-        it(`lays the same recording out the same way every time, at ${where}`, () => {
-          const a = layoutGraph(planSearch(c.rec()), stage);
-          const b = layoutGraph(planSearch(structuredClone(c.rec())), stage);
+      for (const width of [GRAPH_MIN_W, 900, GRAPH_MAX_W]) {
+        it(`lays the same recording out the same way every time, at ${width} wide`, () => {
+          const a = layoutGraph(planSearch(c.rec()), width);
+          const b = layoutGraph(planSearch(structuredClone(c.rec())), width);
           expect(plainLayout(a)).toBe(plainLayout(b));
         });
 
-        it(`keeps every node and every word on the stage, at ${where}`, () => {
-          const rec = c.rec();
-          const L = layoutGraph(planSearch(rec), stage);
-          const { w, h } = L.stage;
-          const pts: Array<[string, { x: number; y: number }]> = [
-            ["post", L.post.node],
-            ...[...L.reqs.entries()].flatMap(([id, r]): Array<[string, { x: number; y: number }]> => [
-              [`requirement ${id}`, r.node],
-              [`port ${id}`, r.port],
-            ]),
-            ...[...L.people.entries()].map(([id, p]): [string, { x: number; y: number }] => [id, p.node]),
-            ...[...L.works.entries()].map(([id, p]): [string, { x: number; y: number }] => [id, p.node]),
-            ...L.pool.map((p, i): [string, { x: number; y: number }] => [`pool ${i}`, p]),
-          ];
-          expect(pts.filter(([, p]) => !(p.x >= 0 && p.x <= w && p.y >= 0 && p.y <= h)).map(([n]) => n)).toEqual([]);
-          const words = [...settledWords(rec, L, stage.tall), ...[...L.reading.entries()].map(([at, b]): [string, Box] => [`sentence at ${at}`, b])];
-          expect(words.filter(([, b]) => !onStage(b, w, h)).map(([n, b]) => show(n, b))).toEqual([]);
-        });
-
-        it(`never sets one word over another in the settled picture, at ${where}`, () => {
-          const rec = c.rec();
-          const L = layoutGraph(planSearch(rec), stage);
-          const words = settledWords(rec, L, stage.tall);
-          const clash: string[] = [];
-          for (let i = 0; i < words.length; i++) for (let j = i + 1; j < words.length; j++) if (meets(words[i][1], words[j][1])) clash.push(`${show(...words[i])} meets ${show(...words[j])}`);
-          expect(clash).toEqual([]);
+        it(`keeps everything on the stage, in its own column, at a size that reads, at ${width} wide`, () => {
+          const plan = planSearch(c.rec());
+          const L = layoutGraph(plan, width);
+          // Drawn at the width it is given, so a pixel of type is a pixel on screen.
+          expect(L.stage.w).toBe(width);
+          expect(L.band.px).toBeGreaterThanOrEqual(19);
+          expect(L.namePx).toBeGreaterThanOrEqual(14);
+          const workX = Math.min(...[...L.works.values()].map((w) => w.x));
+          const personX = Math.min(...[...L.people.values()].map((p) => p.slot.x));
+          expect(L.post.title.x + L.post.title.w).toBeLessThan(L.post.node.x);
+          for (const [id, r] of L.reqs) {
+            expect(r.label.px, id).toBeGreaterThanOrEqual(13.5);
+            expect(r.label.lines.length, id).toBeLessThanOrEqual(2);
+            expect(r.label.x, id).toBeGreaterThan(L.post.node.x);
+            expect(r.port.x, id).toBeLessThan(workX - 10);
+            expect(r.label.y, id).toBeGreaterThanOrEqual(L.top);
+            expect(r.label.y + r.label.h, id).toBeLessThanOrEqual(L.bottom);
+          }
+          expect(workX).toBeLessThan(personX - 20);
+          for (const [alias, p] of L.people) {
+            for (const at of [p.slot, p.rest]) {
+              expect(at.y, alias).toBeGreaterThan(L.top + 20);
+              expect(at.y, alias).toBeLessThanOrEqual(L.bottom);
+              expect(at.x + 14 + L.nameW, alias).toBeLessThanOrEqual(width);
+            }
+          }
+          // The shortlist comes to rest above everyone else, in order.
+          const rest = (alias: string) => L.people.get(alias)!.rest.y;
+          const listed = plan.people.filter((p) => p.rank > 0).sort((x, y) => x.rank - y.rank);
+          const others = plan.people.filter((p) => p.rank === 0);
+          listed.forEach((p, i) => i > 0 && expect(rest(p.alias)).toBeGreaterThan(rest(listed[i - 1].alias) + 40));
+          if (listed.length) for (const o of others) expect(rest(o.alias)).toBeGreaterThan(rest(listed[listed.length - 1].alias) + 40);
+          for (const w of L.works.values()) {
+            expect(w.y).toBeGreaterThan(L.top);
+            expect(w.y).toBeLessThan(L.bottom);
+          }
+          expect(L.band.y).toBeGreaterThan(L.bottom);
+          expect(L.band.y + L.band.h).toBeLessThanOrEqual(L.stage.h);
+          expect(L.band.textX + L.band.textW).toBeLessThanOrEqual(width);
         });
       }
-
-      it("keeps the held sentence clear of every dot", () => {
-        const rec = c.rec();
-        const plan = planSearch(rec);
-        const L = layoutGraph(plan, GRAPH_WIDE);
-        const hero = plan.hero ? L.reading.get(plan.hero.at) : undefined;
-        expect(hero).toBeDefined();
-        const dots = [...L.people.values()].map((p) => p.node);
-        expect(dots.filter((d) => meets(hero!, { x: d.x - 6, y: d.y - 6, w: 12, h: 12 }))).toEqual([]);
-      });
-
-      it("shows its first line within eight seconds and loops in about half a minute", () => {
-        const tl = paceSearchGraph(c.rec());
-        const first = tl.beats.find((b) => b.step.kind === "level" && b.step.level >= 1);
-        expect(first!.start).toBeLessThanOrEqual(8000);
-        expect(tl.total).toBeLessThanOrEqual(36_000);
-        expect(tl.beats.map((b) => b.index)).toEqual(c.rec().steps.map((_, i) => i));
-      });
     });
   }
+
+  it("changes to a column where the wide graph's type would shrink, with no jump in size either side", () => {
+    const stage = searchGraphStage(search(7, 5, 2));
+    // Player widths at 390, 600, 680 and 760 pixel viewports: the column, which flows at the page's own type sizes.
+    for (const w of [310, 520, 584, 664, GRAPH_MIN_W - 1]) expect(stage(w), String(w)).toBeNull();
+    // From there up the graph is laid out for the width it gets, never scaled down to fit.
+    for (const w of [GRAPH_MIN_W, 804, 1000, GRAPH_MAX_W]) expect(stage(w)?.w, String(w)).toBe(w);
+    expect(stage(1600)?.w).toBe(GRAPH_MAX_W);
+  });
+
+  it("cuts a requirement to a line or two at a clause, never inside a word", () => {
+    for (const text of REQS) {
+      const short = shortLabel(text);
+      const whole = text.replace(/^Has /, "");
+      expect(short.length).toBeLessThanOrEqual(62);
+      expect(whole.toLowerCase().startsWith(short.replace(/\.\.\.$/, "").toLowerCase())).toBe(true);
+      const next = whole[short.replace(/\.\.\.$/, "").length];
+      expect(next === undefined || /[\s,;(]/.test(next), short).toBe(true);
+    }
+    expect(shortLabel(REQS[1])).toBe("Built or integrated an AI model or agent");
+  });
 
   it("never reads out a sentence marked private, and holds a path from the top of the shortlist", () => {
     const rec = search(12, 6, 3);
@@ -190,7 +179,8 @@ function shape(rec: Recording) {
     featured: [...plan.featured].sort(),
     spoken: [...plan.spoken].sort((a, b) => a - b),
     gaps: [...plan.gaps].sort((a, b) => a - b),
-    read: plan.levels.filter((l) => plan.spoken.has(l.at) || l.at === plan.hero?.at).map((l) => (l.cite && !l.cite.private ? l.cite.quote : "")),
+    read: plan.levels.filter((l) => plan.spoken.has(l.at) || l === plan.hero || plan.best.get(l.alias) === l).map((l) => (l.cite && !l.cite.private ? l.cite.quote : "")),
+    best: [...plan.best].map(([alias, l]) => [alias, l.at, l.reqId]),
     hero: plan.hero ? { at: plan.hero.at, alias: plan.hero.alias, reqId: plan.hero.reqId, quote: plan.hero.cite?.quote ?? "" } : null,
     pace: paceSearchGraph(rec).total,
   };
@@ -219,8 +209,12 @@ describe("what the homepage sends for the search graph", () => {
 
   it("keeps the words of only the sentences it reads out", () => {
     const plan = planSearch(sent);
+    // What it reads: the sentences it plays, and the best one of each person a visitor can pick at rest.
     const read = new Set(plan.spoken);
     if (plan.hero) read.add(plan.hero.at);
+    for (const l of plan.best.values()) read.add(l.at);
+    expect(plan.best.size).toBeLessThanOrEqual(3);
+    for (const alias of plan.shortlist.slice(0, 3)) expect(readingOf(plan, alias)?.kind, alias).toBe("quote");
     let withWords = 0;
     sent.steps.forEach((s, i) => {
       const cited = s.kind === "level" ? [s.cited] : s.kind === "second_look" ? s.lifted.map((l) => l.cited) : [];
@@ -270,5 +264,93 @@ describe("what the homepage sends for the search graph", () => {
     const text = strings(sent).join("\n").toLowerCase();
     const found = [...words].filter((w) => new RegExp(`(^|[^a-z0-9])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z0-9]|$)`).test(text));
     expect(found).toEqual([]);
+  });
+});
+
+/* ---- the review's High findings ---- */
+
+describe("which sentence a requirement shows", () => {
+  const cited = (id: string, quote: string, claim: string): RecCited => ({ evidenceId: id, quote, claim, where: "README", from: "A repo", trust: "verified", code: false, private: false });
+  const usage = cited("ev_usage", "Since the fall launch 97 people have access, and about 60 people used it in a typical week in September.", "97 people have access to the app");
+  const agent = cited("ev_agent", "Wrench, a voice agent for apartment maintenance calls. 2nd overall and Best Use of Voice AI.", "Built a voice agent on an AI model");
+
+  it("picks the passage that fits the requirement, where the judge cited the same strong one first under both", () => {
+    const rec = search(1, 2, 1);
+    rec.steps = rec.steps.map((s): Step => (s.kind !== "level" ? s : { ...s, level: 3, cited: s.requirementId === "r1" ? [usage] : [usage, agent] }));
+    const plan = planSearch(rec);
+    const shown = (req: string) => plan.levels.find((l) => l.reqId === req)?.cite?.evidenceId;
+    expect(shown("r1")).toBe("ev_usage");
+    expect(shown("r2")).toBe("ev_agent");
+    // The judge's levels stay as recorded.
+    expect(plan.levels.map((l) => l.level)).toEqual([3, 3]);
+  });
+
+  it("never picks a passage it can't read out over one it can", () => {
+    const rec = search(1, 2, 1);
+    const hidden = { ...agent, evidenceId: "ev_private", private: true };
+    rec.steps = rec.steps.map((s): Step => (s.kind !== "level" ? s : { ...s, level: 3, cited: [hidden, usage] }));
+    for (const l of planSearch(rec).levels) expect(l.cite?.evidenceId).toBe("ev_usage");
+  });
+
+  it("on the shipped search, reads a sentence about the requirement it sits under", () => {
+    const plan = planSearch(publicRecording(savedSearch));
+    const ai = plan.reqs.find((r) => /AI model or agent/.test(r.text));
+    const shipped = plan.reqs.find((r) => /real users/.test(r.text));
+    expect(ai && shipped).toBeTruthy();
+    const a = (req: string) => plan.levels.find((l) => l.alias === "Candidate A" && l.reqId === req)?.cite;
+    // The same person, two must-haves, two different passages: usage under the one about users, the agent under AI.
+    expect(a(ai!.id)?.quote).toMatch(/voice agent/i);
+    expect(a(shipped!.id)?.quote).toMatch(/people (have access|used it)/i);
+    expect(a(ai!.id)?.evidenceId).not.toBe(a(shipped!.id)?.evidenceId);
+  });
+});
+
+describe("a must-have with nothing behind it", () => {
+  const plan = planSearch(publicRecording(savedSearch));
+  const gap = [...plan.gaps][0];
+
+  it("takes over from the sentence before it, in what is read and in the words under it", () => {
+    expect(gap).toBeDefined();
+    const before = readingAt(plan, gap - 1);
+    const at = readingAt(plan, gap);
+    expect(before?.kind).toBe("quote");
+    expect(at?.kind).toBe("gap");
+    expect(at?.level.at).toBe(gap);
+    expect(at?.level.alias).toBe(before?.level.alias);
+    expect(at?.level.reqId).not.toBe(before?.level.reqId);
+    expect(fitWords(plan, at!.level)).toBe("Not shown for this must-have");
+    // It holds until that person is judged, so "Strong" never comes back over the gap.
+    const person = plan.people.find((p) => p.alias === at!.level.alias)!;
+    for (let i = gap; i <= person.judgedAt; i++) expect(readingAt(plan, i)?.kind, String(i)).toBe("gap");
+  });
+
+  it("names the kind of requirement from the requirement itself", () => {
+    const nice = plan.levels.find((l) => l.level >= 2 && !plan.reqs.find((r) => r.id === l.reqId)?.must)!;
+    const must = plan.levels.find((l) => l.level >= 2 && plan.reqs.find((r) => r.id === l.reqId)?.must)!;
+    expect(fitWords(plan, nice)).toBe(`${LEVEL_WORDS[nice.level]} on this nice-to-have`);
+    expect(fitWords(plan, must)).toBe(`${LEVEL_WORDS[must.level]} on this must-have`);
+  });
+
+  it("reads the top person's proof once the shortlist is in", () => {
+    expect(readingAt(plan, plan.shortlistAt)).toEqual(readingOf(plan, plan.shortlist[0]));
+    expect(readingAt(plan, plan.endAt)?.level.alias).toBe(plan.shortlist[0]);
+  });
+});
+
+describe("the search in words, for a screen reader", () => {
+  it("says each path in a sentence: the requirement, the level, the sentence and whose it is", () => {
+    const plan = planSearch(forGraph(publicRecording(savedSearch)));
+    const said = describeSearch(plan);
+    expect(said[0]).toBe("Patron read the work of 7 of 11 students for Product Engineer at Magic Patterns and shortlisted Candidate C and Candidate A.");
+    expect(plan.best.size).toBe(2);
+    for (const [alias, l] of plan.best) {
+      const line = said.find((s) => s.startsWith(`${alias} is shortlisted.`));
+      const req = plan.reqs.find((r) => r.id === l.reqId)!;
+      expect(line, alias).toBeDefined();
+      expect(line).toContain(`For the ${req.must ? "must-have" : "nice-to-have"} "${req.label}"`);
+      expect(line).toContain(`rated them ${LEVEL_WORDS[l.level]}`);
+      expect(line).toContain(readingText(l.cite?.quote ?? "", READ_MAX));
+    }
+    expect(said.filter((s) => /Patron found nothing in their work for the must-have/.test(s))).toHaveLength(plan.gaps.size);
   });
 });
