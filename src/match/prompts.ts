@@ -51,6 +51,7 @@ export function judgePrompt(o: {
   retrieved: Record<string, string[]>; // requirementId -> refs
   more?: string[]; // refs for the rest of the candidate's work, not matched to one requirement
   evidence: PromptEvidence[];
+  brief?: PromptEvidence[]; // the rest of the profile past the row limit, shown as one line each
   feedback: Array<{ requirementId: string | null; reason: string }>;
   avoid?: string[];
 }): string {
@@ -73,12 +74,21 @@ ${reqLines}
 ${o.more?.length ? `\nMore of the candidate's work, not matched to one requirement. Read it for every requirement: ${o.more.join(", ")}\n` : ""}${fb}
 Candidate's evidence (anonymous):
 ${ev || "(none)"}
-
+${
+    o.brief?.length
+      ? `\nThe rest of the candidate's evidence, one line each. Each has a quote from their work behind it, left out here to save space. Read these for every requirement too, and cite them like any other item:\n${o.brief.map(renderBrief).join("\n")}\n`
+      : ""
+  }
 Give a level for every requirement id: ${o.requirements.map((r) => r.id).join(", ")}.${
     o.avoid?.length
       ? `\n\nYour notes are shown to the founder. Never use these identifying words in a note: ${o.avoid.map((a) => JSON.stringify(a)).join(", ")}. Describe the thing plainly instead ("a native Mac browser", "a fintech internship"), never with a placeholder.`
       : ""
   }`;
+}
+
+/** One line for a row past the judge's row limit: the same facts as a full item, without the quote. */
+export function renderBrief(e: PromptEvidence): string {
+  return `${e.ref} [trust: ${e.trust} | status: ${e.status} | actor: ${e.actor} | kind: ${e.kind}] ${e.claim}`;
 }
 
 export function renderEvidence(e: PromptEvidence): string {

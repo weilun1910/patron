@@ -670,12 +670,19 @@ describe("what the judge reads", () => {
     expect([...out.refs.keys()]).toEqual(["E1", "E2", "E3", "E4", "E5"]);
   });
 
-  it("stops at the row limit, and adds nothing when no row was retrieved", () => {
+  it("gives full detail up to the row limit and one line for each row past it, and adds nothing when no row was retrieved", () => {
     const first = evidence({ claim: "Built an inference server" });
     const many = Array.from({ length: 60 }, (_, i) => evidence({ claim: `Did separate thing number ${i}` }));
     const s = student("stu_k", "Kit Moss", [first, ...many]);
     const out = buildJudgeInput(ctx, s, { key: s.id, perRequirement: { r1: [hit(first)], r2: [] }, best: { r1: 0.9, r2: 0 }, coarse: 2.7 });
     expect(out.ordered).toHaveLength(JUDGE_MAX_EVIDENCE);
+    // The rows past the limit are still there for the judge, as one line each without a quote, and can be cited.
+    expect(out.brief).toHaveLength(61 - JUDGE_MAX_EVIDENCE);
+    const last = `E${61}`;
+    expect(out.refs.has(last)).toBe(true);
+    expect(out.prompt).toContain("The rest of the candidate's evidence, one line each.");
+    expect(out.prompt).toMatch(new RegExp(`\\n${last} \\[trust: [^\\]]+\\] Did separate thing number 59\\n`));
+    expect(out.prompt.split("Quote:").length - 1).toBe(JUDGE_MAX_EVIDENCE);
     const none = buildJudgeInput(ctx, s, { key: s.id, perRequirement: { r1: [], r2: [] }, best: { r1: 0, r2: 0 }, coarse: 0 });
     expect(none.ordered).toHaveLength(0);
   });

@@ -52,6 +52,21 @@ The whole pairs moved the way the grader said they should:
 - A student the grader called a strong fit for a product engineering role went from 69 to 72 to 78.
 - The real student's result for a design role was the same in both passes. Overnight it had flipped between shortlisted and not.
 
+## Big profiles (found during the rebuild, 12:20)
+
+The first rebuilt searches left the real student off a forward deployed role he had been right for overnight. His rebuilt profile has 205 evidence rows, and the judge was only reading 30 of them. The row that decides the must-have, "Fixed a data sync issue where updated Salesforce prices failed to propagate to the billing system", ranked 65th by wording for "has diagnosed and fixed bugs by analyzing logs", so it never reached the judge.
+
+4. **Rows past the 30-row limit are still listed, as one line each.** The judge gets the claim with its trust, status, actor and kind, without the quote, and can cite it like any other row. A 205-row profile adds about 175 lines to one call. (`JUDGE_MAX_BRIEF` in `src/match/retrieval.ts`, default 300)
+
+| Check on Hydrogen after change 4 | Result |
+|---|---|
+| Graded cases in range (of 10) | 10 |
+| Controls that should stay at 0 or 1 | 0 and 1 |
+| Real student, forward deployed role | 64 with a must-have at 1, then 79 with both must-haves at 2 or more |
+| Real student, design role a grader called defensible | 36, then 67 |
+
+The sample students changed little, because most of their profiles already fit inside 30 rows.
+
 ## Still open
 
 - **One pair still disagrees with the grader.** The grader ranked one student above another for a customer engineer role. The judge keeps the other student ahead, because the role's must-have is full-stack web apps and the first student's work is a command-line tool and a consulting engagement. That looks like the judge following the role as written.

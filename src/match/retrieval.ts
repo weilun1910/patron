@@ -27,6 +27,13 @@ export const MAX_JUDGED = envInt("PATRON_JUDGE_MAX", 5);
  * candidate's work fills what is left, so a result that sits in another row about the same work still gets read.
  */
 export const JUDGE_MAX_EVIDENCE = envInt("PATRON_JUDGE_MAX_EVIDENCE", 30);
+/**
+ * Past that limit, the rest of the profile still reaches the judge as one line per row (the claim without its quote),
+ * up to this many lines. A profile with 200 rows is otherwise judged on the 30 that sit closest by wording, and
+ * wording misses plain rows: "Fixed a data sync issue where updated prices failed to reach the billing system" ranked
+ * 65th of 205 for "has diagnosed and fixed bugs by analyzing logs".
+ */
+export const JUDGE_MAX_BRIEF = envInt("PATRON_JUDGE_MAX_BRIEF", 300);
 
 export interface RetrievalRequirement {
   id: string;

@@ -24,7 +24,7 @@ import {
   supportPrompt,
   type PromptEvidence,
 } from "./prompts";
-import { JUDGE_MAX_EVIDENCE, retrieveStudent, selectForJudging, type RetrievalRequirement, type StudentRetrieval } from "./retrieval";
+import { JUDGE_MAX_BRIEF, JUDGE_MAX_EVIDENCE, retrieveStudent, selectForJudging, type RetrievalRequirement, type StudentRetrieval } from "./retrieval";
 import { privateTerms } from "../ingest/types";
 import { mutualFit, orderingScore, qualification, rankAndSelect, shortfall, shortfallNote, type Shortfall } from "./score";
 import type { CandidateRecord, StoredPreview, StoredWhyLine } from "./views";
@@ -534,6 +534,8 @@ const RESULT_KINDS = new Set<string>(["measured_result", "shipped", "customer_wo
  * What one judge call reads about one candidate. The closest rows per requirement come first, listed under their
  * requirement. Then the rest of the candidate's work fills up to JUDGE_MAX_EVIDENCE rows: results first, and rows from
  * work already retrieved before rows from other work.
+ * Rows past that limit are still listed, as one line each without the quote (up to JUDGE_MAX_BRIEF), so a profile of
+ * 200 rows is not judged on 30 of them. The judge can cite those rows like any other.
  *
  * Why the rest is included: a requirement's wording sits closest to a plain "Built X" row, while the proof of how well
  * X worked ("reached 78% of the reference server's throughput") is a different row about the same work. With only the
@@ -557,6 +559,7 @@ export function buildJudgeInput(ctx: Pick<MatchContext, "role" | "feedback">, s:
   const retrieved: Record<string, string[]> = {};
   for (const q of reqs) retrieved[q.id] = (r.perRequirement[q.id] ?? []).map((h) => refOf.get(h.evidenceId)!).filter(Boolean);
   const more: string[] = [];
+  const brief: PoolEvidence[] = [];
   if (ordered.length > 0) {
     const claimOf = (e: PoolEvidence) => e.claimKey ?? `id:${e.id}`;
     const seenClaims = new Set(ordered.map(claimOf));
@@ -566,18 +569,26 @@ export function buildJudgeInput(ctx: Pick<MatchContext, "role" | "feedback">, s:
       .map((e, i) => ({ e, i, rank: (RESULT_KINDS.has(e.kind) ? 0 : 1) + (retrievedWork.has(e.artifactId) ? 0 : 2) }))
       .sort((a, b) => a.rank - b.rank || a.i - b.i);
     for (const { e } of rest) {
-      if (ordered.length >= JUDGE_MAX_EVIDENCE) break;
       if (seenClaims.has(claimOf(e))) continue;
+      if (ordered.length >= JUDGE_MAX_EVIDENCE) {
+        // Past the limit a row still reaches the judge, as one line without its quote.
+        if (brief.length >= JUDGE_MAX_BRIEF) break;
+        seenClaims.add(claimOf(e));
+        refOf.set(e.id, `E${refOf.size + 1}`);
+        brief.push(e);
+        continue;
+      }
       seenClaims.add(claimOf(e));
       add(e);
       more.push(refOf.get(e.id)!);
     }
   }
   const promptEvidence = ordered.map((e) => toPromptEvidence(refOf.get(e.id)!, e, s));
-  const prompt = judgePrompt({ roleTitle: ctx.role.title, spec: ctx.role.spec, requirements: reqs, retrieved, more, evidence: promptEvidence, feedback: ctx.feedback, avoid: avoidTerms(s) });
+  const promptBrief = brief.map((e) => toPromptEvidence(refOf.get(e.id)!, e, s));
+  const prompt = judgePrompt({ roleTitle: ctx.role.title, spec: ctx.role.spec, requirements: reqs, retrieved, more, evidence: promptEvidence, brief: promptBrief, feedback: ctx.feedback, avoid: avoidTerms(s) });
   const refs = new Map<string, LevelEvidence>();
-  for (const e of ordered) refs.set(refOf.get(e.id)!, levelEvidence(e, s.artifacts[e.artifactId]));
-  return { prompt, refs, ordered, refOf, retrieved, more };
+  for (const e of [...ordered, ...brief]) refs.set(refOf.get(e.id)!, levelEvidence(e, s.artifacts[e.artifactId]));
+  return { prompt, refs, ordered, brief, refOf, retrieved, more };
 }
 
 async function judgeOne(ctx: MatchContext, s: PoolStudent, r: StudentRetrieval, deps: MatchDeps) {
