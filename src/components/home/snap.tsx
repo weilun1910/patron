@@ -410,6 +410,8 @@ export function SectionSnap() {
       if (!KEYS.has(event.key) || event.defaultPrevented) return;
       const el = event.target;
       if (el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+      // Space on a button presses it and scrolls nothing, so it is not the start of a scroll.
+      if ((event.key === " " || event.key === "Spacebar") && el instanceof HTMLElement && el.closest("button, summary, [role='button']")) return;
       if (phase || owned) release();
       armed = { how: "key", at: performance.now() };
     };
