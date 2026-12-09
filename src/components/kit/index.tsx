@@ -301,7 +301,8 @@ export function Well({ children, as: As = "div", className }: { children: React.
 
 /**
  * The foot of a raised card: a strip a step below the card, across its bottom edge, for the few facts kept with it
- * (a stage, a date, a count). It is the last thing in the card, so the card itself takes no bottom padding.
+ * (a stage, a date, a count) or the one question the card ends on. It is the last thing in the card, so the card
+ * itself takes no bottom padding.
  */
 export function CardFoot({ children, className }: { children: React.ReactNode; className?: string }) {
   return <div className={cx("rounded-b-card bg-floor shadow-floor", className)}>{children}</div>;

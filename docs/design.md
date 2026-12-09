@@ -45,7 +45,7 @@ From the lowest to the highest:
 - **Paper** (`<Section>`): where you read.
 - **Raised** (`<Raised>`, `<RaisedLink>`): white, with a soft shadow in place of a border. For something you can act on or open: a card in a chooser, a candidate, a role, a source you can switch off, a form. A card that is itself a link rises a little under the pointer (`lift`).
 - **Well** (`<Well>`): cut into the card it is in. For something kept and read, not acted on: a quote from someone's work, a file path, a record.
-- **Card foot** (`<CardFoot>`): a strip a step below the card, across its bottom edge, for the few facts kept with it, like a stage or a date. It is the last thing in the card.
+- **Card foot** (`<CardFoot>`): a strip a step below the card, across its bottom edge, for the few facts kept with it, like a stage or a date, or for the one question the card ends on, like "Would you interview them?" under a candidate. It is the last thing in the card.
 - **Smoked** (`<Smoked>`): a panel on night. Raised cards don't go on night.
 - **Flat card** (`<Card>`, hairline border, no shadow): a note you only read, like "What happens next" or an empty state.
 - **Floating** (drawer, popover): `shadow-float`, and always lit, also when opened from the dark.
@@ -77,11 +77,13 @@ A page is an opening and then a short stack of sections inside one `<main>`. Not
 
 ```tsx
 <main>
-  <Opening eyebrow="Roles at Phinity Labs" title={role.title} lead="..." aside={<Count value={2} label="Sent to you" accent />}>
+  <Opening eyebrow="Roles at Phinity Labs" title={role.title}>
     {/* a few facts as chips */}
   </Opening>
   <Section>
-    <SectionHeading lead="One line that says what this section is for.">How Patron got to two people</SectionHeading>
+    <SectionHeading lead="One line that says what this section is for." aside={<Button>Search again</Button>}>
+      How Patron got to two
+    </SectionHeading>
     ...
   </Section>
   <Section tone="floor">
@@ -122,17 +124,21 @@ A page is an opening and then a short stack of sections inside one `<main>`. Not
 - `size="lg"` in the section the numbers are the point of, like the search funnel. The default size in an opening's `aside`.
 - `rule` stands the numeral on a hairline. Pass each count's share of the largest in its row and the row reads as a narrowing.
 - `accent` makes it ember. One per screen: the number the rest led to.
+- The search funnel is its own piece, `<MatchFunnel>` in `src/components/startup`. `look="ledger"` is the role page's: four large numerals on rules, with the dots and the reasons under them and no box. The default, `look="card"`, is the boxed one on the home page. When a count on a page already has its numeral in a section, leave it out of the opening's `aside`.
 
 **Entrances**
 
 - The kit's headings, leads and numerals already come in. For your own content wrap it in `<Arrive i={n}>`. `i` is its place in the order: the heading is 0, the lead 1, your content from 2. In a grid use `i={2 + index}`, and stop counting at about 6.
 - `<Rule>` is a hairline that draws from the left. `<Mark>` draws the ember wash across a kept quote, once on a screen.
+- On a long page the ember follows what is on screen. On the role page it is the funnel's last numeral at the top, and further down it is the reading's: the "Waiting for their reply" pill, or the wash on the first quote a person has let the founder read. The picker's status words stay quiet so they don't add a second one.
 - A `<Section>` below the fold holds its entrances until it scrolls into view. A `<Seen>` does the same for a block that isn't a section.
 - Don't fade server-rendered content in with `motion` and `initial={{ opacity: 0 }}`. It hides the content until the script has run. `motion` is for things that change state after that.
 
 **Things that trip people up**
 
 - There is no class merging. `className` on a kit piece is for spacing and layout only: never a background, a border, a shadow or a text size. If you need another look, add a variant to the kit.
+- A field with no border of its own, like a requirement line in the role editor, gives the focus ring to the card it is in: `<Raised on={writing}>`, and `focus-visible:outline-none!` on the field. Otherwise the ring is drawn tight around the words.
+- A note someone only reads, like "You've changed what you're looking for since this search", is a flat `<Card>` on the paper. A `<Well>` is for inside a raised card.
 - The sheet's top edge is drawn once, by the last night block above the paper: the top bar on a page with no opening, a layout's opening for its pages, or the page's own opening. `globals.css` hides the others, so never draw one yourself.
 - A layout that wraps its pages in a column marks the column `data-sheet`, which is what lets a kit page run the full width.
 
