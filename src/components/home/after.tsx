@@ -33,7 +33,7 @@ export function After() {
             <div>
               <p className="text-small font-semibold text-ink">From shortlist to hire</p>
               <p className="text-label text-ink-3">A founder can ask for an intro. Every step after that needs the student&apos;s yes.</p>
-              <div className="mt-4 min-h-[238px]">{seen ? <FunnelBars rows={OUTCOMES} /> : null}</div>
+              <div className="mt-4 min-h-[383px] sm:min-h-[238px]">{seen ? <FunnelBars rows={OUTCOMES} /> : null}</div>
             </div>
             <div>
               <p className="text-small font-semibold text-ink">Worth continuing</p>
