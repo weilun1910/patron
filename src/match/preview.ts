@@ -84,6 +84,7 @@ function hostKind(a: PreviewArtifact): "newsletter" | "blog" | "live" | "portfol
 }
 
 export function sourceTypeFor(trust: Trust, a: PreviewArtifact): string {
+  if (a.meta?.private === true) return "Private repo";
   if (trust === "self_reported" || a.kind === "note") return "Self-described";
   const t = `${a.title} ${a.sourceLabel ?? ""}`.toLowerCase();
   switch (a.kind) {
@@ -147,6 +148,12 @@ export function describeEvidence(kind: EvidenceKind, trust: Trust, a: PreviewArt
     return ab ? `Described by the candidate, nothing to open yet: ${ab}` : "Described by the candidate, nothing to open yet";
   }
   const m = a.meta ?? {};
+  // A private repo: never what it's for (that could give the project away), only the language and a broad count.
+  if (m.private === true) {
+    const lang = topLanguage(m);
+    const commits = num(m.studentCommits);
+    return `A private ${lang ? `${lang} ` : ""}repo${commits != null && commits > 0 ? ` where the candidate wrote ${broadCommits(commits)} commits` : ""}. Patron read the code and checked this line against it.`;
+  }
   switch (a.kind) {
     case "repo": {
       const lang = topLanguage(m);

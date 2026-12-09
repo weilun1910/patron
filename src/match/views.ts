@@ -26,6 +26,8 @@ export interface StoredPreview {
   trust: Trust;
   description: string;
   sourceType: string;
+  /** From a private repo: never a link or a title, before or after an intro. */
+  privateSource?: boolean;
 }
 
 export interface CandidateRecord {

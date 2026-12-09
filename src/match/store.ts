@@ -8,6 +8,7 @@ import { artifacts, evidence, graphEdges, graphNodes, sources, students } from "
 import { founderFeedback, intros, withdrawals } from "../db/schema/matching";
 import type { StudentPreferences } from "../core/types";
 import { privateTerms } from "../ingest/types";
+import { storedPrivateIdentity } from "../core/private-evidence";
 import { buildIdentityTerms, type IdentityTerms } from "./lint";
 import type { PoolEvidence, PoolStudent } from "./pipeline";
 import type { PreviewArtifact } from "./preview";
@@ -74,25 +75,36 @@ export async function loadBundles(studentIds?: string[]): Promise<StudentBundle[
   }));
 }
 
-/** Evidence ids that may be used in matching and shown on a card right now. */
+/**
+ * Evidence ids that may be used in matching and shown on a card right now. A private repo's items count only once
+ * the student approved them, and not while Patron can't open the repo.
+ */
 export function visibleEvidenceIds(b: StudentBundle): Set<string> {
-  const allowedSources = new Set(b.sources.filter((s) => s.readAllowed).map((s) => s.id));
+  const allowedSources = new Set(b.sources.filter((s) => s.readAllowed && !(s.access === "private" && s.status === "no_access")).map((s) => s.id));
   const allowedArtifacts = new Set(b.artifacts.filter((a) => allowedSources.has(a.sourceId)).map((a) => a.id));
   const visibleWork = new Set(b.nodes.filter((n) => WORK_NODE_TYPES.includes(n.type) && n.visible).map((n) => n.id));
   const out = new Set<string>();
   for (const e of b.evidence) {
     if (!allowedArtifacts.has(e.artifactId)) continue;
+    if (e.review && e.review !== "approved") continue;
     if (!e.workNodeId || !visibleWork.has(e.workNodeId)) continue;
     out.add(e.id);
   }
   return out;
 }
 
-export function identityFor(b: StudentBundle): { terms: IdentityTerms; nameTerms: string[]; handles: string[]; urls: string[] } {
+export function identityFor(b: StudentBundle): { terms: IdentityTerms; nameTerms: string[]; handles: string[]; urls: string[]; privateRepoTerms: string[] } {
   const handles = new Set<string>();
   const repoNames: string[] = [];
   const urls: string[] = [];
+  // A private repo's names go in the lint like private terms (`banned`), and never into a prompt (avoidTerms).
+  const privateRepoTerms = storedPrivateIdentity(b).terms;
   for (const s of b.sources) {
+    if (s.kind === "github_repo" && s.access === "private") {
+      const owner = s.locator.split("/")[0];
+      if (owner) handles.add(owner); // the student's own login, already redacted like their name
+      continue;
+    }
     if (s.kind === "github_repo") {
       const [owner, repo] = s.locator.replace(/^https?:\/\/github\.com\//, "").split("/");
       if (owner) handles.add(owner);
@@ -100,7 +112,7 @@ export function identityFor(b: StudentBundle): { terms: IdentityTerms; nameTerms
     }
     if (s.kind === "url" && /^https?:\/\//.test(s.locator)) urls.push(s.locator);
   }
-  for (const a of b.artifacts) if (a.url) urls.push(a.url);
+  for (const a of b.artifacts) if (a.url && !a.isPrivate) urls.push(a.url);
   const hosts = [...new Set(urls.map(hostOf).filter((h): h is string => !!h))];
   const work = b.nodes.filter((n) => WORK_NODE_TYPES.includes(n.type));
   const extra: string[] = [...repoNames];
@@ -119,14 +131,14 @@ export function identityFor(b: StudentBundle): { terms: IdentityTerms; nameTerms
     handles: [...handles],
     hosts,
     workLabels: work.map((n) => n.label),
-    artifactTitles: b.artifacts.map((a) => a.title),
+    artifactTitles: b.artifacts.filter((a) => !a.isPrivate).map((a) => a.title),
     extra,
     orgs,
-    banned: privateTerms(),
+    banned: [...privateTerms(), ...privateRepoTerms],
     major: b.student.major,
   });
   const nameTerms = [b.student.name.trim(), ...b.student.name.split(/\s+/).filter((p) => p.length >= 2), b.student.email, b.student.email.split("@")[0], ...handles];
-  return { terms, nameTerms, handles: [...handles], urls: [...new Set(urls)] };
+  return { terms, nameTerms, handles: [...handles], urls: [...new Set(urls)], privateRepoTerms };
 }
 
 export function toPreviewArtifact(a: typeof artifacts.$inferSelect, src?: typeof sources.$inferSelect): PreviewArtifact & { id: string } {
@@ -137,7 +149,8 @@ export function toPreviewArtifact(a: typeof artifacts.$inferSelect, src?: typeof
     url: a.url,
     trust: a.trust as PreviewArtifact["trust"],
     meta: (a.meta ?? {}) as Record<string, unknown>,
-    words: wordCount(a.text),
+    // A private repo's text isn't kept; its word count was saved when it was read.
+    words: a.isPrivate && typeof (a.meta as Record<string, unknown> | null)?.words === "number" ? ((a.meta as Record<string, unknown>).words as number) : wordCount(a.text),
     sourceKind: src?.kind,
     sourceLabel: src?.label,
   };
@@ -156,13 +169,15 @@ export function bundleToPool(
     .sort((x, y) => (x.id < y.id ? -1 : 1))
     .map((e) => {
       const a = artById.get(e.artifactId);
+      // A private row enters matching as its checked claim only: no quote, no text around it, no file.
+      const priv = e.isPrivate;
       return {
         id: e.id,
         artifactId: e.artifactId,
         claim: e.claim,
-        quote: e.quote,
-        context: a ? contextAround(a.text, e.quote) : e.quote,
-        locator: e.locator,
+        quote: priv ? "" : e.quote,
+        context: priv ? "" : a ? contextAround(a.text, e.quote) : e.quote,
+        locator: priv ? "" : e.locator,
         kind: e.kind as PoolEvidence["kind"],
         trust: e.trust as PoolEvidence["trust"],
         status: (e.status as PoolEvidence["status"]) ?? "done",
@@ -170,6 +185,7 @@ export function bundleToPool(
         claimKey: e.claimKey ?? null,
         embedding: e.embedding && e.embedding.length ? (e.embedding as number[]) : null,
         workLabel: (e.workNodeId && nodeById.get(e.workNodeId)?.label) || e.workLabel || null,
+        ...(priv ? { private: true } : {}),
       };
     });
   const arts: PoolStudent["artifacts"] = {};
@@ -187,6 +203,7 @@ export function bundleToPool(
     artifacts: arts,
     identity: id.terms,
     nameTerms: id.nameTerms,
+    ...(id.privateRepoTerms.length ? { privateRepoTerms: id.privateRepoTerms } : {}),
     profileHeadline: b.student.anonymizedHeadline ?? null,
     isSample: b.student.isSample,
     ...state,

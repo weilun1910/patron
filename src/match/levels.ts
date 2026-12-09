@@ -23,6 +23,8 @@ export interface LevelEvidence {
   quote: string;
   /** Commit share of the artifact the evidence comes from, when it is a repo. */
   commitShare: number | null;
+  /** Read in a private repo: nothing behind it can be shown, so it supports level 2 at most. */
+  private?: boolean;
 }
 
 const RESULT_NUMBER =
@@ -52,6 +54,8 @@ export function evidenceCeiling(e: LevelEvidence): Ceiling {
   if (e.actor === "team" && !(e.commitShare != null && e.commitShare >= SMALL_SHARE)) {
     return { max: 1, why: "team work without the student's own part shown" };
   }
+  // Level 3 needs a result a founder can see for themselves, and nothing from a private repo can be shown.
+  if (e.private) return { max: 2, why: "read in a private repo, so the result can't be shown" };
   const result = hasConcreteResult(e);
   if (e.commitShare != null && e.commitShare < SMALL_SHARE) {
     return { max: 2, why: "small share of a team repo: the project's results are not clearly theirs" };

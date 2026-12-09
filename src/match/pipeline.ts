@@ -28,6 +28,7 @@ import {
 } from "./prompts";
 import { JUDGE_MAX_BRIEF, JUDGE_MAX_EVIDENCE, retrieveStudent, SECOND_LOOK_MAX, selectForJudging, type RetrievalRequirement, type StudentRetrieval } from "./retrieval";
 import { privateTerms } from "../ingest/types";
+import { founderFace } from "../core/private-evidence";
 import { mutualFit, nearMiss, orderingScore, pickNearMisses, qualification, rankAndSelect, shortfall, shortfallNote, type NearMiss, type Shortfall } from "./score";
 import type { CandidateRecord, StoredPreview, StoredWhyLine } from "./views";
 import { cosine } from "./vector";
@@ -48,6 +49,8 @@ export interface PoolEvidence {
   claimKey: string | null;
   embedding: number[] | null;
   workLabel: string | null;
+  /** Read in a private repo. Its quote, the text around it and its locator are empty (src/match/store.ts). */
+  private?: boolean;
 }
 
 export interface PoolStudent {
@@ -62,6 +65,11 @@ export interface PoolStudent {
   artifacts: Record<string, PreviewArtifact & { id: string }>;
   identity: IdentityTerms; // everything that identifies them (for the lint)
   nameTerms: string[]; // name parts, email, handles (redacted from anything the model reads)
+  /**
+   * What identifies their private repos (repo and owner names, file names, marked names). In the founder lint, but
+   * like private terms never written into a prompt: no model sees these names, so none should learn them from a list.
+   */
+  privateRepoTerms?: string[];
   /** The anonymous headline on their own profile ("Junior, engineering. Built ..."), used when one can't be written for the role. */
   profileHeadline?: string | null;
   activeIntros: number;
@@ -232,7 +240,7 @@ export function artifactFacts(a: (PreviewArtifact & { id: string }) | undefined)
 }
 
 function levelEvidence(e: PoolEvidence, a: (PreviewArtifact & { id: string }) | undefined): LevelEvidence {
-  return { id: e.id, trust: e.trust, status: e.status, actor: e.actor, kind: e.kind, claim: e.claim, quote: e.quote, commitShare: num(a?.meta?.commitShare) };
+  return { id: e.id, trust: e.trust, status: e.status, actor: e.actor, kind: e.kind, claim: e.claim, quote: e.quote, commitShare: num(a?.meta?.commitShare), ...(e.private ? { private: true } : {}) };
 }
 
 /** A why line has to be a sentence about what the person did. A bare label for the work ("a high-traffic retail store") tells a founder nothing. */
@@ -241,7 +249,9 @@ function isFragment(text: string): boolean {
   return /^[a-z]/.test(t) || t.split(/\s+/).length < 6;
 }
 
-export function toPromptEvidence(ref: string, e: PoolEvidence, s: PoolStudent): PromptEvidence {
+export function toPromptEvidence(ref: string, row: PoolEvidence, s: PoolStudent): PromptEvidence {
+  // A private row reaches the model as its checked claim only (src/core/private-evidence.ts).
+  const e = founderFace(row);
   return {
     ref,
     claim: redactNames(e.claim, s.nameTerms),
@@ -252,6 +262,7 @@ export function toPromptEvidence(ref: string, e: PoolEvidence, s: PoolStudent): 
     actor: e.actor,
     kind: e.kind,
     facts: artifactFacts(s.artifacts[e.artifactId]),
+    ...(e.private ? { private: true } : {}),
   };
 }
 
@@ -596,7 +607,7 @@ function lowerHas(t: string): string {
 export function avoidTerms(s: PoolStudent): string[] {
   // Private terms stay in the lint (identity.phrases) but are never written into a prompt: they are skipped at
   // ingestion, so no candidate's evidence contains them, and naming one to the model for every student would spread it.
-  const hidden = new Set(privateTerms().map((t) => t.toLowerCase()));
+  const hidden = new Set([...privateTerms(), ...(s.privateRepoTerms ?? [])].map((t) => t.toLowerCase()));
   return [...new Set([...s.identity.phrases, ...s.identity.looseTokens, ...s.identity.exactTokens])]
     .filter((t) => !hidden.has(t.toLowerCase()))
     .filter((t) => !s.nameTerms.some((n) => n.toLowerCase() === t.toLowerCase()) && !t.includes("@") && !s.name.toLowerCase().includes(t.toLowerCase()))
@@ -1070,7 +1081,7 @@ export async function explainOne(ctx: MatchContext, s: PoolStudent, results: Req
       if (about && (lintFounderText(about, s.identity).length || about.split(/\s+/).length > 10)) about = null;
       let description = describeEvidence(e.kind, e.trust, a, about);
       if (lintFounderText(description, s.identity, { style: false }).length) description = describeEvidence(e.kind, e.trust, a, null);
-      previews[eid] = { kind: e.kind, trust: e.trust, description, sourceType: sourceTypeFor(e.trust, a) };
+      previews[eid] = { kind: e.kind, trust: e.trust, description, sourceType: sourceTypeFor(e.trust, a), ...(e.private ? { privateSource: true } : {}) };
     }
   }
 

@@ -73,6 +73,37 @@ export function privateIdentity(p: { owner?: string | null; repo?: string | null
   return { terms: [...terms], quotes: (p.quotes ?? []).filter((q) => q.trim()) };
 }
 
+/**
+ * What identifies a student's private repos, from what Patron stored: each private artifact's source (owner and repo
+ * for a real repo), its title, the files it read and any names a sample marks, plus the quotes and locators of its
+ * evidence. Used where the artifact text is gone (it's never stored for a private repo): matching and founder views.
+ */
+export function storedPrivateIdentity(rows: {
+  artifacts: Array<{ id: string; sourceId: string; title: string; meta: unknown; isPrivate: boolean }>;
+  sources: Array<{ id: string; kind: string; locator: string }>;
+  evidence: Array<{ artifactId: string; quote: string; locator: string; isPrivate: boolean }>;
+}): PrivateIdentity {
+  const ids: PrivateIdentity[] = [];
+  for (const a of rows.artifacts) {
+    if (!a.isPrivate) continue;
+    const src = rows.sources.find((s) => s.id === a.sourceId);
+    const [owner, repo] = src?.kind === "github_repo" ? src.locator.split("/") : [null, null];
+    const meta = (a.meta ?? {}) as Record<string, unknown>;
+    const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+    const ev = rows.evidence.filter((e) => e.artifactId === a.id && e.isPrivate);
+    ids.push(
+      privateIdentity({
+        owner: owner ?? null,
+        repo: repo ?? (typeof meta.repo === "string" ? meta.repo : a.title),
+        paths: [...strs(meta.filesRead), ...ev.map((e) => e.locator).filter(Boolean)],
+        quotes: ev.map((e) => e.quote),
+        extraTerms: [a.title, ...strs(meta.identifying)],
+      }),
+    );
+  }
+  return mergeIdentities(ids);
+}
+
 /** Joins several repos' identities, for a student with more than one private repo. */
 export function mergeIdentities(ids: PrivateIdentity[]): PrivateIdentity {
   return { terms: [...new Set(ids.flatMap((i) => i.terms))], quotes: [...new Set(ids.flatMap((i) => i.quotes))] };

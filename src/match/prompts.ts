@@ -14,6 +14,19 @@ export interface PromptEvidence {
   actor: string;
   kind: string;
   facts: string; // "repo, mostly Swift, 200+ commits, 88% of commits by the candidate"
+  /** Read in a private repo: no quote, no text around it, only the claim Patron checked against the code. */
+  private?: boolean;
+}
+
+/**
+ * Added to a prompt only when one of its rows comes from a private repo, so every other prompt (and its cached
+ * answer) stays exactly as it was.
+ */
+export const PRIVATE_ROW_RULE =
+  "Rows marked private repo have no quote. Patron checked the claim against the code, and the code stays private. You may cite one, but only for exactly what its claim says. Don't infer a result, a scale or a name from it.";
+
+function privateNote(rows: PromptEvidence[] | undefined): string {
+  return rows?.some((r) => r.private) ? `\n\n${PRIVATE_ROW_RULE}` : "";
 }
 
 export const JUDGE_SYSTEM = `You are the judge in Patron, a service that refers Yale students to startups based on work Patron has actually read. A founder will trust your levels the way they trust a referral, so be strict and fair.
@@ -72,7 +85,7 @@ export function judgePrompt(o: {
       return `${r.id} (${r.kind === "must" ? "must-have" : "nice-to-have"}, weight ${r.weight}): ${r.text}${hint ? `\n   Proof would look like: ${hint}` : ""}\n   Closest evidence by wording: ${(o.retrieved[r.id] ?? []).join(", ") || "none"}${fb}`;
     })
     .join("\n");
-  const ev = o.evidence.map(renderEvidence).join("\n\n");
+  const ev = o.evidence.map(renderEvidence).join("\n\n") + privateNote([...o.evidence, ...(o.brief ?? [])]);
   const fb = general.length ? `\nFounder feedback on earlier candidates for this role (use it to calibrate, not to reject anyone outright):\n${general.map((f) => `- ${f.reason}`).join("\n")}\n` : "";
   const notes = o.companyNotes?.length ? `\n${COMPANY_NOTES_LEAD}\n${o.companyNotes.map((n) => `- ${n}`).join("\n")}\n` : "";
   return `Role: ${o.roleTitle}
@@ -97,10 +110,14 @@ Give a level for every requirement id: ${o.requirements.map((r) => r.id).join(",
 
 /** One line for a row past the judge's row limit: the same facts as a full item, without the quote. */
 export function renderBrief(e: PromptEvidence): string {
-  return `${e.ref} [trust: ${e.trust} | status: ${e.status} | actor: ${e.actor} | kind: ${e.kind}] ${e.claim}`;
+  return `${e.ref} [trust: ${e.trust} | status: ${e.status} | actor: ${e.actor} | kind: ${e.kind}${e.private ? " | private repo" : ""}] ${e.claim}`;
 }
 
 export function renderEvidence(e: PromptEvidence): string {
+  if (e.private)
+    return `${e.ref} [trust: ${e.trust} | status: ${e.status} | actor: ${e.actor} | kind: ${e.kind} | private repo${e.facts ? ` | ${e.facts}` : ""}]
+Claim: ${e.claim}
+Quote: none, because the code is private. Patron checked the claim against it.`;
   return `${e.ref} [trust: ${e.trust} | status: ${e.status} | actor: ${e.actor} | kind: ${e.kind}${e.facts ? ` | ${e.facts}` : ""}]
 Claim: ${e.claim}
 Quote: "${e.quote}"${e.context && e.context !== e.quote ? `\nAround the quote: "${e.context}"` : ""}`;
@@ -146,7 +163,7 @@ How the candidate did on each requirement:
 ${lines}
 
 Evidence you may cite:
-${o.evidence.map(renderEvidence).join("\n\n")}
+${o.evidence.map(renderEvidence).join("\n\n")}${privateNote(o.evidence)}
 
 Words that identify this candidate and must not appear anywhere in your output: ${o.avoid.length ? o.avoid.map((a) => JSON.stringify(a)).join(", ") : "(none listed, but the hard rules still apply)"}`;
 }
@@ -199,9 +216,11 @@ A line is supported only if every part of it is in the source's words or a plain
 Answer for every line. supported is true only when none of the problems above applies. When it is false, problem must quote the exact words of the line that overreach and what the source says instead, in this form: "<words from the line>" overreaches: the source says "<words from the source>". If more than one part overreaches, name each. problem is empty when supported.`;
 
 export function supportPrompt(lines: Array<{ index: number; text: string; evidence: PromptEvidence[] }>): string {
-  return lines
+  const body = lines
     .map((l) => `Line ${l.index}: "${l.text}"\nCited evidence:\n${l.evidence.map(renderEvidence).join("\n\n") || "(none)"}`)
     .join("\n\n---\n\n");
+  // A private row has no quote: its checked claim is the only support for it.
+  return lines.some((l) => l.evidence.some((e) => e.private)) ? `${body}\n\nA cited row from a private repo has no quote. Its claim is the source's words for it: a line citing it may say what the claim says and nothing more.` : body;
 }
 
 /**
@@ -264,7 +283,7 @@ export function secondLookPrompt(o: {
 ${reqLines}${block}${notes}
 
 Candidate's evidence (anonymous):
-${o.evidence.map(renderEvidence).join("\n\n") || "(none)"}
+${(o.evidence.map(renderEvidence).join("\n\n") || "(none)") + privateNote([...o.evidence, ...(o.brief ?? [])])}
 ${
     o.brief?.length
       ? `\nThe rest of the candidate's evidence, one line each, without the quote behind it:\n${o.brief.map(renderBrief).join("\n")}\n`
