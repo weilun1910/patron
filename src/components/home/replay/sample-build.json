@@ -1,0 +1,2192 @@
+{
+  "version": 1,
+  "kind": "profile",
+  "runId": "run_6m75xbwvfgfv",
+  "status": "done",
+  "startedAt": "2026-12-09T18:43:44.710Z",
+  "finishedAt": "2026-12-09T18:45:29.413Z",
+  "ms": 104703,
+  "student": {
+    "studentId": "stu_omar-haddad",
+    "name": "Omar Haddad",
+    "alias": "Student J",
+    "isSample": true,
+    "terms": [
+      "Omar Haddad",
+      "omar.haddad",
+      "ohaddad",
+      "Haddad",
+      "Omar"
+    ]
+  },
+  "startup": null,
+  "role": null,
+  "people": [],
+  "sources": [
+    {
+      "id": "src_wgoo97kobyp7",
+      "kind": "url",
+      "title": "Devpost: Wrench (Elm City AI Buildathon)",
+      "private": false
+    },
+    {
+      "id": "src_wv4col8hcmvz",
+      "kind": "github_repo",
+      "title": "syllabot",
+      "private": false
+    },
+    {
+      "id": "src_8he0nv7uqiiw",
+      "kind": "url",
+      "title": "Substack: shipping at 4am",
+      "private": false
+    }
+  ],
+  "pool": 0,
+  "steps": [
+    {
+      "kind": "start",
+      "at": 0
+    },
+    {
+      "kind": "source",
+      "at": null,
+      "sourceId": "src_wgoo97kobyp7"
+    },
+    {
+      "kind": "artifact",
+      "at": null,
+      "artifact": {
+        "id": "art_fa43264e4415bd",
+        "sourceId": "src_wgoo97kobyp7",
+        "kind": "page",
+        "title": "Wrench - a voice agent that triages apartment maintenance calls",
+        "trust": "verified"
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_9dab8b68250f2b",
+        "artifactId": "art_fa43264e4415bd",
+        "sourceId": "src_wgoo97kobyp7",
+        "claim": "Built the voice pipeline connecting Twilio Media Streams, a Node.js WebSocket server, and Deepgram transcription.",
+        "quote": "Twilio Media Streams sends the call audio over a websocket to our Node server, which streams it to Deepgram for transcription",
+        "where": "How we built it",
+        "kind": "built",
+        "trust": "verified",
+        "status": "done",
+        "actor": "student",
+        "workId": "nod_7be8a83ad3a928",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_eaca679045a76b",
+        "artifactId": "art_fa43264e4415bd",
+        "sourceId": "src_wgoo97kobyp7",
+        "claim": "Integrated GPT-4o-mini function calling with five triage tools and streamed replies via ElevenLabs.",
+        "quote": "sends the text to GPT-4o-mini with function calling (tools: `ask_followup`, `classify_urgency`, `book_slot`, `escalate_emergency`, `request_photo`), and streams the reply through ElevenLabs back into the call.",
+        "where": "How we built it",
+        "kind": "built",
+        "trust": "verified",
+        "status": "done",
+        "actor": "student",
+        "workId": "nod_7be8a83ad3a928",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_f6e37f156c63dd",
+        "artifactId": "art_fa43264e4415bd",
+        "sourceId": "src_wgoo97kobyp7",
+        "claim": "Wrote the maintenance triage prompt, urgency classification rubric, and 40-call evaluation test script.",
+        "quote": "I also wrote the triage prompt and rubric, the barge-in handling so you can interrupt it, and the 40-call test script.",
+        "where": "How we built it",
+        "kind": "built",
+        "trust": "verified",
+        "status": "done",
+        "actor": "student",
+        "workId": "nod_7be8a83ad3a928",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_07c8d2a644e53c",
+        "artifactId": "art_fa43264e4415bd",
+        "sourceId": "src_wgoo97kobyp7",
+        "claim": "Reduced median turn latency to 1.1 seconds by streaming partial transcripts, LLM tokens, and first-sentence TTS.",
+        "quote": "We got median turn latency to about 1.1s by streaming everything: partial transcripts, streamed LLM tokens, and TTS that starts on the first complete sentence instead of waiting for the whole reply.",
+        "where": "Challenges we ran into",
+        "kind": "built",
+        "trust": "verified",
+        "status": "done",
+        "actor": "team",
+        "workId": "nod_7be8a83ad3a928",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_e03db814d6f7a0",
+        "artifactId": "art_fa43264e4415bd",
+        "sourceId": "src_wgoo97kobyp7",
+        "claim": "Fixed voice barge-in handling by clearing Twilio's outbound audio buffer when Deepgram detected new speech.",
+        "quote": "Barge-in broke at 3am and we almost cut it. I fixed it at 7am by clearing Twilio's outbound audio buffer the moment Deepgram detects new speech.",
+        "where": "Challenges we ran into",
+        "kind": "built",
+        "trust": "verified",
+        "status": "done",
+        "actor": "student",
+        "workId": "nod_7be8a83ad3a928",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_740cd2f6f48f73",
+        "artifactId": "art_fa43264e4415bd",
+        "sourceId": "src_wgoo97kobyp7",
+        "claim": "Demoed Wrench live on stage where a judge's call triggered an emergency SMS alert in about 4 seconds.",
+        "quote": "Live demo on stage with a judge calling in from their own phone. Wrench flagged \"water dripping onto an outlet\" as an emergency and texted the on-call tech (my phone) in about 4 seconds.",
+        "where": "Accomplishments we're proud of",
+        "kind": "measured_result",
+        "trust": "verified",
+        "status": "done",
+        "actor": "team",
+        "workId": "nod_7be8a83ad3a928",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_6ba58c677a26ad",
+        "artifactId": "art_fa43264e4415bd",
+        "sourceId": "src_wgoo97kobyp7",
+        "claim": "Matched urgency rubric labels on 34 of 40 scripted test calls (85% accuracy).",
+        "quote": "On our 40 scripted test calls, urgency matched our rubric labels on 34 (85%). 4 of the 6 misses were This week vs Routine.",
+        "where": "Accomplishments we're proud of",
+        "kind": "measured_result",
+        "trust": "verified",
+        "status": "done",
+        "actor": "team",
+        "workId": "nod_7be8a83ad3a928",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_8ffe2660c43497",
+        "artifactId": "art_fa43264e4415bd",
+        "sourceId": "src_wgoo97kobyp7",
+        "claim": "Measured 1.1s median and 1.8s p90 turn latency across 40 scripted test calls.",
+        "quote": "Median turn latency 1.1s, p90 1.8s across those 40 calls.",
+        "where": "Accomplishments we're proud of",
+        "kind": "measured_result",
+        "trust": "verified",
+        "status": "done",
+        "actor": "team",
+        "workId": "nod_7be8a83ad3a928",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_f7de77e08bc2ca",
+        "artifactId": "art_fa43264e4415bd",
+        "sourceId": "src_wgoo97kobyp7",
+        "claim": "Tested free-form urgency prompting against a structured rubric and found the narrow rubric prevented over-escalation.",
+        "quote": "And a narrow rubric beat a clever prompt. When we let the model decide urgency freely, it called almost everything \"24 hours.\"",
+        "where": "What we learned",
+        "kind": "researched",
+        "trust": "verified",
+        "status": "done",
+        "actor": "team",
+        "workId": "nod_7be8a83ad3a928",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_e523a41e03a78c",
+        "artifactId": "art_fa43264e4415bd",
+        "sourceId": "src_wgoo97kobyp7",
+        "claim": "Spoke with a property manager overseeing 140 units who agreed to trial Wrench after-hours once calendar integration is ready.",
+        "quote": "After the event we talked to a property manager in New Haven who runs about 140 units. She said she'd try it on her after-hours line once the calendar is real.",
+        "where": "What's next for Wrench",
+        "kind": "customer_work",
+        "trust": "verified",
+        "status": "done",
+        "actor": "team",
+        "workId": "nod_7be8a83ad3a928",
+        "code": false
+      }
+    },
+    {
+      "kind": "source.done",
+      "at": null,
+      "sourceId": "src_wgoo97kobyp7",
+      "quotes": 10,
+      "unchanged": false,
+      "failed": null
+    },
+    {
+      "kind": "source",
+      "at": null,
+      "sourceId": "src_wv4col8hcmvz"
+    },
+    {
+      "kind": "artifact",
+      "at": null,
+      "artifact": {
+        "id": "art_0087123425dcf0",
+        "sourceId": "src_wv4col8hcmvz",
+        "kind": "repo",
+        "title": "syllabot",
+        "trust": "verified"
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_0c8d0bbd53e51d",
+        "artifactId": "art_0087123425dcf0",
+        "sourceId": "src_wv4col8hcmvz",
+        "claim": "Built a syllabus-to-calendar app in 24 hours at Hack the Stacks and placed in the top 8 of 41 teams.",
+        "quote": "built in 24 hours at Hack the Stacks (Jan 2026). we didn't win (top 8 of 41 teams).",
+        "where": "syllabot",
+        "kind": "measured_result",
+        "trust": "verified",
+        "status": "done",
+        "actor": "team",
+        "workId": "nod_c2fcb6490396d7",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_14c788e743f1ff",
+        "artifactId": "art_0087123425dcf0",
+        "sourceId": "src_wv4col8hcmvz",
+        "claim": "Maintained the app after the hackathon so suitemates could continue using it.",
+        "quote": "i kept it running after because people in my suite actually used it.",
+        "where": "syllabot",
+        "kind": "shipped",
+        "trust": "verified",
+        "status": "done",
+        "actor": "student",
+        "workId": "nod_c2fcb6490396d7",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_789fe96765c832",
+        "artifactId": "art_0087123425dcf0",
+        "sourceId": "src_wv4col8hcmvz",
+        "claim": "Built the LLM extraction pipeline using Gemini 2.0 Flash and a JSON schema to structure syllabus events.",
+        "quote": "sends it to Gemini 2.0 Flash with a JSON schema, and gets back a list of events: `{course, title, type, date, weight}",
+        "where": "what it does",
+        "kind": "built",
+        "trust": "verified",
+        "status": "done",
+        "actor": "student",
+        "workId": "nod_c2fcb6490396d7",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_8173a443675bd1",
+        "artifactId": "art_0087123425dcf0",
+        "sourceId": "src_wv4col8hcmvz",
+        "claim": "Implemented one-click Google Calendar sync to export extracted events into a dedicated syllabot calendar.",
+        "quote": "one click adds them to a new \"syllabot\" calendar in your Google Calendar",
+        "where": "what it does",
+        "kind": "built",
+        "trust": "verified",
+        "status": "done",
+        "actor": "student",
+        "workId": "nod_c2fcb6490396d7",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_43ca1678275d66",
+        "artifactId": "art_0087123425dcf0",
+        "sourceId": "src_wv4col8hcmvz",
+        "claim": "Reached 97 users and 640 uploaded syllabi after the fall launch, peaking at about 60 weekly active users.",
+        "quote": "since the fall launch (Aug 25, 2026): 97 people have access (the cap is 100, see below), 640 syllabi uploaded. about 60 people used it in a typical week in September.",
+        "where": "usage",
+        "kind": "measured_result",
+        "trust": "verified",
+        "status": "done",
+        "actor": "student",
+        "workId": "nod_c2fcb6490396d7",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_65de509903090f",
+        "artifactId": "art_0087123425dcf0",
+        "sourceId": "src_wv4col8hcmvz",
+        "claim": "Acquired users organically through a college GroupMe post and a Reddit thread.",
+        "quote": "no marketing besides a post in my college's GroupMe and one reddit thread.",
+        "where": "usage",
+        "kind": "other",
+        "trust": "verified",
+        "status": "done",
+        "actor": "student",
+        "workId": "nod_c2fcb6490396d7",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_75d2f9e988aa36",
+        "artifactId": "art_0087123425dcf0",
+        "sourceId": "src_wv4col8hcmvz",
+        "claim": "Implemented signed-cookie sessions and temporary Postgres storage that deletes extracted events seven days after review.",
+        "quote": "session in a signed cookie, extracted events in Postgres only for the review step, deleted after 7 days",
+        "where": "stack",
+        "kind": "built",
+        "trust": "verified",
+        "status": "done",
+        "actor": "student",
+        "workId": "nod_c2fcb6490396d7",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_c578b83031a904",
+        "artifactId": "art_0087123425dcf0",
+        "sourceId": "src_wv4col8hcmvz",
+        "claim": "Manually onboarded users by adding them to the Google OAuth test user list upon direct-message requests.",
+        "quote": "the Google OAuth app is still in testing mode**, which caps it at 100 test users. i add people by hand when they DM me.",
+        "where": "known issues",
+        "kind": "customer_work",
+        "trust": "verified",
+        "status": "done",
+        "actor": "student",
+        "workId": "nod_c2fcb6490396d7",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_de439690affd41",
+        "artifactId": "art_0087123425dcf0",
+        "sourceId": "src_wv4col8hcmvz",
+        "claim": "Audited 30 syllabi manually and measured 91% extraction accuracy, 6% date errors, and 3% hallucinated events.",
+        "quote": "extraction accuracy: on 30 syllabi i checked by hand, 91% of events were right, 6% had the wrong date, 3% were made up (mostly a \"final exam\" for courses that have a final paper).",
+        "where": "known issues",
+        "kind": "measured_result",
+        "trust": "verified",
+        "status": "done",
+        "actor": "student",
+        "workId": "nod_c2fcb6490396d7",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_f69c173e1d51d9",
+        "artifactId": "art_0087123425dcf0",
+        "sourceId": "src_wv4col8hcmvz",
+        "claim": "Fixed a parsing bug where courses with two sections were merged into a single course.",
+        "quote": "2026-09-08 - fix: courses with two sections no longer get merged into one",
+        "where": "changelog",
+        "kind": "built",
+        "trust": "verified",
+        "status": "done",
+        "actor": "student",
+        "workId": "nod_c2fcb6490396d7",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_2ac2fc4c1632fb",
+        "artifactId": "art_0087123425dcf0",
+        "sourceId": "src_wv4col8hcmvz",
+        "claim": "Shipped the fall relaunch with updated term dates, an event review table, and deployment migrated to Railway.",
+        "quote": "2026-08-25 - fall relaunch: updated term dates, review table, deploy moved to Railway",
+        "where": "changelog",
+        "kind": "shipped",
+        "trust": "verified",
+        "status": "done",
+        "actor": "student",
+        "workId": "nod_c2fcb6490396d7",
+        "code": false
+      }
+    },
+    {
+      "kind": "source.done",
+      "at": null,
+      "sourceId": "src_wv4col8hcmvz",
+      "quotes": 11,
+      "unchanged": false,
+      "failed": null
+    },
+    {
+      "kind": "source",
+      "at": null,
+      "sourceId": "src_8he0nv7uqiiw"
+    },
+    {
+      "kind": "artifact",
+      "at": null,
+      "artifact": {
+        "id": "art_c0366244baa509",
+        "sourceId": "src_8he0nv7uqiiw",
+        "kind": "writing",
+        "title": "11 hackathons in 18 months",
+        "trust": "verified"
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_7112debfdea3c7",
+        "artifactId": "art_c0366244baa509",
+        "sourceId": "src_8he0nv7uqiiw",
+        "claim": "Wrote a retrospective essay reflecting on 11 hackathons completed over 18 months.",
+        "quote": "Since then I've done ten more. Two wins, three placings, six nothings. Here's every one, and what I'd tell myself before the first.",
+        "where": "11 hackathons in 18 months",
+        "kind": "wrote",
+        "trust": "verified",
+        "status": "done",
+        "actor": "student",
+        "workId": "nod_96cc2fb31db9fe",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_6d2efe7de56b32",
+        "artifactId": "art_c0366244baa509",
+        "sourceId": "src_8he0nv7uqiiw",
+        "claim": "Built Inbox Zero Agent, an email-reply-drafting agent using LangChain, at Agents on the Hudson.",
+        "quote": "1. **June 2025, Agents on the Hudson (NYC, 24h).** \"Inbox Zero Agent,\" a LangChain agent that drafted email replies.",
+        "where": "The list",
+        "kind": "built",
+        "trust": "verified",
+        "status": "done",
+        "actor": "student",
+        "workId": "nod_96cc2fb31db9fe",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_8236ee3dddcaa1",
+        "artifactId": "art_c0366244baa509",
+        "sourceId": "src_8he0nv7uqiiw",
+        "claim": "Placed 3rd at Elm City Fall Hack with DiningPal.",
+        "quote": "2. **Sept 2025, Elm City Fall Hack (24h).** \"DiningPal,\" read the dining hall menus and suggested meals for your macros. 3rd place.",
+        "where": "The list",
+        "kind": "measured_result",
+        "trust": "verified",
+        "status": "done",
+        "actor": "student",
+        "workId": "nod_a475b5749b611e",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_48e831638b604a",
+        "artifactId": "art_c0366244baa509",
+        "sourceId": "src_8he0nv7uqiiw",
+        "claim": "Built DiningPal to read dining hall menus and suggest meals matching user macros.",
+        "quote": "\"DiningPal,\" read the dining hall menus and suggested meals for your macros.",
+        "where": "The list",
+        "kind": "built",
+        "trust": "verified",
+        "status": "done",
+        "actor": "student",
+        "workId": "nod_a475b5749b611e",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_61fff2d7df0423",
+        "artifactId": "art_c0366244baa509",
+        "sourceId": "src_8he0nv7uqiiw",
+        "claim": "Built a simulated restaurant reservation voice agent on Vapi at Boston Voice Jam.",
+        "quote": "3. **Oct 2025, Boston Voice Jam (36h).** My first voice project, a fake restaurant reservation line on Vapi.",
+        "where": "The list",
+        "kind": "built",
+        "trust": "verified",
+        "status": "done",
+        "actor": "student",
+        "workId": "nod_96cc2fb31db9fe",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_eeffb41b4e4f35",
+        "artifactId": "art_c0366244baa509",
+        "sourceId": "src_8he0nv7uqiiw",
+        "claim": "Built a five-agent system that generated a business plan, landing page, and pitch at Multi-Agent Mayhem.",
+        "quote": "4. **Nov 2025, Multi-Agent Mayhem (online, 48h).** A five-agent \"startup in a box\" that wrote a business plan, landing page and pitch.",
+        "where": "The list",
+        "kind": "built",
+        "trust": "verified",
+        "status": "done",
+        "actor": "student",
+        "workId": "nod_96cc2fb31db9fe",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_b6f751dac6e913",
+        "artifactId": "art_c0366244baa509",
+        "sourceId": "src_8he0nv7uqiiw",
+        "claim": "Built syllabot to convert syllabus PDFs into calendar events at Hack the Stacks.",
+        "quote": "5. **Jan 2026, Hack the Stacks (24h).** syllabot, syllabus PDFs into your calendar.",
+        "where": "The list",
+        "kind": "built",
+        "trust": "verified",
+        "status": "done",
+        "actor": "student",
+        "workId": "nod_c2fcb6490396d7",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_cbf749df70153b",
+        "artifactId": "art_c0366244baa509",
+        "sourceId": "src_8he0nv7uqiiw",
+        "claim": "Placed in the top 8 at Hack the Stacks with syllabot.",
+        "quote": "5. **Jan 2026, Hack the Stacks (24h).** syllabot, syllabus PDFs into your calendar. Top 8.",
+        "where": "The list",
+        "kind": "measured_result",
+        "trust": "verified",
+        "status": "done",
+        "actor": "student",
+        "workId": "nod_c2fcb6490396d7",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_7c29f9f370864a",
+        "artifactId": "art_c0366244baa509",
+        "sourceId": "src_8he0nv7uqiiw",
+        "claim": "Maintained syllabot as a live tool used by about 25 people per week.",
+        "quote": "Still alive, about 25 people a week. The only one on this list anyone uses.",
+        "where": "The list",
+        "kind": "shipped",
+        "trust": "verified",
+        "status": "done",
+        "actor": "student",
+        "workId": "nod_c2fcb6490396d7",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_2258b3ae0aff5d",
+        "artifactId": "art_c0366244baa509",
+        "sourceId": "src_8he0nv7uqiiw",
+        "claim": "Built ShelfLife to generate recipes from fridge photos before ingredients expired at Lakeshore Hacks.",
+        "quote": "6. **Feb 2026, Lakeshore Hacks (online, 36h).** \"ShelfLife,\" a photo of your fridge turns into recipes before stuff expires.",
+        "where": "The list",
+        "kind": "built",
+        "trust": "verified",
+        "status": "done",
+        "actor": "student",
+        "workId": "nod_96cc2fb31db9fe",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_3623d27f6bd2ec",
+        "artifactId": "art_c0366244baa509",
+        "sourceId": "src_8he0nv7uqiiw",
+        "claim": "Built Wrench, a voice agent for apartment maintenance calls, at Elm City AI Buildathon.",
+        "quote": "7. **Mar 2026, Elm City AI Buildathon (36h).** Wrench, a voice agent for apartment maintenance calls.",
+        "where": "The list",
+        "kind": "built",
+        "trust": "verified",
+        "status": "done",
+        "actor": "student",
+        "workId": "nod_7be8a83ad3a928",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_18362f1c9f3dfa",
+        "artifactId": "art_c0366244baa509",
+        "sourceId": "src_8he0nv7uqiiw",
+        "claim": "Won 2nd overall and Best Use of Voice AI at Elm City AI Buildathon for Wrench.",
+        "quote": "Wrench, a voice agent for apartment maintenance calls. **2nd overall and Best Use of Voice AI.",
+        "where": "The list",
+        "kind": "measured_result",
+        "trust": "verified",
+        "status": "done",
+        "actor": "student",
+        "workId": "nod_7be8a83ad3a928",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_1881f346f68dc3",
+        "artifactId": "art_c0366244baa509",
+        "sourceId": "src_8he0nv7uqiiw",
+        "claim": "Spoke with a property manager after the hackathon about Wrench.",
+        "quote": "Talked to one property manager afterwards. Haven't built the real calendar integration. Paused.",
+        "where": "The list",
+        "kind": "customer_work",
+        "trust": "verified",
+        "status": "done",
+        "actor": "student",
+        "workId": "nod_7be8a83ad3a928",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_c5386ce084049b",
+        "artifactId": "art_c0366244baa509",
+        "sourceId": "src_8he0nv7uqiiw",
+        "claim": "Built PillPal to place medication reminder calls for elderly relatives at Hack Health New England.",
+        "quote": "8. **Apr 2026, Hack Health New England (24h).** \"PillPal,\" medication reminder calls for elderly relatives.",
+        "where": "The list",
+        "kind": "built",
+        "trust": "verified",
+        "status": "done",
+        "actor": "student",
+        "workId": "nod_90b8997b4034d4",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_1942dfa338b192",
+        "artifactId": "art_c0366244baa509",
+        "sourceId": "src_8he0nv7uqiiw",
+        "claim": "Placed 2nd in the health track at Hack Health New England with PillPal.",
+        "quote": "\"PillPal,\" medication reminder calls for elderly relatives. 2nd in the health track.",
+        "where": "The list",
+        "kind": "measured_result",
+        "trust": "verified",
+        "status": "done",
+        "actor": "student",
+        "workId": "nod_90b8997b4034d4",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_8c684a3bcd9738",
+        "artifactId": "art_c0366244baa509",
+        "sourceId": "src_8he0nv7uqiiw",
+        "claim": "Built PR Pilot, a GitHub app using Claude to review pull requests and suggest missing tests.",
+        "quote": "9. **June 2026, Agents on the Hudson again (24h).** \"PR Pilot,\" a GitHub app that reviewed pull requests with Claude and suggested missing tests.",
+        "where": "The list",
+        "kind": "built",
+        "trust": "verified",
+        "status": "done",
+        "actor": "student",
+        "workId": "nod_ae45712b220d8a",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_5197a1e16231d7",
+        "artifactId": "art_c0366244baa509",
+        "sourceId": "src_8he0nv7uqiiw",
+        "claim": "Won 1st place at Agents on the Hudson with PR Pilot.",
+        "quote": "\"PR Pilot,\" a GitHub app that reviewed pull requests with Claude and suggested missing tests. **1st place.",
+        "where": "The list",
+        "kind": "measured_result",
+        "trust": "verified",
+        "status": "done",
+        "actor": "student",
+        "workId": "nod_ae45712b220d8a",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_e484a092b942c2",
+        "artifactId": "art_c0366244baa509",
+        "sourceId": "src_8he0nv7uqiiw",
+        "claim": "Fine-tuned a small model on course reviews to predict class difficulty at GPU Poor Hackathon.",
+        "quote": "10. **Sept 2026, GPU Poor Hackathon (SF, 24h).** Fine-tuned a small model on course reviews to answer \"is this class easy.\"",
+        "where": "The list",
+        "kind": "built",
+        "trust": "verified",
+        "status": "done",
+        "actor": "student",
+        "workId": "nod_96cc2fb31db9fe",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_ca83e7b85354fa",
+        "artifactId": "art_c0366244baa509",
+        "sourceId": "src_8he0nv7uqiiw",
+        "claim": "Built Interviewer, a mock interview voice agent with live feedback using WebSockets, at Boston Voice Jam.",
+        "quote": "11. **Nov 2026, Boston Voice Jam again (36h).** \"Interviewer,\" a mock interview voice agent with live feedback. Didn't place. The demo died on stage because the venue wifi blocked websockets.",
+        "where": "The list",
+        "kind": "built",
+        "trust": "verified",
+        "status": "done",
+        "actor": "student",
+        "workId": "nod_96cc2fb31db9fe",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_4cd8cc4320f313",
+        "artifactId": "art_c0366244baa509",
+        "sourceId": "src_8he0nv7uqiiw",
+        "claim": "Reached 14 installs and received user feature requests for PR Pilot before shutting down hosting.",
+        "quote": "PR Pilot had 14 installs and real people asking for features, and I let it die because school started and hosting was $40 a month.",
+        "where": "What I haven't figured out",
+        "kind": "shipped",
+        "trust": "verified",
+        "status": "done",
+        "actor": "student",
+        "workId": "nod_ae45712b220d8a",
+        "code": false
+      }
+    },
+    {
+      "kind": "quote",
+      "at": null,
+      "quote": {
+        "id": "ev_c5a421bd1c3bdb",
+        "artifactId": "art_c0366244baa509",
+        "sourceId": "src_8he0nv7uqiiw",
+        "claim": "Planned to develop Wrench beyond the hackathon demo stage in the next semester.",
+        "quote": "So next semester I'm doing zero hackathons and trying to take one thing past the demo, probably Wrench if that property manager is still interested.",
+        "where": "What I haven't figured out",
+        "kind": "shipped",
+        "trust": "verified",
+        "status": "planned",
+        "actor": "student",
+        "workId": "nod_7be8a83ad3a928",
+        "code": false
+      }
+    },
+    {
+      "kind": "source.done",
+      "at": null,
+      "sourceId": "src_8he0nv7uqiiw",
+      "quotes": 21,
+      "unchanged": false,
+      "failed": null
+    },
+    {
+      "kind": "grouping",
+      "at": null,
+      "quotes": 42
+    },
+    {
+      "kind": "node",
+      "at": null,
+      "node": {
+        "id": "nod_c2fcb6490396d7",
+        "type": "project",
+        "label": "syllabot, syllabus-to-calendar web app",
+        "summary": "Web app launched at Hack the Stacks that extracts due dates, exams, and readings from syllabus PDFs into Google Calendar. Built the Gemini extraction pipeline, Google Calendar sync, and Postgres session storage, and maintained the live deployment to 97 users and 640 uploaded syllabi.",
+        "visible": true,
+        "signalKey": null
+      },
+      "evidenceIds": [
+        "ev_b6f751dac6e913",
+        "ev_cbf749df70153b",
+        "ev_7c29f9f370864a",
+        "ev_0c8d0bbd53e51d",
+        "ev_8173a443675bd1",
+        "ev_14c788e743f1ff",
+        "ev_789fe96765c832",
+        "ev_43ca1678275d66",
+        "ev_65de509903090f",
+        "ev_75d2f9e988aa36",
+        "ev_c578b83031a904",
+        "ev_de439690affd41",
+        "ev_f69c173e1d51d9",
+        "ev_2ac2fc4c1632fb"
+      ]
+    },
+    {
+      "kind": "node",
+      "at": null,
+      "node": {
+        "id": "nod_7be8a83ad3a928",
+        "type": "project",
+        "label": "Wrench, apartment maintenance voice agent",
+        "summary": "Voice agent built at Elm City AI Buildathon that triages apartment maintenance calls by urgency and escalates emergencies. Built the Twilio, Deepgram, and ElevenLabs voice pipeline, barge-in handling, triage prompt, urgency rubric, and 40-call test script, winning 2nd overall and Best Use of Voice AI.",
+        "visible": true,
+        "signalKey": null
+      },
+      "evidenceIds": [
+        "ev_f6e37f156c63dd",
+        "ev_07c8d2a644e53c",
+        "ev_740cd2f6f48f73",
+        "ev_18362f1c9f3dfa",
+        "ev_9dab8b68250f2b",
+        "ev_eaca679045a76b",
+        "ev_e03db814d6f7a0",
+        "ev_6ba58c677a26ad",
+        "ev_8ffe2660c43497",
+        "ev_f7de77e08bc2ca",
+        "ev_e523a41e03a78c",
+        "ev_3623d27f6bd2ec",
+        "ev_1881f346f68dc3",
+        "ev_c5a421bd1c3bdb"
+      ]
+    },
+    {
+      "kind": "node",
+      "at": null,
+      "node": {
+        "id": "nod_96cc2fb31db9fe",
+        "type": "writing",
+        "label": "11 hackathons in 18 months, Substack retrospective",
+        "summary": "Retrospective essay on Substack covering 11 hackathon projects shipped over 18 months. Wrote the essay and built prototypes including a LangChain email drafter, Vapi reservation agent, five-agent startup generator, fridge-recipe vision app, fine-tuned course-review model, and WebSocket mock interviewer.",
+        "visible": true,
+        "signalKey": null
+      },
+      "evidenceIds": [
+        "ev_7112debfdea3c7",
+        "ev_6d2efe7de56b32",
+        "ev_61fff2d7df0423",
+        "ev_eeffb41b4e4f35",
+        "ev_2258b3ae0aff5d",
+        "ev_e484a092b942c2",
+        "ev_ca83e7b85354fa"
+      ]
+    },
+    {
+      "kind": "node",
+      "at": null,
+      "node": {
+        "id": "nod_ae45712b220d8a",
+        "type": "project",
+        "label": "PR Pilot, GitHub PR review app",
+        "summary": "GitHub app powered by Claude that reviews pull requests and suggests missing tests. Built and deployed the app at Agents on the Hudson, winning 1st place and reaching 14 installs.",
+        "visible": true,
+        "signalKey": null
+      },
+      "evidenceIds": [
+        "ev_8c684a3bcd9738",
+        "ev_5197a1e16231d7",
+        "ev_4cd8cc4320f313"
+      ]
+    },
+    {
+      "kind": "node",
+      "at": null,
+      "node": {
+        "id": "nod_a475b5749b611e",
+        "type": "project",
+        "label": "DiningPal, dining hall macro meal recommender",
+        "summary": "Hackathon app that reads dining hall menus and recommends meals matching user macronutrient goals. Built the meal-matching app at Elm City Fall Hack, placing 3rd.",
+        "visible": true,
+        "signalKey": null
+      },
+      "evidenceIds": [
+        "ev_48e831638b604a",
+        "ev_8236ee3dddcaa1"
+      ]
+    },
+    {
+      "kind": "node",
+      "at": null,
+      "node": {
+        "id": "nod_90b8997b4034d4",
+        "type": "project",
+        "label": "PillPal, medication reminder calling service",
+        "summary": "Automated voice calling service that delivers medication reminders to elderly relatives. Built the voice service at Hack Health New England and placed 2nd in the health track.",
+        "visible": true,
+        "signalKey": null
+      },
+      "evidenceIds": [
+        "ev_c5386ce084049b",
+        "ev_1942dfa338b192"
+      ]
+    },
+    {
+      "kind": "node",
+      "at": null,
+      "node": {
+        "id": "nod_287d8e322ffd96",
+        "type": "signal",
+        "label": "Self-started",
+        "summary": "Shown in 11 hackathons in 18 months, Substack retrospective, syllabot, syllabus-to-calendar web app and 4 more (13 pieces of evidence).",
+        "visible": true,
+        "signalKey": "self_started"
+      },
+      "evidenceIds": [
+        "ev_7112debfdea3c7",
+        "ev_6d2efe7de56b32",
+        "ev_61fff2d7df0423",
+        "ev_eeffb41b4e4f35",
+        "ev_2258b3ae0aff5d",
+        "ev_e484a092b942c2",
+        "ev_ca83e7b85354fa",
+        "ev_48e831638b604a",
+        "ev_b6f751dac6e913",
+        "ev_14c788e743f1ff",
+        "ev_3623d27f6bd2ec",
+        "ev_c5386ce084049b",
+        "ev_8c684a3bcd9738"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_96cc2fb31db9fe",
+      "to": "nod_287d8e322ffd96",
+      "strength": 1,
+      "evidenceIds": [
+        "ev_7112debfdea3c7",
+        "ev_6d2efe7de56b32",
+        "ev_61fff2d7df0423",
+        "ev_eeffb41b4e4f35",
+        "ev_2258b3ae0aff5d",
+        "ev_e484a092b942c2",
+        "ev_ca83e7b85354fa"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_a475b5749b611e",
+      "to": "nod_287d8e322ffd96",
+      "strength": 0.59,
+      "evidenceIds": [
+        "ev_48e831638b604a"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_c2fcb6490396d7",
+      "to": "nod_287d8e322ffd96",
+      "strength": 0.83,
+      "evidenceIds": [
+        "ev_b6f751dac6e913",
+        "ev_14c788e743f1ff"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_7be8a83ad3a928",
+      "to": "nod_287d8e322ffd96",
+      "strength": 0.59,
+      "evidenceIds": [
+        "ev_3623d27f6bd2ec"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_90b8997b4034d4",
+      "to": "nod_287d8e322ffd96",
+      "strength": 0.59,
+      "evidenceIds": [
+        "ev_c5386ce084049b"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_ae45712b220d8a",
+      "to": "nod_287d8e322ffd96",
+      "strength": 0.59,
+      "evidenceIds": [
+        "ev_8c684a3bcd9738"
+      ]
+    },
+    {
+      "kind": "node",
+      "at": null,
+      "node": {
+        "id": "nod_f8c74d3ae16be7",
+        "type": "signal",
+        "label": "Measured impact",
+        "summary": "Shown in Wrench, apartment maintenance voice agent, syllabot, syllabus-to-calendar web app and 3 more (12 pieces of evidence).",
+        "visible": true,
+        "signalKey": "measured_impact"
+      },
+      "evidenceIds": [
+        "ev_07c8d2a644e53c",
+        "ev_740cd2f6f48f73",
+        "ev_18362f1c9f3dfa",
+        "ev_6ba58c677a26ad",
+        "ev_8ffe2660c43497",
+        "ev_8236ee3dddcaa1",
+        "ev_cbf749df70153b",
+        "ev_0c8d0bbd53e51d",
+        "ev_43ca1678275d66",
+        "ev_de439690affd41",
+        "ev_1942dfa338b192",
+        "ev_5197a1e16231d7",
+        "ev_4cd8cc4320f313"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_7be8a83ad3a928",
+      "to": "nod_f8c74d3ae16be7",
+      "strength": 0.95,
+      "evidenceIds": [
+        "ev_07c8d2a644e53c",
+        "ev_740cd2f6f48f73",
+        "ev_18362f1c9f3dfa",
+        "ev_6ba58c677a26ad",
+        "ev_8ffe2660c43497"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_a475b5749b611e",
+      "to": "nod_f8c74d3ae16be7",
+      "strength": 0.59,
+      "evidenceIds": [
+        "ev_8236ee3dddcaa1"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_c2fcb6490396d7",
+      "to": "nod_f8c74d3ae16be7",
+      "strength": 0.93,
+      "evidenceIds": [
+        "ev_cbf749df70153b",
+        "ev_0c8d0bbd53e51d",
+        "ev_43ca1678275d66",
+        "ev_de439690affd41"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_90b8997b4034d4",
+      "to": "nod_f8c74d3ae16be7",
+      "strength": 0.59,
+      "evidenceIds": [
+        "ev_1942dfa338b192"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_ae45712b220d8a",
+      "to": "nod_f8c74d3ae16be7",
+      "strength": 0.83,
+      "evidenceIds": [
+        "ev_5197a1e16231d7",
+        "ev_4cd8cc4320f313"
+      ]
+    },
+    {
+      "kind": "node",
+      "at": null,
+      "node": {
+        "id": "nod_9cafeb8602a195",
+        "type": "signal",
+        "label": "Builds with AI",
+        "summary": "Shown in Wrench, apartment maintenance voice agent, 11 hackathons in 18 months, Substack retrospective and 2 more (14 pieces of evidence).",
+        "visible": true,
+        "signalKey": "ai_fluency"
+      },
+      "evidenceIds": [
+        "ev_f6e37f156c63dd",
+        "ev_07c8d2a644e53c",
+        "ev_18362f1c9f3dfa",
+        "ev_eaca679045a76b",
+        "ev_f7de77e08bc2ca",
+        "ev_3623d27f6bd2ec",
+        "ev_6d2efe7de56b32",
+        "ev_61fff2d7df0423",
+        "ev_eeffb41b4e4f35",
+        "ev_e484a092b942c2",
+        "ev_ca83e7b85354fa",
+        "ev_8c684a3bcd9738",
+        "ev_5197a1e16231d7",
+        "ev_789fe96765c832"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_7be8a83ad3a928",
+      "to": "nod_9cafeb8602a195",
+      "strength": 0.99,
+      "evidenceIds": [
+        "ev_f6e37f156c63dd",
+        "ev_07c8d2a644e53c",
+        "ev_18362f1c9f3dfa",
+        "ev_eaca679045a76b",
+        "ev_f7de77e08bc2ca",
+        "ev_3623d27f6bd2ec"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_96cc2fb31db9fe",
+      "to": "nod_9cafeb8602a195",
+      "strength": 0.99,
+      "evidenceIds": [
+        "ev_6d2efe7de56b32",
+        "ev_61fff2d7df0423",
+        "ev_eeffb41b4e4f35",
+        "ev_e484a092b942c2",
+        "ev_ca83e7b85354fa"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_ae45712b220d8a",
+      "to": "nod_9cafeb8602a195",
+      "strength": 0.83,
+      "evidenceIds": [
+        "ev_8c684a3bcd9738",
+        "ev_5197a1e16231d7"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_c2fcb6490396d7",
+      "to": "nod_9cafeb8602a195",
+      "strength": 0.59,
+      "evidenceIds": [
+        "ev_789fe96765c832"
+      ]
+    },
+    {
+      "kind": "node",
+      "at": null,
+      "node": {
+        "id": "nod_55118a27f8f298",
+        "type": "signal",
+        "label": "Shipped to real users",
+        "summary": "Shown in syllabot, syllabus-to-calendar web app and PR Pilot, GitHub PR review app (4 pieces of evidence).",
+        "visible": true,
+        "signalKey": "shipped_to_users"
+      },
+      "evidenceIds": [
+        "ev_7c29f9f370864a",
+        "ev_14c788e743f1ff",
+        "ev_43ca1678275d66",
+        "ev_c578b83031a904",
+        "ev_4cd8cc4320f313"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_c2fcb6490396d7",
+      "to": "nod_55118a27f8f298",
+      "strength": 0.93,
+      "evidenceIds": [
+        "ev_7c29f9f370864a",
+        "ev_14c788e743f1ff",
+        "ev_43ca1678275d66",
+        "ev_c578b83031a904"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_ae45712b220d8a",
+      "to": "nod_55118a27f8f298",
+      "strength": 0.59,
+      "evidenceIds": [
+        "ev_4cd8cc4320f313"
+      ]
+    },
+    {
+      "kind": "node",
+      "at": null,
+      "node": {
+        "id": "nod_064384a5a6219b",
+        "type": "signal",
+        "label": "Customer-facing work",
+        "summary": "Shown in Wrench, apartment maintenance voice agent and syllabot, syllabus-to-calendar web app (2 pieces of evidence).",
+        "visible": true,
+        "signalKey": "customer_facing"
+      },
+      "evidenceIds": [
+        "ev_e523a41e03a78c",
+        "ev_1881f346f68dc3",
+        "ev_c578b83031a904"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_7be8a83ad3a928",
+      "to": "nod_064384a5a6219b",
+      "strength": 0.59,
+      "evidenceIds": [
+        "ev_e523a41e03a78c",
+        "ev_1881f346f68dc3"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_c2fcb6490396d7",
+      "to": "nod_064384a5a6219b",
+      "strength": 0.59,
+      "evidenceIds": [
+        "ev_c578b83031a904"
+      ]
+    },
+    {
+      "kind": "node",
+      "at": null,
+      "node": {
+        "id": "nod_08aecae36fbd66",
+        "type": "signal",
+        "label": "Writes publicly",
+        "summary": "Shown in 11 hackathons in 18 months, Substack retrospective (1 piece of evidence).",
+        "visible": true,
+        "signalKey": "writes_publicly"
+      },
+      "evidenceIds": [
+        "ev_7112debfdea3c7"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_96cc2fb31db9fe",
+      "to": "nod_08aecae36fbd66",
+      "strength": 0.59,
+      "evidenceIds": [
+        "ev_7112debfdea3c7"
+      ]
+    },
+    {
+      "kind": "node",
+      "at": null,
+      "node": {
+        "id": "nod_7ae2b909b6e2a5",
+        "type": "skill",
+        "label": "Voice AI",
+        "summary": "Shown in Wrench, apartment maintenance voice agent, 11 hackathons in 18 months, Substack retrospective and 1 more (12 pieces of evidence).",
+        "visible": true,
+        "signalKey": null
+      },
+      "evidenceIds": [
+        "ev_07c8d2a644e53c",
+        "ev_740cd2f6f48f73",
+        "ev_18362f1c9f3dfa",
+        "ev_9dab8b68250f2b",
+        "ev_eaca679045a76b",
+        "ev_e03db814d6f7a0",
+        "ev_8ffe2660c43497",
+        "ev_3623d27f6bd2ec",
+        "ev_61fff2d7df0423",
+        "ev_ca83e7b85354fa",
+        "ev_c5386ce084049b",
+        "ev_1942dfa338b192"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_7be8a83ad3a928",
+      "to": "nod_7ae2b909b6e2a5",
+      "strength": 1,
+      "evidenceIds": [
+        "ev_07c8d2a644e53c",
+        "ev_740cd2f6f48f73",
+        "ev_18362f1c9f3dfa",
+        "ev_9dab8b68250f2b",
+        "ev_eaca679045a76b",
+        "ev_e03db814d6f7a0",
+        "ev_8ffe2660c43497",
+        "ev_3623d27f6bd2ec"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_96cc2fb31db9fe",
+      "to": "nod_7ae2b909b6e2a5",
+      "strength": 0.83,
+      "evidenceIds": [
+        "ev_61fff2d7df0423",
+        "ev_ca83e7b85354fa"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_90b8997b4034d4",
+      "to": "nod_7ae2b909b6e2a5",
+      "strength": 0.83,
+      "evidenceIds": [
+        "ev_c5386ce084049b",
+        "ev_1942dfa338b192"
+      ]
+    },
+    {
+      "kind": "node",
+      "at": null,
+      "node": {
+        "id": "nod_7acf996ab8db84",
+        "type": "skill",
+        "label": "LLM APIs",
+        "summary": "Shown in PR Pilot, GitHub PR review app, Wrench, apartment maintenance voice agent and 1 more (5 pieces of evidence).",
+        "visible": true,
+        "signalKey": null
+      },
+      "evidenceIds": [
+        "ev_07c8d2a644e53c",
+        "ev_eaca679045a76b",
+        "ev_8c684a3bcd9738",
+        "ev_5197a1e16231d7",
+        "ev_789fe96765c832"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_7be8a83ad3a928",
+      "to": "nod_7acf996ab8db84",
+      "strength": 0.76,
+      "evidenceIds": [
+        "ev_07c8d2a644e53c",
+        "ev_eaca679045a76b"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_ae45712b220d8a",
+      "to": "nod_7acf996ab8db84",
+      "strength": 0.83,
+      "evidenceIds": [
+        "ev_8c684a3bcd9738",
+        "ev_5197a1e16231d7"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_c2fcb6490396d7",
+      "to": "nod_7acf996ab8db84",
+      "strength": 0.59,
+      "evidenceIds": [
+        "ev_789fe96765c832"
+      ]
+    },
+    {
+      "kind": "node",
+      "at": null,
+      "node": {
+        "id": "nod_769b9b64d323ae",
+        "type": "skill",
+        "label": "AI agents",
+        "summary": "Shown in Wrench, apartment maintenance voice agent and 11 hackathons in 18 months, Substack retrospective (4 pieces of evidence).",
+        "visible": true,
+        "signalKey": null
+      },
+      "evidenceIds": [
+        "ev_eaca679045a76b",
+        "ev_3623d27f6bd2ec",
+        "ev_6d2efe7de56b32",
+        "ev_eeffb41b4e4f35"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_7be8a83ad3a928",
+      "to": "nod_769b9b64d323ae",
+      "strength": 0.83,
+      "evidenceIds": [
+        "ev_eaca679045a76b",
+        "ev_3623d27f6bd2ec"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_96cc2fb31db9fe",
+      "to": "nod_769b9b64d323ae",
+      "strength": 0.83,
+      "evidenceIds": [
+        "ev_6d2efe7de56b32",
+        "ev_eeffb41b4e4f35"
+      ]
+    },
+    {
+      "kind": "node",
+      "at": null,
+      "node": {
+        "id": "nod_06e6541434b557",
+        "type": "skill",
+        "label": "Model evaluation",
+        "summary": "Shown in Wrench, apartment maintenance voice agent and syllabot, syllabus-to-calendar web app (5 pieces of evidence).",
+        "visible": true,
+        "signalKey": null
+      },
+      "evidenceIds": [
+        "ev_f6e37f156c63dd",
+        "ev_6ba58c677a26ad",
+        "ev_8ffe2660c43497",
+        "ev_f7de77e08bc2ca",
+        "ev_de439690affd41"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_7be8a83ad3a928",
+      "to": "nod_06e6541434b557",
+      "strength": 0.92,
+      "evidenceIds": [
+        "ev_f6e37f156c63dd",
+        "ev_6ba58c677a26ad",
+        "ev_8ffe2660c43497",
+        "ev_f7de77e08bc2ca"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_c2fcb6490396d7",
+      "to": "nod_06e6541434b557",
+      "strength": 0.59,
+      "evidenceIds": [
+        "ev_de439690affd41"
+      ]
+    },
+    {
+      "kind": "node",
+      "at": null,
+      "node": {
+        "id": "nod_2284e0ec88a6cb",
+        "type": "skill",
+        "label": "Prompt engineering",
+        "summary": "Shown in Wrench, apartment maintenance voice agent and syllabot, syllabus-to-calendar web app (4 pieces of evidence).",
+        "visible": true,
+        "signalKey": null
+      },
+      "evidenceIds": [
+        "ev_f6e37f156c63dd",
+        "ev_6ba58c677a26ad",
+        "ev_f7de77e08bc2ca",
+        "ev_789fe96765c832"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_7be8a83ad3a928",
+      "to": "nod_2284e0ec88a6cb",
+      "strength": 0.86,
+      "evidenceIds": [
+        "ev_f6e37f156c63dd",
+        "ev_6ba58c677a26ad",
+        "ev_f7de77e08bc2ca"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_c2fcb6490396d7",
+      "to": "nod_2284e0ec88a6cb",
+      "strength": 0.59,
+      "evidenceIds": [
+        "ev_789fe96765c832"
+      ]
+    },
+    {
+      "kind": "node",
+      "at": null,
+      "node": {
+        "id": "nod_4e0f737024a94e",
+        "type": "skill",
+        "label": "Cloud deployment",
+        "summary": "Shown in syllabot, syllabus-to-calendar web app and PR Pilot, GitHub PR review app (3 pieces of evidence).",
+        "visible": true,
+        "signalKey": null
+      },
+      "evidenceIds": [
+        "ev_7c29f9f370864a",
+        "ev_14c788e743f1ff",
+        "ev_2ac2fc4c1632fb",
+        "ev_4cd8cc4320f313"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_c2fcb6490396d7",
+      "to": "nod_4e0f737024a94e",
+      "strength": 0.83,
+      "evidenceIds": [
+        "ev_7c29f9f370864a",
+        "ev_14c788e743f1ff",
+        "ev_2ac2fc4c1632fb"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_ae45712b220d8a",
+      "to": "nod_4e0f737024a94e",
+      "strength": 0.59,
+      "evidenceIds": [
+        "ev_4cd8cc4320f313"
+      ]
+    },
+    {
+      "kind": "node",
+      "at": null,
+      "node": {
+        "id": "nod_8fc2d56c501747",
+        "type": "skill",
+        "label": "WebSockets",
+        "summary": "Shown in Wrench, apartment maintenance voice agent and 11 hackathons in 18 months, Substack retrospective (2 pieces of evidence).",
+        "visible": true,
+        "signalKey": null
+      },
+      "evidenceIds": [
+        "ev_9dab8b68250f2b",
+        "ev_ca83e7b85354fa"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_7be8a83ad3a928",
+      "to": "nod_8fc2d56c501747",
+      "strength": 0.59,
+      "evidenceIds": [
+        "ev_9dab8b68250f2b"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_96cc2fb31db9fe",
+      "to": "nod_8fc2d56c501747",
+      "strength": 0.59,
+      "evidenceIds": [
+        "ev_ca83e7b85354fa"
+      ]
+    },
+    {
+      "kind": "node",
+      "at": null,
+      "node": {
+        "id": "nod_ab497171b75e3a",
+        "type": "skill",
+        "label": "Google APIs",
+        "summary": "Shown in syllabot, syllabus-to-calendar web app (4 pieces of evidence).",
+        "visible": true,
+        "signalKey": null
+      },
+      "evidenceIds": [
+        "ev_b6f751dac6e913",
+        "ev_cbf749df70153b",
+        "ev_8173a443675bd1",
+        "ev_c578b83031a904"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_c2fcb6490396d7",
+      "to": "nod_ab497171b75e3a",
+      "strength": 0.97,
+      "evidenceIds": [
+        "ev_b6f751dac6e913",
+        "ev_cbf749df70153b",
+        "ev_8173a443675bd1",
+        "ev_c578b83031a904"
+      ]
+    },
+    {
+      "kind": "node",
+      "at": null,
+      "node": {
+        "id": "nod_7956b4e28f9912",
+        "type": "skill",
+        "label": "GitHub Apps",
+        "summary": "Shown in PR Pilot, GitHub PR review app (3 pieces of evidence).",
+        "visible": true,
+        "signalKey": null
+      },
+      "evidenceIds": [
+        "ev_8c684a3bcd9738",
+        "ev_5197a1e16231d7",
+        "ev_4cd8cc4320f313"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_ae45712b220d8a",
+      "to": "nod_7956b4e28f9912",
+      "strength": 0.93,
+      "evidenceIds": [
+        "ev_8c684a3bcd9738",
+        "ev_5197a1e16231d7",
+        "ev_4cd8cc4320f313"
+      ]
+    },
+    {
+      "kind": "node",
+      "at": null,
+      "node": {
+        "id": "nod_0dcd5857885aee",
+        "type": "skill",
+        "label": "Twilio",
+        "summary": "Shown in Wrench, apartment maintenance voice agent (3 pieces of evidence).",
+        "visible": true,
+        "signalKey": null
+      },
+      "evidenceIds": [
+        "ev_740cd2f6f48f73",
+        "ev_9dab8b68250f2b",
+        "ev_e03db814d6f7a0"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_7be8a83ad3a928",
+      "to": "nod_0dcd5857885aee",
+      "strength": 0.9,
+      "evidenceIds": [
+        "ev_740cd2f6f48f73",
+        "ev_9dab8b68250f2b",
+        "ev_e03db814d6f7a0"
+      ]
+    },
+    {
+      "kind": "node",
+      "at": null,
+      "node": {
+        "id": "nod_7905f23c37a226",
+        "type": "skill",
+        "label": "PDF parsing",
+        "summary": "Shown in syllabot, syllabus-to-calendar web app (2 pieces of evidence).",
+        "visible": true,
+        "signalKey": null
+      },
+      "evidenceIds": [
+        "ev_b6f751dac6e913",
+        "ev_cbf749df70153b"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_c2fcb6490396d7",
+      "to": "nod_7905f23c37a226",
+      "strength": 0.83,
+      "evidenceIds": [
+        "ev_b6f751dac6e913",
+        "ev_cbf749df70153b"
+      ]
+    },
+    {
+      "kind": "node",
+      "at": null,
+      "node": {
+        "id": "nod_6ff2cf9378b72c",
+        "type": "skill",
+        "label": "Web scraping",
+        "summary": "Shown in DiningPal, dining hall macro meal recommender (2 pieces of evidence).",
+        "visible": true,
+        "signalKey": null
+      },
+      "evidenceIds": [
+        "ev_48e831638b604a",
+        "ev_8236ee3dddcaa1"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_a475b5749b611e",
+      "to": "nod_6ff2cf9378b72c",
+      "strength": 0.83,
+      "evidenceIds": [
+        "ev_48e831638b604a",
+        "ev_8236ee3dddcaa1"
+      ]
+    },
+    {
+      "kind": "node",
+      "at": null,
+      "node": {
+        "id": "nod_a9116b3704b6d6",
+        "type": "skill",
+        "label": "Computer vision",
+        "summary": "Shown in 11 hackathons in 18 months, Substack retrospective (1 piece of evidence).",
+        "visible": true,
+        "signalKey": null
+      },
+      "evidenceIds": [
+        "ev_2258b3ae0aff5d"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_96cc2fb31db9fe",
+      "to": "nod_a9116b3704b6d6",
+      "strength": 0.59,
+      "evidenceIds": [
+        "ev_2258b3ae0aff5d"
+      ]
+    },
+    {
+      "kind": "node",
+      "at": null,
+      "node": {
+        "id": "nod_be036d4cc27833",
+        "type": "skill",
+        "label": "Model fine-tuning",
+        "summary": "Shown in 11 hackathons in 18 months, Substack retrospective (1 piece of evidence).",
+        "visible": true,
+        "signalKey": null
+      },
+      "evidenceIds": [
+        "ev_e484a092b942c2"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_96cc2fb31db9fe",
+      "to": "nod_be036d4cc27833",
+      "strength": 0.59,
+      "evidenceIds": [
+        "ev_e484a092b942c2"
+      ]
+    },
+    {
+      "kind": "node",
+      "at": null,
+      "node": {
+        "id": "nod_3ffd9a82808529",
+        "type": "skill",
+        "label": "PostgreSQL",
+        "summary": "Shown in syllabot, syllabus-to-calendar web app (1 piece of evidence).",
+        "visible": true,
+        "signalKey": null
+      },
+      "evidenceIds": [
+        "ev_75d2f9e988aa36"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_c2fcb6490396d7",
+      "to": "nod_3ffd9a82808529",
+      "strength": 0.59,
+      "evidenceIds": [
+        "ev_75d2f9e988aa36"
+      ]
+    },
+    {
+      "kind": "node",
+      "at": null,
+      "node": {
+        "id": "nod_8fd87eecc859d2",
+        "type": "skill",
+        "label": "User research",
+        "summary": "Shown in Wrench, apartment maintenance voice agent (1 piece of evidence).",
+        "visible": true,
+        "signalKey": null
+      },
+      "evidenceIds": [
+        "ev_e523a41e03a78c",
+        "ev_1881f346f68dc3"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_7be8a83ad3a928",
+      "to": "nod_8fd87eecc859d2",
+      "strength": 0.59,
+      "evidenceIds": [
+        "ev_e523a41e03a78c",
+        "ev_1881f346f68dc3"
+      ]
+    },
+    {
+      "kind": "node",
+      "at": null,
+      "node": {
+        "id": "nod_10236a7902ea54",
+        "type": "interest",
+        "label": "AI tools & agents",
+        "summary": "A thread through Wrench, apartment maintenance voice agent, PR Pilot, GitHub PR review app and 2 more.",
+        "visible": true,
+        "signalKey": null
+      },
+      "evidenceIds": [
+        "ev_f6e37f156c63dd",
+        "ev_eaca679045a76b",
+        "ev_3623d27f6bd2ec",
+        "ev_6d2efe7de56b32",
+        "ev_eeffb41b4e4f35",
+        "ev_8c684a3bcd9738",
+        "ev_5197a1e16231d7",
+        "ev_4cd8cc4320f313",
+        "ev_789fe96765c832"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_7be8a83ad3a928",
+      "to": "nod_10236a7902ea54",
+      "strength": 0.93,
+      "evidenceIds": [
+        "ev_f6e37f156c63dd",
+        "ev_eaca679045a76b",
+        "ev_3623d27f6bd2ec"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_96cc2fb31db9fe",
+      "to": "nod_10236a7902ea54",
+      "strength": 0.83,
+      "evidenceIds": [
+        "ev_6d2efe7de56b32",
+        "ev_eeffb41b4e4f35"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_ae45712b220d8a",
+      "to": "nod_10236a7902ea54",
+      "strength": 0.93,
+      "evidenceIds": [
+        "ev_8c684a3bcd9738",
+        "ev_5197a1e16231d7",
+        "ev_4cd8cc4320f313"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_c2fcb6490396d7",
+      "to": "nod_10236a7902ea54",
+      "strength": 0.59,
+      "evidenceIds": [
+        "ev_789fe96765c832"
+      ]
+    },
+    {
+      "kind": "node",
+      "at": null,
+      "node": {
+        "id": "nod_e5f43d8730e6f6",
+        "type": "interest",
+        "label": "Voice AI",
+        "summary": "A thread through Wrench, apartment maintenance voice agent, 11 hackathons in 18 months, Substack retrospective and 1 more.",
+        "visible": true,
+        "signalKey": null
+      },
+      "evidenceIds": [
+        "ev_f6e37f156c63dd",
+        "ev_07c8d2a644e53c",
+        "ev_740cd2f6f48f73",
+        "ev_18362f1c9f3dfa",
+        "ev_9dab8b68250f2b",
+        "ev_eaca679045a76b",
+        "ev_e03db814d6f7a0",
+        "ev_6ba58c677a26ad",
+        "ev_8ffe2660c43497",
+        "ev_f7de77e08bc2ca",
+        "ev_e523a41e03a78c",
+        "ev_3623d27f6bd2ec",
+        "ev_1881f346f68dc3",
+        "ev_61fff2d7df0423",
+        "ev_ca83e7b85354fa",
+        "ev_c5386ce084049b",
+        "ev_1942dfa338b192"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_7be8a83ad3a928",
+      "to": "nod_e5f43d8730e6f6",
+      "strength": 1,
+      "evidenceIds": [
+        "ev_f6e37f156c63dd",
+        "ev_07c8d2a644e53c",
+        "ev_740cd2f6f48f73",
+        "ev_18362f1c9f3dfa",
+        "ev_9dab8b68250f2b",
+        "ev_eaca679045a76b",
+        "ev_e03db814d6f7a0",
+        "ev_6ba58c677a26ad",
+        "ev_8ffe2660c43497",
+        "ev_f7de77e08bc2ca",
+        "ev_e523a41e03a78c",
+        "ev_3623d27f6bd2ec",
+        "ev_1881f346f68dc3"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_96cc2fb31db9fe",
+      "to": "nod_e5f43d8730e6f6",
+      "strength": 0.83,
+      "evidenceIds": [
+        "ev_61fff2d7df0423",
+        "ev_ca83e7b85354fa"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_90b8997b4034d4",
+      "to": "nod_e5f43d8730e6f6",
+      "strength": 0.83,
+      "evidenceIds": [
+        "ev_c5386ce084049b",
+        "ev_1942dfa338b192"
+      ]
+    },
+    {
+      "kind": "node",
+      "at": null,
+      "node": {
+        "id": "nod_3bbe81549e7859",
+        "type": "interest",
+        "label": "Productivity & education",
+        "summary": "A thread through syllabot, syllabus-to-calendar web app and 11 hackathons in 18 months, Substack retrospective.",
+        "visible": true,
+        "signalKey": null
+      },
+      "evidenceIds": [
+        "ev_6d2efe7de56b32",
+        "ev_e484a092b942c2",
+        "ev_ca83e7b85354fa",
+        "ev_b6f751dac6e913",
+        "ev_cbf749df70153b",
+        "ev_7c29f9f370864a",
+        "ev_0c8d0bbd53e51d",
+        "ev_8173a443675bd1",
+        "ev_14c788e743f1ff",
+        "ev_789fe96765c832",
+        "ev_43ca1678275d66",
+        "ev_65de509903090f",
+        "ev_75d2f9e988aa36",
+        "ev_c578b83031a904",
+        "ev_de439690affd41",
+        "ev_f69c173e1d51d9",
+        "ev_2ac2fc4c1632fb"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_96cc2fb31db9fe",
+      "to": "nod_3bbe81549e7859",
+      "strength": 0.93,
+      "evidenceIds": [
+        "ev_6d2efe7de56b32",
+        "ev_e484a092b942c2",
+        "ev_ca83e7b85354fa"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_c2fcb6490396d7",
+      "to": "nod_3bbe81549e7859",
+      "strength": 1,
+      "evidenceIds": [
+        "ev_b6f751dac6e913",
+        "ev_cbf749df70153b",
+        "ev_7c29f9f370864a",
+        "ev_0c8d0bbd53e51d",
+        "ev_8173a443675bd1",
+        "ev_14c788e743f1ff",
+        "ev_789fe96765c832",
+        "ev_43ca1678275d66",
+        "ev_65de509903090f",
+        "ev_75d2f9e988aa36",
+        "ev_c578b83031a904",
+        "ev_de439690affd41",
+        "ev_f69c173e1d51d9",
+        "ev_2ac2fc4c1632fb"
+      ]
+    },
+    {
+      "kind": "node",
+      "at": null,
+      "node": {
+        "id": "nod_75612c97f1f941",
+        "type": "interest",
+        "label": "Consumer & food",
+        "summary": "A thread through DiningPal, dining hall macro meal recommender and 11 hackathons in 18 months, Substack retrospective.",
+        "visible": true,
+        "signalKey": null
+      },
+      "evidenceIds": [
+        "ev_48e831638b604a",
+        "ev_8236ee3dddcaa1",
+        "ev_2258b3ae0aff5d"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_a475b5749b611e",
+      "to": "nod_75612c97f1f941",
+      "strength": 0.83,
+      "evidenceIds": [
+        "ev_48e831638b604a",
+        "ev_8236ee3dddcaa1"
+      ]
+    },
+    {
+      "kind": "edge",
+      "at": null,
+      "from": "nod_96cc2fb31db9fe",
+      "to": "nod_75612c97f1f941",
+      "strength": 0.59,
+      "evidenceIds": [
+        "ev_2258b3ae0aff5d"
+      ]
+    },
+    {
+      "kind": "summary",
+      "at": null
+    },
+    {
+      "kind": "end",
+      "at": 104703,
+      "ok": true,
+      "message": null
+    }
+  ],
+  "notes": [
+    "This run kept no step-by-step timings, so the steps follow the order Patron reads in."
+  ]
+}
