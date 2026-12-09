@@ -24,7 +24,7 @@ import { lintTerms, majorTerms, plainDashes } from "./lint";
 import { promptTerms, writeFounderText, type PreviewItem } from "./summary";
 import { githubHandlesFromSources, sha, stableId, toEdge, toNode, WORK_TYPES } from "./store";
 import type { EvidenceKind, SignalKey, Trust } from "../core/types";
-import { PRIVATE_SOURCE_PHRASE } from "../core/private-evidence";
+import { PRIVATE_SOURCE_PHRASE, founderArtifact, privateIdentity, type PrivateIdentity } from "../core/private-evidence";
 import { readPrivateSource } from "./private-repos";
 
 const ROOT = process.cwd();
@@ -85,6 +85,23 @@ export function shownLabel(src: Pick<SourceRow, "label"> & Partial<Pick<SourceRo
 /** Text from a private repo gets the secret scan and the link redaction too. */
 export function prepareText(f: Pick<FetchedArtifact, "text" | "meta">): string {
   return f.meta?.private === true ? scrubPrivate(f.text).text : scrubContacts(tidyText(f.text)).text;
+}
+
+/** File paths a private repo's text names: the file tree and the "## path" headings of the files Patron read. */
+export function pathsInRepoText(text: string): string[] {
+  const out = new Set<string>();
+  const tree = text.split(/\n## File tree[^\n]*\n/)[1]?.split(/\n\n## /)[0] ?? "";
+  for (const l of tree.split("\n")) if (l.trim() && !l.startsWith("[")) out.add(l.trim());
+  for (const m of text.matchAll(/^## ([^\s][^\n]*\/[^\n]*|[^\s]+\.[A-Za-z0-9]{1,6})$/gm)) out.add(m[1].trim());
+  return [...out];
+}
+
+/** What identifies one private repo: its owner and name, the paths it holds, and any names the sample marks. */
+export function privateIdentityFor(src: Pick<SourceRow, "kind" | "locator">, f: Pick<FetchedArtifact, "title" | "meta">, text: string): PrivateIdentity {
+  const [owner, repo] = src.kind === "github_repo" ? src.locator.split("/") : [null, null];
+  const filesRead = Array.isArray(f.meta?.filesRead) ? (f.meta.filesRead as unknown[]).filter((x): x is string => typeof x === "string") : [];
+  const marked = Array.isArray(f.meta?.identifying) ? (f.meta.identifying as unknown[]).filter((x): x is string => typeof x === "string") : [];
+  return privateIdentity({ owner: owner ?? null, repo: repo ?? (typeof f.meta?.repo === "string" ? f.meta.repo : f.title), paths: [...filesRead, ...pathsInRepoText(text)], extraTerms: [f.title, ...marked] });
 }
 
 /** Reads one source into fetched artifacts (no model calls). */
@@ -223,7 +240,10 @@ export async function buildProfile(studentId: string, runId: string, opts: Build
             hashes.push(stored.contentHash);
             await emit(runId, "artifact.read", { sourceId: src.id, artifactId: stored.id, title: priv ? PRIVATE_SOURCE_PHRASE : stored.title, kind: f.kind, chars: stored.text.length });
             if (stored.text.length < 60) return;
-            const res = await extractArtifact(ai, { title: stored.title, kind: f.kind, trust: f.trust, url: f.url, text: stored.text, meta: f.meta, studentName: stu.name, studentHandles: ctx.githubHandles, ...(stored.isPrivate ? { cacheOwner: src.id } : {}) });
+            const res = await extractArtifact(ai, {
+              title: stored.title, kind: f.kind, trust: f.trust, url: f.url, text: stored.text, meta: f.meta, studentName: stu.name, studentHandles: ctx.githubHandles,
+              ...(stored.isPrivate ? { cacheOwner: src.id, privateRepo: { identity: privateIdentityFor(src, f, stored.text) } } : {}),
+            });
             proposed += res.proposed;
             grounded += res.grounded;
             // A private repo's log line gives counts only: no name, no error text (it can quote the model's answer).
@@ -347,12 +367,20 @@ export async function rebuildGraph(studentId: string, runId: string | null, opts
   await ev("graph.consolidating", {});
 
   const srcLabel = new Map(allSources.map((x) => [x.id, x.label]));
-  const artMap = new Map<string, ArtifactIn>(artRows.map((a) => [a.id, { id: a.id, title: a.title, kind: a.kind, trust: a.trust as Trust, url: a.url, meta: a.meta ?? {}, sourceLabel: srcLabel.get(a.sourceId) ?? null }]));
+  // A private repo reaches consolidation as "a private repo": no title, link or label, and its quotes stay out.
+  const artMap = new Map<string, ArtifactIn>(
+    artRows.map((a) => {
+      const art: ArtifactIn = { id: a.id, title: a.title, kind: a.kind, trust: a.trust as Trust, url: a.url, meta: a.meta ?? {}, sourceLabel: srcLabel.get(a.sourceId) ?? null };
+      if (!a.isPrivate) return [a.id, art];
+      const meta = founderArtifact({ title: "", url: null, meta: art.meta, isPrivate: true }).meta;
+      return [a.id, { ...art, title: PRIVATE_SOURCE_PHRASE, url: null, sourceLabel: PRIVATE_SOURCE_PHRASE, meta }];
+    }),
+  );
   const evIn: EvidenceIn[] = evRows.map((e) => ({
     id: e.id,
     artifactId: e.artifactId,
     claim: e.claim,
-    quote: e.quote,
+    quote: e.isPrivate ? "" : e.quote,
     kind: e.kind as EvidenceKind,
     trust: e.trust as Trust,
     status: e.status as EvidenceIn["status"],
@@ -503,6 +531,13 @@ export async function studentLintTerms(studentId: string): Promise<string[]> {
   const workLabels = nodes.filter((n) => WORK_TYPES.has(n.type)).map((n) => n.label);
   const orgs = nodes.map((n) => (n.meta as Record<string, unknown>)?.org).filter((x): x is string => typeof x === "string" && x.length > 1);
   const extra = arts.filter((a) => a.kind === "repo").flatMap((a) => [a.title, String((a.meta as Record<string, unknown>)?.repo ?? "")]);
+  // A private repo's distinctive path segments and file names are identifying too.
+  for (const a of arts) {
+    const m = (a.meta ?? {}) as Record<string, unknown>;
+    if (m.private !== true) continue;
+    const marked = Array.isArray(m.identifying) ? (m.identifying as unknown[]).filter((x): x is string => typeof x === "string") : [];
+    extra.push(...privateIdentity({ paths: Array.isArray(m.filesRead) ? (m.filesRead as string[]) : [], extraTerms: marked }).terms);
+  }
   const allow = nodes.filter((n) => n.type === "skill").map((n) => n.label);
   // A double major ("Physics and Philosophy") is a term; a single major is not (see majorTerms).
   return lintTerms({ name: stu?.name ?? "", email: stu?.email ?? "", githubHandles: githubHandlesFromSources(srcs), sourceHosts: [...hosts], workLabels, orgs, extra: [...extra, ...privateTerms(), ...majorTerms(stu?.major ?? "")], allow });
@@ -560,7 +595,9 @@ export async function refreshSummary(studentId: string, opts: { ai?: Ai; log?: (
   }
   const items: PreviewItem[] = picked.map((e, i) => {
     const a = arts.get(e.artifactId);
-    return { ref: `e${i + 1}`, evidenceId: e.id, claim: e.claim, kind: e.kind as EvidenceKind, trust: e.trust as Trust, skills: e.skills ?? [], artifact: { kind: a?.kind ?? "note", trust: (a?.trust ?? e.trust) as Trust, meta: a?.meta ?? {} } };
+    // A private repo's meta keeps only languages and commit counts (founderArtifact).
+    const meta = a?.isPrivate ? founderArtifact({ title: "", url: null, meta: a.meta ?? {}, isPrivate: true }).meta : (a?.meta ?? {});
+    return { ref: `e${i + 1}`, evidenceId: e.id, claim: e.claim, kind: e.kind as EvidenceKind, trust: e.trust as Trust, skills: e.skills ?? [], artifact: { kind: a?.kind ?? "note", trust: (a?.trust ?? e.trust) as Trust, meta } };
   });
 
   const out = await writeFounderText(ai, { classYear: stu.classYear, major: stu.major, works, skills, signals }, items, terms, {

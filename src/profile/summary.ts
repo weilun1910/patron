@@ -130,6 +130,7 @@ function list(xs: string[]): string {
 /* ---------------- structured fallbacks ---------------- */
 
 export function sourceTypeFor(a: PreviewArtifact): string {
+  if (a.meta?.private === true) return "Private repo";
   if (a.trust === "self_reported") return a.meta?.resume ? "Resume" : "Self-described";
   if (a.kind === "repo") return "GitHub repo";
   if (a.kind === "writing") return "Published writing";
@@ -144,7 +145,7 @@ export function artifactFactsAnon(a: PreviewArtifact): string | null {
   if (a.kind === "repo") {
     const langs = m.languages && typeof m.languages === "object" ? Object.entries(m.languages as Record<string, number>).sort((x, y) => y[1] - x[1]) : [];
     const lang = langs[0]?.[0];
-    const parts = [`${lang ? `${lang} ` : ""}repo`];
+    const parts = [`${m.private === true ? "private " : ""}${lang ? `${lang} ` : ""}repo`];
     if (typeof m.totalCommits === "number" && m.totalCommits > 0) {
       parts.push(`${broadCount(m.totalCommits)} commit${m.totalCommits === 1 ? "" : "s"}`);
       const share = typeof m.commitShare === "number" ? m.commitShare : null;
@@ -157,6 +158,7 @@ export function artifactFactsAnon(a: PreviewArtifact): string | null {
 
 function backingPhrase(a: PreviewArtifact): string {
   const st = sourceTypeFor(a);
+  if (st === "Private repo") return "read in a private repo the student shared with Patron";
   return st === "GitHub repo"
     ? "shown in a public code repository"
     : st === "Live site"
@@ -320,6 +322,7 @@ export async function writeFounderText(
       description: facts ? `${d.replace(/\.$/, "")} (${facts}).` : d,
       sourceType: sourceTypeFor(p.artifact),
       revealed: null,
+      ...(p.artifact.meta?.private === true ? { privateSource: true } : {}),
     };
   });
 

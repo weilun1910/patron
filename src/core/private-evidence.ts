@@ -142,7 +142,7 @@ export function founderFace<T extends { quote: string; locator: string; context?
 const PRIVATE_META_KEYS = ["languages", "studentCommits", "totalCommits", "commitShare", "contributors", "private"];
 
 /** The face of one artifact for a model or a founder: a private one has no title, link, owner, repo or files. */
-export function founderArtifact<T extends { title: string; url: string | null; meta: Record<string, unknown>; sourceLabel?: string; private?: boolean; isPrivate?: boolean }>(a: T): T {
+export function founderArtifact<T extends { title: string; url: string | null; meta: Record<string, unknown>; sourceLabel?: string | null; private?: boolean; isPrivate?: boolean }>(a: T): T {
   if (!a.private && !a.isPrivate && a.meta?.private !== true) return a;
   const meta: Record<string, unknown> = {};
   for (const k of PRIVATE_META_KEYS) if (k in (a.meta ?? {})) meta[k] = a.meta[k];

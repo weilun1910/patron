@@ -10,6 +10,8 @@ import { groundQuote, isGenericClaim, normalizeWithMap } from "./ground";
 import { canonicalSkill, isVagueSkill } from "./skills";
 import { isBanned } from "../ingest/types";
 import { studentHeader } from "./credits";
+import { checkPrivateExtraction } from "./private-check";
+import type { PrivateIdentity } from "../core/private-evidence";
 
 export { creditLines, nameForms } from "./credits";
 
@@ -118,6 +120,19 @@ const ACTOR_END = "if the student wrote most commits, code and README features c
 const NAMED_STUDENT_RULE = `When the header has a student line, a note that says what that person did (an author-contributions note, a credits list, a README line like "A.K. built the evaluation harness" or "Sam: backend and deployment") makes that part the student's own: actor student, and results that came from that part are student work too. What the same note gives to anyone else is not the student's: actor team at most, never claimed as theirs. The student's name and initials never appear in claim or anonClaim.`;
 export const EXTRACT_SYSTEM = EXTRACT_SYSTEM_V1.replace(ACTOR_END, `${ACTOR_END} ${NAMED_STUDENT_RULE}`);
 
+/**
+ * Added to the system prompt for a private repo only, so every public prompt (and its cached answer) stays as it was.
+ * The claims say what the student can do and how they work, in general terms; the quote stays exact, because the
+ * student's own check and the private check (src/profile/private-check.ts) depend on it.
+ */
+export const PRIVATE_EXTRACT_RULES = `
+
+PRIVATE REPOSITORY: the student shared this repository on the condition that nothing gives the project away. A founder reads only the claim, never the quote, the code or the repository's name.
+- claim: say what the student can do or how they work, in general terms ("Wrote integration tests for a payments backend", "Designed a Postgres schema with row-level permissions"). Never name the product, project, company, client, person, internal tool, codename, server or a feature that hasn't shipped, and give no business numbers like revenue, prices or user counts. Technical facts are fine: languages, frameworks, libraries, how many tests, which data structures or algorithms.
+- anonClaim: the same as claim.
+- works: label each with a general description ("A payments backend", "A course project in C"), never the repository's name or a product name. org is null. summary is general too.
+- quote: still an exact copy of one span of the text. Prefer the README, docs and the student's commit messages.`;
+
 export interface ArtifactForExtract {
   title: string;
   kind: string;
@@ -131,6 +146,8 @@ export interface ArtifactForExtract {
   studentHandles?: string[];
   /** A private repo's source id: its cached answers carry it, so removing the source deletes them too. */
   cacheOwner?: string;
+  /** Set for a private repo: general claims only, then the private check against what identifies the repo. */
+  privateRepo?: { identity: PrivateIdentity };
 }
 
 export function artifactFacts(a: ArtifactForExtract): string {
@@ -282,8 +299,8 @@ export async function extractArtifact(ai: Ai, a: ArtifactForExtract): Promise<Ex
       purpose: "extract",
       // Long prose pages get the high-thinking tier: the fast tier summarizes them into one item per section.
       tier: extractTier(a),
-      system: EXTRACT_SYSTEM,
-      ...(legacy ? { acceptCachedFrom: [EXTRACT_SYSTEM_V1] } : {}),
+      system: a.privateRepo ? EXTRACT_SYSTEM + PRIVATE_EXTRACT_RULES : EXTRACT_SYSTEM,
+      ...(legacy && !a.privateRepo ? { acceptCachedFrom: [EXTRACT_SYSTEM_V1] } : {}),
       prompt,
       schema: ExtractOutputSent,
       cacheSchema: ExtractOutput,
@@ -312,7 +329,9 @@ export async function extractArtifact(ai: Ai, a: ArtifactForExtract): Promise<Ex
   // First reads go first, so their works and their items lead; the student reading of a repeated quote still wins.
   const outs = [...answers.map((x) => x.first), ...answers.flatMap((x) => (x.more ? [x.more] : []))];
   reasks.sort((x, y) => x.chunk - y.chunk);
-  return { ...groundExtraction(a, outs), reasks };
+  const grounded = { ...groundExtraction(a, outs), reasks };
+  if (!a.privateRepo) return grounded;
+  return checkPrivateExtraction(ai, grounded, { identity: a.privateRepo.identity, cacheOwner: a.cacheOwner });
 }
 
 const ACTOR_RANK: Record<ExtractedEvidence["actor"], number> = { unclear: 0, team: 1, student: 2 };

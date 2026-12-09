@@ -16,7 +16,7 @@ import { PRIVATE_SOURCE_PHRASE } from "../core/private-evidence";
 import { allSourcesFailedMessage, plainError, PlainError } from "./errors";
 import { extractArtifact, type GroundedItem } from "./extract";
 import { normalizeForMatch } from "./ground";
-import { finishRun, isPrivateRepoSource, prepareText, readSource, rebuildGraph, shownLabel } from "./build";
+import { finishRun, isPrivateRepoSource, prepareText, privateIdentityFor, readSource, rebuildGraph, shownLabel } from "./build";
 import { githubHandlesFromSources, sha, stableId, WORK_TYPES } from "./store";
 import { slug } from "./skills";
 
@@ -136,7 +136,10 @@ export async function recheckSources(studentId: string, runId: string, opts: { a
           for (const p of prepared) {
             const old = oldById.get(p.id);
             if (old && old.contentHash === p.contentHash) continue;
-            const res = await extractArtifact(ai, { title: p.f.title, kind: p.f.kind, trust: p.f.trust, url: p.f.url, text: p.text, meta: p.f.meta, studentName: stu.name, studentHandles: ctx.githubHandles, ...(p.isPrivate ? { cacheOwner: src.id } : {}) });
+            const res = await extractArtifact(ai, {
+              title: p.f.title, kind: p.f.kind, trust: p.f.trust, url: p.f.url, text: p.text, meta: p.f.meta, studentName: stu.name, studentHandles: ctx.githubHandles,
+              ...(p.isPrivate ? { cacheOwner: src.id, privateRepo: { identity: privateIdentityFor(src, p.f, p.text) } } : {}),
+            });
             const { added } = diffEvidence(known, res.items);
             if (!added.length) continue;
             found += added.length;

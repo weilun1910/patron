@@ -725,6 +725,8 @@ export function buildGraph(input: BuildInput): GraphPlan {
     const arts = [...new Set(evs.map((e) => e.artifactId))].map((id) => input.artifacts.get(id)).filter(Boolean) as ArtifactIn[];
     const repo = arts.find((a) => a.kind === "repo");
     const url = arts.find((a) => a.url && a.trust === "verified")?.url ?? null;
+    // A work that rests only on private repos gets no link and no organisation, and says it's private.
+    const onlyPrivate = arts.length > 0 && arts.every((a) => a.meta?.private === true);
     const bestTrust = evs.some((e) => e.trust === "verified") ? "verified" : evs.some((e) => e.trust === "document") ? "document" : "self_reported";
     const hint = input.hints.find((h) => slug(h.label) === slug(w.label));
     nodes.push({
@@ -750,6 +752,7 @@ export function buildGraph(input: BuildInput): GraphPlan {
         planned: evs.every((e) => e.status !== "done"),
         weight: Math.round(workWeight(w) * 100) / 100,
         ...(w.weak ? { weakLabel: true } : {}),
+        ...(onlyPrivate ? { private: true, org: null, url: null } : {}),
       },
     });
   }
