@@ -334,12 +334,11 @@
  * smoked glass with light type, over a dark band it is that band's ground, and over paper it is the paper bar it
  * always was. This is keyed on the hero being on the page, so no other page's bar changes and top-bar.tsx is
  * untouched. If this ships, the bar should get a tone of its own instead.
+ *
+ * The ground and the type change in the same frame, with no fade: while one faded and the other had already
+ * changed, the labels were light on paper or dark on film. bands.tsx makes the change as the next ground reaches
+ * the foot of the bar, before it is under the words.
  */
-html:has(.hv2-full) body > header {
-  transition:
-    background-color 220ms ease-out,
-    border-color 220ms ease-out;
-}
 html:has(.hv2-full):not([data-bar="page"]) body > header {
   --color-ink: #f6f5ef;
   --color-ink-2: rgb(246 245 239 / 0.86);
@@ -353,11 +352,6 @@ html:has(.hv2-full):not([data-bar="page"]) body > header {
 /* Over a dark band a lit panel scrolls under the bar, so there it is nearly solid. */
 html:has(.hv2-full)[data-bar="night"] body > header {
   background-color: color-mix(in srgb, var(--color-night, #1a1611) 88%, transparent);
-}
-@media (prefers-reduced-motion: reduce) {
-  html:has(.hv2-full) body > header {
-    transition: none;
-  }
 }
 
 /* ==========================================================================================================

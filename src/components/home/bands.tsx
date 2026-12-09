@@ -86,8 +86,10 @@ export function BarTone() {
     let frame = 0;
     const read = () => {
       frame = 0;
-      // The ground that crosses the middle of the bar. A band lies over the one before it, so the last match wins.
-      const line = (bar?.getBoundingClientRect().height ?? 57) / 2;
+      // The ground at the foot of the bar, so the bar has changed before the next ground is under its words. Halfway
+      // down the bar was too late: light labels sat on paper while a sheet came up. A band lies over the one before
+      // it, so the last match wins.
+      const line = Math.max(0, (bar?.getBoundingClientRect().height ?? 57) - 4);
       let under: HTMLElement | undefined;
       for (const ground of grounds) {
         const box = ground.getBoundingClientRect();
