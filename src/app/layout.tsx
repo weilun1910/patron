@@ -4,6 +4,8 @@ import "./globals.css";
 import { EntryNotice } from "@/components/entry-notice";
 import { TopBar } from "@/components/top-bar";
 import { loadDirectory } from "@/lib/directory";
+import Link from "next/link";
+import { privateReposState } from "@/ingest/github-app";
 
 const hanken = Hanken_Grotesk({ variable: "--font-hanken", subsets: ["latin"], display: "swap" });
 const newsreader = Newsreader({ variable: "--font-newsreader", subsets: ["latin"], display: "swap", style: ["normal", "italic"] });
@@ -32,6 +34,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         ) : (
           children
         )}
+        {/* Only with private repos on, so a copy without the GitHub App looks as it did before them. */}
+        {privateReposState().on ? (
+          <footer className="mx-auto w-full max-w-[1200px] px-6 pb-10 text-label text-ink-3">
+            <Link href="/privacy" className="hover:text-ink">
+              How Patron handles your data
+            </Link>
+          </footer>
+        ) : null}
       </body>
     </html>
   );
