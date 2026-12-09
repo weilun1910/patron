@@ -30,8 +30,12 @@ export const sources = pgTable(
     label: text("label").notNull(),
     locator: text("locator").notNull(),
     readAllowed: boolean("read_allowed").notNull().default(true),
-    status: text("status").notNull().default("pending"), // pending | reading | read | error
+    status: text("status").notNull().default("pending"), // pending | reading | read | error | no_access
     error: text("error"),
+    /** "private" for a repo the student picked on GitHub through Patron's GitHub App. Read with care (src/ingest/github.ts). */
+    access: text("access").notNull().default("public"), // public | private
+    /** GitHub's numeric repo id, for a private repo. The name can change on GitHub; the id doesn't. */
+    repoId: text("repo_id"),
     contentHash: text("content_hash"),
     lastReadAt: timestamp("last_read_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -52,6 +56,8 @@ export const artifacts = pgTable(
     trust: text("trust").notNull(), // Trust
     meta: jsonb("meta").notNull().default({}).$type<Record<string, unknown>>(),
     contentHash: text("content_hash").notNull(),
+    /** Read from a private repo. Its text is never stored (text is ""), only the content hash and counts in meta. */
+    isPrivate: boolean("private").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("artifacts_student_idx").on(t.studentId), index("artifacts_source_idx").on(t.sourceId)],
@@ -83,8 +89,12 @@ export const evidence = pgTable(
     anonClaim: text("anon_claim"),
     /** Broad subject areas the extractor saw ("fintech", "AI infrastructure"). */
     domains: jsonb("domains").notNull().default([]).$type<string[]>(),
-    /** 768-d embedding of claim + quote. Null until embedded. */
+    /** 768-d embedding of claim + quote (the claim alone for private evidence). Null until embedded. */
     embedding: real("embedding").array(),
+    /** From a private repo: a founder only ever sees the claim (src/core/private-evidence.ts). */
+    isPrivate: boolean("private").notNull().default(false),
+    /** The student's check: pending | approved | hidden. Only approved evidence is used. Never in an upsert's set. */
+    review: text("review").notNull().default("approved"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("evidence_student_idx").on(t.studentId), index("evidence_artifact_idx").on(t.artifactId)],

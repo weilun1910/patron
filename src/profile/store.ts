@@ -55,6 +55,8 @@ export function toSource(r: SourceRow): Source {
     error: r.error,
     contentHash: r.contentHash,
     lastReadAt: r.lastReadAt ? r.lastReadAt.toISOString() : null,
+    // Only private repos carry these, so a public source's shape is the same as before.
+    ...(r.access === "private" ? { access: "private" as const, repoId: r.repoId } : {}),
   };
 }
 
@@ -81,6 +83,8 @@ export function toEvidence(r: EvidenceRow): Evidence {
     status: r.status as Evidence["status"],
     actor: r.actor as Evidence["actor"],
     claimKey: r.claimKey,
+    ...(r.isPrivate ? { private: true } : {}),
+    ...(r.review && r.review !== "approved" ? { review: r.review as Evidence["review"] } : {}),
   };
 }
 

@@ -23,13 +23,19 @@ export const llmCalls = pgTable(
 );
 
 /** Response cache keyed by a hash of (system, prompt, schema, settings). The model is stored but is not part of the key. */
-export const llmCache = pgTable("llm_cache", {
-  key: text("key").primaryKey(),
-  model: text("model").notNull(),
-  purpose: text("purpose").notNull(),
-  response: jsonb("response").notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const llmCache = pgTable(
+  "llm_cache",
+  {
+    key: text("key").primaryKey(),
+    model: text("model").notNull(),
+    purpose: text("purpose").notNull(),
+    response: jsonb("response").notNull(),
+    /** Set for answers about a private repo, so removing that source deletes them too. Null for everything else. */
+    sourceId: text("source_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("llm_cache_source_idx").on(t.sourceId)],
+);
 
 /** Progress events for long jobs. seq is 1, 2, 3 ... per run. */
 export const runEvents = pgTable(

@@ -59,10 +59,13 @@ export const Source = z.object({
   label: z.string(), // "github.com/someone/project", "Portfolio", "Senior essay.pdf"
   locator: z.string(), // "owner/repo", a URL, a file path, or the text itself for kind "text"
   readAllowed: z.boolean(), // student's read permission. false = Patron must not fetch or use it
-  status: z.enum(["pending", "reading", "read", "error"]),
+  status: z.enum(["pending", "reading", "read", "error", "no_access"]), // no_access: a private repo Patron can't open anymore
   error: z.string().nullable(),
   contentHash: z.string().nullable(),
   lastReadAt: z.string().nullable(),
+  /** Set only for a private repo the student picked on GitHub. Missing means public. */
+  access: z.enum(["public", "private"]).optional(),
+  repoId: z.string().nullable().optional(), // GitHub's numeric repo id, private repos only
 });
 export type Source = z.infer<typeof Source>;
 
@@ -100,6 +103,10 @@ export const Evidence = z.object({
   actor: z.enum(["student", "team", "unclear"]).default("student"),
   /** Same underlying accomplishment seen in several artifacts shares one key, so it is counted once. */
   claimKey: z.string().nullable().default(null),
+  /** From a private repo. Missing means false. A founder only ever sees the claim. */
+  private: z.boolean().optional(),
+  /** The student's check. Missing means approved. Only approved evidence is used. */
+  review: z.enum(["pending", "approved", "hidden"]).optional(),
 });
 export type Evidence = z.infer<typeof Evidence>;
 
@@ -237,6 +244,8 @@ export const EvidencePreview = z.object({
   sourceType: z.string(), // "GitHub repo", "Live site", "Paper", "Self-described"
   /** Present only after the student approved the intro. */
   revealed: z.object({ title: z.string(), url: z.string().nullable(), locator: z.string(), quote: z.string(), claim: z.string() }).nullable().default(null),
+  /** Read in a private repo: no quote, file, repo name or link, before or after an intro. Missing means false. */
+  privateSource: z.boolean().optional(),
 });
 export type EvidencePreview = z.infer<typeof EvidencePreview>;
 
