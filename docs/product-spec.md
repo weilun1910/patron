@@ -79,6 +79,7 @@ Also built now because they are cheap and make the product whole: limit which st
 - Both portals, polished. Real AI through Gemini. Backend logic and AI quality come first.
 - One real student: Felix Lee (Wei Lun), with his real public work. All other students are invented and labeled as samples in the data (`isSample: true`).
 - Startups: real small startups with real public postings, labeled as samples (they have not joined Patron). Mix in a couple of well-known names.
+- On the shared online copy (9 Dec), opening a sample startup gives the visitor their own copy of it, and everything they do there stays theirs: searches, requirement edits, feedback and intro requests. A request from a copy to a sample student is part of that sandbox too, so only that visitor sees it, can answer it as the student, and has it count toward the student's five. Start over gives them a fresh copy.
 - Some of the owner's projects are private. Their names live in `PATRON_PRIVATE_TERMS` in `.env.local` (never in the repo). Patron skips anything with those names at ingestion and never surfaces, names or links it.
 - Students can add private repos they pick on GitHub (Felix, 9 Dec). Patron pulls out general skills and ways of working, the student checks every line before it's used, and founders never see the code, a quote, a file, the repo's name or a link, even after an intro. Personal-account repos only for now, and only on a paid Gemini key.
 - Calendar and Granola appear only as "planned" sources in the UI. Not built.
