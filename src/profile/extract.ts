@@ -9,6 +9,9 @@ import { EvidenceKind, SignalKey, type Trust } from "../core/types";
 import { groundQuote, isGenericClaim, normalizeWithMap } from "./ground";
 import { canonicalSkill, isVagueSkill } from "./skills";
 import { isBanned } from "../ingest/types";
+import { studentHeader } from "./credits";
+
+export { creditLines, nameForms } from "./credits";
 
 export const WorkType = z.enum(["project", "experience", "writing", "course"]);
 export type WorkType = z.infer<typeof WorkType>;
@@ -83,7 +86,11 @@ export function capExtract(o: ExtractOutput): ExtractOutput {
 export type ExtractOutput = z.infer<typeof ExtractOutput>;
 export type ExtractedEvidence = z.infer<typeof ExtractedEvidence>;
 
-export const EXTRACT_SYSTEM = `You read one piece of a university student's work (a code repository, a web page, a document, an essay or a short self-description) and record what the student did as checkable evidence for startup founders who are hiring.
+/**
+ * The extraction prompt before student names were sent. Its cached answers still stand for an artifact that never
+ * names the student: that prompt is byte-for-byte the same, and the named-student rule has nothing to act on.
+ */
+export const EXTRACT_SYSTEM_V1 = `You read one piece of a university student's work (a code repository, a web page, a document, an essay or a short self-description) and record what the student did as checkable evidence for startup founders who are hiring.
 
 Write for a founder skimming fast. Specific beats impressive. Never praise, never guess, never describe personality.
 
@@ -107,6 +114,10 @@ Quotes from prose beat quotes from code: in a repository, quote the README, docs
 Awards and placings (a hackathon prize, a competition ranking) are evidence too: kind "measured_result" if a placing or number is given, with the project as the work.
 Contact details were removed before you saw the text.`;
 
+const ACTOR_END = "if the student wrote most commits, code and README features count as student work.";
+const NAMED_STUDENT_RULE = `When the header has a student line, a note that says what that person did (an author-contributions note, a credits list, a README line like "A.K. built the evaluation harness" or "Sam: backend and deployment") makes that part the student's own: actor student, and results that came from that part are student work too. What the same note gives to anyone else is not the student's: actor team at most, never claimed as theirs. The student's name and initials never appear in claim or anonClaim.`;
+export const EXTRACT_SYSTEM = EXTRACT_SYSTEM_V1.replace(ACTOR_END, `${ACTOR_END} ${NAMED_STUDENT_RULE}`);
+
 export interface ArtifactForExtract {
   title: string;
   kind: string;
@@ -114,6 +125,10 @@ export interface ArtifactForExtract {
   url: string | null;
   text: string;
   meta: Record<string, unknown>;
+  /** The student's name, so a credit line that names them ("L.F. built the harness") can be read as theirs. */
+  studentName?: string;
+  /** GitHub handles the student linked; a credits list often names people by handle. */
+  studentHandles?: string[];
 }
 
 export function artifactFacts(a: ArtifactForExtract): string {
@@ -169,6 +184,9 @@ export function extractPrompt(a: ArtifactForExtract, chunk: string, part?: { i: 
     `trust: ${a.trust}`,
     a.url ? `url: ${a.url}` : null,
     `facts: ${artifactFacts(a) || "none"}`,
+    // Who the student is, on every chunk: the credit note is often in a different chunk from the results it covers.
+    // No line naming the student, no header: the prompt stays what it was, and so does its cached answer.
+    ...studentHeader(a.text, a.studentName, a.studentHandles),
     part && part.n > 1 ? `part ${part.i + 1} of ${part.n}` : null,
     `---- TEXT START ----`,
     chunk,
@@ -204,6 +222,7 @@ export function extractTier(a: ArtifactForExtract): "fast" | "smart" {
 /** Runs extraction on an artifact (chunked if long), then grounds and cleans every item. */
 export async function extractArtifact(ai: Ai, a: ArtifactForExtract): Promise<ExtractResult> {
   const chunks = chunkText(a.text);
+  const named = studentHeader(a.text, a.studentName, a.studentHandles).length > 0;
   const outs = await Promise.all(
     chunks.map((c, i) =>
       ai.json({
@@ -211,6 +230,7 @@ export async function extractArtifact(ai: Ai, a: ArtifactForExtract): Promise<Ex
         // Long prose pages get the high-thinking tier: the fast tier summarizes them into one item per section.
         tier: extractTier(a),
         system: EXTRACT_SYSTEM,
+        ...(named ? {} : { acceptCachedFrom: [EXTRACT_SYSTEM_V1] }),
         prompt: extractPrompt(a, c, { i, n: chunks.length }),
         schema: ExtractOutputSent,
         cacheSchema: ExtractOutput,
@@ -221,6 +241,8 @@ export async function extractArtifact(ai: Ai, a: ArtifactForExtract): Promise<Ex
   return groundExtraction(a, outs);
 }
 
+const ACTOR_RANK: Record<ExtractedEvidence["actor"], number> = { unclear: 0, team: 1, student: 2 };
+
 /** Pure: grounding, dedupe, banned-term and generic-claim filtering. Exported for tests. */
 export function groundExtraction(a: ArtifactForExtract, rawOuts: ExtractOutput[]): ExtractResult {
   const outs = rawOuts.map(capExtract);
@@ -229,7 +251,7 @@ export function groundExtraction(a: ArtifactForExtract, rawOuts: ExtractOutput[]
   for (const o of outs) for (const w of o.works) if (!isBanned(w.label) && !works.has(w.key)) works.set(w.key, w);
   const items: GroundedItem[] = [];
   const dropped: ExtractResult["dropped"] = [];
-  const seenQuotes = new Set<string>();
+  const seenQuotes = new Map<string, number>();
   let proposed = 0;
   for (const o of outs) {
     for (const e of o.evidence) {
@@ -248,14 +270,9 @@ export function groundExtraction(a: ArtifactForExtract, rawOuts: ExtractOutput[]
         continue;
       }
       const qkey = g.quote.toLowerCase();
-      if (seenQuotes.has(qkey)) {
-        dropped.push({ reason: "duplicate", claim: e.claim });
-        continue;
-      }
-      seenQuotes.add(qkey);
       const w = works.get(e.workKey) ?? [...works.values()][0];
       const skills = [...new Set(e.skills.map(canonicalSkill).filter((s) => s && !isVagueSkill(s)))];
-      items.push({
+      const item: GroundedItem = {
         ...e,
         quote: g.quote,
         claim: e.claim.trim().replace(/\s+/g, " "),
@@ -265,7 +282,19 @@ export function groundExtraction(a: ArtifactForExtract, rawOuts: ExtractOutput[]
         domains: [...new Set(e.domains.map((d) => d.trim().toLowerCase()).filter(Boolean))],
         workLabel: w?.label ?? a.title,
         workType: w?.type ?? (a.kind === "writing" ? "writing" : "project"),
-      });
+      };
+      // The same quote twice (two chunks both saw a credit line): keep one, and never let "team" or "unclear"
+      // shadow a reading that it is the student's own.
+      const seen = seenQuotes.get(qkey);
+      if (seen !== undefined) {
+        if (ACTOR_RANK[item.actor] > ACTOR_RANK[items[seen].actor]) {
+          dropped.push({ reason: "duplicate", claim: items[seen].claim });
+          items[seen] = item;
+        } else dropped.push({ reason: "duplicate", claim: e.claim });
+        continue;
+      }
+      seenQuotes.set(qkey, items.length);
+      items.push(item);
     }
   }
   // Grounded = passed the verbatim check (generic/duplicate drops are a separate quality filter).

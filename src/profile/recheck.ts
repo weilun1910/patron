@@ -134,7 +134,7 @@ export async function recheckSources(studentId: string, runId: string, opts: { a
           for (const p of prepared) {
             const old = oldById.get(p.id);
             if (old && old.contentHash === p.contentHash) continue;
-            const res = await extractArtifact(ai, { title: p.f.title, kind: p.f.kind, trust: p.f.trust, url: p.f.url, text: p.text, meta: p.f.meta });
+            const res = await extractArtifact(ai, { title: p.f.title, kind: p.f.kind, trust: p.f.trust, url: p.f.url, text: p.text, meta: p.f.meta, studentName: stu.name, studentHandles: ctx.githubHandles });
             const { added } = diffEvidence(known, res.items);
             if (!added.length) continue;
             found += added.length;

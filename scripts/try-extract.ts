@@ -1,4 +1,4 @@
-/** npx tsx scripts/try-extract.ts <studentId> <title substring>  Re-runs extraction on stored artifacts and prints the items. */
+/** npx tsx scripts/try-extract.ts <studentId> <title substring> [--name "Full Name"]  Re-runs extraction on stored artifacts and prints the items. */
 import "../src/core/env";
 import { and, eq, ilike } from "drizzle-orm";
 import { db, closeDb } from "../src/db/client";
@@ -10,7 +10,8 @@ async function main() {
   const [sid, q] = process.argv.slice(2);
   const rows = await db.select().from(artifacts).where(and(eq(artifacts.studentId, sid), ilike(artifacts.title, `%${q}%`)));
   for (const a of rows) {
-    const art = { title: a.title, kind: a.kind, trust: a.trust, url: a.url, text: a.text, meta: a.meta ?? {} } as Parameters<typeof extractArtifact>[1];
+    const studentName = process.argv.includes("--name") ? process.argv[process.argv.indexOf("--name") + 1] : undefined;
+    const art = { title: a.title, kind: a.kind, trust: a.trust, url: a.url, text: a.text, meta: a.meta ?? {}, studentName } as Parameters<typeof extractArtifact>[1];
     const res = await extractArtifact(ai, art);
     console.log(`\n=== ${a.title}: ${res.items.length} items, grounded ${res.grounded}/${res.proposed}`);
     for (const w of res.works) console.log(`  work: ${w.label} (${w.type}${w.org ? ", " + w.org : ""})`);

@@ -191,7 +191,7 @@ export async function buildProfile(studentId: string, runId: string, opts: Build
             hashes.push(stored.contentHash);
             await emit(runId, "artifact.read", { sourceId: src.id, artifactId: stored.id, title: stored.title, kind: f.kind, chars: stored.text.length });
             if (stored.text.length < 60) return;
-            const res = await extractArtifact(ai, { title: stored.title, kind: f.kind, trust: f.trust, url: f.url, text: stored.text, meta: f.meta });
+            const res = await extractArtifact(ai, { title: stored.title, kind: f.kind, trust: f.trust, url: f.url, text: stored.text, meta: f.meta, studentName: stu.name, studentHandles: ctx.githubHandles });
             proposed += res.proposed;
             grounded += res.grounded;
             log(`  ${src.label} / ${stored.title}: ${res.items.length} items (${res.grounded}/${res.proposed} grounded)`);
