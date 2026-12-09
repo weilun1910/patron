@@ -198,7 +198,7 @@ function Wide({ plan, f, rest, name, stage, sel, onPick }: ViewProps & { stage: 
         ))}
         {/* the band's rule, and the line that ties the sentence to its piece of work */}
         <path d={`M${band.x},${band.y + 10} L${band.x},${band.y + band.h}`} className="fill-none stroke-line" strokeWidth={1} opacity={st.roleP > 0 ? 1 : 0} />
-        {tie ? <path d={leader(tie, band, L.lane)} className={cx("fill-none", tone === "ink" ? "stroke-ink" : "stroke-ember")} strokeWidth={1.4} strokeLinejoin="round" opacity={readP} /> : null}
+        {tie ? <path d={leader(tie, band, hotWork ? L.lane : tie.x)} className={cx("fill-none", tone === "ink" ? "stroke-ink" : "stroke-ember")} strokeWidth={1.4} strokeLinejoin="round" opacity={readP} /> : null}
         {gapAt ? <circle cx={gapAt.x} cy={gapAt.y} r={3.5} className="fill-surface stroke-ember" strokeWidth={1.4} opacity={readP} /> : null}
 
         {/* the post */}
@@ -414,6 +414,8 @@ function Column({ plan, f, rest, name, width, sel, onPick }: ViewProps & { width
   }, [plan, W]);
 
   const sub = person ? subOf(plan, person, f, st) : null;
+  // Where a person will stand. While the pool is filtered it says who is left, since the sentence above says who went.
+  const slotLine = f.cur === plan.filterAt ? (st.filterP < 0.45 || !plan.left ? "" : `${plan.pool - plan.left} of ${plan.pool} are open to this role`) : poolLine(plan, f, st);
   const quiet = "text-ink-3";
   return (
     <div className="mx-auto w-full max-w-[520px]">
@@ -464,7 +466,7 @@ function Column({ plan, f, rest, name, width, sel, onPick }: ViewProps & { width
               {sub ? <p className={cx("text-[12.5px] leading-[18px]", sub.tone === "ember" ? "text-ember-ink" : sub.tone === "moss" ? "text-moss-ink" : quiet)}>{sub.text}</p> : null}
             </>
           ) : (
-            <p className="text-[15px] leading-5 text-ink-2">{poolLine(plan, f, st)}</p>
+            <p className="text-[15px] leading-5 text-ink-2">{slotLine}</p>
           )}
         </div>
       </div>
