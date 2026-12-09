@@ -18,7 +18,7 @@ const WHO_WORD: Record<Who, string> = { student: "Student", patron: "Patron", fo
 /** Whose turn it is. The story passes between three parties, so each chapter says who is acting. */
 export function RoleTag({ who }: { who: Who }) {
   return (
-    <span className="inline-flex items-center gap-1.5 text-small font-medium text-ink-3">
+    <span data-role-tag className="inline-flex items-center gap-1.5 text-small font-medium text-ink-3">
       {who === "student" ? <IconPerson className="size-4" /> : who === "founder" ? <IconBuilding className="size-4" /> : <LogoMark className="size-4" />}
       {WHO_WORD[who]}
     </span>
@@ -72,7 +72,7 @@ export function ChapterHead({ n, who, title, children, target }: { n: number; wh
 export function Chapter({ n, who, title, lead, children }: { n: number; who: Who; title: string; lead: React.ReactNode; children: React.ReactNode }) {
   const ref = useRef<HTMLElement>(null);
   return (
-    <section ref={ref} className="relative">
+    <section ref={ref} data-step={n} data-who={who} className="relative">
       <ChapterHead n={n} who={who} title={title} target={ref}>
         {lead}
       </ChapterHead>
@@ -84,7 +84,7 @@ export function Chapter({ n, who, title, lead, children }: { n: number; who: Who
 /** The frame around every piece of sample product. The caption says whose screen it is. */
 export function Panel({ caption, action, children, className, flush }: { caption: string; action?: React.ReactNode; children: React.ReactNode; className?: string; flush?: boolean }) {
   return (
-    <div className={cx("rounded-[14px] border border-hairline bg-sunken/45", className)}>
+    <div data-panel className={cx("rounded-[14px] border border-hairline bg-sunken/45", className)}>
       <div className="flex min-h-11 items-center gap-2 border-b border-hairline px-4 sm:px-5">
         <span className="min-w-0 truncate text-label font-medium text-ink-2">{caption}</span>
         <SampleTag className="shrink-0" />

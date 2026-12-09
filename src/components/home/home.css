@@ -452,3 +452,115 @@
     bottom: 16px;
   }
 }
+
+/* ==========================================================================================================
+ * Sides. On only inside <Sides> (sides.tsx), so the homepage is untouched until its steps are wrapped in it.
+ * ========================================================================================================== */
+
+/*
+ * A band the full width of the window behind each step, toned by whose step it is. The student's steps stay on
+ * the page's paper, Patron's sit on the lighter surface and the founder's on the darker sunken tone. Each band
+ * is drawn behind its step as a shadow spread sideways and trimmed top and bottom, which paints to both edges
+ * of the window at any width without adding anything to scroll to.
+ */
+.hv2-sides {
+  isolation: isolate;
+}
+.hv2-sides [data-who="patron"] {
+  --hv2-band: var(--color-surface, #fdfcf9);
+}
+.hv2-sides [data-who="founder"] {
+  --hv2-band: var(--color-sunken, #eeece3);
+}
+.hv2-sides [data-who]::before,
+.hv2-sides [data-who] + div::before,
+.hv2-sides div:has(+ [data-who])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--hv2-band, transparent);
+  box-shadow: 0 0 0 100vmax var(--hv2-band, transparent);
+  clip-path: inset(0 -100vmax);
+}
+/* The handoff between two steps is split across its middle: the step above owns the top half, the step below the rest. */
+.hv2-sides [data-who] + div {
+  position: relative;
+}
+.hv2-sides [data-who] + div::before {
+  bottom: 50%;
+}
+.hv2-sides div:has(+ [data-who])::after {
+  top: 50%;
+}
+.hv2-sides [data-who="patron"] + div::before,
+.hv2-sides div:has(+ [data-who="patron"])::after {
+  --hv2-band: var(--color-surface, #fdfcf9);
+}
+.hv2-sides [data-who="founder"] + div::before,
+.hv2-sides div:has(+ [data-who="founder"])::after {
+  --hv2-band: var(--color-sunken, #eeece3);
+}
+/* A sample panel is the sunken tone itself, so on the founder's band it takes the paper's instead and still reads as a panel. */
+.hv2-sides [data-who="founder"] [data-panel] {
+  background-color: var(--color-paper, #f6f5ef);
+}
+/* The small label saying whose step it is goes one step darker there, to stay as readable as it is on paper. */
+.hv2-sides [data-who="founder"] [data-role-tag] {
+  color: var(--color-ink-2, #56534a);
+}
+
+/*
+ * On very wide screens three steps carry the words they were made from out into the margin: the README beside
+ * the step where Patron reads it, the job post beside the step where the founder pastes it, and the quotes behind
+ * each reason beside the shortlist. It is faint, it fades to nothing before the edge of the window, and it is there to look at only:
+ * the words are handed over by sides.tsx with an empty reading for screen readers, nothing can be pointed at or
+ * selected, and nothing else on the page moves to make room.
+ */
+@media (min-width: 1600px) {
+  .hv2-sides .hv2-read-stage::after,
+  .hv2-sides [data-step="4"]::after,
+  .hv2-sides [data-step="6"]::after {
+    position: absolute;
+    z-index: -1;
+    /* From the step out to the edge of the window, less what a scrollbar may take. */
+    width: calc((100vw - 1200px) / 2 - 28px);
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-select: none;
+    overflow: hidden;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 12px;
+    line-height: 21px;
+    white-space: pre-wrap;
+    color: var(--color-ink, #1b1a16);
+    opacity: 0.2;
+  }
+  /* Left of the thread. Strongest beside the step, gone at the edge of the window. */
+  .hv2-sides .hv2-read-stage::after,
+  .hv2-sides [data-step="6"]::after {
+    right: calc(100% + 100px);
+    -webkit-mask-image: linear-gradient(to left, #000 0%, rgb(0 0 0 / 0.5) 45%, transparent 92%);
+    mask-image: linear-gradient(to left, #000 0%, rgb(0 0 0 / 0.5) 45%, transparent 92%);
+  }
+  .hv2-sides [data-step="4"]::after {
+    left: calc(100% + 36px);
+    -webkit-mask-image: linear-gradient(to right, #000 0%, rgb(0 0 0 / 0.5) 45%, transparent 92%);
+    mask-image: linear-gradient(to right, #000 0%, rgb(0 0 0 / 0.5) 45%, transparent 92%);
+  }
+  .hv2-sides .hv2-read-stage::after {
+    content: var(--hv2-side-readme) / "";
+    top: 50%;
+    transform: translateY(calc(-50% + 76px));
+  }
+  .hv2-sides [data-step="4"]::after {
+    content: var(--hv2-side-post) / "";
+    top: 196px;
+  }
+  .hv2-sides [data-step="6"]::after {
+    content: var(--hv2-side-quotes) / "";
+    top: 264px;
+    max-height: 640px;
+  }
+}

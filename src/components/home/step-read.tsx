@@ -76,7 +76,7 @@ export function StepRead() {
   };
 
   return (
-    <section ref={outer} className="hv2-read relative">
+    <section ref={outer} data-step={2} data-who="patron" className="hv2-read relative">
       <div className="hv2-read-stage">
         <ChapterHead n={2} who="patron" title="Patron reads it and keeps the exact words." target={outer}>
           Every claim on a profile is tied to a quote copied word for word from the student&apos;s own work. When Patron can&apos;t find the words in the source, the claim is dropped.
