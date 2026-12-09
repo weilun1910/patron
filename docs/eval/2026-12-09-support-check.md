@@ -59,3 +59,18 @@ What the table says:
 - Hydrogen and Neon catch a few more, but they flag nearly half of the good lines, mostly for small things: "design files" when the source has one file, "language models" when the source says which model. Each flag sends a line back to be rewritten, so that much strictness would strip the cards.
 
 So the pipeline now uses the strict prompt (`SUPPORT_SYSTEM` in `src/match/prompts.ts`), and Gemini 3.8 Flash is first in the fast chain. One check of a whole card costs about half a cent.
+
+## After the second blind grade (13:10)
+The cards were rewritten by Gemini 4 Hydrogen during the rebuild, and Astra graded them blind again ([its report](2026-12-09-blind-grade-2.md)). It flagged 28 of 99 lines. Six of those are backed by the quote or the text around it, which the report it read did not print. That leaves 22 lines that say more than their source.
+
+They are a different kind of mistake from last night's. Most of them credit a real result to the wrong change. One card says an interrupt fix cut current to 2.6 mA, when the source gives that figure for three changes together. Another credits a redesign's drop in support tickets to one named screen. The rest move a number to a different thing: "90% accuracy" on 500K invoices, when a reviewer found 90% of the first real flags right, or a commit share written as a share of the app.
+
+The eight-problem wording had let all of these through, because none of the eight names them. So the check got two more problems, "a result credited to the wrong cause" and "a number moved to a different thing", and the writer got the same two rules.
+
+| Prompt, on Gemini 3.8 Flash | Overstated lines caught (of 22) | Accurate lines flagged (of 71) | Backed lines flagged (of 6) |
+|---|---|---|---|
+| Eight problems (in use until 13:10) | 1 | 4 | 0 |
+| **Ten problems (in use now)** | **11** | **4** | **0** |
+
+The eleven it still misses are the subtle ones, where the line is true sentence by sentence and only the joining word ("cutting", "lifting") makes the wrong link. The writer's new rule is aimed at those: two evidence items in one line are joined by "and", never as cause and effect. Whether that works shows up in the next grade.
+
