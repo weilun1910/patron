@@ -13,7 +13,7 @@ async function main() {
            round(sum(cost_usd)::numeric, 4)::float8 as usd
     from llm_calls group by 1, 2 order by usd desc`);
   console.table(rows);
-  console.log(`[spend] total $${(await spendSoFar()).toFixed(4)} of cap $${process.env.GEMINI_SPEND_CAP_USD} (free tier: nothing is billed; this is what the calls would cost on a paid key)`);
+  console.log(`[spend] total $${(await spendSoFar()).toFixed(4)} of cap $${process.env.GEMINI_SPEND_CAP_USD} (worked out from token counts at list prices; Google's billing page has the real charge)`);
   const q = await quotaStatus();
   console.log(`\nQuota (per quota bucket; the day resets ${nextPacificMidnight().toISOString()}):`);
   console.table(
