@@ -140,6 +140,24 @@ export const IconMail = icon("mail", <>
     <path d="m4.1 6.5 6.7 5.45c.75.6 1.65.6 2.4 0l6.7-5.45" />
   </>);
 
+/** Something only its owner can see. The same eye as IconEyeOff, without the slash. */
+export const IconEye = icon("eye", <>
+    <path d="M3 12a14.4 14.4 0 0 1 3.55-3.95c1.05-.76 2.15-1.12 3.35-1.4a9 9 0 0 1 2.1-.25c4.1 0 7.3 2.75 9 5.6a14.4 14.4 0 0 1-2.4 2.95c-.64.6-1.31 1.17-2.05 1.55A10 10 0 0 1 12 17.6c-4.1 0-7.3-2.75-9-5.6Z" />
+    <circle cx="12" cy="12" r="2.97" />
+  </>);
+
+/** An edit link: the one thing that lets someone change their own profile or startup. */
+export const IconKey = icon("key", <>
+    <path d="M11.05 9.65a4.95 4.95 0 1 1 4.15 3.3l-3.8 3.8H8.6v2.8l-1.1 1.1H3.75V17Z" />
+    <circle cx="16.45" cy="7.55" r="1" fill="currentColor" stroke="none" />
+  </>);
+
+/** The university career office. */
+export const IconLandmark = icon("landmark", <>
+    <path d="M3.7 9.65 12 4.35l8.3 5.3Z" />
+    <path d="M6.5 9.65v10m5.5-10v10m5.5-10v10M3.7 19.65h16.6" />
+  </>);
+
 /** A company or organisation name. */
 export const IconBuilding = icon("building", <>
     <path d="M5 20V5.8a2 2 0 0 1 2-2h6.7a2 2 0 0 1 2 2V20m0-10.5h2.6a1.7 1.7 0 0 1 1.7 1.7V20M3.5 20h17.1" />

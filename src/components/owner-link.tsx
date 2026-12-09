@@ -9,14 +9,14 @@
  *   The link is fetched from the owner's own cookie only when they ask for it, so it is never in the page itself.
  */
 import { useEffect, useState } from "react";
-import { Eye, KeyRound } from "lucide-react";
 import { getOwnerLinkAction } from "@/app/actions";
+import { IconEye, IconKey } from "./icons";
 import { Button, cx, inputClass } from "./ui";
 
 export function ViewOnlyNote({ children }: { children: React.ReactNode }) {
   return (
     <p className="mb-3 flex items-start gap-2 rounded-control border border-hairline bg-surface px-3 py-2 text-small text-ink-2">
-      <Eye className="mt-0.5 size-3.5 shrink-0 text-ink-3" />
+      <IconEye className="mt-0.5 size-3.5 shrink-0 text-ink-3" />
       <span>{children}</span>
     </p>
   );
@@ -74,7 +74,7 @@ export function OwnerLink({ subjectId, what }: { subjectId: string; what: "profi
     return (
       <div className="mb-2 flex justify-end">
         <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1 text-label font-medium text-ink-3 underline decoration-line underline-offset-2 hover:text-ink">
-          <KeyRound className="size-3" />
+          <IconKey className="size-3" />
           Copy your edit link
         </button>
       </div>
@@ -84,7 +84,7 @@ export function OwnerLink({ subjectId, what }: { subjectId: string; what: "profi
   return (
     <div className="mb-4 rounded-card border border-hairline bg-surface p-4">
       <p className="flex items-center gap-1.5 text-small font-semibold text-ink">
-        <KeyRound className="size-3.5 text-ink-3" />
+        <IconKey className="size-3.5 text-ink-3" />
         Save your edit link
       </p>
       <p className="mt-1 max-w-[680px] text-small text-ink-2">

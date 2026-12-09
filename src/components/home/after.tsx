@@ -2,8 +2,7 @@
 
 /** What happens after an intro: the career office sees how matches turn out, in counts. Then who pays, and the ways in. */
 import { useRef } from "react";
-import { Landmark } from "lucide-react";
-import { IconCoin, IconPerson } from "../icons";
+import { IconCoin, IconLandmark, IconPerson } from "../icons";
 import { FunnelBars, SplitBar } from "../ocs/bars";
 import { useSeen } from "./motion";
 import { Door, Panel } from "./parts";
@@ -15,7 +14,7 @@ export function After() {
   return (
     <section className="mt-24 border-t border-hairline pt-14 md:mt-28">
       <span className="inline-flex items-center gap-1.5 text-small font-medium text-ink-3">
-        <Landmark className="size-4 shrink-0" strokeWidth={1.6} />
+        <IconLandmark className="size-4 shrink-0" />
         Career office
       </span>
       <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-x-16 gap-y-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
