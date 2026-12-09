@@ -1,8 +1,6 @@
 /**
- * The admin page's activity feed (src/app/admin/(portal)/activity). Built only from rows Patron already keeps, so it
- * covers what happened before the feed existed and adds no write anywhere else: when a profile, source, startup or
- * role was made, profile builds and searches, intros and what came of them, founder feedback, owner keys, and the
- * admin's own actions.
+ * The admin page's activity feed (src/app/admin/(portal)/activity). Each line uses a recorded event time.
+ * For publication, only transitions recorded since profile_publications was added have a known time.
  *
  * A line about a visitor's copy of a sample startup (src/core/sample-copies.ts) says so: the page names it "a visitor's
  * copy of Letta". Making a copy is one line, "A visitor opened Letta and got their own copy", without a line for its
@@ -136,6 +134,7 @@ export async function activityFeed(opts: { kind?: FeedKind | null; who?: string 
 
   if (want("profiles")) {
     queries.push(source("a-profile", sql`st.created_at`, sql`st.id`, sql`${stu}, st.class_year, st.major, st.preferences`, sql`students st`, about(sql`st.id`), cursor, n));
+    queries.push(source("a-published", sql`p.at`, sql`p.id`, stu, sql`profile_publications p join students st on st.id = p.student_id`, about(sql`st.id`), cursor, n));
   }
   if (want("sources")) {
     queries.push(
@@ -285,6 +284,8 @@ export function feedItem(r: Row & { at_ms: number }): FeedItem | null {
       const wants = wantsOf(r.preferences as { roleKinds?: string[]; openTo?: string[] } | null);
       return { ...base, kind: "profiles", subjects: [s()], text: "{0} made a profile.", detail: `Class of ${r.class_year}, ${str(r.major)}.${wants.length ? ` Wants ${list(wants)}.` : ""}` };
     }
+    case "a-published":
+      return { ...base, kind: "profiles", subjects: [s()], text: "{0} published their profile." };
     case "b-source": {
       const priv = r.source_access === "private";
       return { ...base, kind: "sources", subjects: [s()], text: priv ? "{0} added a private repo." : `{0} added ${SOURCE_WORD[str(r.source_kind)] ?? "a source"}.`, detail: priv ? null : str(r.source_label) || null };

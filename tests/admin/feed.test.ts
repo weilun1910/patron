@@ -146,6 +146,26 @@ describe.skipIf(!ok)("activity feed (test database)", () => {
     expect(seen).toEqual(full);
   });
 
+  it("records each move to published once, even on a retry, with no profile content", async () => {
+    const { db, s } = m;
+    const { setPublished } = await import("../../src/profile/service");
+    const studentId = `stu_${P}publish`;
+    await db.insert(s.students).values({ id: studentId, name: "Rowan Finch", email: "rowan@example.edu", classYear: 2028, major: "History", preferences: { openTo: [], roleKinds: [], stages: [], domains: [], blockedCompanies: [], note: SECRET }, anonymizedHeadline: SECRET });
+    const publications = async () => (await m.feed.activityFeed({ who: studentId, kind: "profiles" })).items.filter((i) => i.text === "{0} published their profile.");
+    expect(await publications()).toEqual([]);
+    await Promise.all([setPublished(studentId, true), setPublished(studentId, true)]);
+    await setPublished(studentId, false);
+    const first = await publications();
+    expect(first).toHaveLength(1);
+    expect(first[0]).toMatchObject({ kind: "profiles", detail: null, subjects: [{ id: studentId }] });
+    expect(JSON.stringify(first)).not.toContain(SECRET);
+    await setPublished(studentId, true);
+    const again = await publications();
+    expect(again).toHaveLength(2);
+    expect(new Set(again.map((i) => i.key)).size).toBe(2);
+    expect((await m.feed.activityFeed({ who: STU, kind: "profiles" })).items.map((i) => i.text)).not.toContain("{0} published their profile.");
+  });
+
   it("filters by kind and by startup", async () => {
     const intros = await m.feed.activityFeed({ who: SU, kind: "intros", limit: 100 });
     expect(intros.items.length).toBe(5);

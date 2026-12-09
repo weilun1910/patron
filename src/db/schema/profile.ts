@@ -21,6 +21,17 @@ export const students = pgTable("students", {
   removedAt: timestamp("removed_at", { withTimezone: true }),
 });
 
+/** One event for each time a student makes their profile public. */
+export const profilePublications = pgTable(
+  "profile_publications",
+  {
+    id: text("id").primaryKey(),
+    studentId: text("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("profile_publications_at_idx").on(t.at), index("profile_publications_student_idx").on(t.studentId)],
+);
+
 export const sources = pgTable(
   "sources",
   {

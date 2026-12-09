@@ -4,7 +4,7 @@
  */
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
 import { db, ready } from "../db/client";
-import { artifacts, evidence, graphEdges, graphNodes, llmCache, profileRuns, sources, students, suggestions } from "../db/schema";
+import { artifacts, evidence, graphEdges, graphNodes, llmCache, profilePublications, profileRuns, sources, students, suggestions } from "../db/schema";
 import { id } from "../core/ids";
 import { SourceKind, StudentPreferences, type Artifact, type Evidence, type EvidencePreview, type ProfileGraph, type Source, type Student, type Suggestion } from "../core/types";
 import { buildProfile, rebuildGraph, refreshSummary } from "./build";
@@ -398,7 +398,12 @@ export async function updatePreferences(studentId: string, prefs: StudentPrefere
 
 export async function setPublished(studentId: string, published: boolean): Promise<void> {
   await ready();
-  await db.update(students).set({ published }).where(eq(students.id, studentId));
+  await db.transaction(async (tx) => {
+    const changed = await tx.update(students).set({ published })
+      .where(and(eq(students.id, studentId), ne(students.published, published)))
+      .returning({ id: students.id });
+    if (published && changed.length) await tx.insert(profilePublications).values({ id: id("pub"), studentId });
+  });
 }
 
 export async function setAutoApply(studentId: string, on: boolean): Promise<void> {
