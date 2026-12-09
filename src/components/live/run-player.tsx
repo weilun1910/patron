@@ -8,23 +8,26 @@
  * Two shapes:
  * - the room (default): the picture, with what Patron is doing now beside it, a few finished steps and quiet counts,
  *   and play, pause, speed and a scrub bar underneath. Fills its container, so it can go full screen.
- * - compact: a band that fills its container's width and has only play and pause. Without `autoplay` it opens at rest
- *   on the finished picture, with a button to watch it build, plays once and comes back to rest. With `autoplay` it
- *   starts when it scrolls into view, and loops when `loop` is set. On a phone a profile ends on a short list instead
- *   of the picture, and the band is as tall as what it shows.
+ * - compact: a band that fills its container's width and has only play and pause. With `autoplay` it starts by itself
+ *   once about half of it is on screen, plays once and rests on the finished picture with a small "Watch again". It
+ *   pauses when it scrolls away or the browser tab is hidden, and carries on when it is back. Until it starts it holds
+ *   its opening frame, like a video's first frame. Without `autoplay` it opens at rest on the finished picture, with
+ *   a button to watch it build. It loops only when `loop` is set. On a phone a profile ends on a short list instead of
+ *   the picture, and the band is as tall as what it shows.
  *
  * A replay is paced to last 40 to 60 seconds whatever the real run took, and the band's profile about 22. A
  * recording of a run still going plays at its natural pace and waits at the newest step for more. A finished profile
  * comes to rest on one complete path in ink, with the sentence behind it.
  *
  * With reduced motion nothing eases: the picture cuts from one step to the next, in time with the clock and the
- * caption, and the band never starts on its own.
+ * caption, and the band never starts on its own: it waits at rest on the finished picture, with its button.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { beatAt, isWorkNode, pace, personName, type Recording, type Timeline } from "@/core/recording";
 import { cx } from "../ui";
 import { IconPause, IconPlay } from "../icons";
 import { type Frame, Masked, part, prog } from "./frame";
+import { bandOnScreen } from "./on-screen";
 import { useReduce } from "./use-reduce";
 import { BAND, PHONE, ROOM, keptProof, layoutProfile, layoutSearch, type ProfileLayout, type SearchLayout, type Stage } from "./layout";
 import { ProfileEnding, ProfileWeb, type NodeFocus } from "./profile-web";
@@ -50,8 +53,10 @@ export interface RunPlayerProps {
   recording: Recording;
   /** Students show as "Student A" or "Candidate A". On by default. Startups always keep their names. */
   hideNames?: boolean;
-  /** Start playing on its own: at once in the room, when it scrolls into view in the band. */
+  /** Start playing on its own: at once in the room, once about half of it is on screen in the band. */
   autoplay?: boolean;
+  /** The band was asked for (its tab was picked), so it starts as soon as a little of it shows, not at half. */
+  eager?: boolean;
   /** Start again after a pause on the finished picture. */
   loop?: boolean;
   /** The band: full width, play and pause only. */
@@ -71,12 +76,23 @@ const LOOP_PAUSE = 3200;
 const BAND_LOOP_PAUSE = 2500;
 const SPEEDS = [0.5, 1, 2];
 
+/** How far into its first step a band waits before it starts: far enough that its opening frame has something in it. */
+const POSTER_SHARE = 0.3;
+const POSTER_MAX = 900;
+
+const watchDocument = (onChange: () => void) => {
+  document.addEventListener("visibilitychange", onChange);
+  return () => document.removeEventListener("visibilitychange", onChange);
+};
+/** False while the browser tab is hidden, so a replay nobody can see doesn't run. */
+const useDocumentVisible = () => useSyncExternalStore(watchDocument, () => document.visibilityState === "visible", () => true);
+
 /** Under this width the band tells its story as a column. Above it the wide pictures keep their type readable. */
 const BAND_NARROW = 760;
 /** The most a band's stage is scaled up: a phone's on a tablet, the wide one on a very wide page. */
 const BAND_MAX_SCALE = 1.2;
 
-export function RunPlayer({ recording: rec, hideNames = true, autoplay = true, loop = false, compact = false, searchView: SearchView, searchStage, searchPace, watchLabel = "Watch it build", restLine }: RunPlayerProps) {
+export function RunPlayer({ recording: rec, hideNames = true, autoplay = true, eager = false, loop = false, compact = false, searchView: SearchView, searchStage, searchPace, watchLabel = "Watch it build", restLine }: RunPlayerProps) {
   const reduce = useReduce();
   // A run that was still going when the player opened keeps its natural pace for as long as this player is up.
   const [live] = useState(() => rec.status === "running");
@@ -97,9 +113,13 @@ export function RunPlayer({ recording: rec, hideNames = true, autoplay = true, l
   const looping = loop && !reduce;
   const loopPause = compact && isProfile ? BAND_LOOP_PAUSE : LOOP_PAUSE;
 
-  const [t, setT] = useState(0);
-  const tRef = useRef(0);
+  // A band that starts by itself waits a little way into its first step, so what scrolls into view is a composed
+  // opening frame, and playing carries on from there with no cut.
+  const poster = compact && autoplay && !live ? Math.min(POSTER_MAX, (tl.beats[0]?.dur ?? 0) * POSTER_SHARE) : 0;
+  const [t, setT] = useState(poster);
+  const tRef = useRef(poster);
   const [playing, setPlaying] = useState(autoplay);
+  const onScreen = useDocumentVisible();
   const [speed, setSpeed] = useState(1);
   const [inView, setInView] = useState(!compact);
   const [focus, setFocus] = useState<NodeFocus>(null);
@@ -113,7 +133,7 @@ export function RunPlayer({ recording: rec, hideNames = true, autoplay = true, l
     cfg.current = { total: tl.total, live, loop: looping, speed, pause: loopPause };
   });
   const isPlaying = playing && !waiting;
-  const running = isPlaying && inView;
+  const running = isPlaying && inView && onScreen;
   useEffect(() => {
     if (!running) return;
     let raf = 0;
@@ -147,15 +167,52 @@ export function RunPlayer({ recording: rec, hideNames = true, autoplay = true, l
     return () => cancelAnimationFrame(raf);
   }, [running]);
 
-  // The band starts when it scrolls into view and pauses when it leaves.
+  // The band starts once enough of it is on screen and pauses when it has all but left.
   useEffect(() => {
     if (!compact) return;
     const el = root.current;
     if (!el) return;
-    const io = new IntersectionObserver(([e]) => setInView(e.isIntersecting && e.intersectionRatio >= 0.3), { threshold: [0, 0.3, 0.6] });
+    // A jump to an anchor around this band (a "watch a run" link, or a page opened on that anchor) asks for it too.
+    let asked = eager;
+    const around = (hash: string) => {
+      if (hash.length < 2) return false;
+      let target: HTMLElement | null = null;
+      try {
+        target = document.getElementById(decodeURIComponent(hash.slice(1)));
+      } catch {
+        return false;
+      }
+      return !!target && target.contains(el);
+    };
+    const onHash = () => {
+      if (around(window.location.hash)) asked = true;
+    };
+    const onClick = (e: MouseEvent) => {
+      const a = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>("a[href*='#']") : null;
+      if (a && a.origin === window.location.origin && a.pathname === window.location.pathname && around(a.hash)) asked = true;
+    };
+    onHash();
+    const io = new IntersectionObserver(
+      ([e]) => {
+        const win = e.rootBounds?.height ?? window.innerHeight;
+        const shows = e.isIntersecting ? e.intersectionRect.height : 0;
+        const share = e.isIntersecting ? e.intersectionRatio : 0;
+        const next = bandOnScreen({ share, shows, window: win }, asked);
+        if (next === null) return;
+        if (next) asked = false;
+        setInView(next);
+      },
+      { threshold: Array.from({ length: 21 }, (_, i) => i / 20) },
+    );
     io.observe(el);
-    return () => io.disconnect();
-  }, [compact]);
+    window.addEventListener("hashchange", onHash);
+    document.addEventListener("click", onClick);
+    return () => {
+      io.disconnect();
+      window.removeEventListener("hashchange", onHash);
+      document.removeEventListener("click", onClick);
+    };
+  }, [compact, eager]);
 
   // The stage scales to fit its box.
   useEffect(() => {
@@ -285,10 +342,10 @@ export function RunPlayer({ recording: rec, hideNames = true, autoplay = true, l
           {idle ? (
             <button type="button" onClick={toggle} className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full bg-ink pl-3 pr-4 text-small font-medium text-paper transition-opacity hover:opacity-85">
               <IconPlay className="size-3.5 translate-x-px" strokeWidth={1.4} />
-              {started ? "Watch again" : watchLabel}
+              {waiting ? watchLabel : "Watch again"}
             </button>
           ) : (
-            <PlayButton playing={running || (isPlaying && !inView)} onClick={toggle} small />
+            <PlayButton playing={isPlaying} onClick={toggle} small />
           )}
           <p className={cx("min-w-0 flex-1 text-small text-ink-2", idle ? "max-sm:basis-full" : "truncate")} aria-live="off">
             {idle ? (restLine ?? "") : now ? <Masked text={now.text} terms={script.terms} hide={hideNames} /> : ""}
