@@ -106,7 +106,14 @@ export const Step = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("node"), at: Ms, node: RecNode, evidenceIds: z.array(z.string()) }),
   z.object({ kind: z.literal("edge"), at: Ms, from: z.string(), to: z.string(), strength: z.number(), evidenceIds: z.array(z.string()) }),
   z.object({ kind: z.literal("summary"), at: Ms }),
-  z.object({ kind: z.literal("suggestion"), at: Ms, title: z.string() }),
+  z.object({
+    kind: z.literal("suggestion"),
+    at: Ms,
+    /** What a re-check suggests. A suggestion from a private repo has a plain title made from this, and nothing else. */
+    title: z.string(),
+    change: z.enum(["new_work", "new_evidence", "new_skill", "changed_work", "stale_work"]).optional(),
+    private: z.boolean().optional(),
+  }),
   // ---- searches
   z.object({ kind: z.literal("role"), at: Ms, requirements: z.array(RecRequirement), pool: z.number().int().min(0) }),
   z.object({ kind: z.literal("filter"), at: Ms, eligible: z.number().int().min(0), left: z.array(z.object({ reason: z.string(), count: z.number().int().min(0) })) }),

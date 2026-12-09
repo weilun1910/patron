@@ -76,6 +76,7 @@ function publicProfile(rec: Recording, opts: { allowReal?: boolean }): Recording
     const sourceId = s.kind === "quote" ? s.quote.sourceId : s.kind === "artifact" ? s.artifact.sourceId : s.kind === "source" || s.kind === "source.done" ? s.sourceId : null;
     if (sourceId !== null && !known.has(sourceId)) throw new NotPublic("This profile build has a step from a source it doesn't list, so it can't be checked.");
     if (s.kind === "artifact" && s.artifact.title === PRIVATE_SOURCE_TYPE) throw new NotPublic("This profile build has something read in a private repo.");
+    if (s.kind === "suggestion" && s.private) throw new NotPublic("This re-check suggests a change found in a private repo.");
   }
   return {
     ...rec,

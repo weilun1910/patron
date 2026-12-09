@@ -116,6 +116,9 @@ describe("a public profile build", () => {
     expect(() => publicRecording(profile({ status: "running" }))).toThrow(/still going/);
     expect(() => publicRecording(profile({ status: "failed" }))).toThrow(/failed/);
     expect(() => publicRecording({ hello: "world" })).toThrow(/isn't a recording/);
+    const steps = [...profile().steps];
+    steps.splice(-1, 0, { kind: "suggestion", at: null, title: "New work found in a private repo", change: "new_work", private: true });
+    expect(() => publicRecording(profile({ kind: "recheck", steps }))).toThrow(/private repo/);
   });
 
   it("refuses a file that names a blocked term", () => {

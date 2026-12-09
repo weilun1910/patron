@@ -445,11 +445,18 @@ async function recordProfile(run: ProfileRunRow): Promise<Recording | null> {
       }
     }
     if (kind === "recheck") {
-      const sugg = await db.select({ title: suggestions.title, createdAt: suggestions.createdAt }).from(suggestions).where(eq(suggestions.studentId, stu.id)).orderBy(asc(suggestions.createdAt));
+      const sugg = await db.select({ kind: suggestions.kind, title: suggestions.title, payload: suggestions.payload, createdAt: suggestions.createdAt }).from(suggestions).where(eq(suggestions.studentId, stu.id)).orderBy(asc(suggestions.createdAt));
       const end = run.finishedAt ?? new Date();
       const mine = sugg.filter((s) => s.createdAt >= run.startedAt && s.createdAt <= end && !isBanned(s.title));
       const endAt = steps.findIndex((s) => s.kind === "end");
-      const items: Step[] = mine.map((s) => ({ kind: "suggestion", at: at(s.createdAt), title: s.title }));
+      const items: Step[] = mine.map((s) => {
+        const change = SUGGESTION_KINDS.includes(s.kind as SuggestionKind) ? (s.kind as SuggestionKind) : undefined;
+        // A suggestion from a private repo (or one whose source isn't known) keeps only its kind: its title can name
+        // new files and work the repo's stored identity doesn't know yet.
+        const sourceId = (s.payload as { sourceId?: unknown } | null)?.sourceId;
+        const hidden = typeof sourceId !== "string" || priv.has(sourceId) || !srcById.has(sourceId);
+        return hidden ? { kind: "suggestion", at: at(s.createdAt), title: privateSuggestionTitle(change), change, private: true } : { kind: "suggestion", at: at(s.createdAt), title: s.title, change, private: false };
+      });
       steps.splice(endAt < 0 ? steps.length : endAt, 0, ...items);
     }
   } else {
@@ -570,6 +577,27 @@ export async function publicSearchProblems(runId: string): Promise<string[]> {
   return out;
 }
 
+const SUGGESTION_KINDS = ["new_work", "new_evidence", "new_skill", "changed_work", "stale_work"] as const;
+type SuggestionKind = (typeof SUGGESTION_KINDS)[number];
+
+/** The only title a re-check suggestion from a private repo gets: what kind of change, in plain words. */
+export function privateSuggestionTitle(change: SuggestionKind | undefined): string {
+  switch (change) {
+    case "new_work":
+      return "New work found in a private repo";
+    case "new_evidence":
+      return "New evidence found in a private repo";
+    case "changed_work":
+      return "Work updated in a private repo";
+    case "new_skill":
+      return "A new skill seen in a private repo";
+    case "stale_work":
+      return "Something no longer found in a private repo";
+    default:
+      return "A change found in a private repo";
+  }
+}
+
 /** Would these levels clear the bar? The same rule as src/match/score.ts. */
 function clearsBar(levels: Map<string, number>, reqs: Array<{ id: string; kind: string; weight: number }>): { clears: boolean; shortOn: string[] } {
   const total = reqs.reduce((n, r) => n + r.weight, 0) || 1;
@@ -623,6 +651,15 @@ async function recordSearch(run: MatchRunRow): Promise<Recording | null> {
     return { evidenceId: e.id, quote: hidden ? "" : e.quote, claim: hidden ? "" : e.claim, where: hidden ? "" : cleanWhere(e.locator), from: hidden ? PRIVATE_LABEL : a.title, trust: e.trust as RecCited["trust"], code: !hidden && fromCode(a.kind, e.locator), private: hidden };
   };
   const cites = (list: string[]) => list.map(cite).filter((x): x is RecCited => !!x).slice(0, 3);
+  // The words a second look found are a quote too. They show only when the look cites at least one public row
+  // Patron still has and every row it cites is one: never from a private repo, never with nothing behind them.
+  const passageShown = (l: { evidenceIds?: string[] }) => {
+    const ids = l.evidenceIds ?? [];
+    return ids.length > 0 && ids.every((id) => {
+      const c = cite(id);
+      return !!c && !c.private;
+    });
+  };
 
   // A candidate's levels as the judge gave them, before any second look raised one.
   const firstLevels = (c: (typeof judged)[number]) => {
@@ -704,9 +741,7 @@ async function recordSearch(run: MatchRunRow): Promise<Recording | null> {
           const finalLevel = (rid: string) => ((c?.requirementResults ?? []) as RequirementResult[]).find((x) => x.requirementId === rid)?.level ?? 2;
           const lifted = (look?.looks ?? []).filter((l) => l.lifted).map((l) => {
             const cited = cites(l.evidenceIds ?? []);
-            // The words a second look found are a quote too: none from a private repo.
-            const isPrivate = (l.evidenceIds ?? []).some((id) => !cite(id) || cite(id)?.from === PRIVATE_LABEL);
-            return { requirementId: l.requirementId, level: finalLevel(l.requirementId), passage: isPrivate ? "" : (l.passage ?? ""), cited };
+            return { requirementId: l.requirementId, level: finalLevel(l.requirementId), passage: passageShown(l) ? (l.passage ?? "") : "", cited };
           });
           const clears = c ? c.verdict === "shortlisted" || c.verdict === "qualified_not_selected" : null;
           steps.push({ kind: "second_look", at: at(e.at), alias, lifted, clears });

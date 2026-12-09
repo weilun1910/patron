@@ -46,6 +46,7 @@ describe.skipIf(!ok)("recorder (test database)", () => {
       ...(await db.select({ id: S.matchRuns.id }).from(S.matchRuns).where(like(S.matchRuns.roleId, `${P}%`))).map((r) => r.id),
     ];
     if (runIds.length) await db.delete(S.runEvents).where(inArray(S.runEvents.runId, runIds));
+    await db.delete(S.suggestions).where(like(S.suggestions.studentId, `${P}%`));
     await db.delete(S.candidates).where(like(S.candidates.roleId, `${P}%`));
     await db.delete(S.matchRuns).where(like(S.matchRuns.roleId, `${P}%`));
     await db.delete(S.roles).where(like(S.roles.id, `${P}%`));
@@ -287,6 +288,76 @@ describe.skipIf(!ok)("recorder (test database)", () => {
     const mine = list.filter((x) => x.runId.startsWith(P));
     expect(mine[0].runId).toBe(`${P}live`);
     expect(mine[0].student?.name).toBe("Quinn Zephyrine");
+  });
+
+  it("gives a re-check suggestion from a private repo only its kind and a plain title", async () => {
+    const started = new Date("2026-12-05T10:00:00Z");
+    const plus = (ms: number) => new Date(started.getTime() + ms);
+    await db.insert(S.profileRuns).values({ id: `${P}recheck`, studentId: STU, kind: "recheck", status: "done", startedAt: started, finishedAt: plus(5000) } as never);
+    await db.insert(S.runEvents).values([
+      { runId: `${P}recheck`, seq: 1, at: plus(100), type: "run.started", data: { kind: "recheck", studentId: STU } },
+      { runId: `${P}recheck`, seq: 2, at: plus(200), type: "source.reading", data: { sourceId: `${P}src1` } },
+      { runId: `${P}recheck`, seq: 3, at: plus(900), type: "evidence.found", data: { evidenceId: `${P}ev1` } },
+      { runId: `${P}recheck`, seq: 4, at: plus(4900), type: "run.finished", data: {} },
+    ] as never);
+    // A new file in the private repo that its stored identity doesn't know yet, and a public suggestion.
+    await db.insert(S.suggestions).values([
+      { id: `${P}sug_priv`, studentId: STU, kind: "new_work", title: "New project found: Kestrelmoor sync (kestrelmoor/sync.ts)", detail: "x", payload: { sourceId: `${P}srcp` }, status: "open", createdAt: plus(3000) },
+      { id: `${P}sug_pub`, studentId: STU, kind: "new_evidence", title: "New evidence for Ledger: exports a monthly close report", detail: "x", payload: { sourceId: `${P}src1` }, status: "open", createdAt: plus(3500) },
+    ] as never);
+    const r = (await rec.recordRun(`${P}recheck`))!;
+    const sugg = r.steps.filter((x) => x.kind === "suggestion");
+    expect(sugg).toEqual([
+      { kind: "suggestion", at: 3000, title: "New work found in a private repo", change: "new_work", private: true },
+      { kind: "suggestion", at: 3500, title: "New evidence for Ledger: exports a monthly close report", change: "new_evidence", private: false },
+    ]);
+    expect(JSON.stringify(r).toLowerCase()).not.toContain("kestrelmoor");
+  });
+
+  it("shows a second look's passage only with public evidence behind it", async () => {
+    const t0 = new Date("2026-11-30T15:00:00Z"); // before the fixture search, so it stays the role's latest
+    const plus = (ms: number) => new Date(t0.getTime() + ms);
+    await db.insert(S.matchRuns).values({ id: `${P}search4`, roleId: `${P}role`, status: "done", pool: 1, eligible: 1, judged: 1, shortlisted: 1, filteredBy: {}, stats: { requirements: [{ id: "r1", text: "Has built data pipelines that ran on a schedule", kind: "must", weight: 3 }, { id: "r2", text: "Has worked with accounting data", kind: "nice", weight: 1 }] }, startedAt: t0, finishedAt: plus(2000) } as never);
+    await db.insert(S.candidates).values({
+      id: `${P}cand_4`,
+      matchRunId: `${P}search4`,
+      roleId: `${P}role`,
+      studentId: STU,
+      alias: "Candidate A",
+      rank: 1,
+      score: 80,
+      workFit: 80,
+      verdict: "shortlisted",
+      requirementResults: [
+        { requirementId: "r1", level: 2, evidenceIds: [], note: "Lifted with nothing behind it." },
+        { requirementId: "r2", level: 2, evidenceIds: [`${P}ev2`], note: "Reconciles against invoices." },
+      ],
+      debug: {
+        secondLook: {
+          lift: ["r1", "r2"],
+          looks: [
+            { requirementId: "r1", lifted: true, passage: "a passage with no row behind it", evidenceIds: [] },
+            { requirementId: "r2", lifted: true, passage: "Then it reconciles them against invoices.", evidenceIds: [`${P}ev2`] },
+          ],
+        },
+      },
+    } as never);
+    await db.insert(S.runEvents).values([
+      { runId: `${P}search4`, seq: 1, at: plus(10), type: "run.started", data: { pool: 1 } },
+      { runId: `${P}search4`, seq: 2, at: plus(60), type: "candidate.judging", data: { alias: "Candidate A" } },
+      { runId: `${P}search4`, seq: 3, at: plus(900), type: "candidate.judged", data: { alias: "Candidate A" } },
+      { runId: `${P}search4`, seq: 4, at: plus(1500), type: "candidate.second_look", data: { alias: "Candidate A" } },
+      { runId: `${P}search4`, seq: 5, at: plus(1600), type: "candidate.judged", data: { alias: "Candidate A" } },
+      { runId: `${P}search4`, seq: 6, at: plus(1900), type: "shortlist.ready", data: { candidateIds: [`${P}cand_4`] } },
+      { runId: `${P}search4`, seq: 7, at: plus(2000), type: "run.finished", data: {} },
+    ] as never);
+    const r = (await rec.recordRun(`${P}search4`))!;
+    const look = r.steps.find((x) => x.kind === "second_look");
+    expect(look?.kind === "second_look" && look.lifted.map((l) => [l.requirementId, l.passage])).toEqual([
+      ["r1", ""],
+      ["r2", "Then it reconciles them against invoices."],
+    ]);
+    expect(JSON.stringify(r)).not.toContain("no row behind it");
   });
 
   it("rebuilds a search with the levels and the evidence the judge cited", async () => {
