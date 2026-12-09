@@ -9,6 +9,7 @@ import type { DirectoryEntry } from "@/lib/directory";
 import { Popover, settle } from "./ui-client";
 import { LogoMark } from "./logo-mark";
 import { Avatar, StartupLogo, type FaceSize } from "./faces";
+import { barTone, type BarTone } from "./kit/bar-tone";
 import { SampleTag, cx } from "./ui";
 
 type Persona = "student" | "startup" | "ocs";
@@ -41,9 +42,31 @@ async function fetchStudents(): Promise<DirectoryEntry[] | null> {
   }
 }
 
-/** A startup's logo or a student's photo in the picker. */
+/** A startup's logo or a student's photo in the picker. `day` keeps it lit on the night bar. */
 function Mark({ entry, persona, size }: { entry: DirectoryEntry; persona: "student" | "startup"; size: FaceSize }) {
-  return persona === "startup" ? <StartupLogo name={entry.name} logo={entry.logo} size={size} /> : <Avatar name={entry.name} photo={entry.photo} size={size} />;
+  return <span className="day flex shrink-0">{persona === "startup" ? <StartupLogo name={entry.name} logo={entry.logo} size={size} /> : <Avatar name={entry.name} photo={entry.photo} size={size} />}</span>;
+}
+
+/**
+ * The top bar, and under it the top of the paper sheet.
+ *
+ * `tone` is what the bar stands on (src/components/kit/bar-tone.ts). Left out, it follows the route: night on every
+ * inner page, paper on the home page. On night the paper comes up under the bar with a round corner. That edge is
+ * for a page with no opening of its own: when a page has one, the opening draws it and globals.css hides this one.
+ */
+export function TopBar({ startups, tone: given }: { startups: DirectoryEntry[]; tone?: BarTone }) {
+  const pathname = usePathname();
+  const tone = given ?? barTone(pathname);
+  return (
+    <>
+      <Bar startups={startups} tone={tone} />
+      {tone === "night" ? (
+        <div aria-hidden data-rise="bar" className="bg-night">
+          <div className="h-7 rounded-t-sheet bg-paper" />
+        </div>
+      ) : null}
+    </>
+  );
 }
 
 /**
@@ -52,7 +75,7 @@ function Mark({ entry, persona, size }: { entry: DirectoryEntry; persona: "stude
  * Startup names come with the page. Student names do not: they are fetched here, and only on the student
  * side, so nothing about a student rides along on a founder or OCS page.
  */
-export function TopBar({ startups }: { startups: DirectoryEntry[] }) {
+function Bar({ startups, tone }: { startups: DirectoryEntry[]; tone: BarTone }) {
   const pathname = usePathname();
   const router = useRouter();
   const group = useId();
@@ -105,7 +128,17 @@ export function TopBar({ startups }: { startups: DirectoryEntry[] }) {
   };
 
   return (
-    <header className="sticky top-0 z-30 border-b border-hairline bg-paper/85 backdrop-blur-md">
+    <header
+      data-tone={tone}
+      className={cx(
+        "sticky top-0 z-30 border-b backdrop-blur-md",
+        tone === "page" && "border-hairline bg-paper/85",
+        // The block above the bar only shows when the page is pulled down past its top.
+        tone === "night" && "night border-hairline bg-night before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-[60vh] before:bg-night",
+        // Over the home page's film. The home page styles this one.
+        tone === "film" && "night border-transparent bg-night/20",
+      )}
+    >
       <div className="mx-auto flex h-14 max-w-[1200px] items-center gap-2 px-6 sm:gap-6">
         <Logo />
         <div className="flex h-9 items-center rounded-full bg-sunken p-0.5">
@@ -113,7 +146,7 @@ export function TopBar({ startups }: { startups: DirectoryEntry[] }) {
             const active = persona === p.key;
             return (
               <button key={p.key} type="button" aria-label={p.label} aria-current={active ? "page" : undefined} onClick={() => go(p.key)} className={cx("relative h-8 whitespace-nowrap rounded-full px-2 text-small font-medium transition-colors sm:px-3.5", active ? "text-ink" : "text-ink-3 hover:text-ink-2")}>
-                {active ? <motion.span layoutId={`persona-${group}`} className="absolute inset-0 rounded-full bg-raised shadow-lift" transition={settle} /> : null}
+                {active ? <motion.span layoutId={`persona-${group}`} className={cx("absolute inset-0 rounded-full", tone === "page" ? "bg-raised shadow-lift" : "bg-line")} transition={settle} /> : null}
                 <span className="relative">
                   {p.short ? (
                     <>

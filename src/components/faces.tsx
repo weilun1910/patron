@@ -54,7 +54,8 @@ export function StartupLogo({ name, logo, size = 28, className }: { name: string
   return (
     <span aria-hidden className={cx("relative inline-grid shrink-0 place-items-center overflow-hidden", BOX[size], SQUARE[size], logo.tile === "dark" ? "bg-ink" : "bg-raised", logo.fit === "inset" && INSET[size], className)}>
       <Image src={logo.src} alt="" width={size} height={size} unoptimized loading="lazy" className="size-full object-contain" />
-      <Edge className={logo.tile === "dark" ? "ring-ink/10" : "ring-ink/[0.09]"} />
+      {/* A dark tile gets a faint light edge, so it still has one on the night ground. */}
+      <Edge className={logo.tile === "dark" ? "ring-white/[0.14]" : "ring-ink/[0.09]"} />
     </span>
   );
 }

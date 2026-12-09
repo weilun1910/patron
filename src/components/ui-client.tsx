@@ -144,6 +144,8 @@ export function SubNav({ items }: { items: Array<{ href: string; label: string; 
 
 /* ---------- drawer ---------- */
 
+/* A floating panel (the drawer, a popover) is always lit: `day` keeps it white when it opens from a night band. */
+
 export function Drawer({ open, onClose, title, eyebrow, children, width = 460 }: { open: boolean; onClose: () => void; title: React.ReactNode; eyebrow?: React.ReactNode; children: React.ReactNode; width?: number }) {
   useEffect(() => {
     if (!open) return;
@@ -160,7 +162,7 @@ export function Drawer({ open, onClose, title, eyebrow, children, width = 460 }:
             key="panel"
             role="dialog"
             aria-modal="true"
-            className="quiet-scroll fixed bottom-3 right-3 top-3 z-50 flex max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-card border border-hairline bg-raised shadow-float"
+            className="day quiet-scroll fixed bottom-3 right-3 top-3 z-50 flex max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-card border border-hairline bg-raised shadow-float"
             style={{ width }}
             initial={{ x: width + 24, opacity: 0.6 }}
             animate={{ x: 0, opacity: 1 }}
@@ -208,7 +210,7 @@ export function Popover({ trigger, children, align = "right", width = 300 }: { t
       <AnimatePresence>
         {open ? (
           <motion.div
-            className={cx("quiet-scroll absolute top-[calc(100%+6px)] z-50 max-h-[70vh] overflow-y-auto rounded-card border border-hairline bg-raised p-1.5 shadow-float", align === "right" ? "right-0" : "left-0")}
+            className={cx("day quiet-scroll absolute top-[calc(100%+6px)] z-50 max-h-[70vh] overflow-y-auto rounded-card border border-hairline bg-raised p-1.5 shadow-float", align === "right" ? "right-0" : "left-0")}
             style={{ width, transformOrigin: align === "right" ? "top right" : "top left" }}
             initial={{ opacity: 0, scale: 0.97, y: -4 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
