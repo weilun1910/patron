@@ -1,0 +1,279 @@
+# Patron architecture
+
+Patron matches Yale juniors and seniors to small startups using evidence of work they have actually done. This file explains how the code does that, in the order data moves through it. It is for whoever opens the repo next to change something.
+
+Read [product-spec.md](product-spec.md) for the product decisions, [design.md](design.md) for the look, and [running.md](running.md) to start the app. The shared types are in `src/core/types.ts`. They are written as zod schemas, which means each type can also check data at runtime. Add a new field there as optional, so older rows still parse.
+
+## The stack
+
+- **Next.js 16** with the App Router, TypeScript, Tailwind and `motion` for animation, on Node 26.
+- **Postgres** runs locally from the `embedded-postgres` package on port 5433, with its files in `data/pg`. Code talks to it through Drizzle, an ORM (a library that turns TypeScript calls into SQL). `npm run db:push` applies the schema in `src/db/schema/`. There are no migration files.
+- **Gemini** through `@google/genai`. Every model call goes through `src/ai/gemini.ts`.
+- **vitest** for tests. Tests stub the model, so they make no calls.
+
+The dev server, the seed scripts, the eval and the tests can all use the database at once. `src/db/push.ts` holds a Postgres advisory lock (a named lock kept inside the database) while it pushes the schema, so two scripts starting together don't collide. Inside Next, `ready()` in `src/db/client.ts` only checks that the tables exist, and asks you to run `npm run db:push` if they don't.
+
+## The flow in one picture
+
+```
+student sources -> read (src/ingest) -> evidence with exact quotes -> profile graph (src/profile)
+                                                                   -> anonymous summary + lint
+job post -> requirements (src/roles)
+search (src/match): eligibility -> retrieval -> judge -> score and bar -> explain -> shortlist
+founder requests an intro -> student approves -> founder sees who it is (src/intros)
+```
+
+## Reading a source
+
+A student adds sources: a GitHub repo, a URL, a PDF or a short text. `readSource` in `src/profile/build.ts` picks a reader from `src/ingest/` by the source's `kind`. Each reader returns plain text plus facts about it, and every result carries a **trust** level: `verified` (Patron read it at the source), `document` or `self_reported`. Trust decides how much a piece of evidence can count later.
+
+- `github.ts` reads public repos only. It collects the README, languages, file tree, manifests, up to 40 of the student's own commit messages and six telling source files. It also works out `commitShare`, the part of the commits the student wrote, so a team project credits only their part. `GITHUB_TOKEN` is used only to lift GitHub's rate limit.
+- `url.ts` pulls the readable text out of a page with Readability. When a page looks like a portfolio hub, it follows up to 8 links on the same site, one level deep. A page that needs a browser to render comes back nearly empty and is flagged with `THIN_PAGE_NOTE`.
+- `pdf.ts` extracts text with `unpdf`. A PDF that looks like a resume gets trust `self_reported`, and any other PDF gets `document`.
+- `text.ts` keeps up to 600 characters of the student's own description, always as `self_reported`.
+- `samplePack.ts` reads the invented students' fixture files. It runs only when `allowFixtures` is set, which only the seed does.
+
+Before any text reaches a model, `scrubContacts` in `src/ingest/scrub.ts` removes emails, phone numbers and street addresses. It also drops any line containing a term from `PATRON_PRIVATE_TERMS`, a list of private project names kept in `.env.local`. A source whose name is on that list is never read.
+
+PDFs arrive through `POST /api/upload`, which saves them to `data/uploads/<studentId>/`. `isOwnUploadLocator` in `src/ingest/paths.ts` makes sure a student can only add a PDF from their own folder.
+
+## Evidence and the profile
+
+`buildProfile` in `src/profile/build.ts` runs a whole profile build. It reads up to 4 sources at once and extracts up to 3 artifacts at once.
+
+**Extraction** (`src/profile/extract.ts`) asks the model what the student did, one artifact at a time. Each evidence item has a one-sentence claim, a quote copied from the text, a locator, a kind and the skills it shows. It also records `status` (did it happen: done, planned, unclear) and `actor` (who did it: student, team, unclear). "We plan to launch", "the team built" and "I built" mean three different things to Patron. The schema sent to the model has no length limits (`ExtractOutputSent`), because Gemini rejects a schema that repeats a large object up to a fixed count. `capExtract` applies the limits in code afterwards, and chooses works and evidence together: a work that a kept quote cites is always kept, so a quote is never filed under the wrong project. Long artifacts go to the stronger tier:
+
+```ts
+export function extractTier(a: ArtifactForExtract): "fast" | "smart" {
+  const forced = process.env.PATRON_EXTRACT_TIER;
+  if (forced === "fast" || forced === "smart") return forced;
+  return a.text.length > 3000 ? "smart" : "fast";
+}
+```
+
+**Grounding** (`src/profile/ground.ts`) is why the quotes can be trusted. `groundQuote` looks for each quote in the artifact text after evening out curly quotes, dashes and Markdown marks, and returns the exact original span. An item whose quote isn't in the text is dropped, along with generic claims and duplicates. The build logs its grounding rate.
+
+**Consolidation** (`src/profile/consolidate.ts`) turns the evidence into a graph of work nodes (projects, jobs, writing), skill nodes and signal nodes, joined by edges. One smart call groups evidence into works and marks items that describe the same accomplishment. Those items share a `claimKey`, so a README, a portfolio page and a resume line about one launch count once. The prompt asks for one work per project inside a job, so two projects at the same company stay separate works. A student with 3 or fewer items from a single artifact skips the call. When the prompt changes, `acceptCachedFrom` lets answers cached under the earlier wording still count, so a reseed only pays for the students whose answer would differ. Then `buildGraph` builds the graph by fixed rules, with no model:
+
+- Only done work by the student, or team work where the student's own part shows, can back a skill or signal. Team items count at 0.6.
+- Edge strength counts each `claimKey` once at its best trust, then grows with diminishing returns as `1 - exp(-0.9 * sum)`.
+- A profile shows at most 8 works (12 for a student with 60 or more items), 16 skills, 6 signals and 4 interests. Works past the cap start hidden.
+- Works are ranked by the evidence behind them and by how many separate accomplishments they hold (`workWeight`). A label that only says the student took part, like "Participant in X", ranks last.
+- Two jobs whose names nest are merged into the one with more items. A project label in full title case, like "Billing SDK For Acme", is put in sentence case.
+- A work summary never names its subject, so "The student built..." is saved as "Built..." (`dropSubject`). Long dashes are replaced with plain hyphens at save (`plainDashes` in `src/core/anon.ts`).
+- Node ids are stable hashes, so a rebuild keeps the student's renames and hidden nodes.
+
+```ts
+export const TRUST_WEIGHT: Record<Trust, number> = { verified: 1.0, document: 0.7, self_reported: 0.35 };
+```
+
+After the graph is saved, each evidence item gets an **embedding**: a list of 768 numbers that places a piece of text so that texts with similar meanings sit close together. Matching relies on these. A failed embedding is logged and the build carries on.
+
+Students can hide, rename or remove nodes. Those edits and every other student-side function live in `src/profile/service.ts`, which `src/server/students.ts` re-exports for the pages. A re-check (`src/profile/recheck.ts`) reads each source again, compares content hashes and turns what changed into suggestions the student accepts or rejects. A student has one live build and one live re-check at a time: starting a second returns the one already running, and a run that has been silent for 5 minutes is marked failed (`runIsStalled`) so the page can offer to start again.
+
+## The anonymous summary and its lint
+
+Before a student approves an intro, a founder sees a headline, a few bullets and short descriptions of the evidence, with nothing that identifies the student. `refreshSummary` in `src/profile/build.ts` picks up to 8 evidence items to preview, and `writeFounderText` in `src/profile/summary.ts` writes the text with one smart call.
+
+A **lint** is an automatic check that flags text breaking a rule. The founder-text rules live in `src/core/anon.ts`:
+
+- `anonymityLint` flags the student's name, email, handles, source hosts, work labels, organisations and URLs.
+- `exactCountHits` flags exact counts over 20 that aren't round, because "212 commits" can point to one person. `broadenNumbers` rewrites them first, to "200+".
+- `readabilityHits` catches broken sentences, such as a doubled "the the".
+- `checkHeadline` wants the sentence after the class year to run 4 to 24 words, open with a verb, and never say where the student studies (Yale, Ivy League, university, college or campus).
+- A double major is an identifying term, as the full phrase and as the pair in either order (`majorTerms` in `src/core/anon.ts`). A single major never is, because the headline already gives the broad field.
+
+When the lint finds a problem, the model gets up to 2 rounds to fix it and is told the exact words to remove. If the text still fails, Patron writes that line from structured data instead (`structuredTail`, `structuredBullet`, `structuredEvidenceDescription`). Bullets are the exception: a bullet that still fails is dropped when at least two good ones remain, and structured bullets only fill in up to two. A repeated bullet counts once. Every structured sentence goes through the same anonymity lint before it is saved, and one that fails is skipped. There is no find-and-replace anywhere in founder text, because swapping a name for a placeholder leaves sentences that read wrong. The headline always opens with a class year and a broad field from `headlinePrefix`, like "Junior, engineering." The field comes from one list, `broadField` in `src/core/anon.ts`, which the student's own preview and the founder's card both use. For a double major the first major decides, so the combination never shows.
+
+## Turning a job post into requirements
+
+`parseRole` in `src/roles/parse.ts` turns a posting into a `RoleSpec`. Given a link, `fetchPosting` in `src/roles/fetch.ts` reads Greenhouse, Lever and Ashby through their APIs, and anything else with Readability. One smart call drafts the requirements, and code tidies them.
+
+```ts
+export const Requirement = z.object({
+  id: z.string(), // "r1", "r2"
+  text: z.string(), // "Has shipped a product real people used"
+  kind: z.enum(["must", "nice"]),
+  weight: z.number().int().min(1).max(3), // 1..3
+  evidenceHint: z.string(), // what would prove it: "a live app, user counts, feedback from users"
+});
+```
+
+Every requirement starts with "Has" and describes something a person did. The same skill shows up in many different words, so a keyword like "React" makes a poor requirement. `requirementIssues` in `src/roles/clean.ts` rejects keyword openers, years of experience and boilerplate, and `normalizeRequirements` keeps at most 7 requirements with 1 to 3 must haves.
+
+Founders type free text in three places: "what great looks like" answers, edits to requirements and "not a fit" reasons. `guardFounderText` in `src/roles/guard.ts` screens each one with a fast call. Anything about who a person is (age, gender, nationality, clubs and similar) is set aside with a one-line reason and never reaches matching. For requirements and answers it goes to `spec.notUsed`, and a feedback reason is saved with `usedInMatching: false`. When the founder opens the role, `foldGreatLooksLike` folds the usable answers into the requirements.
+
+## A search
+
+`startMatch` in `src/match/run.ts` creates a `match_runs` row and runs `runPipeline` from `src/match/pipeline.ts` in the background. It first takes a lock for the role and checks two things. An unverified startup gets "Verify your work email before searching." A running search on the same requirement list that has been heard from in the last 5 minutes is returned instead of starting a second one. A silent run, or one judging a list the founder has since changed, is marked failed and replaced. Scripts call `runMatch`, which skips both checks. Each run saves the list it judged in `stats.requirements` and the shortlist size it was asked for, so later edits never relabel its results. When the latest search failed, the role page shows the last one that finished, with a note (`getShortlist` returns both, and `role-workspace.tsx` picks).
+
+**Eligibility** (`src/match/eligibility.ts`) applies fixed rules in both directions. The student's own choices come first: role type, blocked companies, stage and industry preferences, and startups they withdrew from or declined. Patron's rules come next: the intro cap, a founder who already passed on them for this role, an intro that already exists for this role, and no visible work. Each excluded student is counted under one reason from `FILTER_REASONS`.
+
+**Retrieval** (`src/match/retrieval.ts`) narrows the pool before anything expensive happens. Each requirement is embedded as its text followed by its evidence hint. **Cosine similarity**, a measure of how closely two embeddings point the same way, then ranks each student's visible evidence against it. A keyword search would miss "wrote the nightly ETL jobs" for "Has built data pipelines", and embeddings catch it. The top 4 items per requirement are kept, one per `claimKey`. A student's coarse score is the sum, over requirements, of weight times their best similarity. On the free tier only a few students get a judge call:
+
+```ts
+export const JUDGE_ALL_THRESHOLD = envInt("PATRON_JUDGE_ALL_THRESHOLD", 5);
+export const KEEP_TOP = envInt("PATRON_JUDGE_KEEP_TOP", 4);
+export const BEST_PER_MUST = envInt("PATRON_JUDGE_BEST_PER_MUST", 1);
+export const MAX_JUDGED = envInt("PATRON_JUDGE_MAX", 5);
+```
+
+With 5 or fewer eligible students, everyone is read closely. Otherwise `selectForJudging` takes the top 4 by coarse score, adds the best student for each must have so a specialist isn't cut by a low total, and fills up to 5. With billing on, the intended values are 16, 12, 3 and 18.
+
+**Judging** makes one model call per student, 6 at a time, on the smart tier unless `PATRON_JUDGE_TIER` says otherwise. The judge sees the requirements, the retrieved evidence under short refs like `E1`, and any earlier "not a fit" reasons for this role that passed the guard. Names are replaced with "the candidate" in everything it reads. It returns a level from 0 to 3 for each requirement and the refs it relied on. Then `enforceLevels` in `src/match/levels.ts` applies ceilings in code, whatever the judge said:
+
+- Self-reported, planned or unclear evidence, and team work without the student's own part, reach level 1 at most.
+- Evidence from a repo where the student wrote under 25% of the commits reaches level 2 at most.
+- Level 3 needs done work of their own with a concrete observed result, such as users, numbers, a launch or a publication. The judge's prompt (`src/match/prompts.ts`) also asks for the requirement itself at the depth asked: something next to it done thoroughly isn't level 3. Analysing feedback forms is not "worked directly with users".
+- A requirement built around a regulated field (legal, clinical, accounting) is capped at 1 unless the cited work is in that field.
+- A level with no valid cited evidence becomes 0.
+
+**Score and the bar** live in `src/match/score.ts`.
+
+```ts
+export const BAR = 60;
+export const MUST_MIN_LEVEL = 2;
+```
+
+`workFit` is 100 times the weighted average of level divided by 3. A candidate qualifies when work fit is at least 60 and every must have is at level 2 or higher. Preferences never decide who qualifies. `mutualFit` compares the student's stated role kinds and preference note with the role, and it only orders qualified candidates through `orderingScore`. `rankAndSelect` shortlists the best `shortlistSize` qualified candidates (1 to 3) and never pads, so if two qualify the founder gets two. When a shortlist comes up short, `shortfall` records the must have that blocked the most people, so the role page can offer to relax it. `relaxRequirement` in `src/server/startups.ts` turns that must have into a nice to have and starts a new search in one step, returning `{ runId, role }`.
+
+**Explanations** come from one smart call per qualified candidate, in rank order, until the shortlist is full. Each why-line must cite evidence, and `explainOne` checks every line:
+
+- Every cited ref must be one the explainer was given (`checkIds` in `src/match/ground.ts`).
+- The line must pass the founder lint in `src/match/lint.ts`, which builds the student's identifying terms from their sources, work and organisations. A double major counts as identifying ("Physics and Philosophy"), and a single major doesn't.
+- Every number must be backed by a number in the cited evidence (`ungroundedNumbers`).
+- The line may not use two or more words from the requirement that the evidence never says (`requirementEcho`), or the founder would expect work the candidate hasn't shown.
+- A fast "support" call confirms that the evidence shows this person did it, that it happened and that any result was observed. "We plan to roll out to 400 clinics" does not support "shipped to 400 clinics".
+
+Failing lines get up to 2 fix rounds (`PATRON_FIX_ROUNDS`) and are then dropped. A headline that never comes clean is replaced by the student's own anonymous profile headline, checked again with the same lint, or by a plain count ("Shows 4 of 5 requirements in work Patron read") when there isn't one. A candidate left with no line moves off the shortlist with "Patron could not write a grounded explanation for this candidate", and the next qualified candidate is explained instead.
+
+`persist` saves every candidate, the run's counts and a `view_logs` row for each shortlisted student in one transaction. It writes only while the run is still "running", so a replaced run's late results are thrown away. Founder cards refer to evidence through `evidenceRef`, a hash scoped to the role, so two cards for one student on two roles can't be linked.
+
+## Intros and the access check
+
+A founder requests an intro from a shortlisted card through `requestIntro` in `src/intros/intros.ts`. A second request for the same student and role returns the first one. The student approves or declines, and identity is revealed only after approval.
+
+A student can have at most 5 active intros (`INTRO_CAP` in `src/match/eligibility.ts`), and active means approved. `respondToIntro` locks the student's row while it counts, so two approvals at the same moment can't pass the cap. An approved intro closes when either side says the first conversation wasn't worth continuing, when the outcome reaches hired, or when the student withdraws from the startup.
+
+A founder records hiring stages (conversation, interviewed, offer, hired) with `recordOutcome`, and both sides answer "worth continuing?" with `submitCheckIn`. Each of these writes, and `undoOutcome`, runs in one transaction under a lock on the intro's row, so two tabs can't leave the stage and its history disagreeing. `undoOutcome` takes back the latest stage for a founder who clicked the wrong one. The page sends the stage and the outcome row it was showing (`FounderIntro.stageOutcomeId`), and the undo does nothing if that row is no longer the current one, so a stale tab can't remove a newer outcome. Each intro can hold one row per stage (a unique index on `outcomes`), and a check-in keeps its first answer if a second one arrives. `requestIntro` makes its last availability check and its insert in one transaction under a lock on the student's row, the same lock `respondToIntro` takes, so a decline can't slip in between. It never goes below "conversation" once either side has checked in. Undoing a hire reopens the intro unless the student has since withdrawn, said the conversation wasn't worth continuing, or filled their five intros. In those cases the history is still corrected and the intro stays closed.
+
+Every founder view goes through one check, `studentAccess` in `src/intros/access.ts`. It runs on every read, so a change the student makes applies at once to cards that already exist.
+
+```ts
+export function studentAccess(
+  b: StudentBundle | undefined,
+  startup: EligibilityStartup,
+  role: { type: RoleType } | null,
+  withdrawnFrom: Set<string>,
+): StudentAccess {
+```
+
+- A student is **barred** when they withdrew from or blocked the startup, or left Patron. The founder gets nothing about them, even on intros approved earlier. A bar is the only result written back to the card, as verdict `withdrawn`.
+- A student is **unavailable** when they unpublished, their preferences no longer fit, or they declined this startup on another role. Cards and pending intros lose their reasons and can't be requested. One case is left alone on purpose: a request already pending on one role keeps its reasons after the student declines the same startup on another role, because the student still has that request to answer. Approved intros keep the contact details the student agreed to share.
+- The **visible** set is the evidence under visible work from sources the student still allows. `visibleOnly` drops any line that cites anything outside it.
+
+The founder only ever reads `NOT_AVAILABLE`, "This student is no longer available to your startup.", and never the reason. Founder views are assembled field by field in `src/match/views.ts`, with nothing spread from a database row, so a new column can't leak by accident. As a last step, `guardCard` and `guardIntro` serialize the finished view and blank any Patron-written field that contains an identifying string.
+
+## The career office numbers
+
+`getOcsStats` in `src/server/ocs.ts` loads the rows, and `computeOcsStats` does the arithmetic as a pure function so it can be tested. It counts students who signed up, connected work and published, active and verified startups, open and matched roles, and the intro funnel from shortlisted to hired. Shortlisted counts only each role's latest finished search, so re-running a search doesn't double count. The activity feed names startups, which are customers, and never students. It describes roles by type ("an internship") because founder-written titles never reach the career office.
+
+## The model client
+
+`src/ai/gemini.ts` is the only way into Gemini. Everything else receives an `Ai`, which tests replace with a stub.
+
+```ts
+export interface Ai {
+  json<T>(o: JsonRequest<T>): Promise<T>;
+  embed(texts: string[], opts?: { interactive?: boolean }): Promise<number[][]>; // 768-d, unit length, batched
+}
+```
+
+`json` sends the zod schema as the response format and checks the answer against it. A bad answer gets one repair attempt with the error attached. `embed` sends up to 100 texts per request. Around every call the client keeps five pieces of machinery.
+
+- The **ledger** is the `llm_calls` table. It records every call with its model, purpose, tokens, cost and time, and cache hits at cost 0. `npm run spend` reads it.
+- The **cache** is the `llm_cache` table. Its **cache key** is a fingerprint of the request: a hash of the cache version, purpose, system prompt, prompt, schema and temperature. The model isn't part of the key, so an answer from any model in the chain is reused, and re-running a seed or the eval replays from the cache. A request can pass `cacheSchema` to key the cache on a different schema from the one it sends, which is how extraction changed its sent schema without losing its cached answers. `GEMINI_CACHE_READ=off` skips reading it and `GEMINI_CACHE_WRITE=replace` overwrites old entries.
+- The **spend stop** throws `BudgetExceededError` once the ledger's total reaches `GEMINI_SPEND_CAP_USD` (default 45). On the free tier, cost means what the calls would have cost on a paid project.
+- The **rate limiter** holds calls back so they stay under Google's per-model limits. It keeps its state in Postgres (`llm_slots`), so the dev server, the seeds and the eval share one budget. Before each call the client takes a slot under an advisory lock and checks calls in the last minute, calls since midnight Pacific and tokens in the last minute. A model that runs out for the day goes into `llm_model_state` and every process skips it until midnight Pacific. At most 8 calls run at once in one process.
+- The **model chain** is the list of models each tier tries in order. A model that is out for the day, missing or failing repeatedly hands the call to the next one. A per-minute limit only makes the call wait.
+
+| Tier | Default chain | Used for |
+|---|---|---|
+| fast | gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemma-4-31b-it | short extractions, founder text guards, support checks |
+| smart | gemini-4-hydrogen, then the fast chain | long extractions, consolidation, summaries, role parsing, judging, explanations |
+| embed | gemini-embedding-2 | evidence, requirements and roles |
+
+`GEMINI_FAST_MODELS` and `GEMINI_SMART_MODELS` replace the chains. Models with a daily cap under 100 (gemini-4-hydrogen allows 18) are called **scarce**. Interactive calls may use them and background calls skip them. The one exception is consolidation and the summary for students listed in `PATRON_SCARCE_STUDENTS`.
+
+Each call runs in one of two modes. An **interactive** call is one a person waits on, like parsing a job post or screening a "not a fit" reason. It gets one pass through the chain and gives up after about 45 seconds with `ModelBusyError`, which the UI shows as `BUSY_MESSAGE`. A **background** call (profile builds, searches, seeds) waits as long as it needs, with up to 4 passes through the chain. The founder-side functions `draftRole`, `updateRole`, `openRole` and `submitFeedback` take `mode?: CallMode`, and seeds pass `{ batch: true }`.
+
+## Runs and live progress
+
+Profile builds and searches take a minute or more, so the page shows them as they happen. Each job writes events to `run_events` with `emit(runId, type, data)` from `src/server/events.ts`, numbered 1, 2, 3 within the run. Match events are checked against a strict schema in `src/match/events.ts` before they're stored, and may only carry aliases, counts and scores.
+
+The page polls `GET /api/runs/[runId]?after=<seq>&owner=<id>` every 600 ms through `useRun` in `src/components/use-run.ts`. `owner` must be the student id for a profile build or the role id for a search, or the route answers 404. `useRun` plays the events back at a readable pace, and stops when the route reports the run finished, failed, missing, or silent for 5 minutes. `reduceMatch` in `src/components/startup/match-funnel.tsx` turns match events into the funnel animation. A profile build always ends with `run.finished` or `run.failed` from `finishRun`, and a search ends with the same pair from `src/match/run.ts`.
+
+Both kinds of job run inside the Next.js server process, and their promises are kept on `globalThis` so they survive hot reloads. Searches also register with Next's `after()`, which keeps the request alive until the search finishes.
+
+## The data model
+
+The tables are defined in `src/db/schema/`. JSON columns hold structured fields such as preferences, role specs and run stats.
+
+| File | Tables | What they hold |
+|---|---|---|
+| core.ts | llm_calls | the ledger |
+| core.ts | llm_cache | cached model answers |
+| core.ts | llm_slots, llm_model_state | the shared rate limiter |
+| core.ts | run_events | progress events, keyed by run and seq |
+| profile.ts | students | profile, preferences, published flag and the saved summary |
+| profile.ts | sources | what the student added, and whether Patron may read it |
+| profile.ts | artifacts | the text read from each source, with a content hash |
+| profile.ts | evidence | claims, quotes, status, actor, claim key, work node and embedding |
+| profile.ts | graph_nodes, graph_edges | the profile graph |
+| profile.ts | suggestions | changes found by a re-check |
+| profile.ts | profile_runs | each build or re-check, with its stats |
+| matching.ts | startups, roles | startups and their roles, including the role spec |
+| matching.ts | match_runs | each search, with its counts, note and stats |
+| matching.ts | candidates | every judged student per search, with verdict, levels and why-lines |
+| matching.ts | founder_feedback | one verdict and reason per candidate |
+| matching.ts | intros, check_ins, outcomes | intro status, first-conversation answers and stages reached |
+| matching.ts | view_logs | each time a founder saw a summary or a full profile |
+| matching.ts | withdrawals | students who withdrew from a startup |
+
+## Pages and actions
+
+Pages live in `src/app/`. The student side is under `/student`, the founder side under `/startup` and the career office at `/ocs`. `/dev` replays recorded runs with no model calls, for work on the animations, and is switched off in production. Pages are server components, which means they run on the server and call `src/server/*.ts` directly.
+
+Every write goes through a **server action**, a function marked `"use server"` that the browser calls like an ordinary function. They all sit in `src/app/server-actions.ts`. Each returns a problem as a value instead of throwing it, because a production build hides the message of a thrown error. Client components import the wrappers in `src/app/actions.ts`, which turn that value back into an error the UI can show. A new action needs a line in both files. `publicMessage` in `src/lib/action-result.ts` keeps database and stack details off the page.
+
+## Fixtures, seeds and the eval
+
+- `fixtures/students/<id>/student.json` describes one student, with sources pointing at files in that folder's `artifacts/`. The `felix` fixture is the one real student. Its file carries a placeholder email, and the real one comes from a gitignored `private/identity.json`, next to the resume PDF. The other 11 are invented, and two of them are built to trip the matcher up.
+- `fixtures/startups/<id>/startup.json` holds 10 startups with 16 roles taken from real postings.
+- `fixtures/eval/expectations.json` says who should and shouldn't make each role's shortlist, and why.
+- `scripts/seed-students.ts` creates the students and builds each profile with the real model. It estimates the calls first and stops once today's quota would run out, unless given `--yes`.
+- `scripts/seed-startups.ts` creates the startups, parses and opens each role, runs searches one role at a time in demo order, and adds intros in several states for sample students. The real student only ever gets real search results.
+- `scripts/eval.ts` runs every role in the expectations file through the real pipeline on a clean pool, saves nothing, and writes `docs/eval/latest.md`. Its six checks include a buzzword-only student never making a shortlist and a student who describes a skill in different words still being found. `npm run eval -- --stub` runs it with a scripted model and no calls.
+- Tests live in `tests/profile`, `tests/matching` and `tests/ui`, and use the `patron_test` database.
+
+## Where to change things
+
+- To change **a prompt**, edit the constant beside the code that sends it: `EXTRACT_SYSTEM` in `src/profile/extract.ts`, `CONSOLIDATE_SYSTEM` in `src/profile/consolidate.ts`, `SUMMARY_SYSTEM` in `src/profile/summary.ts`, `PARSE_SYSTEM` and `FOLD_SYSTEM` in `src/roles/parse.ts`, `SYSTEM` in `src/roles/guard.ts`, and `JUDGE_SYSTEM`, `EXPLAIN_SYSTEM` and `SUPPORT_SYSTEM` in `src/match/prompts.ts`. A changed prompt has a new cache key, so the next run pays for fresh calls.
+- To move **the bar**, change `BAR` or `MUST_MIN_LEVEL` in `src/match/score.ts`.
+- To read **more or fewer people closely**, set the `PATRON_JUDGE_*` variables in `.env.local` or change their defaults in `src/match/retrieval.ts`. `PER_REQUIREMENT` in the same file sets how much evidence the judge sees per requirement.
+- To change **what a level needs**, edit `evidenceCeiling` and `SMALL_SHARE` in `src/match/levels.ts`.
+- To change **the intro cap**, edit `INTRO_CAP` in `src/match/eligibility.ts`. The word "five" is also written into `FILTER_REASONS.at_intro_cap` in the same file.
+- To change **the shortlist size limit** of 3, edit `Role` in `src/core/types.ts`, `updateRole` in `src/server/startups.ts`, `runPipeline` in `src/match/pipeline.ts` and `rankAndSelect` in `src/match/score.ts`.
+- To show **more works or skills on a profile**, edit the `caps` object in `buildGraph` in `src/profile/consolidate.ts`.
+- To add **a source type**, add the kind to `SourceKind` in `src/core/types.ts`, write a reader in `src/ingest/`, add a case to `readSource` in `src/profile/build.ts`, add the kind to `PUBLIC_SOURCE_KINDS` in `src/app/server-actions.ts`, and add it to the add-source form (`Kind` in `src/components/student/workspace.tsx`) and `SOURCE_ICON` in `src/components/student/profile-flow.tsx`.
+- To add **a page**, add a `page.tsx` under `src/app/` that reads through `src/server/*.ts`. If it writes anything, add the action to both action files.
+- To change **the colours**, edit the `@theme` block at the top of `src/app/globals.css`. [design.md](design.md) says where each colour may be used.
+- To change **the models or their limits**, set `GEMINI_FAST_MODELS`, `GEMINI_SMART_MODELS`, `GEMINI_RPM`, `GEMINI_RPD` or `GEMINI_TPM` in `.env.local`, or edit `DEFAULT_CHAINS` and the default limits in `src/ai/gemini.ts`.
+
+## Known limits
+
+- There is **no login**. A "Viewing as" picker in the top bar stands in for one, and actions trust whatever id they're given. Before real users touch it, students need Yale sign-in, founders need work-email sign-in, and every action needs a check that the signed-in person owns the id. Two things already stop the demo leaking across personas: the run route's `owner` check, and the student list being served only to the student side by `GET /api/directory`.
+- There are **no payments**.
+- Profile builds and searches run **inside the Next.js server process**. A deploy needs a longer function time limit or a separate worker.
+- **Uploads go to local disk** in `data/uploads`, which a serverless host throws away.
+- The Gemini key is on the **free tier**, which caps calls per minute and per day. [running.md](running.md) explains what that means and how to lift it.

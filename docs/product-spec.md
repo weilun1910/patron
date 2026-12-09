@@ -1,0 +1,77 @@
+# Patron - product spec
+
+Digest of the team's PIVOT doc (Problem, Solution, Launch, Roadmap and "for felix" tabs, read 8 Dec 2026) plus Felix's calls for the build. When this file and your own instinct disagree, this file wins.
+
+## What Patron is
+
+Patron matches Yale students with early-stage startups based on what students have actually built, not what their resume says. To a founder, each intro should feel as trustworthy as a referral. To a student, it gets them in front of someone who is hiring, which a job list can't do.
+
+- Students link their work once and use Patron free.
+- Startups verify, post roles free, and pay $1,000 only when a hire happens (about 5% of a typical $20,000 agency fee).
+- Yale OCS (Office of Career Strategy) pays a $5,000 annual license and gets a dashboard showing impact.
+
+No payments are built. Show the pricing in copy only.
+
+## Who uses it
+
+- **Students:** Yale juniors and seniors recruiting for startup roles in the next 12 months. They have real skills or projects but a weak network. Not only CS majors: the team's own examples include a physics major, a designer, a writer with a Substack and someone whose best work was at an endowment office and can't be linked.
+- **Startups:** seed to Series A/B tech companies with fewer than 50 employees and recurring early-career hiring. They make 5 to 10 hires a year, so one great hire matters. Doc examples: Phinity Labs, Sapien (a Series A enterprise finance startup), Ledgerline (a 12-person fintech).
+- **OCS:** the paying customer. Wants more startup employers for students without more staff work.
+
+## Pain points (P1-P9)
+
+1. Students can't get in front of the people hiring. Recruiting is a networking game.
+2. Students don't know which early-stage startups exist.
+3. Resumes are a weak signal: 3 to 6 lines per role, embellished, often AI-written. Keyword filters miss the same skill in different words.
+4. Finding talent costs startups time and money (agency fees 15 to 25% of first-year salary).
+5. Startups can't build a presence on campus.
+6. OCS can't maintain a relationship with every small startup.
+7. Students won't share their portfolio or GitHub with companies they didn't choose.
+8. Too many matches. Startups don't want 20 candidates, students don't want a flood of poor-fit requests.
+9. OCS and startups will only pay for results they can see.
+
+## Core flow
+
+1. **Student links work once**: coursework, projects, work experience, GitHub, Substack, design portfolio, papers. Patron opens each link and reads the individual pages. The student chooses which sources Patron may read (read permissions) and can turn individual projects on or off.
+2. **Student states preferences (optional)**: kinds of startups and roles they want. They can limit which startups see even an anonymized summary (by stage or industry) and block specific companies.
+3. **Student previews the anonymized summary** founders will see.
+4. **Startup verifies** (email domain), **posts a role free** by pasting a job link or text, answers up to three "what great looks like" questions, and **sets shortlist size** (1 to 3, default 3).
+5. **Patron matches in both directions.** The student's work must fit the role. If the student stated preferences, the role must fit them too.
+6. **Startup gets an anonymized shortlist**: up to three candidates, each with a "why this person" summary where every line is tied to a specific piece of work. Fewer than three is fine and expected when fewer clear the bar.
+7. **Founder reacts**: "Request intro", or "Not a fit" with a reason (this feedback improves matching).
+8. **Student gets a notification** like "Sapien, a Series A enterprise finance startup, wants to meet you." They see the role and which of their work caught the founder's eye, then approve or decline. A student has at most **five active introductions**.
+9. **Only approval releases** the student's name, Yale email and full profile (graph and links). The founder gets an outreach button.
+10. **After the first conversation** both sides answer "Was it worth continuing?". Outcome check-ins follow: interviewed, offer, hired.
+11. **OCS dashboard**: active startups, roles, intros, approvals, interviews, offers, hires.
+
+## Design principles (judge every screen and every output by these)
+
+- **A real person, not another list.** Students rejected "another list of jobs". There is no job feed and no apply button on the student side. Startups come to students.
+- **Evidence over self-report.** Show the work: projects, pages, specific contributions. Self-described experience is allowed (not everything can be linked) but is labeled and counts for less.
+- **Feel like a referral.** The "why this person" summary is the product. Short, specific, tied to real work. A good referrer also says what they don't know, so each candidate lists what Patron couldn't verify.
+- **Consent first.** Startups see an anonymized candidate. Nothing identifying is shared before approval.
+- **Fewer, better.** Never pad a shortlist. Never flood students.
+- **Low effort on both sides.** Metric: time per completed intro. Linking work takes minutes; posting a role takes minutes.
+- **Make results visible.** Outcomes are easy to see for OCS and startups.
+- **Mutual fit is the most important criterion.** Measure it (the "worth continuing?" answers) and show it.
+- On team projects, credit only the student's own commits and sections.
+
+## Roadmap items marked MVP in the team doc (all must exist)
+
+- Student previews the anonymized summary and turns individual projects on or off.
+- Each line of "why this student" links the relevant file, commit or post (locked until approval).
+- Shortlist feedback ("would interview" or "not a fit") with reasons.
+
+Also built now because they are cheap and make the product whole: limit which startups see the summary, block companies, see every startup that saw your summary, three founder questions, paste-a-job-link posting, outcome check-ins, OCS dashboard.
+
+## Decisions for this build (Felix, 8 Dec)
+
+- Both portals, polished. Real AI through Gemini. Backend logic and AI quality come first.
+- One real student: Felix Lee (Wei Lun), with his real public work. All other students are invented and labeled as samples in the data (`isSample: true`).
+- Startups: real small startups with real public postings, labeled as samples (they have not joined Patron). Mix in a couple of well-known names.
+- Some of the owner's projects are private. Their names live in `PATRON_PRIVATE_TERMS` in `.env.local` (never in the repo). Patron skips anything with those names at ingestion and never surfaces, names or links it.
+- Calendar and Granola appear only as "planned" sources in the UI. Not built.
+- No login: a persona switcher (student / startup / OCS). No payments. No deploy tonight.
+- Anonymity vs evidence links: before approval the founder sees each piece of evidence described, with identifying names and the link locked. After approval the links open.
+- "Continuously checks sources" is a re-check that produces suggestions the student accepts or dismisses, with an auto-apply setting.
+- No personality scoring. Signals are capabilities with evidence (for example "shipped to real users", "customer-facing").
