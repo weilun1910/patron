@@ -65,13 +65,15 @@ describe.skipIf(!ok)("recorder (test database)", () => {
     rec = await import("../../src/server/recorder");
     await cleanup();
 
+    // Unpublished: the recorder doesn't look, and a published student would join every search's pool in the shared
+    // test database (tests/matching/db.test.ts runs a search that expects an empty one).
     await db.insert(S.students).values({
       id: STU,
       name: "Quinn Zephyrine",
       email: "qzeph@example.edu",
       classYear: 2028,
       major: "Computer Science",
-      published: true,
+      published: false,
       preferences: { openTo: ["internship"], roleKinds: [], stages: [], domains: [], blockedCompanies: [], note: "" },
     } as never);
     await db.insert(S.students).values({
@@ -80,7 +82,7 @@ describe.skipIf(!ok)("recorder (test database)", () => {
       email: "ralder@example.edu",
       classYear: 2027,
       major: "Economics",
-      published: true,
+      published: false,
       preferences: { openTo: ["internship"], roleKinds: [], stages: [], domains: [], blockedCompanies: [], note: "" },
     } as never);
     await db.insert(S.sources).values([
@@ -241,7 +243,7 @@ describe.skipIf(!ok)("recorder (test database)", () => {
     // A student whose every source is public: a work card and a file path both carry a blocked term.
     const BLOCKED = "Halcyonbrook";
     const PUB = `${P}pubstu`;
-    await db.insert(S.students).values({ id: PUB, name: "Tamsin Vell", email: "tvell@example.edu", classYear: 2027, major: "History", published: true, preferences: { openTo: ["internship"], roleKinds: [], stages: [], domains: [], blockedCompanies: [], note: "" } } as never);
+    await db.insert(S.students).values({ id: PUB, name: "Tamsin Vell", email: "tvell@example.edu", classYear: 2027, major: "History", published: false, preferences: { openTo: ["internship"], roleKinds: [], stages: [], domains: [], blockedCompanies: [], note: "" } } as never);
     await db.insert(S.sources).values({ id: `${P}pubsrc`, studentId: PUB, kind: "github_repo", label: "github.com/tvell/archive", locator: "https://github.com/tvell/archive", readAllowed: true, status: "read" } as never);
     await db.insert(S.artifacts).values({ id: `${P}pubart`, sourceId: `${P}pubsrc`, studentId: PUB, kind: "repo", title: "archive", url: "https://github.com/tvell/archive", text: "It indexes letters by date.", trust: "verified", contentHash: "hpub" } as never);
     await db.insert(S.graphNodes).values({ id: `${P}pubwork`, studentId: PUB, type: "project", label: `${BLOCKED} archive`, summary: "A letter index.", visible: true, key: `${P}pubwork` } as never);
@@ -456,7 +458,7 @@ describe.skipIf(!ok)("recorder (test database)", () => {
     expect(json).toContain("candidate a kept the books for the co-op.");
 
     // The same search with one real student in its pool, filtered out before judging, is refused.
-    await db.insert(S.students).values({ id: `${P}real`, name: "Sol Mercer", email: "smercer@yale.edu", classYear: 2027, major: "Physics", published: true, isSample: false, preferences: { openTo: ["internship"], roleKinds: [], stages: [], domains: [], blockedCompanies: [], note: "" } } as never);
+    await db.insert(S.students).values({ id: `${P}real`, name: "Sol Mercer", email: "smercer@yale.edu", classYear: 2027, major: "Physics", published: false, isSample: false, preferences: { openTo: ["internship"], roleKinds: [], stages: [], domains: [], blockedCompanies: [], note: "" } } as never);
     await db.insert(S.matchRuns).values({ id: `${P}search3`, roleId: `${P}role2`, status: "done", pool: 2, eligible: 1, judged: 1, shortlisted: 1, filteredBy: {}, stats: { requirements }, startedAt: new Date(t0.getTime() + 5000), finishedAt: new Date(t0.getTime() + 6000) } as never);
     await db.insert(S.candidates).values([
       { id: `${P}cand_r3`, matchRunId: `${P}search3`, roleId: `${P}role2`, studentId: `${P}other`, alias: "Candidate A", rank: 1, score: 80, workFit: 80, verdict: "shortlisted", requirementResults: [{ requirementId: "r1", level: 3, evidenceIds: [`${P}rev`], note: "Kept the books." }] },
