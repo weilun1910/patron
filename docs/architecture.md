@@ -214,9 +214,21 @@ Each call runs in one of two modes. An **interactive** call is one a person wait
 
 Profile builds and searches take a minute or more, so the page shows them as they happen. Each job writes events to `run_events` with `emit(runId, type, data)` from `src/server/events.ts`, numbered 1, 2, 3 within the run. Match events are checked against a strict schema in `src/match/events.ts` before they're stored, and may only carry aliases, counts and scores.
 
-The page polls `GET /api/runs/[runId]?after=<seq>&owner=<id>` every 600 ms through `useRun` in `src/components/use-run.ts`. `owner` must be the student id for a profile build or the role id for a search, or the route answers 404. `useRun` plays the events back at a readable pace, and stops when the route reports the run finished, failed, missing, or silent for 5 minutes. `reduceMatch` in `src/components/startup/match-funnel.tsx` turns match events into the funnel animation. A profile build always ends with `run.finished` or `run.failed` from `finishRun`, and a search ends with the same pair from `src/match/run.ts`.
+The page polls `GET /api/runs/[runId]?after=<seq>&owner=<id>` every 600 ms through `useRun` in `src/components/use-run.ts`. `owner` must be the student id for a profile build or the role id for a search, or the route answers 404. `useRun` plays the events back at a readable pace, and stops when the route reports the run finished, failed, missing, or silent for 5 minutes. When it reaches a `run.resumed` event it empties what it was showing, so the screen replays the new pass from the start (next section). `reduceMatch` in `src/components/startup/match-funnel.tsx` turns match events into the funnel animation. A profile build always ends with `run.finished` or `run.failed` from `finishRun`, and a search ends with the same pair from `src/match/run.ts`.
 
-Both kinds of job run inside the Next.js server process, and their promises are kept on `globalThis` so they survive hot reloads. Both also register with Next's `after()` (profile jobs through `keepAlive` in `src/core/keep-alive.ts`), which keeps the request alive until the job finishes. Without it, a host like Vercel could freeze the function as soon as the page had its answer. The pages whose buttons start jobs set `maxDuration = 800`, the most Vercel Pro allows.
+Both kinds of job run inside the Next.js server process, and their promises are kept on `globalThis` so they survive hot reloads. Both also register with Next's `after()` (profile jobs through `keepAlive` in `src/core/keep-alive.ts`), which keeps the request alive until the job finishes. Without it, a host like Vercel could freeze the function as soon as the page had its answer. The pages whose buttons start jobs, and the poll route, set `maxDuration = 300`, the most Vercel's free Hobby plan allows.
+
+## Picking up a job that was cut off
+
+A host can stop a function partway through a job. Vercel's Hobby plan stops one after 300 seconds, and a build with many sources can need about six minutes. So every job started from the app holds a **lease** on its run, which is a row in `run_leases` that the job renews every 10 seconds while it works. The functions are in `src/server/run-lease.ts`, and `leased(runId, worker, job)` runs a job inside one.
+
+When a poll of a running run brings nothing new, `GET /api/runs/[runId]` calls `resumeIfAbandoned` in `src/server/resume.ts`. If the lease has gone 35 seconds without a beat, the job is gone, and the poll takes the lease over. That's one SQL statement on the database clock, so when two tabs poll at once only one of them wins. The poll then checks that the run is still running, and for a search that the requirements haven't changed since it started. It writes a `run.resumed` event and starts the same job again under the same run id, in the background of that poll. The new pass starts from the beginning. Every model answer the first pass finished is in the cache, so the second pass gets through that part at once and only pays for what was left. Artifacts, evidence and nodes have stable ids, so it writes the same rows again instead of adding new ones.
+
+A run gets six passes in all, counting the first. After that, the poll marks it failed and the page says it kept getting cut off. Runs with no lease row are never picked up. Scripts (the seeds, the eval, `runMatch`) hold none, so a seed rebuilding a student can't start a second job from someone's open page, and runs from before leases existed still go stalled after 5 minutes as before. Leases are best effort. If the table is missing or the database hiccups, jobs run as they did before, and the log says so.
+
+A host might freeze a function instead of stopping it, so an old pass can wake up after a new one has taken it over. Every event, and every write that ends a run, checks in the same SQL statement that its pass still holds the lease. A pass that finds it gone writes nothing more to that run. Its other writes still land, which is harmless for a build (both passes write the same rows) and can show a re-check suggestion twice. The comment at the top of `run-lease.ts` goes through each case.
+
+Nothing polls while the tab is closed. A search is picked up again when someone opens its role page, which follows a running search on its own. A build is picked up when someone presses the button again, because the student page only follows a build it started in the same tab.
 
 ## The data model
 
@@ -229,6 +241,7 @@ The tables are defined in `src/db/schema/`. JSON columns hold structured fields 
 | core.ts | llm_slots, llm_model_state | the shared rate limiter |
 | core.ts | run_events | progress events, keyed by run and seq |
 | core.ts | owner_keys | the hash of each profile's or startup's owner key (online only) |
+| leases.ts | run_leases | which pass of a job holds each run, its last beat and how many passes it has had |
 | profile.ts | students | profile, preferences, published flag and the saved summary |
 | profile.ts | sources | what the student added, and whether Patron may read it |
 | profile.ts | artifacts | the text read from each source, with a content hash |
@@ -283,6 +296,6 @@ On the shared online copy, `PATRON_REQUIRE_OWNER=1` makes each profile and start
 - There is **no real login**. On a laptop, the "Viewing as" picker stands in for one and every action trusts the id it's given. Online, owner keys and the optional team passcode keep teammates apart and strangers out, but a key lives in one browser and is lost with its cookies unless the owner kept the edit link. Before real users touch it, students need Yale sign-in, founders need work-email sign-in, and the owner keys should become accounts.
 - **Sample startups are open to everyone online**, so teammates can run searches from them. That means a student who approves an intro from a sample startup shows their full profile to anyone who opens that startup.
 - There are **no payments**.
-- Profile builds and searches run **inside the Next.js server process**, kept alive with `after()`. On Vercel that's up to 800 seconds on Pro and 300 on Hobby. A longer build fails, and pressing the button again reuses every model answer already saved.
+- Profile builds and searches run **inside the Next.js server process**, kept alive with `after()`. On Vercel that's up to 800 seconds on Pro and 300 on Hobby. A job that runs longer is cut off and started again by the page following it, which only happens while someone has that page open ("Picking up a job that was cut off" above). None of this has been tried on Vercel itself yet.
 - **Uploads go to a Vercel Blob store** when one is connected (`BLOB_STORE_ID` or `BLOB_READ_WRITE_TOKEN`), and to `data/uploads` on disk otherwise. Online they're capped at 4 MB, because Vercel takes at most 4.5 MB in one request.
 - The Gemini key is on the **free tier**, which caps calls per minute and per day. [running.md](running.md) explains what that means and how to lift it.

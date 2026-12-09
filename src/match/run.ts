@@ -13,6 +13,8 @@ import { runPipeline, type MatchOutcome } from "./pipeline";
 import { runIsStalled } from "./activity";
 import type { Shortfall } from "./score";
 import { loadPool } from "./store";
+import { keepAlive } from "../core/keep-alive";
+import { leased, leaseHeld, openLease } from "../server/run-lease";
 
 type Jobs = Map<string, Promise<MatchRunRecord>>;
 const g = globalThis as unknown as { __patronMatchJobs?: Jobs };
@@ -76,7 +78,7 @@ export const ABANDONED_NOTE = "This search stopped before it finished, so Patron
 export const SUPERSEDED_NOTE = "The requirements changed during this search, so Patron started a new one on the new list.";
 
 /** The requirement list a run judges, compared by what matters to the judge. */
-function requirementsKey(reqs: Requirement[]): string {
+export function requirementsKey(reqs: Requirement[]): string {
   return JSON.stringify(reqs.map((q) => [q.id, q.text.trim(), q.kind, q.weight]));
 }
 
@@ -164,7 +166,7 @@ async function execute(runId: string, role: typeof roles.$inferSelect, startup: 
     const failed = await db
       .update(matchRuns)
       .set({ status: "failed", error: message.slice(0, 2000), note: publicMessage(message), finishedAt: new Date() })
-      .where(and(eq(matchRuns.id, runId), eq(matchRuns.status, "running")))
+      .where(and(eq(matchRuns.id, runId), eq(matchRuns.status, "running"), leaseHeld(runId)))
       .returning({ id: matchRuns.id });
     if (failed.length) await emit("run.failed", { message: publicMessage(message) });
     await deps.flush(runId);
@@ -182,11 +184,12 @@ function publicMessage(m: string): string {
 
 /**
  * Saves a finished run in one transaction, only while the run is still "running". A worker that went silent and
- * was replaced (or whose list was superseded) finds its run closed and writes nothing. Returns false then.
+ * was replaced (or whose list was superseded) finds its run closed and writes nothing. Returns false then. So does a
+ * pass whose run a newer pass took over (src/server/run-lease.ts).
  */
 async function persist(runId: string, role: typeof roles.$inferSelect, startupId: string, r: MatchOutcome, costUsd: number, ms: number): Promise<boolean> {
   return db.transaction(async (db) => {
-    const [live] = await db.select({ status: matchRuns.status }).from(matchRuns).where(eq(matchRuns.id, runId)).for("update");
+    const [live] = await db.select({ status: matchRuns.status }).from(matchRuns).where(and(eq(matchRuns.id, runId), leaseHeld(runId))).for("update");
     if (live?.status !== "running") return false;
     if (r.candidates.length) {
       await db.insert(candidates).values(
@@ -279,7 +282,11 @@ export async function runMatch(roleId: string, d: RunDeps = {}): Promise<MatchRu
 export async function startMatch(roleId: string, d: RunDeps = {}): Promise<{ runId: string }> {
   const { runId, role, startup, existing } = await createRun(roleId, { founder: true });
   if (existing) return { runId };
-  const p = execute(runId, role, startup, d).finally(() => jobs.delete(runId));
+  // The lease lets the page following this search start it again if the host cuts it off (src/server/resume.ts).
+  const worker = await openLease(runId);
+  const p: Promise<MatchRunRecord> = leased(runId, worker, () => execute(runId, role, startup, d)).finally(() => {
+    if (jobs.get(runId) === p) jobs.delete(runId);
+  });
   jobs.set(runId, p);
   p.catch(() => {});
   try {
@@ -289,6 +296,26 @@ export async function startMatch(roleId: string, d: RunDeps = {}): Promise<{ run
     // Not inside a request scope (scripts, tests): the held promise keeps the process busy until it finishes.
   }
   return { runId };
+}
+
+/**
+ * Starts a search again under the same run id, after the pass before it was cut off. The caller has taken over the
+ * run's lease as `worker` and checked that the run is still running on the same requirements (src/server/resume.ts).
+ * Returns once the job is registered. The new pass starts from the beginning and replays cached model answers.
+ */
+export async function resumeMatch(runId: string, worker: string, d: RunDeps = {}): Promise<void> {
+  const p: Promise<MatchRunRecord> = leased(runId, worker, async () => {
+    const [run] = await db.select().from(matchRuns).where(eq(matchRuns.id, runId));
+    const [role] = run ? await db.select().from(roles).where(eq(roles.id, run.roleId)) : [];
+    const [startup] = role ? await db.select().from(startups).where(eq(startups.id, role.startupId)) : [];
+    if (!run || !role || !startup) throw new Error(`Search ${runId} can't be resumed: its role or startup is gone`);
+    return execute(runId, role, startup, d);
+  }).finally(() => {
+    if (jobs.get(runId) === p) jobs.delete(runId);
+  });
+  jobs.set(runId, p);
+  p.catch((e) => console.error(`[match] resumed run ${runId} failed:`, e instanceof Error ? e.message : e));
+  await keepAlive(p);
 }
 
 /** Waits for a background run started in this process (scripts and tests). */

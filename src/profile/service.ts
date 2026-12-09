@@ -18,6 +18,7 @@ import { TEXT_CAP } from "../ingest/text";
 import { isBanned } from "../ingest/types";
 import { toArtifactNoText, toEdge, toEvidence, toNode, toSource, toStudent, toSuggestion, WORK_TYPES } from "./store";
 import { keepAlive } from "../core/keep-alive";
+import { leased, openLease } from "../server/run-lease";
 
 /** A summary refresh waiting out its debounce. `settle` lets go of the request that is keeping it alive. */
 type PendingRefresh = { timer: NodeJS.Timeout; settle: () => void };
@@ -227,7 +228,9 @@ export async function startProfileBuild(studentId: string, opts: { pace?: number
   const runId = id("run");
   // The row exists before the id is returned, so the page's first poll always finds the run.
   await db.insert(profileRuns).values({ id: runId, studentId, kind: "profile", status: "running" }).onConflictDoNothing();
-  await background(`build:${studentId}:${runId}`, () => buildProfile(studentId, runId, { pace: opts.pace ?? 60 }));
+  // The lease lets the page following this build start it again if the host cuts it off (src/server/resume.ts).
+  const worker = await openLease(runId);
+  await background(`build:${studentId}:${runId}`, () => leased(runId, worker, () => buildProfile(studentId, runId, { pace: opts.pace ?? 60 })));
   return { runId };
 }
 
@@ -240,8 +243,19 @@ export async function startRecheck(studentId: string): Promise<{ runId: string }
   if (live) return { runId: live };
   const runId = id("run");
   await db.insert(profileRuns).values({ id: runId, studentId, kind: "recheck", status: "running" }).onConflictDoNothing();
-  await background(`recheck:${studentId}:${runId}`, () => recheckSources(studentId, runId));
+  const worker = await openLease(runId);
+  await background(`recheck:${studentId}:${runId}`, () => leased(runId, worker, () => recheckSources(studentId, runId)));
   return { runId };
+}
+
+/**
+ * Starts a build or re-check again under the same run id, after the pass before it was cut off. The caller has taken
+ * over the run's lease as `worker` and checked that the run is still running (src/server/resume.ts). Returns once the
+ * job is registered. The new pass starts from the beginning and replays cached model answers.
+ */
+export async function resumeProfileRun(studentId: string, runId: string, kind: "profile" | "recheck", worker: string): Promise<void> {
+  if (kind === "profile") await background(`build:${studentId}:${runId}`, () => leased(runId, worker, () => buildProfile(studentId, runId, { pace: 60 })));
+  else await background(`recheck:${studentId}:${runId}`, () => leased(runId, worker, () => recheckSources(studentId, runId)));
 }
 
 /* ---------------- graph edits ---------------- */

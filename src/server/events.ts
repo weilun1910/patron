@@ -7,12 +7,16 @@ import { and, asc, eq, gt, sql } from "drizzle-orm";
 import { db, ready } from "../db/client";
 import { runEvents } from "../db/schema";
 import type { RunEvent } from "../core/types";
+import { fence, fencedWorkers, heldBy, leaseWorker } from "./run-lease";
 
 const chains = new Map<string, Promise<void>>();
 
 export function emit(runId: string, type: string, data: Record<string, unknown>): Promise<void> {
+  // A pass of a leased job that lost its run to a newer pass writes nothing more to it (src/server/run-lease.ts).
+  const worker = leaseWorker(runId);
+  if (worker && fencedWorkers.has(worker)) return Promise.resolve();
   const prev = chains.get(runId) ?? Promise.resolve();
-  const next = prev.then(() => insertEvent(runId, type, data)).catch((e) => {
+  const next = prev.then(() => insertEvent(runId, type, data, worker)).catch((e) => {
     console.error(`[events] emit ${type} failed for ${runId}:`, e instanceof Error ? e.message : e);
   });
   chains.set(runId, next);
@@ -22,15 +26,19 @@ export function emit(runId: string, type: string, data: Record<string, unknown>)
   return next;
 }
 
-async function insertEvent(runId: string, type: string, data: Record<string, unknown>) {
+async function insertEvent(runId: string, type: string, data: Record<string, unknown>, worker: string | null) {
   await ready();
   const payload = JSON.parse(JSON.stringify(data ?? {})) as Record<string, unknown>;
+  // From a leased job, the event lands only while that job still holds the run, checked in the same statement.
+  const held = worker ? sql`having ${heldBy(runId, worker)}` : sql``;
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
-      await db.execute(sql`
+      const rows = await db.execute(sql`
         insert into run_events (run_id, seq, at, type, data)
         select ${runId}, coalesce(max(seq), 0) + 1, now(), ${type}, ${JSON.stringify(payload)}::jsonb
-        from run_events where run_id = ${runId}`);
+        from run_events where run_id = ${runId} ${held}
+        returning seq`);
+      if (worker && rows.length === 0) fence(worker, runId);
       return;
     } catch (e) {
       const code = (e as { code?: string }).code;

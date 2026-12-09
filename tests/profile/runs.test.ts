@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // A fake profile_runs table and build jobs that never finish on their own, so the tests see only what the start
 // functions do before they return. No network, no Postgres.
 type Run = { id: string; studentId: string; kind: string; status: string; startedAt: Date; error?: string | null };
-const state = vi.hoisted(() => ({ runs: new Map<string, Run>(), stalled: new Set<string>() }));
+const state = vi.hoisted(() => ({ runs: new Map<string, Run>(), stalled: new Set<string>(), leases: [] as Array<{ runId: string; worker: string | null }> }));
 
 vi.mock("../../src/db/client", () => {
   // Conditions are recorded as plain objects by the drizzle-orm mock below and checked here.
@@ -57,11 +57,20 @@ vi.mock("../../src/profile/recheck", () => ({
   recheckSources: () => new Promise(() => {}),
   applySuggestion: async () => {},
 }));
+// Leases are tested in tests/hosting/run-lease.test.ts and run-lease-db.test.ts. Here they only record what was asked.
+vi.mock("../../src/server/run-lease", () => ({
+  openLease: async (runId: string) => `wrk_${runId}`,
+  leased: (runId: string, worker: string | null, job: () => Promise<unknown>) => {
+    state.leases.push({ runId, worker });
+    return job();
+  },
+}));
 
 import { STALLED_RUN_ERROR, startProfileBuild, startRecheck } from "../../src/profile/service";
 
 beforeEach(() => {
   state.stalled.clear();
+  state.leases.length = 0;
 });
 
 describe("run ids", () => {
@@ -72,6 +81,23 @@ describe("run ids", () => {
   it("a recheck's run row exists when startRecheck resolves", async () => {
     const { runId } = await startRecheck("stu_test_recheck");
     expect(state.runs.get(runId)).toMatchObject({ id: runId, studentId: "stu_test_recheck", kind: "recheck", status: "running" });
+  });
+});
+
+describe("leases", () => {
+  it("a build and a recheck started from the app each run inside a lease on their own run", async () => {
+    const build = await startProfileBuild("stu_lease_build");
+    const recheck = await startRecheck("stu_lease_recheck");
+    expect(state.leases).toEqual([
+      { runId: build.runId, worker: `wrk_${build.runId}` },
+      { runId: recheck.runId, worker: `wrk_${recheck.runId}` },
+    ]);
+  });
+  it("a second click on a running build opens no second lease", async () => {
+    const a = await startProfileBuild("stu_lease_twice");
+    const b = await startProfileBuild("stu_lease_twice");
+    expect(b.runId).toBe(a.runId);
+    expect(state.leases).toHaveLength(1);
   });
 });
 

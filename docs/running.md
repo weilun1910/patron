@@ -103,7 +103,7 @@ The online copy is shared, so it keeps people's things apart. On a laptop none o
 - **Samples are shared.** Everyone can read the sample students, and nobody can change them. The sample startups stay open, so anyone can run a search from one.
 - **"Viewing as" lists the samples and what you made,** since nothing else would open for you.
 - **PDFs can be up to 4 MB,** because Vercel takes at most 4.5 MB in one request. On a laptop the limit stays at 15 MB.
-- **A profile build or a search gets 300 seconds at a time,** which is the most the free Hobby plan allows. On Vercel Pro you can raise `maxDuration` to 800 in `src/app/student/[id]/page.tsx` and `src/app/startup/[id]/roles/[roleId]/page.tsx`.
+- **A profile build or a search gets 300 seconds at a time,** which is the most the free Hobby plan allows. On Vercel Pro you can raise `maxDuration` to 800 in `src/app/student/[id]/page.tsx`, `src/app/startup/[id]/roles/[roleId]/page.tsx` and `src/app/api/runs/[runId]/route.ts`.
 
 ### Setting it up
 
@@ -131,7 +131,7 @@ DATABASE_URL="<the unpooled Neon URL>" npm run db:push
 Two things are different from Pro.
 
 - **Vercel's login can't let the whole team in.** On Hobby it lets in the account owner and only one other person. Set `PATRON_SITE_PASSCODE` to a long passcode instead, like four random words, and send it with the link. Anyone without it lands on a page that asks for it, and their browser remembers it for 90 days. Changing the passcode signs everyone out.
-- **Functions can run for 300 seconds at most.** The two pages whose buttons start builds and searches are already set to that. A build as big as Felix's (15 sources) can run past it.
+- **Functions can run for 300 seconds at most.** The two pages whose buttons start builds and searches are already set to that. A build as big as Felix's (15 sources) needs about six minutes, so Vercel cuts it off partway. When that happens, the page following it notices within about 40 seconds and starts it again under the same run, with nobody pressing anything. The second pass reuses every model answer the first one finished, so it gets through that part quickly and only pays for what was left. On screen, the build starts over from the top and runs to its end. A run that keeps getting cut off stops after six passes and says so. Nothing picks a run back up while nobody has it open, though. If the tab was closed, a search starts again once someone opens its role page, and a build once someone presses the button again.
 
 ### A profile made before the keys
 

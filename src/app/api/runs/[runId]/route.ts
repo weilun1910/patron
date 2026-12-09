@@ -5,6 +5,12 @@ import { matchRuns } from "@/db/schema/matching";
 import { profileRuns } from "@/db/schema/profile";
 import { eventsSince } from "@/server/events";
 import { canFollowRun } from "@/server/ownership";
+import { resumeIfAbandoned } from "@/server/resume";
+
+// A job that was cut off is started again in the background of the poll that notices it (src/server/resume.ts), and
+// the host waits for it up to this many seconds, the most Vercel's free Hobby plan allows. If it is cut off again, a
+// later poll picks it up again.
+export const maxDuration = 300;
 
 /** A run with no new event for this long is treated as stopped (the process running it has gone). */
 const STALL_MS = 5 * 60 * 1000;
@@ -24,7 +30,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ runI
   const headers = { "Cache-Control": "no-store" };
   await ready();
 
-  const [profile] = await db.select({ owner: profileRuns.studentId, status: profileRuns.status, startedAt: profileRuns.startedAt }).from(profileRuns).where(eq(profileRuns.id, runId));
+  const [profile] = await db.select({ owner: profileRuns.studentId, status: profileRuns.status, startedAt: profileRuns.startedAt, kind: profileRuns.kind }).from(profileRuns).where(eq(profileRuns.id, runId));
   const [match] = profile ? [] : await db.select({ owner: matchRuns.roleId, status: matchRuns.status, startedAt: matchRuns.startedAt }).from(matchRuns).where(eq(matchRuns.id, runId));
   const run = profile ?? match;
   const missing = () => Response.json({ events: [], status: "missing", stalled: false }, { status: 404, headers });
@@ -35,7 +41,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ runI
 
   const events = await eventsSince(runId, after);
   let stalled = false;
-  if (run.status === "running" && !events.length) {
+  // Nothing new from a running run: if its job was cut off, start it again here. A run picked up (or ended) here has
+  // an event on its way, so it isn't stalled.
+  const resumed = run.status === "running" && !events.length && (await resumeIfAbandoned({ runId, kind: profile ? (profile.kind === "recheck" ? "recheck" : "profile") : "match", owner: run.owner }));
+  if (run.status === "running" && !events.length && !resumed) {
     const [last] = await db.select({ at: runEvents.at }).from(runEvents).where(eq(runEvents.runId, runId)).orderBy(desc(runEvents.seq)).limit(1);
     const lastAt = (last?.at ?? run.startedAt)?.getTime() ?? Date.now();
     stalled = Date.now() - lastAt > STALL_MS;

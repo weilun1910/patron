@@ -4,8 +4,9 @@ import { getShortlist, getStartup } from "@/server/startups";
 import { startupPage } from "@/server/ownership";
 
 // How long the actions on this page may keep running on a host (seconds). A search runs in the background of the
-// click that starts it. 300 is the most Vercel's free Hobby plan allows. On Pro this can go up to 800
-// (docs/running.md, "Putting it online").
+// click that starts it. 300 is the most Vercel's free Hobby plan allows. A search still going at 300 seconds gets cut
+// off, and the page following it starts it again under the same run (src/server/resume.ts). On Pro this can go up to
+// 800 (docs/running.md, "Putting it online").
 export const maxDuration = 300;
 
 export default async function RolePage({ params, searchParams }: { params: Promise<{ id: string; roleId: string }>; searchParams: Promise<{ edit?: string }> }) {

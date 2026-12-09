@@ -4,8 +4,9 @@ import { getProfile, getStrengtheningTips, listSuggestions } from "@/server/stud
 import { studentPage } from "@/server/ownership";
 
 // How long the actions on this page may keep running on a host (seconds). A profile build runs in the background of the
-// click that starts it. 300 is the most Vercel's free Hobby plan allows. On Pro this can go up to 800
-// (docs/running.md, "Putting it online").
+// click that starts it. 300 is the most Vercel's free Hobby plan allows. A build still going at 300 seconds gets cut
+// off, and the page following it starts it again under the same run (src/server/resume.ts). On Pro this can go up to
+// 800 (docs/running.md, "Putting it online").
 export const maxDuration = 300;
 
 export default async function StudentHome({ params }: { params: Promise<{ id: string }> }) {

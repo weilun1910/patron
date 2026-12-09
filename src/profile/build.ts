@@ -9,6 +9,7 @@ import { ai as realAi, trackCost, type Ai, type ScarceMode } from "../ai/gemini"
 import { db, ready } from "../db/client";
 import { artifacts, evidence, graphEdges, graphNodes, profileRuns, sources, students } from "../db/schema";
 import { emit, flushEvents } from "../server/events";
+import { leaseHeld } from "../server/run-lease";
 import { scrubContacts, tidyText } from "../ingest/scrub";
 import { readGithubRepo } from "../ingest/github";
 import { readUrl, normUrl } from "../ingest/url";
@@ -41,7 +42,9 @@ export interface BuildOptions {
 
 /**
  * Ends a run: the profile_runs row always moves to done or failed (GET /api/runs reads it), even if writing the
- * final event fails. Event messages are plain; raw errors only go to the log.
+ * final event fails. Event messages are plain; raw errors only go to the log. A pass of a leased job writes its ending
+ * only while it still holds the run, so a pass that woke up after a newer one took over can't overwrite that one's
+ * ending (src/server/run-lease.ts).
  */
 export async function finishRun(runId: string, ok: boolean, data: Record<string, unknown>, extra: { stats?: Record<string, unknown>; error?: string } = {}) {
   try {
@@ -53,7 +56,7 @@ export async function finishRun(runId: string, ok: boolean, data: Record<string,
   await db
     .update(profileRuns)
     .set(ok ? { status: "done", stats: extra.stats ?? data, finishedAt: new Date() } : { status: "failed", error: (extra.error ?? "").slice(0, 1000), finishedAt: new Date() })
-    .where(eq(profileRuns.id, runId));
+    .where(and(eq(profileRuns.id, runId), leaseHeld(runId)));
 }
 
 async function pool<T>(items: T[], n: number, fn: (t: T) => Promise<void>) {
