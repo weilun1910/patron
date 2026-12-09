@@ -21,7 +21,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useReducedMotion } from "motion/react";
-import { beatAt, isWorkNode, pace, personName, type Recording } from "@/core/recording";
+import { beatAt, isWorkNode, pace, personName, type Recording, type Timeline } from "@/core/recording";
 import { cx } from "../ui";
 import { IconPause, IconPlay } from "../icons";
 import { type Frame, Masked, part, prog } from "./frame";
@@ -55,6 +55,8 @@ export interface RunPlayerProps {
   /** Draws a search with this view in place of SearchWeb, on a stage of `searchStage` (tall below the narrow breakpoint). */
   searchView?: React.ComponentType<SearchViewProps>;
   searchStage?: { wide: Stage; tall: Stage };
+  /** The timeline a custom search view was drawn for. Without it a search keeps the room's pace. Never used for a live run. */
+  searchPace?: (rec: Recording) => Timeline;
 }
 
 /** How long a loop holds the finished picture before it starts again. The band's end beat already holds it. */
@@ -62,14 +64,17 @@ const LOOP_PAUSE = 3200;
 const BAND_LOOP_PAUSE = 2500;
 const SPEEDS = [0.5, 1, 2];
 
-export function RunPlayer({ recording: rec, hideNames = true, autoplay = true, loop = false, compact = false, searchView: SearchView, searchStage }: RunPlayerProps) {
+export function RunPlayer({ recording: rec, hideNames = true, autoplay = true, loop = false, compact = false, searchView: SearchView, searchStage, searchPace }: RunPlayerProps) {
   const reduce = useReducedMotion() ?? false;
   // A run that was still going when the player opened keeps its natural pace for as long as this player is up.
   const [live] = useState(() => rec.status === "running");
   const isProfile = rec.kind !== "search";
   // The path the picture keeps in ink at rest. Its sentence is read aloud on the way too, so it's familiar at the end.
   const rested = useMemo(() => (isProfile ? keptProof(rec) : null), [rec, isProfile]);
-  const tl = useMemo(() => pace(rec, { live, compact, read: rested ? [rested.quote.id] : [] }), [rec, live, compact, rested]);
+  const tl = useMemo(
+    () => (searchPace && !live && rec.kind === "search" ? searchPace(rec) : pace(rec, { live, compact, read: rested ? [rested.quote.id] : [] })),
+    [rec, live, compact, rested, searchPace],
+  );
   const script = useMemo(() => buildScript(rec), [rec]);
   const spoken = useMemo(() => new Set(tl.beats.filter((b) => b.spoken).map((b) => b.index)), [tl]);
 
