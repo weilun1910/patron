@@ -52,7 +52,7 @@ export function StepProfile() {
       n={3}
       who="student"
       title="You see what it found and decide what counts."
-      lead="Your profile shows which source each piece of work came from and what it shows about you. Switch off a project and it stops counting, and startups can't see it. Nothing is matched until you publish."
+      lead="A source is a place you linked, like your site or a resume. Work is what Patron found there. One source can hold several projects, and one project can show up in several sources. Switch off a project and it stops counting, and startups can't see it. Nothing is matched until you publish."
     >
       <div ref={ref}>
         <Panel

@@ -38,13 +38,13 @@ export type LinkKind = "repo" | "link" | "pdf" | "describe";
 
 export const LINKED: Array<{ kind: LinkKind; typed: string; title: string; status: string }> = [
   { kind: "repo", typed: "maya-f/clinic-scheduler", title: "clinic-scheduler", status: "GitHub, not read yet" },
-  { kind: "link", typed: "maya-ferreira.example/notes/a-year-in", title: "A year of clinic-scheduler", status: "Not read yet" },
-  { kind: "pdf", typed: "Triage notes study.pdf", title: "Triage notes study.pdf", status: "Not read yet" },
+  { kind: "link", typed: "maya-ferreira.example", title: "maya-ferreira.example", status: "Personal site, not read yet" },
+  { kind: "pdf", typed: "Resume.pdf", title: "Resume.pdf", status: "Not read yet" },
   {
     kind: "describe",
     typed: "Summer 2026 at a university endowment office. I rebuilt the quarterly performance report so it runs from one spreadsheet model.",
-    title: "Summer at an endowment office",
-    status: "Not read yet",
+    title: "Note on a summer job",
+    status: "In her own words",
   },
 ];
 
@@ -82,17 +82,22 @@ export const DROPPED = { claim: "Led a team of five engineers.", why: "These wor
 const READ_AT = "2026-11-30T15:00:00.000Z";
 const source = (id: string, kind: Source["kind"], label: string, locator: string): Source => ({ id, studentId: SID, kind, label, locator, readAllowed: true, status: "read", error: null, contentHash: null, lastReadAt: READ_AT });
 
+/**
+ * Four places, three pieces of work, on purpose: her site has a page on the project and a page on her seminar study,
+ * and her resume has a line on all three. So no source is one piece of work, and no piece of work has one source.
+ */
 export const SOURCES: Source[] = [
   source("s1", "sample_pack", "clinic-scheduler (GitHub repo)", "A made-up repo, written for this page"),
-  source("s2", "url", "A year of clinic-scheduler", "maya-ferreira.example/notes/a-year-in"),
-  source("s3", "pdf", "Triage notes study.pdf", "Triage notes study.pdf"),
-  source("s4", "text", "Summer at an endowment office", "Summer 2026 at a university endowment office. I rebuilt the quarterly performance report so it runs from one spreadsheet model."),
+  source("s2", "url", "maya-ferreira.example", "maya-ferreira.example"),
+  source("s3", "pdf", "Resume.pdf", "Resume.pdf"),
+  source("s4", "text", "Note on a summer job", "Summer 2026 at a university endowment office. I rebuilt the quarterly performance report so it runs from one spreadsheet model."),
 ];
 
 export const ARTIFACTS: ArtifactLite[] = [
   { id: "a1", sourceId: "s1", title: "README.md", url: null, kind: "repo", trust: "verified" },
   { id: "a2", sourceId: "s2", title: "A year of clinic-scheduler", url: null, kind: "page", trust: "verified" },
-  { id: "a3", sourceId: "s3", title: "Triage notes study.pdf", url: null, kind: "document", trust: "document" },
+  { id: "a3", sourceId: "s2", title: "Triage notes study", url: null, kind: "page", trust: "verified" },
+  { id: "a5", sourceId: "s3", title: "Resume.pdf", url: null, kind: "document", trust: "self_reported" },
   { id: "a4", sourceId: "s4", title: "In her words", url: null, kind: "note", trust: "self_reported" },
 ];
 
@@ -105,9 +110,12 @@ export const EVIDENCE: EvidenceLite[] = [
   ev("e4", "a2", "verified", "customer_work", "Watched volunteers use the tool for six shifts and wrote down where they got stuck.", "I sat at the front desk for six Saturday shifts and wrote down every place a volunteer got stuck.", "What I learned at the desk"),
   ev("e5", "a2", "verified", "built", "Started the project on her own while volunteering at a clinic.", "I started it after my second month volunteering, when the paper sign-up sheet went missing twice in one week.", "Why I built it"),
   ev("e9", "a2", "verified", "built", "Built it in TypeScript and React on Postgres.", "The whole thing is TypeScript and React, with Postgres underneath.", "How it's built"),
-  ev("e6", "a3", "document", "measured_result", "Tested a tagging scheme on 600 triage notes and measured how often two readers agreed.", "Two readers agreed on 91% of the 600 notes after the second round of tagging.", "Page 6"),
-  ev("e7", "a3", "document", "researched", "Interviewed fourteen volunteers about how they write triage notes.", "I interviewed fourteen volunteers about what they write down and what they leave out.", "Page 2"),
+  ev("e6", "a3", "verified", "measured_result", "Tested a tagging scheme on 600 triage notes and measured how often two readers agreed.", "Two readers agreed on 91% of the 600 notes after the second round of tagging.", "Results"),
+  ev("e7", "a3", "verified", "researched", "Interviewed fourteen volunteers about how they write triage notes.", "I interviewed fourteen volunteers about what they write down and what they leave out.", "Method"),
   ev("e8", "a4", "self_reported", "built", "Rebuilt a quarterly performance report as one spreadsheet model.", "I rebuilt the quarterly performance report so it runs from one spreadsheet model.", ""),
+  ev("e10", "a5", "self_reported", "shipped", "Built a scheduling tool that three free clinics use.", "Built clinic-scheduler, a scheduling tool three student-run free clinics use for every shift.", "Projects"),
+  ev("e11", "a5", "self_reported", "researched", "Ran a seminar study of how clinic volunteers write triage notes.", "Seminar study: designed a tagging scheme for clinic triage notes and tested it on 600 notes.", "Research"),
+  ev("e12", "a5", "self_reported", "built", "Spent a summer as an analyst at a university endowment office.", "Summer analyst, university endowment office. Rebuilt the quarterly performance report.", "Experience"),
 ];
 
 const node = (id: string, type: GraphNode["type"], label: string, summary: string, extra: Partial<GraphNode> = {}): GraphNode => ({ id, studentId: SID, type, label, summary, visible: true, signalKey: null, meta: {}, ...extra });
@@ -133,7 +141,7 @@ export const NODES: GraphNode[] = [
 const edge = (from: string, to: string, strength: number, evidenceIds: string[]): GraphEdge => ({ id: `${from}-${to}`, studentId: SID, from, to, type: to.startsWith("g") ? "shows" : "demonstrates", strength, evidenceIds });
 
 export const EDGES: GraphEdge[] = [
-  edge("w1", "g1", 0.85, ["e1"]),
+  edge("w1", "g1", 0.85, ["e1", "e10"]),
   edge("w1", "g2", 0.8, ["e3"]),
   edge("w1", "g3", 0.7, ["e4"]),
   edge("w1", "g4", 0.6, ["e5"]),
@@ -143,8 +151,8 @@ export const EDGES: GraphEdge[] = [
   edge("w1", "k4", 0.6, ["e4"]),
   edge("w2", "g2", 0.55, ["e6"]),
   edge("w2", "k4", 0.5, ["e7"]),
-  edge("w2", "k5", 0.5, ["e6"]),
-  edge("w3", "k6", 0.3, ["e8"]),
+  edge("w2", "k5", 0.5, ["e6", "e11"]),
+  edge("w3", "k6", 0.3, ["e8", "e12"]),
 ];
 
 /* ---------- step 4: the job post and what Patron makes of it ---------- */
