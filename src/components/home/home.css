@@ -234,9 +234,9 @@
 }
 .hv2-full-column {
   min-height: min(100svh, 900px);
-  /* The same air above the block as below it: the first band covers the last 28px of the foot. */
   padding-top: calc(var(--hv2-bar) + 56px);
-  padding-bottom: 84px;
+  /* The block sits at the foot of the film. The first band covers the last 28px. */
+  padding-bottom: 72px;
 }
 /* Beside the picture the block is taller on a taller window, and the spare height goes between its groups. */
 @media (min-width: 1024px) {

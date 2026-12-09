@@ -41,8 +41,8 @@ export function HeroFilm(film: FilmProps) {
     <MotionConfig reducedMotion="user">
       <section className="hv2-full night relative isolate">
         <Film {...film} at={AT} className="hv2-film-dim hv2-film-back" />
-        <div className={cx(COLUMN, "hv2-full-column relative z-10 flex flex-col justify-center")}>
-          {/* Beside the picture the two halves share a top and a bottom. The left half is three groups (the words, the doors, the links) with the spare height split evenly between them. The block sits in the middle of the film, as far from the bar as from the sheet below, and grows with the window so the groups have air between them (.hv2-full-two in home.css). */}
+        <div className={cx(COLUMN, "hv2-full-column relative z-10 flex flex-col justify-end")}>
+          {/* Beside the picture the two halves share a top and a bottom. The left half is three groups (the words, the doors, the links) with the spare height split evenly between them. The block sits at the foot of the film, and grows with the window so the groups have air between them (.hv2-full-two in home.css). */}
           <div className={cx(TWO, "hv2-full-two items-stretch gap-y-10")}>
             <div className="flex flex-col lg:justify-between">
               <div>
