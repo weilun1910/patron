@@ -95,7 +95,8 @@ A page is an opening and then a short stack of sections inside one `<main>`. Not
 
 **How the page opens**
 
-- A page of its own (a chooser, the career office dashboard, admin, a form): `<Opening title lead>` on night. Add `tall` when it is a page someone lands on from the top bar.
+- A page of its own (a chooser, admin, a form): `<Opening title lead>` on night. Add `tall` when it is a page someone lands on from the top bar.
+- A page that is a tool someone checks (the career office dashboard) uses the tool frame in `src/components/kit/tool.tsx`. `<Strip title line aside>` is a short strip of night, about 130px tall, with the title, one line and a note. Everything else goes in one `<Board>`: a tight grid of `<Tile>`s for counts and `<Panel>`s for a chart, a table or a feed. A tool has no `<Section>`s, because what someone looks for should be on the first screen or one short scroll below it. Numerals are in the sans and only as large as a tile needs. The serif is for the title and the panel headings.
 - A page under `/startup/[id]`: the layout already draws the startup's tabs on night. The page brings its own `<Opening>` with its own title, and the night carries on from the tabs into it. Use `eyebrow` for where the page sits ("Roles at Phinity Labs") and `mark` for the startup's logo at 64 on the startup's own page.
 - A page under `/student/[id]`: the layout's opening already shows the student's photo, name and tabs, so the page brings none. It starts on the sheet with `<Section tight>` and `<SectionHeading as="h1">` as its title.
 - `tone="paper"` puts the title on the sheet instead. Keep it for a page with almost nothing to announce. A form still opens on night, with the form in a raised card on the sheet.
