@@ -2,7 +2,7 @@
  * Reads the student side (students, sources, artifacts, evidence and work nodes) into the shapes matching needs.
  * Visible evidence = evidence whose work node is visible and whose source the student still allows Patron to read.
  */
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "../db/client";
 import { artifacts, evidence, graphEdges, graphNodes, sources, students } from "../db/schema/profile";
 import { founderFeedback, intros, withdrawals } from "../db/schema/matching";
@@ -53,7 +53,8 @@ export interface StudentBundle {
 }
 
 export async function loadBundles(studentIds?: string[]): Promise<StudentBundle[]> {
-  const st = studentIds ? (studentIds.length ? await db.select().from(students).where(inArray(students.id, studentIds)) : []) : await db.select().from(students);
+  // A profile the admin page removed is never matched, and every founder view treats it as gone (src/intros/access.ts).
+  const st = studentIds && !studentIds.length ? [] : await db.select().from(students).where(and(studentIds ? inArray(students.id, studentIds) : undefined, isNull(students.removedAt)));
   if (!st.length) return [];
   const ids = st.map((s) => s.id);
   const [src, art, nodes, edges, ev] = await Promise.all([

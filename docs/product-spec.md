@@ -75,3 +75,9 @@ Also built now because they are cheap and make the product whole: limit which st
 - Anonymity vs evidence links: before approval the founder sees each piece of evidence described, with identifying names and the link locked. After approval the links open.
 - "Continuously checks sources" is a re-check that produces suggestions the student accepts or dismisses, with an auto-apply setting.
 - No personality scoring. Signals are capabilities with evidence (for example "shipped to real users", "customer-facing").
+
+## The admin page
+
+Felix runs Patron, so he needs a way to take someone off it. `/admin` lists every student and every startup, newest first, with how much each has added. A row opens to the fuller picture: a student's sources, profile builds, shortlists and intros, or a startup's roles, searches and intros.
+
+Removing is the everyday action, and it can be undone. A removed student or startup leaves every list, picker, search and shortlist, and the career office numbers stop counting it. Put back returns it as it was.

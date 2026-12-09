@@ -110,7 +110,12 @@ async function main() {
   const force = args.includes("--yes");
   const t0 = Date.now();
   const spend0 = await spendSoFar();
-  const all = loadFixtures(only);
+  // A profile removed on the admin page stays removed: the seed neither rebuilds it nor brings it back.
+  const removed = new Set((await db.select({ id: students.id }).from(students).where(isNotNull(students.removedAt))).map((r) => r.id));
+  const loaded = loadFixtures(only);
+  const all = loaded.filter((f) => !removed.has(`stu_${f.id}`));
+  const skipped = loaded.filter((f) => removed.has(`stu_${f.id}`)).map((f) => f.id);
+  if (skipped.length) console.log(`[seed:students] skipping ${skipped.join(", ")}: removed on the admin page. Put them back there to seed them again.`);
   console.log(`[seed:students] ${all.length} fixture students: ${all.map((f) => f.id).join(", ")}`);
 
   // Budget: text calls draw on the fast chain's models (batch calls skip models with a daily cap under 100).

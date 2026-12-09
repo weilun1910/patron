@@ -17,6 +17,8 @@ export const startups = pgTable("startups", {
   /** Fixture folder name, so seeding is idempotent. */
   fixtureKey: text("fixture_key"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Set when the admin page removes the startup: it leaves every list and its roles can't be searched until put back. */
+  removedAt: timestamp("removed_at", { withTimezone: true }),
 });
 
 export const roles = pgTable(

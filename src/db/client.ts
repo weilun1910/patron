@@ -47,7 +47,7 @@ export const db: Db = new Proxy({} as Db, {
   },
 });
 
-const REQUIRED_TABLES = ["llm_calls", "llm_cache", "run_events", "llm_slots", "llm_model_state", "students", "sources", "artifacts", "evidence", "graph_nodes", "graph_edges", "suggestions", "profile_runs"];
+const REQUIRED_TABLES = ["llm_calls", "llm_cache", "run_events", "llm_slots", "llm_model_state", "students", "sources", "artifacts", "evidence", "graph_nodes", "graph_edges", "suggestions", "profile_runs", "admin_actions"];
 
 /**
  * Makes sure the schema exists. Outside Next it applies the schema (idempotent push) if tables are missing.

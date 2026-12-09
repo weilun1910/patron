@@ -17,6 +17,8 @@ export const students = pgTable("students", {
   /** Anonymized evidence previews for the summary (EvidencePreview[]), written by the profile build. */
   anonymizedEvidence: jsonb("anonymized_evidence").notNull().default([]).$type<unknown[]>(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Set when the admin page removes the profile: it leaves every list, search and shortlist until put back. */
+  removedAt: timestamp("removed_at", { withTimezone: true }),
 });
 
 export const sources = pgTable(

@@ -26,7 +26,7 @@
 import "../src/core/env";
 import fs from "node:fs";
 import path from "node:path";
-import { and, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { spendSoFar } from "../src/ai/gemini";
 import { llmCalls } from "../src/db/schema";
 import { runEvents } from "../src/db/schema/core";
@@ -109,8 +109,14 @@ function studentKeys(): Map<string, string> {
   return m;
 }
 
+/** The sample startups removed on the admin page, by id and fixture key. The seed leaves them exactly as they are. */
+async function removedFixtures(): Promise<{ ids: Set<string>; keys: Set<string> }> {
+  const rows = await db.select({ id: startups.id, key: startups.fixtureKey }).from(startups).where(and(isNotNull(startups.fixtureKey), isNotNull(startups.removedAt)));
+  return { ids: new Set(rows.map((r) => r.id)), keys: new Set(rows.map((r) => r.key!)) };
+}
+
 async function resetFixtureStartups() {
-  const old = await db.select({ id: startups.id }).from(startups).where(isNotNull(startups.fixtureKey));
+  const old = await db.select({ id: startups.id }).from(startups).where(and(isNotNull(startups.fixtureKey), isNull(startups.removedAt)));
   if (!old.length) return;
   const sIds = old.map((s) => s.id);
   const rIds = (await db.select({ id: roles.id }).from(roles).where(inArray(roles.startupId, sIds))).map((r) => r.id);
@@ -155,13 +161,15 @@ async function main() {
 
   let parsed: Array<{ key: string; startupId: string; roleId: string }>;
   let snapshot: Snapshot | null = null;
-  const existing = await db.select().from(roles).where(isNotNull(roles.fixtureKey));
+  const removed = await removedFixtures();
+  if (removed.keys.size) console.log(`Leaving ${[...removed.keys].join(", ")} alone: removed on the admin page. Put them back there to seed them again.`);
+  const existing = (await db.select().from(roles).where(isNotNull(roles.fixtureKey))).filter((r) => !removed.ids.has(r.startupId));
   if (process.argv.includes("--rehearse-restore")) {
     await rehearseRestore(existing, keyOf, isReal);
     return;
   }
   if (existing.length && !reparse) {
-    const want = loadFixtures().reduce((n, f) => n + f.roles.length, 0);
+    const want = loadFixtures().filter((f) => !removed.keys.has(f.id)).reduce((n, f) => n + f.roles.length, 0);
     if (existing.length < want) console.warn(`  note: ${want - existing.length} fixture roles are not seeded; run with --reparse to parse them all again.`);
     snapshot = await snapshotIntros(existing.map((r) => r.id));
     await clearMatching(existing.map((r) => r.id));
@@ -202,7 +210,8 @@ async function seedRoles(): Promise<Array<{ key: string; startupId: string; role
   await resetFixtureStartups();
 
   /* ---- startups and roles ---- */
-  const fixtures = loadFixtures();
+  const removed = await removedFixtures();
+  const fixtures = loadFixtures().filter((f) => !removed.keys.has(f.id));
   const roleJobs: Array<{ key: string; startupId: string; f: FixtureRole }> = [];
   for (const f of fixtures) {
     const s = await createStartup({

@@ -299,3 +299,19 @@ On the shared online copy, `PATRON_REQUIRE_OWNER=1` makes each profile and start
 - Profile builds and searches run **inside the Next.js server process**, kept alive with `after()`. On Vercel that's up to 800 seconds on Pro and 300 on Hobby. A job that runs longer is cut off and started again by the page following it, which only happens while someone has that page open ("Picking up a job that was cut off" above). None of this has been tried on Vercel itself yet.
 - **Uploads go to a Vercel Blob store** when one is connected (`BLOB_STORE_ID` or `BLOB_READ_WRITE_TOKEN`), and to `data/uploads` on disk otherwise. Online they're capped at 4 MB, because Vercel takes at most 4.5 MB in one request.
 - The Gemini key is on the **free tier**, which caps calls per minute and per day. [running.md](running.md) explains what that means and how to lift it.
+
+## The admin page
+
+`/admin` is where Felix sees every student and startup on Patron and takes one off. The pages are in `src/app/admin`, the reads and writes in `src/server/admin.ts`, and who may use it in `src/server/admin-access.ts`. On a laptop the page is open. A hosted copy has no admin page.
+
+- **Remove** sets `removed_at` on the student or startup. Nothing is deleted, so Put back brings it back as it was.
+- These reads leave a removed row out:
+  - `listStudents` and `listStartups`, which feed the persona pickers, the lists and the directory.
+  - `loadBundles`, so matching never sees a removed student, and neither does any founder view of them.
+  - `getOcsStats`, through `withoutRemoved`, so the career office numbers drop the row and everything that hangs off it.
+  - `createRun`, so a removed startup's roles can't be searched.
+  - `getIntrosForStudent` and `getViewLog`, so a removed startup leaves the student's intros and view log.
+- `studentPage`, `studentPreviewAccess` and `startupPage` treat a removed row as not found, and `requireStudentEdit` and `requireStartupEdit` refuse any change to it.
+- A removed student's bundle is missing, so a founder's shortlist treats them like a student who left. `recheckConsent` retires the card as "Student no longer on Patron" the next time the shortlist is read. Put back returns exactly those cards to the shortlist.
+- Every admin action is written to `admin_actions`, with the name as it was at the time.
+- The seeds leave removed rows alone. `seed:students` skips a removed sample student, and `seed:startups` doesn't reset, reparse or search a removed sample startup.

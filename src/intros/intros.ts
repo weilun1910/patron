@@ -2,7 +2,7 @@
  * Intros, feedback, check-ins, outcomes, view log, consent re-checks and the founder/student views.
  * Identity leaves the server only through `buildFounderCandidate` / `buildFounderIntro` with approved = true.
  */
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Ai } from "../ai/gemini";
 import { id as newId } from "../core/ids";
 import type { CheckIn, Intro, ProfileGraph, Role, RoleSpec, RoleType, Startup, ViewLog } from "../core/types";
@@ -842,7 +842,7 @@ export async function getIntrosForStudent(studentId: string): Promise<StudentInt
   const [cands, roleRows, startupRows, chk, [b]] = await Promise.all([
     db.select().from(candidates).where(inArray(candidates.id, rows.map((r) => r.candidateId))),
     db.select().from(roles).where(inArray(roles.id, [...new Set(rows.map((r) => r.roleId))])),
-    db.select().from(startups).where(inArray(startups.id, [...new Set(rows.map((r) => r.startupId))])),
+    db.select().from(startups).where(and(inArray(startups.id, [...new Set(rows.map((r) => r.startupId))]), isNull(startups.removedAt))),
     db.select().from(checkIns).where(inArray(checkIns.introId, rows.map((r) => r.id))),
     loadBundles([studentId]),
   ]);
@@ -896,7 +896,7 @@ export async function getViewLog(studentId: string): Promise<Array<ViewLog & { s
     .from(viewLogs)
     .innerJoin(startups, eq(startups.id, viewLogs.startupId))
     .innerJoin(roles, eq(roles.id, viewLogs.roleId))
-    .where(eq(viewLogs.studentId, studentId))
+    .where(and(eq(viewLogs.studentId, studentId), isNull(startups.removedAt)))
     .orderBy(desc(viewLogs.at));
   return rows.map((r) => ({ id: r.v.id, studentId: r.v.studentId, startupId: r.v.startupId, roleId: r.v.roleId, what: r.v.what as ViewLog["what"], at: r.v.at.toISOString(), startupName: r.startupName, roleTitle: r.roleTitle }));
 }

@@ -114,27 +114,56 @@ export function computeOcsStats(r: OcsRows, recentLimit = 12): OcsStats {
 export async function getOcsStats(): Promise<OcsStats> {
   await ready();
   const [st, src, ev, su, ro, runs, cands, ins, chk, outs] = await Promise.all([
-    db.select({ id: students.id, published: students.published }).from(students),
+    db.select({ id: students.id, published: students.published, removedAt: students.removedAt }).from(students),
     db.select({ studentId: sources.studentId, status: sources.status, readAllowed: sources.readAllowed }).from(sources),
     db.selectDistinct({ studentId: evidence.studentId }).from(evidence),
-    db.select({ id: startups.id, name: startups.name, verified: startups.verified }).from(startups),
+    db.select({ id: startups.id, name: startups.name, verified: startups.verified, removedAt: startups.removedAt }).from(startups),
     db.select({ id: roles.id, startupId: roles.startupId, type: roles.type, status: roles.status }).from(roles),
     db.select({ id: matchRuns.id, roleId: matchRuns.roleId, status: matchRuns.status, startedAt: matchRuns.startedAt, finishedAt: matchRuns.finishedAt, shortlisted: matchRuns.shortlisted }).from(matchRuns).orderBy(desc(matchRuns.startedAt)),
-    db.select({ matchRunId: candidates.matchRunId, roleId: candidates.roleId, verdict: candidates.verdict }).from(candidates),
-    db.select({ id: intros.id, roleId: intros.roleId, startupId: intros.startupId, status: intros.status, stage: intros.stage, requestedAt: intros.requestedAt, respondedAt: intros.respondedAt }).from(intros),
+    db.select({ matchRunId: candidates.matchRunId, roleId: candidates.roleId, studentId: candidates.studentId, verdict: candidates.verdict }).from(candidates),
+    db.select({ id: intros.id, roleId: intros.roleId, startupId: intros.startupId, studentId: intros.studentId, status: intros.status, stage: intros.stage, requestedAt: intros.requestedAt, respondedAt: intros.respondedAt }).from(intros),
     db.select({ introId: checkIns.introId, side: checkIns.side, worthContinuing: checkIns.worthContinuing, createdAt: checkIns.createdAt }).from(checkIns),
     db.select({ introId: outcomes.introId, stage: outcomes.stage, at: outcomes.at }).from(outcomes),
   ]);
-  const connected = new Set<string>([...src.filter((s) => s.status === "read" && s.readAllowed).map((s) => s.studentId), ...ev.map((e) => e.studentId)]);
-  return computeOcsStats({
-    students: st,
-    connectedStudentIds: [...connected],
-    startups: su,
-    roles: ro,
-    runs,
-    shortlistedCandidates: cands.filter((c) => c.verdict === "shortlisted" || c.verdict === "withdrawn"),
-    intros: ins,
-    checkIns: chk,
-    outcomes: outs,
-  });
+  return computeOcsStats(withoutRemoved({ st, src, ev, su, ro, runs, cands, ins, chk, outs }));
+}
+
+type Loaded = {
+  st: Array<{ id: string; published: boolean; removedAt: Date | null }>;
+  src: Array<{ studentId: string; status: string; readAllowed: boolean }>;
+  ev: Array<{ studentId: string }>;
+  su: Array<{ id: string; name: string; verified: boolean; removedAt: Date | null }>;
+  ro: OcsRows["roles"];
+  runs: OcsRows["runs"];
+  cands: Array<OcsRows["shortlistedCandidates"][number] & { studentId: string }>;
+  ins: Array<OcsRows["intros"][number] & { studentId: string }>;
+  chk: OcsRows["checkIns"];
+  outs: OcsRows["outcomes"];
+};
+
+/**
+ * The rows the numbers are made from. Profiles and startups the admin page removed (src/server/admin.ts) are left
+ * out, with everything that hangs off them: a removed startup's roles, searches and intros, and a removed student's
+ * cards and intros.
+ */
+export function withoutRemoved(l: Loaded): OcsRows {
+  const goneStudents = new Set(l.st.filter((s) => s.removedAt).map((s) => s.id));
+  const goneStartups = new Set(l.su.filter((s) => s.removedAt).map((s) => s.id));
+  const goneRoles = new Set(l.ro.filter((r) => goneStartups.has(r.startupId)).map((r) => r.id));
+  const liveIntros = l.ins.filter((i) => !goneStudents.has(i.studentId) && !goneStartups.has(i.startupId));
+  const introIds = new Set(liveIntros.map((i) => i.id));
+  const connected = new Set<string>([...l.src.filter((s) => s.status === "read" && s.readAllowed).map((s) => s.studentId), ...l.ev.map((e) => e.studentId)]);
+  return {
+    students: l.st.filter((s) => !goneStudents.has(s.id)).map((s) => ({ id: s.id, published: s.published })),
+    connectedStudentIds: [...connected].filter((id) => !goneStudents.has(id)),
+    startups: l.su.filter((s) => !goneStartups.has(s.id)).map((s) => ({ id: s.id, name: s.name, verified: s.verified })),
+    roles: l.ro.filter((r) => !goneRoles.has(r.id)),
+    runs: l.runs.filter((r) => !goneRoles.has(r.roleId)),
+    shortlistedCandidates: l.cands
+      .filter((c) => (c.verdict === "shortlisted" || c.verdict === "withdrawn") && !goneRoles.has(c.roleId) && !goneStudents.has(c.studentId))
+      .map((c) => ({ matchRunId: c.matchRunId, roleId: c.roleId, verdict: c.verdict })),
+    intros: liveIntros.map((i) => ({ id: i.id, roleId: i.roleId, startupId: i.startupId, status: i.status, stage: i.stage, requestedAt: i.requestedAt, respondedAt: i.respondedAt })),
+    checkIns: l.chk.filter((c) => introIds.has(c.introId)),
+    outcomes: l.outs.filter((o) => introIds.has(o.introId)),
+  };
 }

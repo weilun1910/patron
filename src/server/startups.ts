@@ -3,7 +3,7 @@
  * Founder-facing results never contain a student id, name, email, handle or source URL before approval.
  */
 import { createHash } from "node:crypto";
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { ai as realAi, type Ai } from "../ai/gemini";
 import { id as newId } from "../core/ids";
 import type { CheckIn, Intro, ProfileGraph, Role, RoleSpec, Startup, ViewLog } from "../core/types";
@@ -61,7 +61,7 @@ function toRole(r: typeof roles.$inferSelect): Role {
 
 export async function listStartups(): Promise<Startup[]> {
   await ready();
-  const rows = await db.select().from(startups).orderBy(asc(startups.name));
+  const rows = await db.select().from(startups).where(isNull(startups.removedAt)).orderBy(asc(startups.name));
   return rows.map(toStartup);
 }
 
@@ -101,7 +101,7 @@ export async function createStartup(input: {
     fixtureKey: input.fixtureKey ?? null,
   };
   await db.insert(startups).values(row);
-  return toStartup({ ...row, createdAt: new Date() });
+  return toStartup({ ...row, createdAt: new Date(), removedAt: null });
 }
 
 /** The founder's email domain must match the startup's domain (or a subdomain of it). */

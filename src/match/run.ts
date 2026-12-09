@@ -100,6 +100,7 @@ async function createRun(
     if (role.status !== "open" && role.status !== "matched") throw new Error("Open the role before matching");
     const [startup] = await tx.select().from(startups).where(eq(startups.id, role.startupId));
     if (!startup) throw new Error("Startup not found");
+    if (startup.removedAt) throw new Error("This startup was removed from Patron, so its roles can't be searched.");
     if (opts.founder) {
       if (!startup.verified) throw new Error("Verify your work email before searching.");
       const running = await tx.select().from(matchRuns).where(and(eq(matchRuns.roleId, roleId), eq(matchRuns.status, "running"))).orderBy(desc(matchRuns.startedAt));

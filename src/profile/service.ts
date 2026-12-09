@@ -2,7 +2,7 @@
  * Student-side service functions. src/server/students.ts re-exports these for the UI (with "server-only");
  * scripts and the matching code may import this file directly.
  */
-import { and, asc, desc, eq, inArray, isNotNull, ne } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
 import { db, ready } from "../db/client";
 import { artifacts, evidence, graphEdges, graphNodes, profileRuns, sources, students, suggestions } from "../db/schema";
 import { id } from "../core/ids";
@@ -83,7 +83,7 @@ function stripInternalMeta(meta: Record<string, unknown>): Record<string, unknow
 
 export async function listStudents(): Promise<Student[]> {
   await ready();
-  const rows = await db.select().from(students).orderBy(asc(students.isSample), asc(students.name));
+  const rows = await db.select().from(students).where(isNull(students.removedAt)).orderBy(asc(students.isSample), asc(students.name));
   return rows.map(toStudent);
 }
 

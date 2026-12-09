@@ -8,6 +8,7 @@
  * - A student's pages and writes need that student's key. Anyone else sees only the anonymous preview.
  * - Sample students can be read by everyone and changed by nobody.
  * - A startup's pages and writes need its key. Sample startups stay open to everyone.
+ * - A profile or startup the admin page removed has no pages and takes no changes, whether the check is on or off.
  */
 import "server-only";
 import { eq, inArray } from "drizzle-orm";
@@ -74,6 +75,13 @@ async function owns(id: string): Promise<boolean> {
 
 /* ---------------- access ---------------- */
 
+/** True when the admin page removed this profile or startup (src/server/admin.ts). */
+async function removed(kind: "student" | "startup", id: string): Promise<boolean> {
+  await ready();
+  const t = kind === "student" ? students : startups;
+  return !!(await db.select({ at: t.removedAt }).from(t).where(eq(t.id, id)).limit(1))[0]?.at;
+}
+
 export async function studentAccess(studentId: string): Promise<StudentAccess> {
   if (!ownerCheckOn()) return "edit";
   await ready();
@@ -98,6 +106,7 @@ export async function visibleIds<T extends { id: string; isSample: boolean }>(ro
 /* ---------------- writes ---------------- */
 
 export async function requireStudentEdit(studentId: string): Promise<void> {
+  if (await removed("student", studentId)) throw new NotOwnerError("This profile was removed from Patron.");
   if (!ownerCheckOn()) return;
   const a = await studentAccess(studentId);
   if (a === "edit") return;
@@ -112,6 +121,7 @@ export async function requireStudentRead(studentId: string): Promise<void> {
 }
 
 export async function requireStartupEdit(startupId: string): Promise<void> {
+  if (await removed("startup", startupId)) throw new NotOwnerError("This startup was removed from Patron.");
   if (!ownerCheckOn()) return;
   if ((await startupAccess(startupId)) !== "edit") throw new NotOwnerError(NOT_YOURS_STARTUP);
 }
@@ -188,6 +198,7 @@ export async function canFollowRun(owner: { studentId?: string; roleId?: string 
  * preview, and an id that doesn't exist is a 404, as before.
  */
 export async function studentPage(studentId: string): Promise<"edit" | "view"> {
+  if (await removed("student", studentId)) notFound();
   if (!ownerCheckOn()) return "edit";
   const a = await studentAccess(studentId);
   if (a === "none") notFound();
@@ -197,12 +208,14 @@ export async function studentPage(studentId: string): Promise<"edit" | "view"> {
 
 /** For /student/[id]/preview and the layout around it: never redirects. */
 export async function studentPreviewAccess(studentId: string): Promise<StudentAccess> {
+  if (await removed("student", studentId)) return "none";
   if (!ownerCheckOn()) return "edit";
   return studentAccess(studentId);
 }
 
 /** For every page under /startup/[id]. Someone else's startup sends the visitor back to the list of startups. */
 export async function startupPage(startupId: string): Promise<void> {
+  if (await removed("startup", startupId)) notFound();
   if (!ownerCheckOn()) return;
   if ((await startupAccess(startupId)) === "edit") return;
   await ready();
