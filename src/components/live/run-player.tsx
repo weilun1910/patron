@@ -22,10 +22,22 @@ import { cx } from "../ui";
 import { Segmented } from "../ui-client";
 import { IconPause, IconPlay } from "../icons";
 import { type Frame, Masked } from "./frame";
-import { BAND, PHONE, ROOM, layoutProfile, layoutSearch, type Stage } from "./layout";
+import { BAND, PHONE, ROOM, layoutProfile, layoutSearch, type ProfileLayout, type SearchLayout, type Stage } from "./layout";
 import { ProfileWeb } from "./profile-web";
 import { SearchWeb } from "./search-web";
-import { buildScript, headline, linesUpTo, type Line } from "./script";
+import { buildScript, headline, linesUpTo, type Line, type Script } from "./script";
+
+/**
+ * What a search view receives. `SearchWeb` is the admin picture; a page can pass another view through `searchView`,
+ * which lays itself out on a stage of `stage` units, scaled to fit the same way.
+ */
+export interface SearchViewProps {
+  rec: Recording;
+  frame: Frame;
+  script: Script;
+  hideNames: boolean;
+  stage: { w: number; h: number };
+}
 
 export interface RunPlayerProps {
   recording: Recording;
@@ -37,12 +49,15 @@ export interface RunPlayerProps {
   loop?: boolean;
   /** The band: full width, play and pause only. */
   compact?: boolean;
+  /** Draws a search with this view in place of SearchWeb, on a stage of `searchStage` (tall below the narrow breakpoint). */
+  searchView?: React.ComponentType<SearchViewProps>;
+  searchStage?: { wide: Stage; tall: Stage };
 }
 
 /** How long a loop holds the finished picture before it starts again. */
 const LOOP_PAUSE = 3200;
 
-export function RunPlayer({ recording: rec, hideNames = true, autoplay = true, loop = false, compact = false }: RunPlayerProps) {
+export function RunPlayer({ recording: rec, hideNames = true, autoplay = true, loop = false, compact = false, searchView: SearchView, searchStage }: RunPlayerProps) {
   const reduce = useReducedMotion() ?? false;
   // A run that was still going when the player opened keeps its natural pace for as long as this player is up.
   const [live] = useState(() => rec.status === "running");
@@ -121,8 +136,9 @@ export function RunPlayer({ recording: rec, hideNames = true, autoplay = true, l
   }, []);
 
   const narrow = (size?.w ?? 1000) < (compact ? 640 : 560);
-  const stage: Stage = narrow ? PHONE : compact ? BAND : ROOM;
-  const layout = useMemo(() => (rec.kind === "search" ? { search: layoutSearch(rec, stage) } : { profile: layoutProfile(rec, stage) }), [rec, stage]);
+  const custom = rec.kind === "search" && !!SearchView && !!searchStage;
+  const stage: Stage = custom && searchStage ? (narrow ? searchStage.tall : searchStage.wide) : narrow ? PHONE : compact ? BAND : ROOM;
+  const layout = useMemo<{ search?: SearchLayout; profile?: ProfileLayout }>(() => (custom ? {} : rec.kind === "search" ? { search: layoutSearch(rec, stage) } : { profile: layoutProfile(rec, stage) }), [rec, stage, custom]);
 
   const shown = Math.min(t, tl.total);
   const cur = beatAt(tl, shown);
@@ -146,6 +162,7 @@ export function RunPlayer({ recording: rec, hideNames = true, autoplay = true, l
     <div ref={box} className={cx("relative min-w-0", compact ? "w-full" : "flex-1")} style={compact ? { aspectRatio: `${stage.w} / ${stage.h}` } : undefined}>
       {k > 0 ? (
         <div className="absolute left-0 top-0 origin-top-left" style={{ width: stage.w, height: stage.h, transform: `translate(${(size!.w - stage.w * k) / 2}px, ${(size!.h - stage.h * k) / 2}px) scale(${k})` }}>
+          {custom && SearchView ? <SearchView rec={rec} frame={frame} script={script} hideNames={hideNames} stage={{ w: stage.w, h: stage.h }} /> : null}
           {layout.search ? <SearchWeb rec={rec} frame={frame} layout={layout.search} script={script} hideNames={hideNames} /> : null}
           {layout.profile ? <ProfileWeb rec={rec} frame={frame} layout={layout.profile} script={script} hideNames={hideNames} spoken={spoken} /> : null}
         </div>
