@@ -3,7 +3,7 @@
  * difference into Suggestions the student accepts or dismisses (or that apply themselves with auto-apply on).
  */
 import crypto from "node:crypto";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { ai as realAi, trackCost, type Ai } from "../ai/gemini";
 import { db, ready } from "../db/client";
 import { artifacts, evidence, graphNodes, profileRuns, sources, students, suggestions } from "../db/schema";
@@ -82,6 +82,16 @@ export interface SuggestionPayload {
   removeArtifactId?: string;
 }
 
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** Read existing suggestions and insert new ones under the same lock, even when a re-check is resumed. */
+function withSuggestionLock<T>(studentId: string, write: (tx: Tx) => Promise<T>): Promise<T> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"suggestions:" + studentId}))`);
+    return write(tx);
+  });
+}
+
 /* ---------------- the re-check run ---------------- */
 
 export async function recheckSources(studentId: string, runId: string, opts: { ai?: Ai; log?: (s: string) => void; allowFixtures?: boolean } = {}) {
@@ -101,11 +111,7 @@ export async function recheckSources(studentId: string, runId: string, opts: { a
 
       const nodes = await db.select().from(graphNodes).where(eq(graphNodes.studentId, studentId)).orderBy(asc(graphNodes.id));
       const workNodes = nodes.filter((n) => WORK_TYPES.has(n.type));
-      const skillLabels = new Set(nodes.filter((n) => n.type === "skill").map((n) => slug(n.label)));
       const existingEv = await db.select().from(evidence).where(eq(evidence.studentId, studentId)).orderBy(asc(evidence.createdAt), asc(evidence.id));
-      // Items already suggested (open) or dismissed are not suggested again.
-      const priorSug = await db.select().from(suggestions).where(and(eq(suggestions.studentId, studentId), inArray(suggestions.status, ["open", "dismissed"])));
-      const known: ClaimLike[] = [...existingEv, ...priorSug.flatMap((x) => ((x.payload as unknown as SuggestionPayload).items ?? []) as ClaimLike[])];
       const labelToNode = new Map<string, string>();
       for (const n of workNodes) labelToNode.set(slug(n.label), n.id);
       for (const e of existingEv) if (e.workLabel && e.workNodeId) labelToNode.set(slug(e.workLabel), e.workNodeId);
@@ -142,48 +148,72 @@ export async function recheckSources(studentId: string, runId: string, opts: { a
               title: p.f.title, kind: p.f.kind, trust: p.f.trust, url: p.f.url, text: p.text, meta: p.f.meta, studentName: stu.name, studentHandles: ctx.githubHandles,
               ...(p.isPrivate ? { cacheOwner: src.id, privateRepo: { identity: privateIdentityFor(src, p.f, p.text) } } : {}),
             });
-            const { added } = diffEvidence(known, res.items);
-            if (!added.length) continue;
-            found += added.length;
-            // A private repo's suggestion keeps no copy of the code either: text is "" and only counts go in meta.
-            const meta = p.isPrivate ? { ...p.f.meta, words: (p.text.match(/\S+/g) ?? []).length, _works: res.works } : { ...p.f.meta, _works: res.works };
-            const artifactPayload = { id: p.id, kind: p.f.kind, title: p.f.title, url: p.f.url, text: p.isPrivate ? "" : p.text, trust: p.f.trust, meta, contentHash: p.contentHash };
-            // Group by work: known work -> new_evidence / changed_work; unknown -> new_work.
-            const byWork = new Map<string, GroundedItem[]>();
-            for (const it of added) byWork.set(it.workLabel, [...(byWork.get(it.workLabel) ?? []), it]);
-            for (const [workLabel, items] of byWork) {
-              const nodeId = labelToNode.get(slug(workLabel)) ?? null;
-              const kind = nodeId ? (old ? "changed_work" : "new_evidence") : "new_work";
-              const title = nodeId
-                ? `${old ? "Updated" : "New evidence for"} ${workNodes.find((n) => n.id === nodeId)?.label ?? workLabel}: ${items[0].claim}`
-                : `New ${items[0].workType === "writing" ? "writing" : items[0].workType === "experience" ? "experience" : "project"} found: ${workLabel}`;
-              const detail = `Patron re-read ${src.label} and found ${items.length} new piece${items.length === 1 ? "" : "s"} of evidence. ${items
-                .slice(0, 3)
-                .map((i) => `"${i.claim}"`)
-                .join(" ")}`;
-              const payload: SuggestionPayload = { sourceId: src.id, artifact: artifactPayload, items, workNodeId: nodeId, workLabel, skills: [...new Set(items.flatMap((i) => i.skills))] };
-              const sid = newId("sug");
-              await db.insert(suggestions).values({ id: sid, studentId, kind, title: title.slice(0, 200), detail: detail.slice(0, 1000), payload: payload as unknown as Record<string, unknown>, status: "open" });
-              created.push(sid);
-              if (p.isPrivate) createdPrivate.add(sid);
-              const newSkills = (payload.skills ?? []).filter((s) => !skillLabels.has(slug(s)));
-              for (const sk of newSkills.slice(0, 2)) {
-                skillLabels.add(slug(sk));
-                const skId = newId("sug");
-                await db.insert(suggestions).values({ id: skId, studentId, kind: "new_skill", title: `New skill seen: ${sk}`, detail: `Shown by: "${items.find((i) => i.skills.includes(sk))?.claim ?? items[0].claim}"`, payload: { ...payload, skills: [sk] } as unknown as Record<string, unknown>, status: "open" });
-                created.push(skId);
-                if (p.isPrivate) createdPrivate.add(skId);
+            if (!res.items.length) continue;
+            const saved = await withSuggestionLock(studentId, async (tx) => {
+              const history = await tx.select({ kind: suggestions.kind, status: suggestions.status, payload: suggestions.payload })
+                .from(suggestions).where(and(eq(suggestions.studentId, studentId), inArray(suggestions.status, ["open", "dismissed"])));
+              const known: ClaimLike[] = await tx.select({ claim: evidence.claim, quote: evidence.quote }).from(evidence).where(eq(evidence.studentId, studentId));
+              const skillLabels = new Set(nodes.filter((n) => n.type === "skill").map((n) => slug(n.label)));
+              for (const row of history) {
+                const payload = row.payload as unknown as SuggestionPayload;
+                known.push(...(payload.items ?? []));
+                if (row.status === "open" && row.kind === "new_skill") for (const sk of payload.skills ?? []) skillLabels.add(slug(sk));
               }
-            }
+              const ids: string[] = [];
+              const { added } = diffEvidence(known, res.items);
+              // A private repo's suggestion keeps no copy of the code either: text is "" and only counts go in meta.
+              const meta = p.isPrivate ? { ...p.f.meta, words: (p.text.match(/\S+/g) ?? []).length, _works: res.works } : { ...p.f.meta, _works: res.works };
+              const artifactPayload = { id: p.id, kind: p.f.kind, title: p.f.title, url: p.f.url, text: p.isPrivate ? "" : p.text, trust: p.f.trust, meta, contentHash: p.contentHash };
+              // Group by work: known work -> new_evidence / changed_work; unknown -> new_work.
+              const byWork = new Map<string, GroundedItem[]>();
+              for (const it of added) byWork.set(it.workLabel, [...(byWork.get(it.workLabel) ?? []), it]);
+              for (const [workLabel, items] of byWork) {
+                const nodeId = labelToNode.get(slug(workLabel)) ?? null;
+                const kind = nodeId ? (old ? "changed_work" : "new_evidence") : "new_work";
+                const title = nodeId
+                  ? `${old ? "Updated" : "New evidence for"} ${workNodes.find((n) => n.id === nodeId)?.label ?? workLabel}: ${items[0].claim}`
+                  : `New ${items[0].workType === "writing" ? "writing" : items[0].workType === "experience" ? "experience" : "project"} found: ${workLabel}`;
+                const detail = `Patron re-read ${src.label} and found ${items.length} new piece${items.length === 1 ? "" : "s"} of evidence. ${items
+                  .slice(0, 3)
+                  .map((i) => `"${i.claim}"`)
+                  .join(" ")}`;
+                const payload: SuggestionPayload = { sourceId: src.id, artifact: artifactPayload, items, workNodeId: nodeId, workLabel, skills: [...new Set(items.flatMap((i) => i.skills))] };
+                const sid = newId("sug");
+                await tx.insert(suggestions).values({ id: sid, studentId, kind, title: title.slice(0, 200), detail: detail.slice(0, 1000), payload: payload as unknown as Record<string, unknown>, status: "open" });
+                ids.push(sid);
+                const newSkills = [...new Map((payload.skills ?? []).map((s) => [slug(s), s])).values()].filter((s) => !skillLabels.has(slug(s)));
+                for (const sk of newSkills.slice(0, 2)) {
+                  skillLabels.add(slug(sk));
+                  const skId = newId("sug");
+                  await tx.insert(suggestions).values({ id: skId, studentId, kind: "new_skill", title: `New skill seen: ${sk}`, detail: `Shown by: "${items.find((i) => i.skills.includes(sk))?.claim ?? items[0].claim}"`, payload: { ...payload, skills: [sk] } as unknown as Record<string, unknown>, status: "open" });
+                  ids.push(skId);
+                }
+              }
+              return { ids, count: added.length };
+            });
+            found += saved.count;
+            created.push(...saved.ids);
+            if (p.isPrivate) for (const id of saved.ids) createdPrivate.add(id);
           }
-          // Artifacts that disappeared from this source.
-          const fetchedIds = new Set(prepared.map((p) => p.id));
-          for (const old of oldArts) {
-            if (fetchedIds.has(old.id)) continue;
-            const sid = newId("sug");
-            await db.insert(suggestions).values({ id: sid, studentId, kind: "stale_work", title: `No longer found: ${old.title}`, detail: `Patron could not find "${old.title}" when it re-read ${src.label}. Remove it to take its evidence out of your profile.`, payload: { sourceId: src.id, removeArtifactId: old.id }, status: "open" });
-            created.push(sid);
-            if (priv) createdPrivate.add(sid);
+          // Compare by artifact id: different pages can have the same title.
+          const present = new Set(prepared.map((p) => p.id));
+          const missing = oldArts.filter((old) => !present.has(old.id));
+          if (missing.length) {
+            const saved = await withSuggestionLock(studentId, async (tx) => {
+              const open = await tx.select({ payload: suggestions.payload }).from(suggestions)
+                .where(and(eq(suggestions.studentId, studentId), eq(suggestions.kind, "stale_work"), eq(suggestions.status, "open")));
+              const stale = new Set(open.map((s) => s.payload.removeArtifactId));
+              const ids: string[] = [];
+              for (const old of missing) {
+                if (stale.has(old.id)) continue;
+                const sid = newId("sug");
+                await tx.insert(suggestions).values({ id: sid, studentId, kind: "stale_work", title: `No longer found: ${old.title}`, detail: `Patron could not find "${old.title}" when it re-read ${src.label}. Remove it to take its evidence out of your profile.`, payload: { sourceId: src.id, removeArtifactId: old.id }, status: "open" });
+                ids.push(sid);
+              }
+              return ids;
+            });
+            created.push(...saved);
+            if (priv) for (const id of saved) createdPrivate.add(id);
           }
           await emit(runId, "source.done", { sourceId: src.id, artifacts: fetched.length, evidence: found });
         } catch (e) {
