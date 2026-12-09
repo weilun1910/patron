@@ -284,6 +284,10 @@ describe.skipIf(!ok)("recorder (test database)", () => {
     const q = r.steps[2];
     expect(q.kind === "quote" && q.quote.quote).toBe("Then it reconciles them against invoices.");
 
+    // With a newer build on record, the finished one replays the profile as it is now, and says so.
+    const { REWRITTEN_NOTE } = await import("../../src/core/recording");
+    expect((await rec.recordRun(`${P}build`))!.notes).toContain(REWRITTEN_NOTE);
+
     const list = await rec.recentRuns(50);
     const mine = list.filter((x) => x.runId.startsWith(P));
     expect(mine[0].runId).toBe(`${P}live`);

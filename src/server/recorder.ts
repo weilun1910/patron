@@ -21,7 +21,7 @@ import { db, ready } from "../db/client";
 import { isCopy } from "../core/sample-copies";
 import { artifacts, candidates, evidence, graphEdges, graphNodes, matchRuns, profileRuns, roles, runEvents, sources, startups, students, suggestions } from "../db/schema";
 import type { RequirementResult } from "../core/types";
-import { RECORDING_VERSION, isWorkNode, nameTerms, studentAlias, type RecArtifact, type RecCited, type RecNode, type RecPerson, type RecQuote, type RecSource, type Recording, type Step } from "../core/recording";
+import { RECORDING_VERSION, REWRITTEN_NOTE, isWorkNode, nameTerms, studentAlias, type RecArtifact, type RecCited, type RecNode, type RecPerson, type RecQuote, type RecSource, type Recording, type Step } from "../core/recording";
 import { assertNoPrivate, clearBlockedTerms, mergeIdentities, storedPrivateIdentity, type PrivateIdentity } from "../core/private-evidence";
 import { isBanned } from "../ingest/types";
 import { FILTER_REASONS } from "../match/eligibility";
@@ -507,7 +507,7 @@ async function recordProfile(run: ProfileRunRow): Promise<Recording | null> {
 
   // An older build replays the profile as it is now, because the next build rewrote its rows.
   const [latest] = await db.select({ id: profileRuns.id }).from(profileRuns).where(and(eq(profileRuns.studentId, stu.id), eq(profileRuns.kind, "profile"))).orderBy(desc(profileRuns.startedAt)).limit(1);
-  if (kind === "profile" && latest && latest.id !== run.id) notes.push("A later build rewrote this profile, so the replay shows the quotes and work as they are now.");
+  if (kind === "profile" && latest && latest.id !== run.id) notes.push(REWRITTEN_NOTE);
 
   const rec: Recording = {
     version: RECORDING_VERSION,

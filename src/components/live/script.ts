@@ -3,7 +3,7 @@
  * and the plain-words line each step adds to the column of thinking steps. Pure, so a frame depends only on the
  * recording and the playhead.
  */
-import { LEVEL_WORDS, andList, count, isWorkNode, personName, spokenDuration, startupName, type RecPerson, type Recording, type Step } from "@/core/recording";
+import { LEVEL_WORDS, REWRITTEN_NOTE, andList, count, isWorkNode, personName, spokenDuration, startupName, type RecPerson, type Recording, type Step } from "@/core/recording";
 
 export interface Script {
   /** The step that brings each quote, node, edge or source on. */
@@ -142,11 +142,20 @@ export function linesUpTo(rec: Recording, upto: number, hideNames: boolean): Lin
   const name = (alias: string) => (hideNames ? alias : (rec.people.find((p) => p.alias === alias)?.name ?? alias));
   const who = personName(rec.student, hideNames);
   const last = () => out[out.length - 1];
+  // A build reads up to four sources at once, so each source being read keeps its own line, by source id, until it
+  // is done. Moving on to a new line never closes another source's line.
+  const reading = new Map<string, { line: Line; quotes: number }>();
+  const open = new Set<Line>();
   const finish = () => {
     const l = last();
-    if (l) l.state = "done";
+    if (l && !open.has(l)) l.state = "done";
   };
-  let sourceLine: { line: Line; quotes: number; sourceId: string } | null = null;
+  /** Once grouping starts or the run ends, nothing is still being read. */
+  const closeAll = () => {
+    for (const l of open) l.state = "done";
+    open.clear();
+    reading.clear();
+  };
   let group: { line: Line; type: string; n: number } | null = null;
   let judging = new Map<string, Line>();
 
@@ -155,37 +164,51 @@ export function linesUpTo(rec: Recording, upto: number, hideNames: boolean): Lin
     switch (step.kind) {
       case "start":
         finish();
+        // A replay of an older build says first that it shows the profile as it is now (at -1: before any step).
+        if (rec.notes.includes(REWRITTEN_NOTE)) out.push({ at: -1, state: "done", text: REWRITTEN_NOTE, tone: "quiet" });
         out.push({ at: i, state: "now", text: rec.kind === "recheck" ? `Checking ${possessive(who)} sources for anything new` : `Starting ${possessive(who)} profile`, sub: count(rec.sources.length, "source") });
         break;
-      case "source":
+      case "source": {
         finish();
-        sourceLine = { line: { at: i, state: "now", text: readingLine(rec, step.sourceId) }, quotes: 0, sourceId: step.sourceId };
-        out.push(sourceLine.line);
+        const line: Line = { at: i, state: "now", text: readingLine(rec, step.sourceId) };
+        const before = reading.get(step.sourceId);
+        if (before) open.delete(before.line);
+        reading.set(step.sourceId, { line, quotes: 0 });
+        open.add(line);
+        out.push(line);
         break;
-      case "artifact":
-        if (sourceLine && step.artifact.title && rec.sources.find((x) => x.id === sourceLine!.sourceId)?.title !== step.artifact.title && !step.artifact.title.startsWith("A private")) sourceLine.line.sub = step.artifact.title;
+      }
+      case "artifact": {
+        const r = reading.get(step.artifact.sourceId);
+        const src = rec.sources.find((x) => x.id === step.artifact.sourceId);
+        if (r && step.artifact.title && src?.title !== step.artifact.title && !src?.private && step.artifact.title !== "Private repo") r.line.sub = step.artifact.title;
         break;
-      case "quote":
-        if (sourceLine && sourceLine.sourceId === step.quote.sourceId) {
-          sourceLine.quotes++;
-          sourceLine.line.sub = `${count(sourceLine.quotes, "quote")} so far`;
+      }
+      case "quote": {
+        const r = reading.get(step.quote.sourceId);
+        if (r) {
+          r.quotes++;
+          r.line.sub = `${count(r.quotes, "quote")} so far`;
         }
         break;
+      }
       case "source.done": {
         const src = rec.sources.find((x) => x.id === step.sourceId);
         const title = src?.private ? "a private repo" : (src?.title ?? "a source");
-        const line = sourceLine && sourceLine.sourceId === step.sourceId ? sourceLine.line : null;
+        const line = reading.get(step.sourceId)?.line ?? null;
         const text = step.failed ? `Couldn't read ${title}` : step.unchanged ? `Nothing new in ${title}` : step.quotes ? `Found ${count(step.quotes, "quote")} in ${title}` : `Found nothing to quote in ${title}`;
         if (line) {
           line.text = text;
           line.sub = step.failed ? step.failed : undefined;
           line.state = "done";
           line.tone = step.failed ? "warn" : step.quotes ? undefined : "quiet";
+          open.delete(line);
         } else out.push({ at: i, state: "done", text, tone: step.failed ? "warn" : undefined });
-        sourceLine = null;
+        reading.delete(step.sourceId);
         break;
       }
       case "grouping":
+        closeAll();
         finish();
         out.push({ at: i, state: "now", text: `Sorting ${count(step.quotes, "quote")} into pieces of work` });
         break;
@@ -276,6 +299,7 @@ export function linesUpTo(rec: Recording, upto: number, hideNames: boolean): Lin
         out.push({ at: i, state: "now", text: step.aliases.length ? `Shortlisted ${step.aliases.length}` : "Nobody cleared the bar", sub: step.aliases.length ? andList(step.aliases.map(name)) : undefined, tone: step.aliases.length ? "good" : "quiet" });
         break;
       case "end":
+        closeAll();
         finish();
         out.push({ at: i, state: "done", text: step.ok ? (rec.ms && rec.ms >= 3000 ? `Done in ${spokenDuration(rec.ms)}` : "Done") : "Stopped before it finished", sub: step.message ?? undefined, tone: step.ok ? "good" : "warn" });
         break;

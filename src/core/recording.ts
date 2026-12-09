@@ -163,6 +163,13 @@ export const Recording = z.object({
 });
 export type Recording = z.infer<typeof Recording>;
 
+/**
+ * The note on a replay of an older profile build. A build's rows are rewritten by the next one, so the replay joins
+ * its steps to the quotes and work as they are now: a quote removed since then doesn't show, though a count taken
+ * during the run may still include it. The player shows this at the top of its steps.
+ */
+export const REWRITTEN_NOTE = "A later build rewrote this profile, so this replay shows its quotes and work as they are now. A count from the run can include quotes removed since.";
+
 /* ---------------- aliases and names ---------------- */
 
 /** "Student A", "Student B", ... "Student Z", "Student AA". Index from 0. */
