@@ -15,7 +15,7 @@ import {
   sampleIdOf,
   startupLink,
 } from "../../src/core/sample-copies";
-import { withoutOthersCopies, type OcsRows } from "../../src/server/ocs";
+import { computeOcsStats, withoutOthersCopies, type OcsRows } from "../../src/server/ocs";
 
 describe("copies of sample startups", () => {
   it("knows a copy, and the sample anything stands for", () => {
@@ -128,6 +128,7 @@ describe("the career office page and copies", () => {
     intros: ["s", "a", "b"].map((k) => ({ id: `in_${k}`, roleId: `ro_${k}`, startupId: k === "s" ? "su_sola" : `su_copy${k.toUpperCase()}`, status: "approved", stage: "conversation", requestedAt: at, respondedAt: at })),
     checkIns: ["s", "a", "b"].map((k) => ({ introId: `in_${k}`, side: "student", worthContinuing: true, createdAt: at })),
     outcomes: ["s", "a", "b"].map((k) => ({ introId: `in_${k}`, stage: "conversation", at })),
+    ended: ["s", "a", "b"].map((k) => ({ introId: `in_${k}`, stage: "conversation" })),
   };
   const copies = new Map([
     ["su_copyA", "su_sola"],
@@ -143,15 +144,22 @@ describe("the career office page and copies", () => {
     expect(r.intros.map((x) => x.id)).toEqual(["in_s", "in_a"]);
     expect(r.checkIns.map((x) => x.introId)).toEqual(["in_s", "in_a"]);
     expect(r.outcomes.map((x) => x.introId)).toEqual(["in_s", "in_a"]);
+    expect(r.ended?.map((x) => x.introId)).toEqual(["in_s", "in_a"]);
   });
 
-  it("someone with no copies sees only the shared rows", () => {
+  it("someone with no copies sees only the shared rows, with no copy's endings in the numbers", () => {
     const r = withoutOthersCopies(rows, copies, new Set());
     expect(r.startups.map((s) => s.id)).toEqual(["su_sola"]);
     expect(r.intros.map((x) => x.id)).toEqual(["in_s"]);
+    const stats = computeOcsStats(r);
+    expect(stats.ended.conversation).toBe(1);
+    expect(stats.funnel.conversations).toBe(1);
   });
 
-  it("changes nothing with the check off", () => {
-    expect(withoutOthersCopies(rows, copies, null)).toBe(rows);
+  it("leaves out every copy with the check off, and changes nothing when there are no copies", () => {
+    const r = withoutOthersCopies(rows, copies, null);
+    expect(r.startups.map((s) => s.id)).toEqual(["su_sola"]);
+    expect(r.ended?.map((x) => x.introId)).toEqual(["in_s"]);
+    expect(withoutOthersCopies(rows, new Map(), null)).toBe(rows);
   });
 });

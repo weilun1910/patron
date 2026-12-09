@@ -118,12 +118,13 @@ export function computeOcsStats(r: OcsRows, recentLimit = 12): OcsStats {
 
 /**
  * A visitor's copies of sample startups (src/core/sample-copies.ts) are theirs alone: the page leaves out everyone
- * else's copies, with their roles, searches and intros, and names the visitor's own as "Your copy of ...".
- * `copies` maps each copy to its sample. With `mine` null (the owner check is off) nothing changes.
+ * else's copies, with their roles, searches, intros, check-ins, outcomes and endings, and names the visitor's own as
+ * "Your copy of ...". `copies` maps each copy to its sample. With `mine` null (the owner check is off, so there is no
+ * visitor) every copy is left out: copies are only made with the check on, and their numbers belong to their visitor.
  */
 export function withoutOthersCopies(r: OcsRows, copies: ReadonlyMap<string, string>, mine: Seer): OcsRows {
-  if (!mine || !copies.size) return r;
-  const gone = new Set([...copies.keys()].filter((id) => !mine.has(id)));
+  if (!copies.size) return r;
+  const gone = new Set([...copies.keys()].filter((id) => !mine?.has(id)));
   const goneRoles = new Set(r.roles.filter((x) => gone.has(x.startupId)).map((x) => x.id));
   const kept = r.intros.filter((i) => !gone.has(i.startupId));
   const introIds = new Set(kept.map((i) => i.id));
@@ -156,7 +157,7 @@ export async function getOcsStats(mine: Seer = null): Promise<OcsStats> {
     db.select({ introId: outcomes.introId, stage: outcomes.stage, at: outcomes.at }).from(outcomes),
     db.select({ introId: outcomeReasons.introId, stage: outcomeReasons.stage }).from(outcomeReasons).where(eq(outcomeReasons.kind, "ended")),
   ]);
-  const copies = mine ? new Map((await db.select({ id: startups.id, sampleOf: startups.sampleOf }).from(startups).where(isNotNull(startups.sampleOf))).map((c) => [c.id, c.sampleOf!])) : new Map<string, string>();
+  const copies = new Map((await db.select({ id: startups.id, sampleOf: startups.sampleOf }).from(startups).where(isNotNull(startups.sampleOf))).map((c) => [c.id, c.sampleOf!]));
   return computeOcsStats(withoutOthersCopies(withoutRemoved({ st, src, ev, su, ro, runs, cands, ins, chk, outs, ended }), copies, mine));
 }
 

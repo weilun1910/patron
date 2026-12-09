@@ -68,6 +68,7 @@ describe.skipIf(!ok)("copies of sample startups (test database)", () => {
     owner: typeof import("../../src/server/ownership");
     copies: typeof import("../../src/server/copies");
     rowsOf: typeof import("../../src/server/rows-of");
+    notes: typeof import("../../src/learning/notes");
     admin: typeof import("../../src/server/admin");
     sandbox: typeof import("../../src/intros/sandbox");
     intros: typeof import("../../src/intros/intros");
@@ -101,6 +102,7 @@ describe.skipIf(!ok)("copies of sample startups (test database)", () => {
       owner: await import("../../src/server/ownership"),
       copies: await import("../../src/server/copies"),
       rowsOf: await import("../../src/server/rows-of"),
+      notes: await import("../../src/learning/notes"),
       admin: await import("../../src/server/admin"),
       sandbox: await import("../../src/intros/sandbox"),
       intros: await import("../../src/intros/intros"),
@@ -339,6 +341,72 @@ describe.skipIf(!ok)("copies of sample startups (test database)", () => {
     expect(new Set(ids).size).toBe(1);
     // Another key still gets its own.
     expect(await m.copies.copySample(other.id, m.keys.hashOwnerKey(m.keys.newOwnerKey()))).not.toBe(ids[0]);
+  });
+
+  it("a note Patron learned in a copy is read by that copy's searches only, and a fresh copy starts with none", async () => {
+    const sample = await makeSample("Recall");
+    // The seed's made-up note on the sample itself.
+    await m.db.insert(m.schema.learningNotes).values({ id: `ln_${P}${uid()}`, startupId: sample.id, roleId: sample.roles[0], kind: "reading", direction: "stricter", text: "Sample note.", status: "on", sources: [{ kind: "seed", id: "x" }] });
+    const a = newBrowser();
+    a.use();
+    const copyA = copyOf(await m.owner.openStartup(sample.id));
+    const b = newBrowser();
+    b.use();
+    const copyB = copyOf(await m.owner.openStartup(sample.id));
+    const roleOf = async (startupId: string) => (await m.db.select().from(m.schema.roles).where(m.orm.and(m.orm.eq(m.schema.roles.startupId, startupId), m.orm.eq(m.schema.roles.title, "Forward Deployed Engineer"))))[0];
+    const [rA, rB, rS] = [await roleOf(copyA), await roleOf(copyB), await roleOf(sample.id)];
+    const inputs = (r: typeof rA) => m.notes.searchInputs({ id: r.id, startupId: r.startupId, spec: r.spec as never });
+    const none = { feedback: [], companyNotes: [], noteIds: [] };
+
+    // Fresh copies have no notes, so their first search sends what a search sent before notes existed.
+    expect(await m.db.select().from(m.schema.learningNotes).where(m.orm.inArray(m.schema.learningNotes.startupId, [copyA, copyB]))).toHaveLength(0);
+    expect(await inputs(rA)).toEqual(none);
+    expect(await inputs(rB)).toEqual(none);
+
+    // A reason given in A's copy teaches A's copy.
+    const note = `ln_${P}${uid()}`;
+    await m.db.insert(m.schema.learningNotes).values({ id: note, startupId: copyA, roleId: rA.id, requirementId: "r1", requirementText: SPEC.requirements[0].text, kind: "reading", direction: "stricter", text: "Shipped software means people outside class used it.", status: "on", sources: [{ kind: "feedback", id: "fb_x" }] });
+    expect((await inputs(rA)).noteIds).toEqual([note]);
+    const otherA = (await m.db.select().from(m.schema.roles).where(m.orm.eq(m.schema.roles.startupId, copyA))).find((r) => r.id !== rA.id)!;
+    expect((await inputs(otherA)).companyNotes.map((n) => n.text)).toEqual(["Shipped software means people outside class used it."]);
+    // Never the sample, and never B's copy.
+    expect((await inputs(rS)).noteIds).not.toContain(note);
+    expect(await inputs(rB)).toEqual(none);
+    expect((await m.notes.loadReadingNotes(sample.id)).map((n) => n.id)).not.toContain(note);
+    expect(await m.notes.loadReadingNotes(copyB)).toEqual([]);
+    // A copy made after the note still starts with none.
+    newBrowser().use();
+    const copyC = copyOf(await m.owner.openStartup(sample.id));
+    expect(await inputs(await roleOf(copyC))).toEqual(none);
+  });
+
+  it("an ending on an intro from a copy shows only in that copy's sandbox and never in anyone else's numbers", async () => {
+    const sample = await makeSample("Finch");
+    const kai = await makeStudent(true);
+    const a = newBrowser();
+    a.use();
+    const copyA = copyOf(await m.owner.openStartup(sample.id));
+    const mine = await intro(copyA, kai, "approved");
+    // The visitor, as the copy's founder, says the student ended it: no reason, so nothing to learn and no model call.
+    expect(failed(await m.actions.endIntroAction(mine, "student", "", ""))).toBeNull();
+    const [ended] = await m.db.select().from(m.schema.outcomeReasons).where(m.orm.eq(m.schema.outcomeReasons.introId, mine));
+    expect(ended).toMatchObject({ kind: "ended", endedBy: "student", stage: "none" });
+
+    const seenA = await m.intros.getIntrosForStudent(kai, await m.owner.introSeer());
+    expect(seenA.find((x) => x.id === mine)?.ending).toEqual({ endedBy: "student", stage: "none" });
+    const endedFor = async () => (await m.ocs.getOcsStats(await m.owner.introSeer())).ended.none;
+    const withA = await endedFor();
+
+    const b = newBrowser();
+    b.use();
+    copyOf(await m.owner.openStartup(sample.id));
+    expect((await m.intros.getIntrosForStudent(kai, await m.owner.introSeer())).map((x) => x.id)).not.toContain(mine);
+    expect(await endedFor()).toBe(withA - 1);
+    newBrowser().use();
+    expect(await endedFor()).toBe(withA - 1);
+    // With the check off there is no visitor, and no copy counts.
+    vi.stubEnv("PATRON_REQUIRE_OWNER", "0");
+    expect((await m.ocs.getOcsStats(null)).ended.none).toBe(withA - 1);
   });
 
   it("a removed sample makes no new copies, a copy already made still opens, and a removed copy gives way to a fresh one", async () => {
