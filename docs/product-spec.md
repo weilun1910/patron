@@ -83,3 +83,5 @@ Felix runs Patron, so he needs a way to take someone off it. `/admin` lists ever
 Removing is the everyday action, and it can be undone. A removed student or startup leaves every list, picker, search and shortlist, and the career office numbers stop counting it. Put back returns it as it was.
 
 Deleting is separate and only possible after removing. It wipes the profile or startup with its sources, uploaded files, evidence, shortlist cards and intros, and Felix has to type the name first, because it can't be undone.
+
+The Activity tab lists what happened on Patron, newest first: new profiles and sources, profile builds, startups and roles, searches, intros and what came of them, founder feedback, and everything Felix did on the admin page. It can be narrowed to one kind of event or one person or startup. It never shows what a student wrote or uploaded.
