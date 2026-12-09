@@ -17,3 +17,5 @@ Every photo came from Wikimedia Commons on 9 Dec 2026, under the licence named o
 | 286fi6cf.jpg | Alexandr Wang | Meta Platforms, Inc. | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) (Creative Commons Attribution-ShareAlike 4.0 International) | https://commons.wikimedia.org/wiki/File:Alexandr_Wang,_Chief_A.I._Officer,_Meta.jpg |
 | fkclr8bu.jpg | Anne Wojcicki | TechCrunch | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) (Creative Commons Attribution 2.0 Generic) | https://commons.wikimedia.org/wiki/File:Anne_Wojcicki_(36938473750)_(cropped).jpg |
 | ietr5a09.jpg | Mark Zuckerberg | Anthony Quintano from Honolulu, HI, United States | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) (Creative Commons Attribution 2.0 Generic) | https://commons.wikimedia.org/wiki/File:Mark_Zuckerberg_F8_2018_Keynote_(cropped).jpg |
+
+One file is not a placeholder: `1k0c85hz.jpg` is the photo of the one real student who supplied his own, used with his permission on his own profile.

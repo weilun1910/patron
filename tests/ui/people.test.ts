@@ -34,10 +34,14 @@ describe("photoOf", () => {
     const files = samples.map((id) => photoOf(id));
     expect(files.every(Boolean)).toBe(true);
     expect(new Set(files).size).toBe(files.length);
-    expect(photoFiles().sort()).toEqual([...files].sort());
+    expect(photoFiles().sort()).toEqual([...files, photoOf("stu_felix")].sort());
   });
-  it("gives real students and unknown ids no photo", () => {
-    expect(photoOf("stu_felix")).toBeNull();
+  it("gives Felix the photo he supplied, and a file no sample shares", () => {
+    const own = photoOf("stu_felix");
+    expect(own).toMatch(/^\/people\/[a-z0-9]{8}\.jpg$/);
+    expect(samples.map((id) => photoOf(id))).not.toContain(own);
+  });
+  it("gives other real students and unknown ids no photo", () => {
     expect(photoOf("stu_c9l17kezew4y")).toBeNull();
     expect(photoOf("stu_nobody")).toBeNull();
     expect(photoOf("toString")).toBeNull();
@@ -63,6 +67,11 @@ describe("photo files", () => {
     expect(fs.existsSync(file)).toBe(true);
     expect(fs.statSync(file).size).toBeLessThan(40_000);
     expect(jpegSize(fs.readFileSync(file))).toEqual({ width: 256, height: 256 });
+    // Felix's photo is his own, so it has a note in the credits and no licence row.
+    if (src === photoOf("stu_felix")) {
+      expect(credits).toContain(`\`${path.basename(src)}\` is the photo of the one real student who supplied his own`);
+      return;
+    }
     const line = credits.split("\n").find((l) => l.startsWith(`| ${path.basename(src)} |`));
     expect(line).toBeDefined();
     expect(line).toMatch(/https:\/\/commons\.wikimedia\.org\/wiki\/File:/);

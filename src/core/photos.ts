@@ -12,9 +12,11 @@
  * To add a photo: save it as public/people/<random>.jpg (or .webp), add a line here, and credit it in
  * public/people/CREDITS.md.
  */
-// The made-up sample students. Each picture is a placeholder photo of a well-known founder, credited in
-// public/people/CREDITS.md. Real students, including stu_felix, have no photo and show their initials.
+// The made-up sample students: each picture is a placeholder photo of a well-known founder, credited in
+// public/people/CREDITS.md. Then stu_felix, whose photo is his own and was given by him. Every other real student
+// has no photo and shows their initials.
 const PHOTOS: Record<string, string> = {
+  stu_felix: "1k0c85hz.jpg",
   "stu_brayden-sterling": "ietr5a09.jpg",
   "stu_celeste-nakamura": "yy61dppg.jpg",
   "stu_daniel-oyelaran": "wv97mvig.jpg",
