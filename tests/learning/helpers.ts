@@ -280,3 +280,43 @@ export const pinRetrieval = (s: PoolStudent) => ({
   best: { r1: 0.91, r2: 0.88, r3: 0 },
   coarse: 4.5,
 });
+
+/* ---------- a stub model for learning: a guard and a note writer ---------- */
+
+export type NoteAnswer = { vague: boolean; notes: Array<Record<string, unknown>> };
+
+/**
+ * The founder text guard and the note writer, stubbed. The guard refuses anything about women and keeps the work part
+ * of "<work>, and <not work>"; the pattern check in guardFounderText still runs on top, as it does for real. The writer
+ * answers with `write`, or says the reason is too vague.
+ */
+export function learnStub(write?: (prompt: string, n: number) => NoteAnswer) {
+  const calls: Array<{ purpose: string; prompt: string; system?: string }> = [];
+  const ai = {
+    async embed(texts: string[]) {
+      return texts.map(embedText);
+    },
+    async json<T>(o: JsonRequest<T>): Promise<T> {
+      calls.push({ purpose: o.purpose, prompt: o.prompt, system: o.system });
+      if (o.purpose.startsWith("guard:")) {
+        const items = [...o.prompt.matchAll(/^(\d+)\. (".*")$/gm)].map((mm) => JSON.parse(mm[2]) as string);
+        return {
+          items: items.map((t, index) => {
+            if (/\bwomen\b/i.test(t)) return { index, usable: false, workCriterion: "", why: "Gender is not a job requirement, so Patron does not match on it." };
+            const mixed = /^(.*?), and (.*)$/.exec(t);
+            if (mixed && /young|old|fit in/i.test(mixed[2])) return { index, usable: false, workCriterion: mixed[1], why: "Age is not a job requirement, so Patron does not match on it." };
+            return { index, usable: true, workCriterion: t, why: "" };
+          }),
+        } as T;
+      }
+      if (o.purpose === "learn:note") return (write ? write(o.prompt, calls.filter((c) => c.purpose === "learn:note").length) : { vague: true, notes: [] }) as T;
+      throw new Error(`unexpected model call: ${o.purpose}`);
+    },
+  } as unknown as Ai;
+  return { ai, calls, count: (p: string) => calls.filter((c) => c.purpose === p).length };
+}
+
+/** One note as the writer returns it. */
+export function draft(p: Partial<{ kind: string; direction: string; requirementId: string | null; text: string; appliesTo: string; repeats: string | null; suggestion: { action: string; text: string | null } | null }>) {
+  return { kind: "reading", direction: "stricter", requirementId: null, text: "", appliesTo: "work like this", repeats: null, suggestion: null, ...p };
+}

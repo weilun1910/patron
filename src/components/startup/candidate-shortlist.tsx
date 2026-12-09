@@ -14,6 +14,7 @@ import type { FounderCandidate } from "@/match/views";
 import { requestIntroAction, submitFeedbackAction } from "@/app/actions";
 import { Button, Card, LEVEL_WORD, LevelBar, Pill, TextArea, TrustChip, buttonClass, cx, plural } from "../ui";
 import { ErrorNote, Reveal, arrive, rise, settle, stagger, useAct, leave } from "../ui-client";
+import { ReasonResult } from "./note-card";
 
 const letter = (alias: string) => alias.replace(/^Candidate\s+/i, "");
 const STAGE_NOTE: Record<string, string> = { conversation: "First conversation done", interviewed: "Interviewed", offer: "Offer made", hired: "Hired" };
@@ -327,7 +328,7 @@ function Feedback({ c, requirements }: { c: FounderCandidate; requirements: Requ
   const [editing, setEditing] = useState(!c.feedback);
   const [verdict, setVerdict] = useState<"would_interview" | "not_a_fit" | null>(c.feedback?.verdict ?? null);
   const [reason, setReason] = useState(c.feedback?.reason ?? "");
-  const [about, setAbout] = useState(c.feedback?.requirementId ?? "");
+  const [about, setAbout] = useState(c.feedback?.notListed ? "not_listed" : (c.feedback?.requirementId ?? ""));
 
   if (c.feedback && !editing) {
     const f = c.feedback;
@@ -341,15 +342,7 @@ function Feedback({ c, requirements }: { c: FounderCandidate; requirements: Requ
             Change
           </button>
         </div>
-        <p className="mt-2 text-label text-ink-3">
-          {f.usedInMatching
-            ? "Patron uses this the next time you search for this role."
-            : f.verdict === "would_interview"
-              ? "Saved."
-              : f.reason
-                ? `Saved, but not used in matching. ${f.why ?? "Patron only uses reasons about the work."}`
-                : "Saved. Add a reason about the work and Patron will use it the next time you search."}
-        </p>
+        <ReasonResult line={f.line ?? "Saved."} notes={f.notes} />
       </section>
     );
   }
@@ -357,7 +350,7 @@ function Feedback({ c, requirements }: { c: FounderCandidate; requirements: Requ
   return (
     <section className="mt-7 border-t border-hairline pt-5">
       <h3 className="text-small font-semibold text-ink">Would you interview them?</h3>
-      <p className="text-label text-ink-3">The student never sees this. If it&apos;s not a fit, your reason shapes the next search for this role.</p>
+      <p className="text-label text-ink-3">The student never sees this. Patron learns from your reason and uses it in the next search for each of your roles.</p>
       <div className="mt-3 flex flex-wrap gap-1.5">
         {(
           [
@@ -389,6 +382,7 @@ function Feedback({ c, requirements }: { c: FounderCandidate; requirements: Requ
                       {r.text.length > 60 ? `${r.text.slice(0, 57)}...` : r.text}
                     </option>
                   ))}
+                  <option value="not_listed">Something the role doesn&apos;t list yet</option>
                 </select>
                 <span className="flex-1" />
                 {c.feedback ? (

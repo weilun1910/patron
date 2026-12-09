@@ -21,7 +21,8 @@
     "eval": "tsx scripts/eval.ts",
     "smoke:ai": "tsx scripts/smoke-ai.ts",
     "spend": "tsx scripts/spend.ts",
-    "owner-link": "tsx scripts/owner-link.ts"
+    "owner-link": "tsx scripts/owner-link.ts",
+    "convert:feedback": "tsx scripts/convert-feedback-to-notes.ts"
   },
   "dependencies": {
     "@google/genai": "^3.8.0",

@@ -101,7 +101,7 @@ export const Requirement = z.object({
 
 Every requirement starts with "Has" and describes something a person did. The same skill shows up in many different words, so a keyword like "React" makes a poor requirement. `requirementIssues` in `src/roles/clean.ts` rejects keyword openers, years of experience and boilerplate, and `normalizeRequirements` keeps at most 7 requirements with 1 to 3 must haves.
 
-Founders type free text in three places: "what great looks like" answers, edits to requirements and "not a fit" reasons. `guardFounderText` in `src/roles/guard.ts` screens each one with a fast call. Anything about who a person is (age, gender, nationality, clubs and similar) is set aside with a one-line reason and never reaches matching. For requirements and answers it goes to `spec.notUsed`, and a feedback reason is saved with `usedInMatching: false`. When the founder opens the role, `foldGreatLooksLike` folds the usable answers into the requirements.
+Founders type free text in a few places: "what great looks like" answers, edits to requirements, the reasons they give about people, and edits to the notes Patron learns from those reasons. `guardFounderText` in `src/roles/guard.ts` screens each one with a fast call. Anything about who a person is (age, gender, nationality, clubs and similar) is set aside with a one-line reason and never reaches matching. For requirements and answers it goes to `spec.notUsed`, and a reason is saved with `usedInMatching: false` (see "Notes from founder feedback"). When the founder opens the role, `foldGreatLooksLike` folds the usable answers into the requirements.
 
 ## A search
 
@@ -120,7 +120,7 @@ export const MAX_JUDGED = envInt("PATRON_JUDGE_MAX", 5);
 
 With 5 or fewer eligible students, everyone is read closely. Otherwise `selectForJudging` takes the top 4 by coarse score, adds the best student for each must have so a specialist isn't cut by a low total, and fills up to 5. With billing on, the intended values are 16, 12, 3 and 18.
 
-**Judging** makes one model call per student, 6 at a time, on the smart tier unless `PATRON_JUDGE_TIER` says otherwise. The judge sees the requirements, the retrieved evidence under short refs like `E1`, any earlier "not a fit" reasons for this role that passed the guard, and the company's notes from founder feedback. `searchInputs` in `src/learning/notes.ts` loads them for the role's own company only. A note from this role sits under the requirement it's about, while that requirement still says the same thing, and notes from the company's other roles go in one block the judge uses only for a requirement about the same activity. Notes the seed made up are read only when judging a sample student (`feedbackFor` in `src/match/pipeline.ts`). With no notes the judge prompt is byte for byte what it was, so cached answers still apply (`tests/learning/pins.test.ts`), and the search saves the ids of the notes it read in its stats. Names are replaced with "the candidate" in everything it reads. It returns a level from 0 to 3 for each requirement and the refs it relied on. Then `enforceLevels` in `src/match/levels.ts` applies ceilings in code, whatever the judge said:
+**Judging** makes one model call per student, 6 at a time, on the smart tier unless `PATRON_JUDGE_TIER` says otherwise. The judge sees the requirements, the retrieved evidence under short refs like `E1`, and the company's notes from founder feedback (see "Notes from founder feedback"). Names are replaced with "the candidate" in everything it reads. It returns a level from 0 to 3 for each requirement and the refs it relied on. Then `enforceLevels` in `src/match/levels.ts` applies ceilings in code, whatever the judge said:
 
 - Self-reported, planned or unclear evidence, and team work without the student's own part, reach level 1 at most.
 - Evidence from a repo where the student wrote under 25% of the commits reaches level 2 at most.
@@ -179,6 +179,25 @@ export function studentAccess(
 
 The founder only ever reads `NOT_AVAILABLE`, "This student is no longer available to your startup.", and never the reason. Founder views are assembled field by field in `src/match/views.ts`, with nothing spread from a database row, so a new column can't leak by accident. As a last step, `guardCard` and `guardIntro` serialize the finished view and blank any Patron-written field that contains an identifying string.
 
+## Notes from founder feedback
+
+A founder gives reasons in three places: a shortlist answer (either way), an intro they ended themselves, and a hire. Each is saved first, in `founder_feedback` or `outcome_reasons`, and then `learnFrom` in `src/learning/learn.ts` turns it into what Patron learns.
+
+1. An empty reason teaches nothing and makes no model call. The founder is asked what was missing, or what stood out.
+2. The founder text guard (`guardFounderText`) screens it, as it screens requirement edits. A reason about who someone is is saved and not used. A mixed reason keeps its work part, and the founder is told what was set aside. A reason the model couldn't screen is saved unused, with the busy line.
+3. A reason about grades, test scores or age is set aside even when the guard lets it through.
+4. The writer (`writeNotes` in `src/learning/writer.ts`) makes one fast call, purpose `learn:note`, and returns at most two notes. The person the reason was about is "the candidate" in what it reads, and their project names, employers and handles are listed as words it may not use.
+5. `checkNote` checks each note in code: one sentence that starts with "This founder", no identifying word for that person (`lintFounderText`), no private term, nothing the guard's pattern check catches, and no word about age, grades, schools or who someone is (`NOTE_VETO`). The founder's own requirement tag wins over the writer's. A note that fails is written again once with the problem named, and dropped if it fails again. No text is patched.
+6. A note that says the same thing as one the company already has adds its reason to that note instead of making another.
+
+There are three kinds of note. A **reading** note says how this founder reads work, like "This founder doesn't count a class project as shipped unless people outside the class used it.", and is used as soon as it's made. A **missing** note suggests a requirement the role doesn't list yet, and an **emphasis** note suggests making a nice to have a must have, or making it matter a lot. Suggestions change nothing until the founder adds one, which goes through `updateRole` like any other edit.
+
+`learning_notes` has a startup, a role and a requirement, and no student column. A note only ever reaches that startup's searches. `searchInputs` in `src/learning/notes.ts` loads the startup's reading notes that are on. A note from the role being searched sits under the requirement it's about, while that requirement still says the same thing, and notes from the company's other roles go in one block the judge uses only for a requirement about the same activity. The second look reads them the same way. Notes the seed made up are read only when judging a sample student (`feedbackFor` in `src/match/pipeline.ts`), so a real student's results never depend on them. With no notes the judge and second-look prompts are byte for byte what they were before notes existed, so cached answers still apply (`tests/learning/pins.test.ts`). The search saves the ids of the notes it read in its stats.
+
+Shortlist reasons reach a search only as notes. `founder_feedback` is the record of what the founder said, and it still keeps a "not a fit" student off that role's next shortlist. `npm run convert:feedback` copies reasons that searches used before notes existed into notes, word for word, so those roles read the same lines as before.
+
+The founder sees each note under the reason that made it, with Edit and "Don't use this", and a suggestion with "Add it to the role" and "Not now" (`src/components/startup/note-card.tsx`). An edit goes through the guard and the same checks, against everyone whose reasons fed that note. Taking a reason back, by changing it or undoing the ending or the hire, takes it out of every note it fed, and a note left with no reason is deleted unless the founder edited it. The student never sees a reason or a note. Each reason costs one fast call on top of the guard call, well under a cent.
+
 ## The career office numbers
 
 `getOcsStats` in `src/server/ocs.ts` loads the rows, and `computeOcsStats` does the arithmetic as a pure function so it can be tested. It counts students who signed up, connected work and published, active and verified startups, open and matched roles, the intro funnel from shortlisted to hired, and how many intros ended at each stage before a hire. Shortlisted counts only each role's latest finished search, so re-running a search doesn't double count. The activity feed names startups, which are customers, and never students. It describes roles by type ("an internship") because founder-written titles never reach the career office.
@@ -210,7 +229,7 @@ export interface Ai {
 
 `GEMINI_FAST_MODELS` and `GEMINI_SMART_MODELS` replace the chains. Models with a daily cap under 100 (gemini-4-hydrogen allows 18) are called **scarce**. Interactive calls may use them and background calls skip them. The one exception is consolidation and the summary for students listed in `PATRON_SCARCE_STUDENTS`.
 
-Each call runs in one of two modes. An **interactive** call is one a person waits on, like parsing a job post or screening a "not a fit" reason. It gets one pass through the chain and gives up after about 45 seconds with `ModelBusyError`, which the UI shows as `BUSY_MESSAGE`. A **background** call (profile builds, searches, seeds) waits as long as it needs, with up to 4 passes through the chain. The founder-side functions `draftRole`, `updateRole`, `openRole` and `submitFeedback` take `mode?: CallMode`, and seeds pass `{ batch: true }`.
+Each call runs in one of two modes. An **interactive** call is one a person waits on, like parsing a job post or screening a "not a fit" reason. It gets one pass through the chain and gives up after about 45 seconds with `ModelBusyError`, which the UI shows as `BUSY_MESSAGE`. A **background** call (profile builds, searches, seeds) waits as long as it needs, with up to 4 passes through the chain. The founder-side functions `draftRole`, `updateRole`, `openRole`, `submitFeedback`, `endIntro`, `saveHireReason` and `editNote` take `mode?: CallMode`, and seeds pass `{ batch: true }`.
 
 ## Runs and live progress
 
@@ -254,9 +273,9 @@ The tables are defined in `src/db/schema/`. JSON columns hold structured fields 
 | matching.ts | startups, roles | startups and their roles, including the role spec |
 | matching.ts | match_runs | each search, with its counts, note and stats |
 | matching.ts | candidates | every judged student per search, with verdict, levels and why-lines |
-| matching.ts | founder_feedback | one verdict and reason per candidate |
+| matching.ts | founder_feedback | one verdict and reason per candidate, the record of what the founder said |
 | matching.ts | intros, check_ins, outcomes | intro status, first-conversation answers and stages reached |
-| matching.ts | outcome_reasons | why an intro ended before a hire, read only by that startup |
+| matching.ts | outcome_reasons | why an intro ended before a hire, or what made a hire, read only by that startup |
 | matching.ts | learning_notes | what Patron learned from one company's reasons, with no student column |
 | matching.ts | view_logs | each time a founder saw a summary or a full profile |
 | matching.ts | withdrawals | students who withdrew from a startup |
@@ -292,13 +311,14 @@ On the shared online copy, `PATRON_REQUIRE_OWNER=1` makes each profile and start
 - To show **more works or skills on a profile**, edit the `caps` object in `buildGraph` in `src/profile/consolidate.ts`.
 - To add **a source type**, add the kind to `SourceKind` in `src/core/types.ts`, write a reader in `src/ingest/`, add a case to `readSource` in `src/profile/build.ts`, add the kind to `PUBLIC_SOURCE_KINDS` in `src/app/server-actions.ts`, and add it to the add-source form (`Kind` in `src/components/student/workspace.tsx`) and `SOURCE_ICON` in `src/components/student/profile-flow.tsx`.
 - To add **a page**, add a `page.tsx` under `src/app/` that reads through `src/server/*.ts`. If it writes anything, add the action to both action files.
+- To change **how a reason becomes a note**, edit `NOTE_SYSTEM` and `checkNote` in `src/learning/writer.ts`. The lines a founder reads under a reason are in `src/learning/lines.ts`.
 - To change **the colours**, edit the `@theme` block at the top of `src/app/globals.css`. [design.md](design.md) says where each colour may be used.
 - To change **the models or their limits**, set `GEMINI_FAST_MODELS`, `GEMINI_SMART_MODELS`, `GEMINI_RPM`, `GEMINI_RPD` or `GEMINI_TPM` in `.env.local`, or edit `DEFAULT_CHAINS` and the default limits in `src/ai/gemini.ts`.
 
 ## Known limits
 
 - There is **no real login**. On a laptop, the "Viewing as" picker stands in for one and every action trusts the id it's given. Online, owner keys and the optional team passcode keep teammates apart and strangers out, but a key lives in one browser and is lost with its cookies unless the owner kept the edit link. Before real users touch it, students need Yale sign-in, founders need work-email sign-in, and the owner keys should become accounts.
-- **Sample startups are open to everyone online**, so teammates can run searches from them. That means a student who approves an intro from a sample startup shows their full profile to anyone who opens that startup.
+- **Sample startups are open to everyone online**, so teammates can run searches from them. That means a student who approves an intro from a sample startup shows their full profile to anyone who opens that startup, and a sample startup's notes, and the reasons behind them, are visible to anyone who opens it.
 - There are **no payments**.
 - Profile builds and searches run **inside the Next.js server process**, kept alive with `after()`. On Vercel that's up to 800 seconds on Pro and 300 on Hobby. A job that runs longer is cut off and started again by the page following it, which only happens while someone has that page open ("Picking up a job that was cut off" above). None of this has been tried on Vercel itself yet.
 - **Uploads go to a Vercel Blob store** when one is connected (`BLOB_STORE_ID` or `BLOB_READ_WRITE_TOKEN`), and to `data/uploads` on disk otherwise. Online they're capped at 4 MB, because Vercel takes at most 4.5 MB in one request.

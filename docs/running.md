@@ -133,6 +133,19 @@ Two things are different from Pro.
 - **Vercel's login can't let the whole team in.** On Hobby it lets in the account owner and only one other person. Set `PATRON_SITE_PASSCODE` to a long passcode instead, like four random words, and send it with the link. Anyone without it lands on a page that asks for it, and their browser remembers it for 90 days. Changing the passcode signs everyone out.
 - **Functions can run for 300 seconds at most.** The two pages whose buttons start builds and searches are already set to that. A build as big as Felix's (15 sources) needs about six minutes, so Vercel cuts it off partway. When that happens, the page following it notices within about 40 seconds and starts it again under the same run, with nobody pressing anything. The second pass reuses every model answer the first one finished, so it gets through that part quickly and only pays for what was left. On screen, the build starts over from the top and runs to its end. A run that keeps getting cut off stops after six passes and says so. Nothing picks a run back up while nobody has it open, though. If the tab was closed, a search starts again once someone opens its role page, and a build once someone presses the button again.
 
+### After an update that adds tables or columns
+
+`npm run db:push` adds new tables and columns and leaves your data alone. Run it on every database after an update that changes `src/db/schema/`, using the unpooled URL online, as in step 6 above.
+
+The update that added what Patron learns from founders (the tables `outcome_reasons` and `learning_notes`, and the column `founder_feedback.not_listed`) needs one more step. Searches now read founder reasons only as notes, so copy the "not a fit" reasons searches already used into notes, word for word, with no model call:
+
+```bash
+npm run convert:feedback -- --dry   # says what it would copy
+npm run convert:feedback
+```
+
+It's safe to run again. Online, point it at the same unpooled URL you pushed with.
+
 ### A profile made before the keys
 
 A profile copied from a laptop has no key yet, so it belongs to nobody, and even its maker only sees the preview. This makes a key for it and prints its edit link once.

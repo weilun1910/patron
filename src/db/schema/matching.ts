@@ -103,6 +103,8 @@ export const founderFeedback = pgTable(
     verdict: text("verdict").notNull(), // would_interview | not_a_fit
     reason: text("reason").notNull(),
     requirementId: text("requirement_id"),
+    /** The founder said it was about something the role doesn't list yet. */
+    notListed: boolean("not_listed").notNull().default(false),
     usedInMatching: boolean("used_in_matching").notNull().default(true),
     /** The job-related part of the reason used in matching, and why anything was set aside. */
     workCriterion: text("work_criterion"),

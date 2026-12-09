@@ -31,7 +31,7 @@ import {
 } from "@/core/owner-keys";
 import { db, ready } from "@/db/client";
 import { adminOpened } from "@/server/admin-access";
-import { candidates, evidence, graphNodes, intros, ownerKeys, roles, sources, startups, students, suggestions } from "@/db/schema";
+import { candidates, evidence, graphNodes, intros, learningNotes, ownerKeys, roles, sources, startups, students, suggestions } from "@/db/schema";
 
 export { ownerCheckOn };
 
@@ -183,6 +183,14 @@ export async function requireIntroEdit(introId: string, side: "student" | "start
   if (!i) return;
   if (side === "student") await requireStudentEdit(i.studentId);
   else await requireStartupEdit(i.startupId);
+}
+
+/** A note Patron learned belongs to its startup. */
+export async function requireNoteEdit(noteId: string) {
+  if (!ownerCheckOn()) return;
+  await ready();
+  const [n] = await db.select({ startupId: learningNotes.startupId }).from(learningNotes).where(eq(learningNotes.id, noteId)).limit(1);
+  if (n) await requireStartupEdit(n.startupId);
 }
 
 /** Who started a run: the student for a profile build, the role for a search. */

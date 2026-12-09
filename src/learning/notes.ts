@@ -9,12 +9,11 @@
 import { and, asc, eq } from "drizzle-orm";
 import type { RoleSpec } from "../core/types";
 import { db } from "../db/client";
-import { founderFeedback, learningNotes } from "../db/schema/matching";
+import { learningNotes } from "../db/schema/matching";
+import type { NoteSourceKind } from "./lines";
 
 export type NoteRow = typeof learningNotes.$inferSelect;
-export type NoteKind = "reading" | "missing" | "emphasis";
-export type NoteDirection = "stricter" | "broader";
-export type NoteSource = { kind: "feedback" | "ended" | "hired" | "converted" | "seed"; id: string };
+export type NoteSource = { kind: NoteSourceKind; id: string };
 
 /** A note the seed made up. It is only read when judging a sample student. */
 export const isSampleNote = (n: Pick<NoteRow, "sources">): boolean => (n.sources ?? []).some((s) => s.kind === "seed");
@@ -62,22 +61,15 @@ export function notesForRole(
 }
 
 /**
- * What one role's search reads from its founder: this role's earlier "not a fit" reasons that passed the guard, then
- * the company's notes. With no notes this is exactly what searches read before notes existed.
+ * What one role's search reads from its founder: the company's notes, split for this role. Shortlist reasons reach a
+ * search only as notes, so a reason the founder can't see never shapes one. With no notes this is exactly what a
+ * search read before notes existed.
  */
 export async function searchInputs(role: { id: string; startupId: string; spec: RoleSpec }): Promise<{
   feedback: Array<{ requirementId: string | null; reason: string; sample?: boolean }>;
   companyNotes: Array<{ text: string; sample: boolean }>;
   noteIds: string[];
 }> {
-  const fb = await db
-    .select()
-    .from(founderFeedback)
-    .where(and(eq(founderFeedback.roleId, role.id), eq(founderFeedback.verdict, "not_a_fit"), eq(founderFeedback.usedInMatching, true)));
-  const lines = fb
-    .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1))
-    .map((f) => ({ requirementId: f.requirementId, reason: (f.workCriterion || f.reason).trim() }))
-    .filter((f) => f.reason);
   const split = notesForRole(await loadReadingNotes(role.startupId), role);
-  return { feedback: [...lines, ...split.feedback], companyNotes: split.companyNotes, noteIds: split.ids };
+  return { feedback: split.feedback, companyNotes: split.companyNotes, noteIds: split.ids };
 }

@@ -23,9 +23,10 @@ import {
   type RevealedEvidence,
   type StudentIntro,
 } from "../match/views";
-import { guardFounderText } from "../roles/guard";
 import { citedEvidenceIds, NOT_AVAILABLE, studentAccess, visibleOnly, withoutReasons, type StudentAccess } from "./access";
 import { ENDED_BY, ENDED_REASON, isEndedReason, type EndedBy, type IntroEnding } from "./lines";
+import { detachSource, learnFrom, reasonResults, type ReasonItem } from "../learning/learn";
+import type { NoteResult } from "../learning/lines";
 import { assertApproved, assertCanApprove, furthest, INTRO_CAP, introMessage } from "./rules";
 
 type CandidateRow = typeof candidates.$inferSelect;
@@ -185,6 +186,12 @@ export function guardCard(view: FounderCandidate, terms: GuardTerms): FounderCan
     v.feedback = { ...v.feedback, why: null };
     blanked.push("feedback explanation");
   }
+  // A note was checked against the person whose reason made it. One this card only added to was checked against
+  // someone else, so it's checked here too.
+  if (v.feedback?.notes?.some((n) => leaks(n.text, terms))) {
+    v.feedback = { ...v.feedback, notes: v.feedback.notes.filter((n) => !leaks(n.text, terms)) };
+    blanked.push("feedback note");
+  }
   const patronText = { alias: v.alias, headline: v.headline, why: v.why, gaps: v.gaps, notes: v.requirementResults.map((r) => r.note), filterReason: v.filterReason, unavailable: v.unavailable, fbWhy: v.feedback?.why ?? null };
   if (leaks(patronText, terms)) {
     Object.assign(v, { headline: "", why: [], gaps: [], requirementResults: v.requirementResults.map((r) => ({ ...r, note: "" })) });
@@ -260,8 +267,14 @@ async function founderContextFor(rows: CandidateRow[]): Promise<{
     ids.length ? db.select().from(founderFeedback).where(inArray(founderFeedback.candidateId, ids)) : [],
     studentIds.length ? db.select().from(intros).where(and(inArray(intros.studentId, studentIds), inArray(intros.roleId, roleIds))) : [],
   ]);
+  const results = await reasonResults(fb.map((f) => ({ src: { kind: "feedback" as const, id: f.id }, moment: f.verdict === "would_interview" ? ("yes" as const) : ("pass" as const), row: f })));
   return {
-    feedback: new Map(fb.map((f) => [f.candidateId, { verdict: f.verdict as FounderFeedbackView["verdict"], reason: f.reason, requirementId: f.requirementId, usedInMatching: f.usedInMatching, why: f.why }])),
+    feedback: new Map(
+      fb.map((f) => {
+        const r = results.get(`feedback:${f.id}`);
+        return [f.candidateId, { verdict: f.verdict as FounderFeedbackView["verdict"], reason: f.reason, requirementId: f.requirementId, usedInMatching: f.usedInMatching, why: f.why, notListed: f.notListed, line: r?.line ?? "", notes: r?.notes ?? [] }];
+      }),
+    ),
     introByCandidate: new Map(ins.map((i) => [i.candidateId, i])),
     introByStudentRole: new Map(ins.map((i) => [`${i.studentId}:${i.roleId}`, i])),
   };
@@ -404,57 +417,34 @@ export function guardTermsFor(b: StudentBundle): GuardTerms {
 
 /* ---------- feedback ---------- */
 
+/**
+ * The founder's answer on a shortlist card, either way, and why. Saved first, then Patron learns from the reason
+ * (src/learning/learn.ts): it is screened, and a reason about the work becomes a note the founder sees. `tag` is the
+ * requirement it was about, or `notListed` for something the role doesn't list yet.
+ */
 export async function submitFeedback(
   ai: Ai,
   candidateId: string,
   verdict: "would_interview" | "not_a_fit",
   reason: string,
-  requirementId?: string | null,
+  tag?: string | null | { requirementId?: string | null; notListed?: boolean },
   opts: { interactive?: boolean } = {},
-): Promise<{ usedInMatching: boolean; why?: string }> {
+): Promise<NoteResult> {
   await ready();
   const [c] = await db.select().from(candidates).where(eq(candidates.id, candidateId));
   if (!c) throw new Error("Candidate not found");
-  const text = (reason ?? "").trim();
-  let usedInMatching = verdict === "not_a_fit" && text.length > 0;
-  let why: string | null = null;
-  let workCriterion: string | null = null;
-  if (text) {
-    const [g] = await guardFounderText(ai, [text], "guard:feedback", opts);
-    if (!g.usable) {
-      usedInMatching = false;
-      why = g.why;
-    }
-    workCriterion = g.usable ? g.workCriterion : g.workCriterion || null;
-    // A mixed reason keeps its job-related part for matching.
-    if (!g.usable && g.workCriterion && verdict === "not_a_fit") {
-      usedInMatching = true;
-      why = g.why;
-    }
-    // Only reasons the model actually screened reach the judge; the pattern check alone is not enough.
-    if (g.checked === false && usedInMatching) {
-      usedInMatching = false;
-      workCriterion = null;
-      why = "Patron could not check this reason right now, so it is saved but not used in matching.";
-    }
-  }
-  const row = {
-    id: newId("fb"),
-    candidateId,
-    roleId: c.roleId,
-    studentId: c.studentId,
-    verdict,
-    reason: text,
-    requirementId: requirementId ?? null,
-    usedInMatching,
-    workCriterion,
-    why,
-  };
-  await db
+  const text = (reason ?? "").trim().slice(0, 1000);
+  const t = typeof tag === "object" && tag ? tag : { requirementId: tag ?? null };
+  const notListed = !!t.notListed;
+  const requirementId = notListed ? null : (t.requirementId ?? null);
+  // Saved unused; learning decides what it's used for.
+  const set = { verdict, reason: text, requirementId, notListed, usedInMatching: false, workCriterion: null, why: null, createdAt: new Date() };
+  const [row] = await db
     .insert(founderFeedback)
-    .values(row)
-    .onConflictDoUpdate({ target: founderFeedback.candidateId, set: { verdict, reason: text, requirementId: row.requirementId, usedInMatching, workCriterion, why, createdAt: new Date() } });
-  return why ? { usedInMatching, why } : { usedInMatching };
+    .values({ id: newId("fb"), candidateId, roleId: c.roleId, studentId: c.studentId, ...set })
+    .onConflictDoUpdate({ target: founderFeedback.candidateId, set })
+    .returning({ id: founderFeedback.id });
+  return learnFrom(ai, { kind: "feedback", id: row.id }, opts);
 }
 
 /* ---------- intros ---------- */
@@ -628,6 +618,7 @@ export const ENDING_UNDONE_AT_CAP = "ending undone; student at the intro cap";
  */
 export async function undoOutcome(introId: string, stage?: Intro["stage"], outcomeId?: string | null): Promise<void> {
   await ready();
+  const removed: string[] = [];
   await db.transaction(async (tx) => {
     // Student row first, then the intro row: the same order as respondToIntro, so the two cannot deadlock.
     const [pre] = await tx.select({ studentId: intros.studentId }).from(intros).where(eq(intros.id, introId));
@@ -641,6 +632,8 @@ export async function undoOutcome(introId: string, stage?: Intro["stage"], outco
     const last = undoableOutcome(i, checks.length > 0, rows);
     if (!last || (stage && last.stage !== stage) || (outcomeId && last.id !== outcomeId)) return;
     await tx.delete(outcomes).where(eq(outcomes.id, last.id));
+    // An undone hire takes its reason with it.
+    if (last.stage === "hired") removed.push(...(await tx.delete(outcomeReasons).where(and(eq(outcomeReasons.introId, introId), eq(outcomeReasons.kind, "hired"))).returning({ id: outcomeReasons.id })).map((g) => g.id));
     const next = rows.filter((r) => r.id !== last.id && furthest(r.stage as Intro["stage"], i.stage as Intro["stage"]) === i.stage).reduce<Intro["stage"]>((s2, r) => furthest(s2, r.stage as Intro["stage"]), floor);
     const patch: Partial<IntroRow> = { stage: next };
     if (i.status === "closed" && i.closedReason === "hired" && next !== "hired") {
@@ -650,6 +643,7 @@ export async function undoOutcome(introId: string, stage?: Intro["stage"], outco
     }
     await tx.update(intros).set(patch).where(eq(intros.id, introId));
   });
+  for (const id of removed) await detachSource({ kind: "hired", id });
 }
 
 /**
@@ -683,13 +677,22 @@ async function reasonToStayClosed(tx: Tx, i: IntroRow, checks: Array<typeof chec
  * was filled or closed. The intro closes, which frees one of the student's five active intros. Only an approved intro
  * before a hire can end this way. The founder's reason and its tag are kept only when they ended it themselves: a
  * student's decision is never the founder's to explain, and it never counts against them. Calling it again on an intro
- * the founder already ended updates the reason, so a reason can be added later.
+ * the founder already ended updates the reason, so a reason can be added later. Patron learns from the founder's own
+ * reason after the intro's lock is released, so a slow model never holds it.
  */
-export async function endIntro(introId: string, endedBy: EndedBy, reason: string, tag: { requirementId?: string | null; notListed?: boolean } = {}): Promise<void> {
+export async function endIntro(
+  ai: Ai,
+  introId: string,
+  endedBy: EndedBy,
+  reason: string,
+  tag: { requirementId?: string | null; notListed?: boolean } = {},
+  opts: { interactive?: boolean } = {},
+): Promise<NoteResult> {
   await ready();
   if (!ENDED_BY.includes(endedBy)) throw new Error("Say how the intro ended");
   const mine = endedBy === "startup";
   const text = mine ? (reason ?? "").trim().slice(0, 1000) : "";
+  let reasonId: string | null = null;
   await db.transaction(async (tx) => {
     const i = await lockIntro(tx, introId);
     const [role] = await tx.select({ spec: roles.spec }).from(roles).where(eq(roles.id, i.roleId));
@@ -699,17 +702,55 @@ export async function endIntro(introId: string, endedBy: EndedBy, reason: string
     if (i.status === "closed" && isEndedReason(i.closedReason)) {
       // Already ended (a second tab, or a reason added later): only the founder's own ending takes a reason.
       if (i.closedReason !== ENDED_REASON.startup || !mine) return;
-      await tx.update(outcomeReasons).set({ reason: text, requirementId, notListed }).where(and(eq(outcomeReasons.introId, introId), eq(outcomeReasons.kind, "ended")));
+      const [r] = await tx
+        .update(outcomeReasons)
+        .set({ reason: text, requirementId, notListed, usedInMatching: false, workCriterion: null, why: null })
+        .where(and(eq(outcomeReasons.introId, introId), eq(outcomeReasons.kind, "ended")))
+        .returning({ id: outcomeReasons.id });
+      reasonId = r?.id ?? null;
       return;
     }
     if (i.status !== "approved") throw new Error("Only an introduction that's under way can end this way");
     if (i.stage === "hired") throw new Error("This introduction ended in a hire");
-    await tx
+    const [r] = await tx
       .insert(outcomeReasons)
       .values({ id: newId("or"), introId, kind: "ended", stage: i.stage, endedBy, reason: text, requirementId, notListed })
-      .onConflictDoUpdate({ target: [outcomeReasons.introId, outcomeReasons.kind], set: { stage: i.stage, endedBy, reason: text, requirementId, notListed, createdAt: new Date() } });
+      .onConflictDoUpdate({ target: [outcomeReasons.introId, outcomeReasons.kind], set: { stage: i.stage, endedBy, reason: text, requirementId, notListed, usedInMatching: false, workCriterion: null, why: null, createdAt: new Date() } })
+      .returning({ id: outcomeReasons.id });
     await tx.update(intros).set({ status: "closed", closedReason: ENDED_REASON[endedBy], closedAt: new Date() }).where(eq(intros.id, introId));
+    reasonId = mine ? r.id : null;
   });
+  if (!mine || !reasonId) return { usedInMatching: false, line: "" };
+  return learnFrom(ai, { kind: "ended", id: reasonId }, opts);
+}
+
+/**
+ * What made a hire the right one, in the founder's words. Only on an intro that ended in a hire. Patron learns from
+ * it like any other reason, so a company's searches don't only get stricter. Calling it again replaces the reason.
+ */
+export async function saveHireReason(
+  ai: Ai,
+  introId: string,
+  reason: string,
+  tag: { requirementId?: string | null; notListed?: boolean } = {},
+  opts: { interactive?: boolean } = {},
+): Promise<NoteResult> {
+  await ready();
+  const text = (reason ?? "").trim().slice(0, 1000);
+  const [i] = await db.select().from(intros).where(eq(intros.id, introId));
+  if (!i) throw new Error("Intro not found");
+  if (i.stage !== "hired") throw new Error("Only a hire takes this reason");
+  const [role] = await db.select({ spec: roles.spec }).from(roles).where(eq(roles.id, i.roleId));
+  const reqs = ((role?.spec as RoleSpec | undefined)?.requirements ?? []).map((r) => r.id);
+  const notListed = !!tag.notListed;
+  const requirementId = !notListed && tag.requirementId && reqs.includes(tag.requirementId) ? tag.requirementId : null;
+  const set = { stage: "hired", endedBy: null, reason: text, requirementId, notListed, usedInMatching: false, workCriterion: null, why: null, createdAt: new Date() };
+  const [r] = await db
+    .insert(outcomeReasons)
+    .values({ id: newId("or"), introId, kind: "hired", ...set })
+    .onConflictDoUpdate({ target: [outcomeReasons.introId, outcomeReasons.kind], set })
+    .returning({ id: outcomeReasons.id });
+  return learnFrom(ai, { kind: "hired", id: r.id }, opts);
 }
 
 /**
@@ -718,6 +759,7 @@ export async function endIntro(introId: string, endedBy: EndedBy, reason: string
  */
 export async function undoEnding(introId: string): Promise<void> {
   await ready();
+  const removed: string[] = [];
   await db.transaction(async (tx) => {
     // Student row first, then the intro row, as respondToIntro and undoOutcome lock them.
     const [pre] = await tx.select({ studentId: intros.studentId }).from(intros).where(eq(intros.id, introId));
@@ -725,18 +767,21 @@ export async function undoEnding(introId: string): Promise<void> {
     await tx.execute(sql`select id from students where id = ${pre.studentId} for update`);
     const i = await lockIntro(tx, introId);
     if (i.status !== "closed" || !isEndedReason(i.closedReason)) return;
-    await tx.delete(outcomeReasons).where(and(eq(outcomeReasons.introId, introId), eq(outcomeReasons.kind, "ended")));
+    const gone = await tx.delete(outcomeReasons).where(and(eq(outcomeReasons.introId, introId), eq(outcomeReasons.kind, "ended"))).returning({ id: outcomeReasons.id });
+    removed.push(...gone.map((g) => g.id));
     const checks = await tx.select().from(checkIns).where(eq(checkIns.introId, introId));
     const keepClosed = await reasonToStayClosed(tx, i, checks);
     if (keepClosed) await tx.update(intros).set({ closedReason: keepClosed === HIRE_UNDONE_AT_CAP ? ENDING_UNDONE_AT_CAP : keepClosed }).where(eq(intros.id, introId));
     else await tx.update(intros).set({ status: "approved", closedReason: null, closedAt: null }).where(eq(intros.id, introId));
   });
+  // The reason is gone, so the notes it fed lose it too.
+  for (const id of removed) await detachSource({ kind: "ended", id });
 }
 
-/** Endings for these intros, by intro id. */
-async function endingsFor(introIds: string[]): Promise<Map<string, typeof outcomeReasons.$inferSelect>> {
+/** Endings (or hire reasons) for these intros, by intro id. */
+async function endingsFor(introIds: string[], kind: "ended" | "hired" = "ended"): Promise<Map<string, typeof outcomeReasons.$inferSelect>> {
   if (!introIds.length) return new Map();
-  const rows = await db.select().from(outcomeReasons).where(and(inArray(outcomeReasons.introId, introIds), eq(outcomeReasons.kind, "ended")));
+  const rows = await db.select().from(outcomeReasons).where(and(inArray(outcomeReasons.introId, introIds), eq(outcomeReasons.kind, kind)));
   return new Map(rows.map((r) => [r.introId, r]));
 }
 
@@ -878,13 +923,20 @@ export async function withdrawFromStartup(studentId: string, startupId: string):
 export async function founderIntroViews(rows: IntroRow[]): Promise<FounderIntro[]> {
   if (!rows.length) return [];
   const candIds = rows.map((r) => r.candidateId);
-  const [cands, roleRows, chk, outs, ends] = await Promise.all([
+  const [cands, roleRows, chk, outs, ends, hires] = await Promise.all([
     db.select().from(candidates).where(inArray(candidates.id, candIds)),
     db.select().from(roles).where(inArray(roles.id, [...new Set(rows.map((r) => r.roleId))])),
     db.select().from(checkIns).where(inArray(checkIns.introId, rows.map((r) => r.id))),
     db.select({ id: outcomes.id, introId: outcomes.introId, stage: outcomes.stage }).from(outcomes).where(inArray(outcomes.introId, rows.map((r) => r.id))),
     endingsFor(rows.filter((r) => r.status === "closed").map((r) => r.id)),
+    endingsFor(rows.filter((r) => r.stage === "hired").map((r) => r.id), "hired"),
   ]);
+  // The line and notes under each of the founder's own reasons.
+  const items: ReasonItem[] = [
+    ...[...ends.values()].filter((e) => e.endedBy === "startup").map((e) => ({ src: { kind: "ended" as const, id: e.id }, moment: "ended" as const, row: e })),
+    ...[...hires.values()].map((h) => ({ src: { kind: "hired" as const, id: h.id }, moment: "hired" as const, row: h })),
+  ];
+  const results = await reasonResults(items);
   const startupByRole = await startupsForRoles(rows.map((r) => r.roleId));
   const roleTypes = new Map(roleRows.map((r) => [r.id, r.type as RoleType]));
   const out: FounderIntro[] = [];
@@ -900,7 +952,11 @@ export async function founderIntroViews(rows: IntroRow[]): Promise<FounderIntro[
     view.stageOutcomeId = undoableOutcome(r, checks.length > 0, outs.filter((o) => o.introId === r.id))?.id ?? null;
     const e = r.status === "closed" && isEndedReason(r.closedReason) ? ends.get(r.id) : undefined;
     // The founder's own reason, hidden like their other notes when the student is barred from this startup.
-    view.ending = e ? { ...publicEnding(e), reason: access.barred ? "" : e.reason, requirementId: e.requirementId, notListed: e.notListed } : null;
+    const er = e && e.endedBy === "startup" && !access.barred ? results.get(`ended:${e.id}`) : undefined;
+    view.ending = e ? { ...publicEnding(e), reason: access.barred ? "" : e.reason, requirementId: e.requirementId, notListed: e.notListed, line: er?.line ?? "", notes: er?.notes ?? [] } : null;
+    const h = r.stage === "hired" && !access.barred ? hires.get(r.id) : undefined;
+    const hr = h ? results.get(`hired:${h.id}`) : undefined;
+    view.hire = r.stage === "hired" && !access.barred ? { asked: !!h, reason: h?.reason ?? "", requirementId: h?.requirementId ?? null, notListed: h?.notListed ?? false, line: hr?.line ?? "", notes: hr?.notes ?? [] } : null;
     out.push(view.revealed ? view : guardIntro(view, await identityGuardStrings(r.studentId)));
   }
   return out;

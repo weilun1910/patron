@@ -9,10 +9,12 @@ import { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { IconCheck, IconClock, IconMail, IconPerson } from "../icons";
 import type { FounderIntro } from "@/match/views";
-import { endIntroAction, recordOutcomeAction, submitCheckInAction, undoEndingAction, undoOutcomeAction } from "@/app/actions";
+import type { FounderNoteView } from "@/learning/lines";
+import { endIntroAction, recordOutcomeAction, saveHireReasonAction, submitCheckInAction, undoEndingAction, undoOutcomeAction } from "@/app/actions";
 import { founderEndingLine, type EndedBy } from "@/intros/lines";
 import { Button, Card, LinkButton, Pill, Redacted, TextArea, buttonClass, cx, timeAgo } from "../ui";
 import { ErrorNote, Reveal, rise, stagger, useAct } from "../ui-client";
+import { ReasonResult } from "./note-card";
 
 type Stage = FounderIntro["stage"];
 /** Each role's requirements, by role id, for "Which part of the role was it about?". */
@@ -52,7 +54,7 @@ export function IntrosList({ intros, startupId, requirements = {} }: { intros: F
         <Group title="Earlier" count={earlier.length}>
           <Card className="divide-y divide-hairline">
             {earlier.map((i) => (
-              <EarlierRow key={i.id} intro={i} />
+              <EarlierRow key={i.id} intro={i} requirements={requirements[i.role.id] ?? []} />
             ))}
           </Card>
         </Group>
@@ -419,18 +421,8 @@ function EndPanel({ intro, requirements, onCancel }: { intro: FounderIntro; requ
             What was missing in their work?
           </label>
           <TextArea id={`end-${intro.id}`} value={reason} maxLength={400} onChange={(e) => setReason(e.target.value)} placeholder="One line is enough. Only you see it." className="mt-1.5 min-h-16 text-small" />
-          <label className="mt-2.5 block text-label text-ink-3" htmlFor={`end-about-${intro.id}`}>
-            Which part of the role was it about?
-          </label>
-          <select id={`end-about-${intro.id}`} value={about} onChange={(e) => setAbout(e.target.value)} className="mt-1 h-8 w-full max-w-[360px] truncate rounded-full border border-line bg-surface px-3 text-small text-ink-2 focus:border-ink focus:outline-none">
-            <option value="">Not about one requirement</option>
-            {requirements.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.text.length > 60 ? `${r.text.slice(0, 57)}...` : r.text}
-              </option>
-            ))}
-            <option value="not_listed">Something the role doesn&apos;t list yet</option>
-          </select>
+          <AboutSelect id={`end-about-${intro.id}`} value={about} onChange={setAbout} requirements={requirements} />
+          <p className="mt-2.5 text-label text-ink-3">Patron only learns from reasons about the work. Anything else is saved for you and not used.</p>
         </div>
       ) : null}
       {by ? <p className="mt-3.5 text-label text-ink-3">{by === "startup" ? "They'll see that it ended. They won't see your reason." : "They'll see that it ended."}</p> : null}
@@ -447,9 +439,84 @@ function EndPanel({ intro, requirements, onCancel }: { intro: FounderIntro; requ
   );
 }
 
+/** "Which part of the role was it about?": a requirement, something the role doesn't list yet, or neither. */
+function AboutSelect({ id, value, onChange, requirements }: { id: string; value: string; onChange: (v: string) => void; requirements: Requirements[string] }) {
+  return (
+    <>
+      <label className="mt-2.5 block text-label text-ink-3" htmlFor={id}>
+        Which part of the role was it about?
+      </label>
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className="mt-1 h-8 w-full max-w-[360px] truncate rounded-full border border-line bg-surface px-3 text-small text-ink-2 focus:border-ink focus:outline-none">
+        <option value="">Not about one requirement</option>
+        {requirements.map((r) => (
+          <option key={r.id} value={r.id}>
+            {r.text.length > 60 ? `${r.text.slice(0, 57)}...` : r.text}
+          </option>
+        ))}
+        <option value="not_listed">Something the role doesn&apos;t list yet</option>
+      </select>
+    </>
+  );
+}
+
+/**
+ * A reason added or changed after the fact: what was missing, for an intro the founder ended, or what made a hire the
+ * right one. Only the founder sees it.
+ */
+function ReasonForm({
+  intro,
+  kind,
+  requirements,
+  initial,
+  onDone,
+}: {
+  intro: FounderIntro;
+  kind: "ended" | "hired";
+  requirements: Requirements[string];
+  initial: { reason: string; requirementId: string | null; notListed: boolean } | null;
+  onDone: () => void;
+}) {
+  const [act, busy, error] = useAct();
+  const [reason, setReason] = useState(initial?.reason ?? "");
+  const [about, setAbout] = useState(initial?.notListed ? "not_listed" : (initial?.requirementId ?? ""));
+  const save = (text: string) => act(() => (kind === "ended" ? endIntroAction(intro.id, "startup", text, about) : saveHireReasonAction(intro.id, text, about)), onDone);
+  const fieldId = `${kind}-${intro.id}`;
+  return (
+    <div className="mt-2.5 rounded-control border border-line bg-raised p-3">
+      <label className="text-small text-ink" htmlFor={fieldId}>
+        {kind === "ended" ? "What was missing in their work?" : "What made them the right person? One line is enough."}
+      </label>
+      <TextArea
+        id={fieldId}
+        value={reason}
+        maxLength={400}
+        onChange={(e) => setReason(e.target.value)}
+        placeholder={kind === "ended" ? "One line is enough. Only you see it." : `Like "they'd already run a product with real users". Only you see it.`}
+        className="mt-1.5 min-h-14 text-small"
+      />
+      <AboutSelect id={`${fieldId}-about`} value={about} onChange={setAbout} requirements={requirements} />
+      <div className="mt-2.5 flex flex-wrap gap-1.5">
+        <Button size="sm" variant="secondary" disabled={busy || !reason.trim()} onClick={() => save(reason.trim())}>
+          {busy ? "Saving" : "Save"}
+        </Button>
+        {kind === "hired" && !initial ? (
+          <Button size="sm" variant="quiet" disabled={busy} onClick={() => save("")}>
+            Skip
+          </Button>
+        ) : (
+          <Button size="sm" variant="quiet" disabled={busy} onClick={onDone}>
+            Cancel
+          </Button>
+        )}
+      </div>
+      <ErrorNote>{error}</ErrorNote>
+    </div>
+  );
+}
+
 /* ---------- earlier ---------- */
 
-function EarlierRow({ intro }: { intro: FounderIntro }) {
+function EarlierRow({ intro, requirements }: { intro: FounderIntro; requirements: Requirements[string] }) {
   const who = intro.status === "closed" ? intro.revealed : null;
   let line: string;
   if (intro.status === "requested" && intro.unavailable) line = intro.unavailable;
@@ -466,6 +533,11 @@ function EarlierRow({ intro }: { intro: FounderIntro }) {
   const [act, busy, error] = useAct();
   const hired = intro.status === "closed" && intro.stage === "hired";
   const ended = intro.status === "closed" && !!intro.ending && !intro.closedNote;
+  // The founder's own reason: why they ended it, or what made the hire.
+  const mine = ended && intro.ending?.endedBy === "startup" && !!intro.ending.line ? intro.ending : null;
+  const hire = hired ? (intro.hire ?? null) : null;
+  const [editing, setEditing] = useState<"ended" | "hired" | null>(null);
+  const asking = editing ?? (hire && !hire.asked ? "hired" : null);
 
   return (
     <motion.div variants={rise} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3.5">
@@ -490,7 +562,20 @@ function EarlierRow({ intro }: { intro: FounderIntro }) {
             </>
           ) : null}
         </p>
-        {intro.ending?.reason ? <p className="mt-1 border-l-2 border-line pl-3 text-small text-ink-3">{intro.ending.reason}</p> : null}
+        {asking ? (
+          <ReasonForm
+            intro={intro}
+            kind={asking}
+            requirements={requirements}
+            initial={asking === "ended" ? (mine && mine.reason ? mine : null) : hire?.asked ? hire : null}
+            onDone={() => setEditing(null)}
+          />
+        ) : (
+          <>
+            {mine ? <Said reason={mine.reason} line={mine.line} notes={mine.notes} onEdit={() => setEditing("ended")} add="Add what was missing" /> : null}
+            {hire?.asked ? <Said reason={hire.reason} line={hire.reason ? hire.line : ""} notes={hire.notes} onEdit={() => setEditing("hired")} add="Say what made them the right person" /> : null}
+          </>
+        )}
         <ErrorNote>{error}</ErrorNote>
       </div>
       {intro.stage === "hired" ? (
@@ -508,5 +593,30 @@ function EarlierRow({ intro }: { intro: FounderIntro }) {
       ) : null}
       <span className="text-label text-ink-3" suppressHydrationWarning>{timeAgo(when)}</span>
     </motion.div>
+  );
+}
+
+/** What the founder said, the line under it and its notes, with a way to change it or to add one. */
+function Said({ reason, line, notes, onEdit, add }: { reason: string; line?: string; notes?: FounderNoteView[]; onEdit: () => void; add: string }) {
+  const edit = "rounded-sm text-label font-medium text-ink-2 underline decoration-line underline-offset-2 transition-colors hover:text-ink";
+  if (!reason)
+    return (
+      <p className="mt-1 text-label text-ink-3">
+        {line ? `${line} ` : ""}
+        <button type="button" onClick={onEdit} className={edit}>
+          {add}
+        </button>
+      </p>
+    );
+  return (
+    <div className="mt-1.5">
+      <p className="border-l-2 border-line pl-3 text-small text-ink-3">
+        {reason}{" "}
+        <button type="button" onClick={onEdit} className={edit}>
+          Change
+        </button>
+      </p>
+      <ReasonResult line={line} notes={notes} />
+    </div>
   );
 }

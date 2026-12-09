@@ -199,10 +199,11 @@ export async function relaxRequirementAction(roleId: string, requirementId: stri
     return { runId };
   });
 }
-export async function submitFeedbackAction(candidateId: string, verdict: FounderFeedback["verdict"], reason: string, requirementId?: string) {
+/** `about` is a requirement id, "not_listed" for something the role doesn't list yet, or "" for neither. */
+export async function submitFeedbackAction(candidateId: string, verdict: FounderFeedback["verdict"], reason: string, about?: string) {
   return guard(async () => {
     await owner.requireCandidateEdit(candidateId);
-    return startups.submitFeedback(candidateId, verdict, reason, requirementId);
+    await startups.submitFeedback(candidateId, verdict, String(reason ?? ""), aboutTag(about));
   });
 }
 export async function requestIntroAction(candidateId: string, founderNote?: string) {
@@ -226,11 +227,49 @@ export async function undoOutcomeAction(introId: string, stage?: Intro["stage"],
   });
 }
 
-/** `about` is a requirement id, "not_listed" for something the role doesn't list yet, or "" for neither. */
+const aboutTag = (about?: string) => (about === "not_listed" ? { notListed: true } : { requirementId: about || null });
+
+/** `about` as in submitFeedbackAction. */
 export async function endIntroAction(introId: string, endedBy: "startup" | "student" | "role_closed", reason: string, about: string) {
   return guard(async () => {
     await owner.requireIntroEdit(introId, "startup");
-    await startups.endIntro(introId, endedBy, String(reason ?? ""), about === "not_listed" ? { notListed: true } : { requirementId: about || null });
+    await startups.endIntro(introId, endedBy, String(reason ?? ""), aboutTag(about));
+  });
+}
+export async function saveHireReasonAction(introId: string, reason: string, about: string) {
+  return guard(async () => {
+    await owner.requireIntroEdit(introId, "startup");
+    await startups.saveHireReason(introId, String(reason ?? ""), aboutTag(about));
+  });
+}
+export async function editNoteAction(noteId: string, text: string) {
+  return guard(async () => {
+    await owner.requireNoteEdit(noteId);
+    await startups.editNote(noteId, String(text ?? ""));
+  });
+}
+export async function setNoteOnAction(noteId: string, on: boolean) {
+  return guard(async () => {
+    await owner.requireNoteEdit(noteId);
+    await startups.setNoteOn(noteId, !!on);
+  });
+}
+export async function deleteNoteAction(noteId: string) {
+  return guard(async () => {
+    await owner.requireNoteEdit(noteId);
+    await startups.deleteNote(noteId);
+  });
+}
+export async function applySuggestionAction(noteId: string) {
+  return guard(async () => {
+    await owner.requireNoteEdit(noteId);
+    await startups.applySuggestion(noteId);
+  });
+}
+export async function dismissSuggestionAction(noteId: string) {
+  return guard(async () => {
+    await owner.requireNoteEdit(noteId);
+    await startups.dismissSuggestion(noteId);
   });
 }
 export async function undoEndingAction(introId: string) {

@@ -9,6 +9,7 @@
  * - `assertNoIdentity` serializes the finished view and checks it against the student's identifying strings.
  */
 import type { IntroEnding } from "../intros/lines";
+import type { FounderNoteView } from "../learning/lines";
 import type { CheckIn, EvidenceKind, EvidencePreview, FounderFeedback, Intro, RequirementResult, Role, Startup, Trust, WhyLine } from "../core/types";
 import { dropRestatements, stripEvidenceMarkers, verbFirst } from "./lint";
 import { evidenceRef } from "./preview";
@@ -69,6 +70,11 @@ export interface FounderFeedbackView {
   requirementId: string | null;
   usedInMatching: boolean;
   why: string | null;
+  /** The founder said it was about something the role doesn't list yet. */
+  notListed?: boolean;
+  /** The line under the saved answer, and the notes Patron learned from it. */
+  line?: string;
+  notes?: FounderNoteView[];
 }
 
 export interface FounderCandidate {
@@ -120,7 +126,12 @@ export interface FounderIntro {
    * How the intro ended before a hire, when it did (src/intros/lines.ts). `reason` is the founder's own words and only
    * ever reaches this founder; it is "" when the student is barred from this startup.
    */
-  ending?: (IntroEnding & { reason: string; requirementId: string | null; notListed: boolean }) | null;
+  ending?: (IntroEnding & { reason: string; requirementId: string | null; notListed: boolean; line?: string; notes?: FounderNoteView[] }) | null;
+  /**
+   * What made the hire, in the founder's words, once the intro ended in a hire. `asked` is false until they answer
+   * or skip. null when nothing was hired, or the student can no longer be shown to this startup.
+   */
+  hire?: { asked: boolean; reason: string; requirementId: string | null; notListed: boolean; line: string; notes: FounderNoteView[] } | null;
 }
 
 export interface FounderViewContext {
@@ -179,7 +190,14 @@ export function buildFounderCandidate(c: CandidateRecord, ctx: FounderViewContex
       note: verbFirst(stripEvidenceMarkers(r.note ?? "")),
     })),
     feedback: ctx.feedback
-      ? { verdict: ctx.feedback.verdict, reason: ctx.feedback.reason, requirementId: ctx.feedback.requirementId, usedInMatching: ctx.feedback.usedInMatching, why: ctx.feedback.why }
+      ? {
+          verdict: ctx.feedback.verdict,
+          reason: ctx.feedback.reason,
+          requirementId: ctx.feedback.requirementId,
+          usedInMatching: ctx.feedback.usedInMatching,
+          why: ctx.feedback.why,
+          ...(ctx.feedback.line !== undefined ? { notListed: !!ctx.feedback.notListed, line: ctx.feedback.line, notes: ctx.feedback.notes ?? [] } : {}),
+        }
       : null,
     intro: ctx.intro ? { id: ctx.intro.id, status: ctx.intro.status, stage: ctx.intro.stage } : null,
     revealed: approved && ctx.identity ? { name: ctx.identity.name, email: ctx.identity.email, classYear: ctx.identity.classYear, major: ctx.identity.major } : null,

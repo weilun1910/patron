@@ -24,9 +24,12 @@ import {
   submitFeedback as feedback,
   endIntro as end,
   undoEnding as undoEnd,
+  saveHireReason as hireReason,
   toStartup,
   withdrawFromStartup as withdraw,
 } from "../intros/intros";
+import { answerSuggestion, deleteNote as learnDelete, editNote as learnEdit, setNoteOn as learnSetOn, suggestionChange } from "../learning/learn";
+import type { FounderNoteView, NoteResult } from "../learning/lines";
 import { hostOf } from "../match/eligibility";
 import { latestRun, startMatch as start, toMatchRun, type MatchRunRecord } from "../match/run";
 import type { FounderCandidate, FounderIntro, StudentIntro } from "../match/views";
@@ -319,9 +322,9 @@ export async function submitFeedback(
   candidateId: string,
   verdict: "would_interview" | "not_a_fit",
   reason: string,
-  requirementId?: string | null,
+  requirementId?: Parameters<typeof feedback>[4],
   mode?: CallMode,
-): Promise<{ usedInMatching: boolean; why?: string }> {
+): Promise<NoteResult> {
   return feedback(aiClient, candidateId, verdict, reason, requirementId, live(mode));
 }
 
@@ -362,8 +365,42 @@ export async function undoOutcome(introId: string, stage?: Parameters<typeof und
 }
 
 /** The founder says an intro under way didn't go further, and optionally why. See endIntro. */
-export async function endIntro(introId: string, endedBy: Parameters<typeof end>[1], reason: string, tag: Parameters<typeof end>[3] = {}): Promise<void> {
-  return end(introId, endedBy, reason, tag);
+export async function endIntro(introId: string, endedBy: Parameters<typeof end>[2], reason: string, tag: Parameters<typeof end>[4] = {}, mode?: CallMode): Promise<NoteResult> {
+  return end(aiClient, introId, endedBy, reason, tag, live(mode));
+}
+
+/** What made a hire the right one. See saveHireReason. */
+export async function saveHireReason(introId: string, reason: string, tag: Parameters<typeof hireReason>[3] = {}, mode?: CallMode): Promise<NoteResult> {
+  return hireReason(aiClient, introId, reason, tag, live(mode));
+}
+
+/* ---------- what Patron learned (src/learning/learn.ts) ---------- */
+
+/** The founder rewrites a note. The new words are screened like the ones Patron wrote. */
+export async function editNote(noteId: string, text: string, mode?: CallMode): Promise<FounderNoteView> {
+  await ready();
+  return learnEdit(aiClient, noteId, text, live(mode));
+}
+export async function setNoteOn(noteId: string, on: boolean): Promise<void> {
+  await ready();
+  return learnSetOn(noteId, on);
+}
+export async function deleteNote(noteId: string): Promise<void> {
+  await ready();
+  return learnDelete(noteId);
+}
+
+/** Adds a suggested change to its role, through updateRole like any other edit, then marks it added. */
+export async function applySuggestion(noteId: string, mode?: CallMode): Promise<Role> {
+  await ready();
+  const { roleId, spec } = await suggestionChange(noteId);
+  const role = await updateRole(roleId, { spec }, mode);
+  await answerSuggestion(noteId, "applied");
+  return role;
+}
+export async function dismissSuggestion(noteId: string): Promise<void> {
+  await ready();
+  return answerSuggestion(noteId, "dismissed");
 }
 
 /** Takes back an ending chosen by mistake. */

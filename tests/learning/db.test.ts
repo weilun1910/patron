@@ -5,6 +5,7 @@
 import "../../src/core/env";
 import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { draft, learnStub, type NoteAnswer } from "./helpers";
 
 const TEST_URL = process.env.TEST_DATABASE_URL;
 const DEV_URL = process.env.DATABASE_URL;
@@ -44,6 +45,9 @@ describe.skipIf(!ok)("learning from founders (test database)", () => {
     p: typeof import("../../src/db/schema/profile");
     intros: typeof import("../../src/intros/intros");
     notes: typeof import("../../src/learning/notes");
+    learn: typeof import("../../src/learning/learn");
+    startups: typeof import("../../src/server/startups");
+    store: typeof import("../../src/match/store");
     eq: typeof import("drizzle-orm")["eq"];
     like: typeof import("drizzle-orm")["like"];
     inArray: typeof import("drizzle-orm")["inArray"];
@@ -74,7 +78,8 @@ describe.skipIf(!ok)("learning from founders (test database)", () => {
     await client.ready();
     // ready() only pushes when its core tables are missing, so add this feature's tables to the test database here.
     const have = await client.sqlClient()`select table_name from information_schema.tables where table_schema = 'public' and table_name in ('outcome_reasons', 'learning_notes')`;
-    if (have.length < NEW_TABLES) await (await import("../../src/db/push")).pushSchemaNow();
+    const col = await client.sqlClient()`select 1 from information_schema.columns where table_name = 'founder_feedback' and column_name = 'not_listed'`;
+    if (have.length < NEW_TABLES || !col.length) await (await import("../../src/db/push")).pushSchemaNow();
     const orm = await import("drizzle-orm");
     m = {
       db: client.db,
@@ -82,6 +87,9 @@ describe.skipIf(!ok)("learning from founders (test database)", () => {
       p: await import("../../src/db/schema/profile"),
       intros: await import("../../src/intros/intros"),
       notes: await import("../../src/learning/notes"),
+      learn: await import("../../src/learning/learn"),
+      startups: await import("../../src/server/startups"),
+      store: await import("../../src/match/store"),
       eq: orm.eq,
       like: orm.like,
       inArray: orm.inArray,
@@ -132,25 +140,48 @@ describe.skipIf(!ok)("learning from founders (test database)", () => {
   }
 
   const REASON = "They had never run a pipeline on a schedule, only one-off scripts";
+  const NOTE_R1 = "This founder doesn't count one-off scripts as data pipelines that ran on a schedule.";
+  const NOTE_SHIPPED = "This founder counts an internal tool that a real team used every week as a shipped product.";
+  /** The writer: one reading note for REASON (a repeat when the company already has it), a broader note for praise. */
+  const writer = (prompt: string): NoteAnswer => {
+    const said = /What they said: (.*)/.exec(prompt)?.[1] ?? "";
+    const known = new RegExp(`^(\\S+): ${NOTE_R1.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "m").exec(prompt)?.[1] ?? null;
+    if (/one-off scripts/.test(said)) return { vague: false, notes: [draft({ requirementId: "r1", text: NOTE_R1, repeats: known })] };
+    if (/internal tool/.test(said)) return { vague: false, notes: [draft({ direction: "broader", requirementId: "r2", text: NOTE_SHIPPED })] };
+    if (/tests/.test(said)) return { vague: false, notes: [draft({ kind: "missing", text: "This founder needs people who have written tests for their data jobs.", suggestion: { action: "add", text: "Has written tests for data jobs" } })] };
+    return { vague: true, notes: [] };
+  };
+  const notesOf = (startupId: string) => m.db.select().from(m.s.learningNotes).where(m.eq(m.s.learningNotes.startupId, startupId));
 
   it("a founder ends an intro after the interview: it closes, the founder keeps the reason, the student sees only who and when", async () => {
     const su = await seedStartup("end1");
-    const stu = await seedStudent("end1");
+    const stu = await seedStudent("end1_student");
     const introId = await seedIntro(su.roleIds[0], su.startupId, stu, "approved", "interviewed");
-    await m.intros.endIntro(introId, "startup", REASON, { requirementId: "r1" });
+    const { ai } = learnStub(writer);
+    const res = await m.intros.endIntro(ai, introId, "startup", REASON, { requirementId: "r1" });
+    expect(res.line).toBe("Patron will read work this way in your searches from now on.");
+    expect(res.notes?.map((n) => n.text)).toEqual([NOTE_R1]);
     const [i] = await m.db.select().from(m.s.intros).where(m.eq(m.s.intros.id, introId));
     expect(i.status).toBe("closed");
     expect(i.closedReason).toBe("startup ended it");
     const [why] = await m.db.select().from(m.s.outcomeReasons).where(m.eq(m.s.outcomeReasons.introId, introId));
     expect(why).toMatchObject({ kind: "ended", stage: "interviewed", endedBy: "startup", reason: REASON, requirementId: "r1", notListed: false });
 
+    expect(why).toMatchObject({ usedInMatching: true, workCriterion: REASON });
+    // The note belongs to the company and its role, with no trace of the student.
+    const [note] = await notesOf(su.startupId);
+    expect(note).toMatchObject({ roleId: su.roleIds[0], requirementId: "r1", requirementText: spec.requirements[0].text, kind: "reading", status: "on", sources: [{ kind: "ended", id: why.id }] });
+    expect(JSON.stringify(note)).not.toContain(stu);
+
     const [founder] = await m.intros.getIntrosForStartup(su.startupId);
-    expect(founder.ending).toEqual({ endedBy: "startup", stage: "interviewed", reason: REASON, requirementId: "r1", notListed: false });
+    expect(founder.ending).toMatchObject({ endedBy: "startup", stage: "interviewed", reason: REASON, requirementId: "r1", notListed: false, line: res.line });
+    expect(founder.ending?.notes?.map((n) => n.text)).toEqual([NOTE_R1]);
 
     const [student] = await m.intros.getIntrosForStudent(stu);
     expect(student.ending).toEqual({ endedBy: "startup", stage: "interviewed" });
     const json = JSON.stringify(student);
     expect(json).not.toContain("one-off scripts");
+    expect(json).not.toContain(NOTE_R1);
     expect(json).not.toContain("r1");
   });
 
@@ -159,8 +190,12 @@ describe.skipIf(!ok)("learning from founders (test database)", () => {
     const stu = await seedStudent("end2");
     const a = await seedIntro(su.roleIds[0], su.startupId, stu, "approved", "conversation");
     const b = await seedIntro(su.roleIds[1], su.startupId, stu, "approved", "none");
-    await m.intros.endIntro(a, "student", "They took another offer", { requirementId: "r1" });
-    await m.intros.endIntro(b, "role_closed", "We filled it", { notListed: true });
+    const { ai, calls } = learnStub(writer);
+    await m.intros.endIntro(ai, a, "student", "They took another offer", { requirementId: "r1" });
+    await m.intros.endIntro(ai, b, "role_closed", "We filled it", { notListed: true });
+    // Nothing to learn from, so nothing is asked.
+    expect(calls).toHaveLength(0);
+    expect(await notesOf(su.startupId)).toHaveLength(0);
     const rows = await m.db.select().from(m.s.outcomeReasons).where(m.inArray(m.s.outcomeReasons.introId, [a, b]));
     expect(rows.map((r) => [r.endedBy, r.reason, r.requirementId, r.notListed]).sort()).toEqual([
       ["role_closed", "", null, false],
@@ -174,16 +209,21 @@ describe.skipIf(!ok)("learning from founders (test database)", () => {
   it("only an approved intro before a hire can end, and a tag for a requirement the role doesn't have is dropped", async () => {
     const su = await seedStartup("end3", 3);
     const stu = await seedStudent("end3");
+    const { ai } = learnStub(writer);
     const requested = await seedIntro(su.roleIds[0], su.startupId, stu, "requested");
-    await expect(m.intros.endIntro(requested, "startup", "", {})).rejects.toThrow(/under way/);
+    await expect(m.intros.endIntro(ai, requested, "startup", "", {})).rejects.toThrow(/under way/);
     const hired = await seedIntro(su.roleIds[1], su.startupId, stu, "approved", "hired");
-    await expect(m.intros.endIntro(hired, "startup", "", {})).rejects.toThrow(/hire/);
+    await expect(m.intros.endIntro(ai, hired, "startup", "", {})).rejects.toThrow(/hire/);
     const c = await seedIntro(su.roleIds[2], su.startupId, stu, "approved", "conversation");
-    await m.intros.endIntro(c, "startup", "", { requirementId: "r9" });
-    // A reason added later updates the same row.
-    await m.intros.endIntro(c, "startup", REASON, { notListed: true });
+    const bare = await m.intros.endIntro(ai, c, "startup", "", { requirementId: "r9" });
+    expect(bare.line).toBe("Saved. If you add what was missing in their work, Patron can learn from it.");
+    // A reason added later updates the same row, and Patron learns from it then.
+    await m.intros.endIntro(ai, c, "startup", REASON, { notListed: true });
     const [row] = await m.db.select().from(m.s.outcomeReasons).where(m.eq(m.s.outcomeReasons.introId, c));
     expect(row).toMatchObject({ reason: REASON, requirementId: null, notListed: true, stage: "conversation" });
+    // "Something the role doesn't list yet" means no requirement, whatever the writer said.
+    const [n] = await notesOf(su.startupId);
+    expect(n).toMatchObject({ requirementId: null, sources: [{ kind: "ended", id: row.id }] });
   });
 
   it("ending an intro frees one of the student's five, and undo reopens it unless they've since filled them", async () => {
@@ -193,7 +233,9 @@ describe.skipIf(!ok)("learning from founders (test database)", () => {
     for (let n = 0; n < 5; n++) active.push(await seedIntro(su.roleIds[n], su.startupId, stu, "approved", "conversation"));
     const sixth = await seedIntro(su.roleIds[5], su.startupId, stu, "requested");
     await expect(m.intros.respondToIntro(sixth, true)).rejects.toThrow(/5 active/);
-    await m.intros.endIntro(active[0], "startup", REASON, {});
+    const { ai } = learnStub(writer);
+    await m.intros.endIntro(ai, active[0], "startup", REASON, {});
+    expect(await notesOf(su.startupId)).toHaveLength(1);
     await m.intros.respondToIntro(sixth, true);
     // Five again, so undoing the ending can't reopen it: it stays closed, and the founder is told why.
     await m.intros.undoEnding(active[0]);
@@ -201,14 +243,16 @@ describe.skipIf(!ok)("learning from founders (test database)", () => {
     expect(kept.status).toBe("closed");
     expect(kept.closedReason).toBe(m.intros.ENDING_UNDONE_AT_CAP);
     expect(await m.db.select().from(m.s.outcomeReasons).where(m.eq(m.s.outcomeReasons.introId, active[0]))).toHaveLength(0);
+    // The reason went with the ending, and so did the note it alone made.
+    expect(await notesOf(su.startupId)).toHaveLength(0);
     const view = (await m.intros.getIntrosForStartup(su.startupId)).find((v) => v.id === active[0])!;
     expect(view.ending).toBeNull();
     expect(view.closedNote).toBe(m.intros.HIRE_UNDONE_AT_CAP_LINE);
 
     // With a slot free, undo reopens it.
-    await m.intros.endIntro(active[1], "role_closed", "", {});
+    await m.intros.endIntro(ai, active[1], "role_closed", "", {});
     const seventh = await seedIntro(su.roleIds[6], su.startupId, stu, "approved", "none");
-    await m.intros.endIntro(seventh, "startup", "", {});
+    await m.intros.endIntro(ai, seventh, "startup", "", {});
     await m.intros.undoEnding(active[1]);
     const [back] = await m.db.select().from(m.s.intros).where(m.eq(m.s.intros.id, active[1]));
     expect(back).toMatchObject({ status: "approved", closedReason: null });
@@ -229,21 +273,182 @@ describe.skipIf(!ok)("learning from founders (test database)", () => {
     await addNote(a.startupId, { roleId: a.roleIds[1], text: "This founder doesn't count a class project as shipped unless people outside the class used it." });
     await addNote(a.startupId, { roleId: a.roleIds[1], status: "off", text: "This founder note is switched off." });
     await addNote(a.startupId, { roleId: a.roleIds[0], kind: "missing", status: "open", text: "This founder wants something the role doesn't list." });
-    // This role's earlier "not a fit" reason still comes first, as it always has.
+    // A shortlist reason reaches a search only as a note, so this one, saved before notes existed, isn't read.
     const runId = `${a.roleIds[0]}_fb_run`;
     await m.db.insert(m.s.matchRuns).values({ id: runId, roleId: a.roleIds[0], status: "done", finishedAt: new Date() });
     await m.db.insert(m.s.founderFeedback).values({ id: `${P}fb_1`, candidateId: `${runId}_cand`, roleId: a.roleIds[0], studentId: stu, verdict: "not_a_fit", reason: "Only ran scripts by hand", usedInMatching: true, workCriterion: "Ran pipelines by hand only" });
 
     const roleA = { id: a.roleIds[0], startupId: a.startupId, spec: spec as never };
     const inA = await m.notes.searchInputs(roleA);
-    expect(inA.feedback).toEqual([
-      { requirementId: null, reason: "Ran pipelines by hand only" },
-      { requirementId: "r1", reason: "This founder doesn't count a one-off script as a scheduled pipeline.", sample: false },
-    ]);
+    expect(inA.feedback).toEqual([{ requirementId: "r1", reason: "This founder doesn't count a one-off script as a scheduled pipeline.", sample: false }]);
     expect(inA.companyNotes).toEqual([{ text: "This founder doesn't count a class project as shipped unless people outside the class used it.", sample: false }]);
     expect(inA.noteIds).toHaveLength(2);
 
     const inB = await m.notes.searchInputs({ id: b.roleIds[0], startupId: b.startupId, spec: spec as never });
     expect(inB).toEqual({ feedback: [], companyNotes: [], noteIds: [] });
+  });
+
+  /** A shortlisted card for this student, with no intro. */
+  async function seedCard(roleId: string, studentId: string) {
+    const runId = `${roleId}_${studentId}_card`;
+    await m.db.insert(m.s.matchRuns).values({ id: runId, roleId, status: "done", finishedAt: new Date() });
+    const candidateId = runId + "_c";
+    await m.db.insert(m.s.candidates).values({ id: candidateId, matchRunId: runId, roleId, studentId, alias: "Candidate B", rank: 1, score: 80, workFit: 80, verdict: "shortlisted", headline: "Built nightly data jobs.", why: [], gaps: [], requirementResults: [], previews: {} } as never);
+    return candidateId;
+  }
+
+  it("shortlist answers teach Patron either way, and saying the same thing twice adds to one note", async () => {
+    const su = await seedStartup("fb", 2);
+    const s1 = await seedStudent("fb1");
+    const s2 = await seedStudent("fb2");
+    const s3 = await seedStudent("fb3");
+    const { ai } = learnStub(writer);
+    const pass = await m.intros.submitFeedback(ai, await seedCard(su.roleIds[0], s1), "not_a_fit", REASON, "r1");
+    expect(pass).toMatchObject({ usedInMatching: true, line: "Patron will read work this way in your searches from now on." });
+    const yes = await m.intros.submitFeedback(ai, await seedCard(su.roleIds[1], s2), "would_interview", "They'd built an internal tool a real team used every week");
+    expect(yes).toMatchObject({ usedInMatching: true, line: "Patron will count work like this in your searches from now on." });
+    const again = await m.intros.submitFeedback(ai, await seedCard(su.roleIds[1], s3), "not_a_fit", REASON);
+    expect(again.line).toBe("You've told Patron this before, so it's already using it.");
+    const rows = await notesOf(su.startupId);
+    expect(rows.map((r) => [r.text, r.sources.length]).sort()).toEqual([
+      [NOTE_SHIPPED, 1],
+      [NOTE_R1, 2],
+    ]);
+    // Role 1's search reads the shortlist note under r1; role 2 reads both as company notes or its own.
+    const one = await m.notes.searchInputs({ id: su.roleIds[0], startupId: su.startupId, spec: spec as never });
+    expect(one.feedback).toEqual([{ requirementId: "r1", reason: NOTE_R1, sample: false }]);
+    expect(one.companyNotes).toEqual([{ text: NOTE_SHIPPED, sample: false }]);
+    // Changing an answer takes it back out of the notes first.
+    const c1 = (await m.db.select().from(m.s.candidates).where(m.eq(m.s.candidates.studentId, s1)))[0].id;
+    await m.intros.submitFeedback(ai, c1, "not_a_fit", "");
+    expect((await notesOf(su.startupId)).find((n) => n.text === NOTE_R1)?.sources).toHaveLength(1);
+  });
+
+  it("a reason about who someone is, grades or school changes nothing, and a mixed one keeps only its work part", async () => {
+    const su = await seedStartup("zero", 1);
+    const { ai, count, calls } = learnStub(writer);
+    const before = await m.notes.searchInputs({ id: su.roleIds[0], startupId: su.startupId, spec: spec as never });
+    for (const [n, reason] of ["Not a culture fit, felt too young", "Went to a top school, so not hungry enough", "Their GPA was too low for us", "No women on this team"].entries()) {
+      const stu = await seedStudent(`zero${n}`);
+      const r = await m.intros.submitFeedback(ai, await seedCard(su.roleIds[0], stu), "not_a_fit", reason);
+      expect(r.usedInMatching).toBe(false);
+      expect(r.line).toMatch(/^Saved, but not used in matching\./);
+    }
+    expect(count("learn:note")).toBe(0);
+    expect(await notesOf(su.startupId)).toHaveLength(0);
+    expect(await m.notes.searchInputs({ id: su.roleIds[0], startupId: su.startupId, spec: spec as never })).toEqual(before);
+
+    const stu = await seedStudent("zeromix");
+    const mixed = await m.intros.submitFeedback(ai, await seedCard(su.roleIds[0], stu), "not_a_fit", `${REASON}, and too young for us`);
+    expect(mixed.usedInMatching).toBe(true);
+    expect(mixed.why).toMatch(/Age/);
+    expect(mixed.line).toContain("Age");
+    const written = calls.filter((c) => c.purpose === "learn:note");
+    expect(written).toHaveLength(1);
+    expect(written[0].prompt).not.toMatch(/young/);
+  });
+
+  it("an outcome with no reason teaches nothing, however far it got", async () => {
+    const su = await seedStartup("bare", 3);
+    const stu = await seedStudent("bare");
+    const { ai, calls } = learnStub(writer);
+    for (let n = 0; n < 3; n++) {
+      const id = await seedIntro(su.roleIds[n], su.startupId, stu, "approved", "none");
+      await m.intros.recordOutcome(id, "offer");
+      await m.intros.endIntro(ai, id, "startup", "", {});
+    }
+    expect(calls).toHaveLength(0);
+    expect(await notesOf(su.startupId)).toHaveLength(0);
+  });
+
+  it("what one company says about a student never reaches another company's search", async () => {
+    const a = await seedStartup("wallA", 1);
+    const b = await seedStartup("wallB", 1);
+    const stu = await seedStudent("wall");
+    const { ai } = learnStub(writer);
+    await m.intros.submitFeedback(ai, await seedCard(a.roleIds[0], stu), "not_a_fit", REASON, "r1");
+    const other = await seedStartup("wallA2", 1);
+    await m.intros.endIntro(ai, await seedIntro(other.roleIds[0], other.startupId, stu, "approved", "interviewed"), "startup", REASON, {});
+    expect(await m.notes.searchInputs({ id: b.roleIds[0], startupId: b.startupId, spec: spec as never })).toEqual({ feedback: [], companyNotes: [], noteIds: [] });
+    const poolA = (await m.store.loadPool(a.roleIds[0])).find((p) => p.id === stu)!;
+    const poolB = (await m.store.loadPool(b.roleIds[0])).find((p) => p.id === stu)!;
+    expect(poolA.founderPassedOnRole).toBe(true);
+    expect(poolB.founderPassedOnRole).toBe(false);
+  });
+
+  it("a hire's reason makes a note, and undoing the hire takes it back", async () => {
+    const su = await seedStartup("hire", 2);
+    const stu = await seedStudent("hire");
+    const { ai } = learnStub(writer);
+    const early = await seedIntro(su.roleIds[0], su.startupId, stu, "approved", "interviewed");
+    await expect(m.intros.saveHireReason(ai, early, "They'd built an internal tool a real team used every week")).rejects.toThrow(/hire/);
+    const id = await seedIntro(su.roleIds[1], su.startupId, stu, "approved", "offer");
+    await m.intros.recordOutcome(id, "hired");
+    const [asked] = (await m.intros.getIntrosForStartup(su.startupId)).filter((v) => v.id === id);
+    expect(asked.hire).toMatchObject({ asked: false, reason: "" });
+    const r = await m.intros.saveHireReason(ai, id, "They'd built an internal tool a real team used every week", { requirementId: "r2" });
+    expect(r.line).toBe("Patron will count work like this in your searches from now on.");
+    const [view] = (await m.intros.getIntrosForStartup(su.startupId)).filter((v) => v.id === id);
+    expect(view.hire).toMatchObject({ asked: true, requirementId: "r2", line: r.line });
+    expect(view.hire?.notes.map((n) => n.text)).toEqual([NOTE_SHIPPED]);
+    expect(JSON.stringify(await m.intros.getIntrosForStudent(stu))).not.toContain("internal tool");
+    await m.intros.undoOutcome(id);
+    expect(await notesOf(su.startupId)).toHaveLength(0);
+    expect(await m.db.select().from(m.s.outcomeReasons).where(m.eq(m.s.outcomeReasons.introId, id))).toHaveLength(0);
+  });
+
+  it("a founder's edit is screened like Patron's own words, and an edited note stays when its reason goes", async () => {
+    const su = await seedStartup("edit", 1);
+    const stu = await seedStudent("edit");
+    const { ai } = learnStub(writer);
+    const introId = await seedIntro(su.roleIds[0], su.startupId, stu, "approved", "interviewed");
+    await m.intros.endIntro(ai, introId, "startup", REASON, { requirementId: "r1" });
+    const [n] = await notesOf(su.startupId);
+    await expect(m.learn.editNote(ai, n.id, "This founder wants no women on the data team.")).rejects.toThrow(/^Patron can't use this note\./);
+    await expect(m.learn.editNote(ai, n.id, "This founder liked how Quinn ran pipelines on a schedule.")).rejects.toThrow(/identifying term/);
+    await expect(m.learn.editNote(ai, n.id, "This founder wants people who are young and keen on pipelines.")).rejects.toThrow(/^Patron can't use this note\./);
+    expect((await notesOf(su.startupId))[0].text).toBe(NOTE_R1);
+    const edited = await m.learn.editNote(ai, n.id, "This founder only counts pipelines that ran on a schedule for weeks.");
+    expect(edited).toMatchObject({ text: "This founder only counts pipelines that ran on a schedule for weeks.", edited: true });
+    await m.learn.setNoteOn(n.id, false);
+    expect((await m.notes.searchInputs({ id: su.roleIds[0], startupId: su.startupId, spec: spec as never })).feedback).toEqual([]);
+    await m.intros.undoEnding(introId);
+    expect(await notesOf(su.startupId)).toMatchObject([{ id: n.id, sources: [], edited: true, status: "off" }]);
+  });
+
+  it("a busy model saves the reason unused and says so", async () => {
+    const su = await seedStartup("busy", 1);
+    const stu = await seedStudent("busy");
+    const busy = {
+      async embed() {
+        return [];
+      },
+      async json() {
+        const e = new Error("Patron's model is busy right now.");
+        e.name = "ModelBusyError";
+        throw e;
+      },
+    } as never;
+    const r = await m.intros.submitFeedback(busy, await seedCard(su.roleIds[0], stu), "not_a_fit", REASON);
+    expect(r).toMatchObject({ usedInMatching: false, line: "Patron could not check this reason right now, so it is saved but not used in matching." });
+    expect(await notesOf(su.startupId)).toHaveLength(0);
+  });
+
+  it("a suggestion only changes the role when the founder adds it", async () => {
+    const su = await seedStartup("sugg", 1);
+    const stu = await seedStudent("sugg");
+    const { ai } = learnStub(writer);
+    const r = await m.intros.submitFeedback(ai, await seedCard(su.roleIds[0], stu), "not_a_fit", "They had never written tests for anything");
+    expect(r.line).toBe("Your role doesn't ask for this yet. Add it as a requirement?");
+    const [n] = await notesOf(su.startupId);
+    expect(n).toMatchObject({ kind: "missing", status: "open" });
+    // Not a reading note, so no search reads it.
+    expect(await m.notes.searchInputs({ id: su.roleIds[0], startupId: su.startupId, spec: spec as never })).toEqual({ feedback: [], companyNotes: [], noteIds: [] });
+    m.startups.__setAi(ai);
+    await m.startups.applySuggestion(n.id);
+    const [role] = await m.db.select().from(m.s.roles).where(m.eq(m.s.roles.id, su.roleIds[0]));
+    expect((role.spec as typeof spec).requirements.at(-1)).toMatchObject({ id: "r3", text: "Has written tests for data jobs", kind: "nice", weight: 2 });
+    expect((await notesOf(su.startupId))[0].status).toBe("applied");
+    await expect(m.startups.applySuggestion(n.id)).rejects.toThrow(/already answered/);
   });
 });
