@@ -1,25 +1,22 @@
 {
   "dissolve": 200,
   "scenes": {
-    "student": { "file": "student-bright.mp4" },
-    "notebook": { "file": "notebook.mp4" },
-    "table": { "file": "table.mp4" },
     "campus": { "file": "campus.mp4", "still": "campus.jpg" },
     "coffee-wide": { "file": null },
     "coffee-on-founder": { "file": null },
-    "coffee-on-student": { "file": null }
+    "coffee-on-student": { "file": null },
+    "table": { "file": "table.mp4" },
+    "student": { "file": "student-bright.mp4" },
+    "notebook": { "file": "notebook.mp4" }
   },
   "shots": [
-    { "scene": "campus", "start": 0.3, "length": 3.0, "focus": [0.5, 0.45] },
-    { "scene": "student", "start": 0.2, "length": 3.2, "focus": [0.5, 0.4] },
-    { "scene": "notebook", "start": 0.4, "length": 2.6, "focus": [0.42, 0.4] },
-    { "scene": "table", "start": 0.2, "length": 2.8, "focus": [0.55, 0.4] },
+    { "scene": "campus", "start": 0.3, "length": 3.4, "focus": [0.3, 0.45] },
     { "scene": "coffee-wide", "start": 0.3, "length": 3.2, "focus": [0.5, 0.35] },
-    { "scene": "student", "start": 3.6, "length": 2.6, "focus": [0.72, 0.3], "zoom": 1.25 },
-    { "scene": "campus", "start": 4.2, "length": 3.2, "focus": [0.36, 0.4], "zoom": 1.2 },
+    { "scene": "table", "start": 0.2, "length": 2.8, "focus": [0.55, 0.4] },
     { "scene": "coffee-on-founder", "start": 0.3, "length": 2.6, "focus": [0.5, 0.35] },
-    { "scene": "notebook", "start": 3.1, "length": 2.6, "focus": [0.3, 0.34], "zoom": 1.22 },
-    { "scene": "table", "start": 5.5, "length": 2.5, "focus": [0.62, 0.5], "zoom": 1.3 },
-    { "scene": "coffee-on-student", "start": 0.3, "length": 2.6, "focus": [0.5, 0.35] }
+    { "scene": "student", "start": 0.2, "length": 2.6, "focus": [0.5, 0.4] },
+    { "scene": "coffee-on-student", "start": 0.3, "length": 2.6, "focus": [0.5, 0.35] },
+    { "scene": "table", "start": 5.4, "length": 2.5, "focus": [0.62, 0.5], "zoom": 1.3 },
+    { "scene": "notebook", "start": 0.4, "length": 2.4, "focus": [0.42, 0.4] }
   ]
 }
