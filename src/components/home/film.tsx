@@ -1,30 +1,22 @@
 "use client";
 
 /**
- * The film in the hero. It is cut from the shots listed in public/film/clips.json: a few seconds of one file, then
- * a few of another, round and round. There is one video per file, stacked, and only the one whose shot is up is
- * shown and playing. While a shot plays, the next shot's video is wound to its start and framed, so the cut is a
- * matter of showing it. The look is one block in home.css (.hv2-film) and applies to whatever is in the list.
- *
- * Only the first file is fetched with the page. The others are fetched one at a time once the first is playing
- * and the page is idle, and a shot whose file hasn't arrived yet just waits while the one before it runs on.
- *
- * The film stops when it is off screen or the tab is hidden. With less motion asked for it doesn't start and
- * nothing but the still is fetched, until the visitor presses play. On a phone it is the first file alone, played
- * as one long take.
+ * The hero film plays the manifest in order, with just the current and upcoming file attached. A phone plays
+ * the opening take. The still is also the whole film for visitors who ask for less data or motion.
  */
 import Image from "next/image";
-import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
-import { useInView } from "motion/react";
+import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { cx } from "../ui";
-import type { Film as FilmList, FilmShot } from "./film-manifest";
-import { useCalm, useMediaQuery } from "./motion";
+import { nextPlayableShot, type Film as FilmList, type FilmShot } from "./film-manifest";
+import { useMediaQuery } from "./motion";
 
-const LESS_MOTION = "(prefers-reduced-motion: reduce)";
+const STILL_ONLY = "(prefers-reduced-motion: reduce), (prefers-reduced-data: reduce)";
 /** How often the film checks whether a shot is over, in milliseconds. A cut lands within this of its mark. */
 const TICK = 40;
 /** A film of one file comes round to its start by letting the still show through for this long. */
 const RETURN = 500;
+/** Stop waiting for a requested file if the network never reports an error. */
+const LOAD_TIMEOUT = 12000;
 const MIDDLE = [0.5, 0.5] as const;
 const RISE = [{ opacity: 0 }, { opacity: 1 }];
 const SINK = [{ opacity: 1 }, { opacity: 0 }];
@@ -32,16 +24,23 @@ const SINK = [{ opacity: 1 }, { opacity: 0 }];
 type Picture = HTMLVideoElement | HTMLImageElement;
 type Spot = readonly [number, number];
 
-function useTabVisible(): boolean {
-  const subscribe = useCallback((onChange: () => void) => {
-    document.addEventListener("visibilitychange", onChange);
-    return () => document.removeEventListener("visibilitychange", onChange);
-  }, []);
-  return useSyncExternalStore(
-    subscribe,
-    () => document.visibilityState === "visible",
-    () => true,
-  );
+function connection() {
+  return (navigator as Navigator & { connection?: EventTarget & { saveData?: boolean } }).connection;
+}
+
+function wantsStill() {
+  return window.matchMedia(STILL_ONLY).matches || connection()?.saveData === true;
+}
+
+function watchPreference(change: () => void) {
+  const media = window.matchMedia(STILL_ONLY);
+  const network = connection();
+  media.addEventListener("change", change);
+  network?.addEventListener?.("change", change);
+  return () => {
+    media.removeEventListener("change", change);
+    network?.removeEventListener?.("change", change);
+  };
 }
 
 /**
@@ -85,26 +84,275 @@ function frame(picture: Picture | null | undefined, shot: FilmShot | undefined, 
   aim(picture, at);
 }
 
-/** Starts fetching a video's file, once. The `#t=` start means the first frame it shows is the one the shot opens on. */
-function fetchFile(video: HTMLVideoElement, how: "auto" | "metadata", start: number) {
-  const asked = video.dataset.asked;
-  if (asked === "auto" || asked === how) return;
-  video.dataset.asked = how;
-  video.preload = how;
-  if (asked) return;
-  video.src = `/film/${video.dataset.file}#t=${start}`;
-  video.load();
+interface Take {
+  index: number;
+  video: HTMLVideoElement;
+  events: AbortController;
+  moving: boolean;
+  request: number;
+  wanted: boolean;
+  deadline?: number;
 }
 
-const play = (video: HTMLVideoElement) => void video.play().catch(() => {});
+/** Each edit owns its media listeners and animations. Hiding the tab holds this edit in place. */
+function runFilm(panel: HTMLDivElement, shots: FilmShot[], film: FilmList, at: Spot) {
+  const clips = panel.querySelectorAll<HTMLVideoElement>(".hv2-film-clip");
+  const reel = new Map(Array.from(clips, (video) => [video.dataset.file!, video]));
+  const failed = new Set<string>();
+  let current: Take | null = null;
+  let queued: Take | null = null;
+  let fade: Animation | null = null;
+  let entrance: Animation | null = null;
+  let timer: number | undefined;
+  let cutting = false;
+  let near = false;
+  let active = false;
+  let closed = false;
 
-function whenIdle(run: () => void): () => void {
-  if (typeof window.requestIdleCallback === "function") {
-    const id = window.requestIdleCallback(run, { timeout: 2000 });
-    return () => window.cancelIdleCallback(id);
+  function clock() {
+    const moving = active && (current?.moving || queued?.moving);
+    panel.dataset.playing = String(Boolean(moving));
+    if (active && current?.moving && !cutting) {
+      timer ??= window.setInterval(checkCut, TICK);
+    } else {
+      window.clearInterval(timer);
+      timer = undefined;
+    }
   }
-  const id = window.setTimeout(run, 400);
-  return () => window.clearTimeout(id);
+
+  function hold(take: Take) {
+    // pause() can reject an earlier play() after this same shot has already resumed.
+    take.request++;
+    take.wanted = false;
+    take.moving = false;
+    window.clearTimeout(take.deadline);
+    take.video.pause();
+  }
+
+  function drop(take: Take, keepFile = false) {
+    take.events.abort();
+    hold(take);
+    if (take === current) {
+      entrance?.cancel();
+      entrance = null;
+    }
+    take.video.dataset.on = "false";
+    take.video.style.zIndex = "";
+    if (!keepFile) {
+      take.video.removeAttribute("src");
+      take.video.load();
+    }
+  }
+
+  function cancelFade() {
+    if (!fade) return;
+    fade.onfinish = null;
+    fade.cancel();
+    fade = null;
+  }
+
+  function reset() {
+    cancelFade();
+    if (current) drop(current);
+    if (queued) drop(queued);
+    current = queued = null;
+    cutting = false;
+    clock();
+  }
+
+  function reject(take: Take) {
+    if (take.events.signal.aborted) return;
+    failed.add(shots[take.index].file);
+    if (take === queued) {
+      cancelFade();
+      drop(take);
+      queued = null;
+      lineUp();
+      clock();
+    } else {
+      reset();
+      startAfter(take.index);
+    }
+  }
+
+  function waitForPlayback(take: Take) {
+    window.clearTimeout(take.deadline);
+    take.deadline = window.setTimeout(() => reject(take), LOAD_TIMEOUT);
+  }
+
+  async function play(take: Take) {
+    if (!active || take.wanted) return;
+    take.wanted = true;
+    const request = ++take.request;
+    waitForPlayback(take);
+    try {
+      await take.video.play();
+    } catch {
+      if (take.request === request) reject(take);
+    }
+  }
+
+  function dissolve(video: HTMLVideoElement, frames: Keyframe[], duration: number, finish: () => void) {
+    const animation = video.animate(frames, { duration, easing: "linear", fill: "forwards" });
+    fade = animation;
+    animation.onfinish = () => {
+      if (fade !== animation) return;
+      cancelFade();
+      finish();
+    };
+  }
+
+  function playing(take: Take) {
+    if (!active || !take.wanted || take.video.paused) return;
+    window.clearTimeout(take.deadline);
+    take.moving = true;
+    if (take === queued && cutting && !fade) {
+      const arrived = () => {
+        if (current) drop(current);
+        current = take;
+        queued = null;
+        cutting = false;
+        lineUp();
+        clock();
+        checkCut();
+      };
+      take.video.style.zIndex = "2";
+      take.video.dataset.on = "true";
+      if (current) current.video.style.zIndex = "1";
+      if (film.dissolve) dissolve(take.video, RISE, film.dissolve, arrived);
+      else arrived();
+    } else if (take === current && take.video.dataset.on !== "true") {
+      take.video.style.zIndex = "2";
+      take.video.dataset.on = "true";
+      entrance?.cancel();
+      entrance = take.video.animate(RISE, { duration: 400, easing: "ease-out" });
+      lineUp();
+    }
+    // A held dissolve resumes once its incoming picture is moving again.
+    if (fade?.playState === "paused" && (queued ?? current) === take) fade.play();
+    if (entrance?.playState === "paused" && take === current) entrance.play();
+    clock();
+  }
+
+  function prepare(index: number, reuse = false): Take {
+    const shot = shots[index];
+    const video = reel.get(shot.file)!;
+    const take: Take = { index, video, events: new AbortController(), moving: false, wanted: false, request: 0 };
+    const options = { signal: take.events.signal };
+    frame(video, shot, at);
+    video.addEventListener("loadedmetadata", () => {
+      frame(video, shot, at);
+      if (Math.abs(video.currentTime - shot.start) > 0.04) video.currentTime = shot.start;
+    }, options);
+    video.addEventListener("error", () => reject(take), options);
+    video.addEventListener("playing", () => playing(take), options);
+    const stalled = () => {
+      if (!take.wanted || video.ended) return;
+      take.moving = false;
+      waitForPlayback(take);
+      clock();
+    };
+    video.addEventListener("waiting", stalled, options);
+    // Some browsers pause offscreen media before the intersection observer gets its turn.
+    video.addEventListener("pause", () => {
+      if (video.paused) stalled();
+    }, options);
+    video.addEventListener("ended", () => {
+      take.moving = false;
+      window.clearTimeout(take.deadline);
+      clock();
+      checkCut();
+    }, options);
+    if (reuse) {
+      video.currentTime = shot.start;
+    } else {
+      // A media fragment cues this take while it is still underneath the outgoing picture.
+      video.preload = "auto";
+      video.src = `/film/${shot.file}#t=${shot.start}`;
+      video.load();
+    }
+    return take;
+  }
+
+  function lineUp() {
+    if (!current || !active || fade) return;
+    const index = nextPlayableShot(shots, current.index, failed);
+    if (index === null) return;
+    if (shots[index].file === shots[current.index].file) {
+      if (!cutting) return;
+      const previous = current;
+      const rewind = () => {
+        drop(previous, true);
+        current = prepare(index, true);
+        cutting = false;
+        play(current);
+        clock();
+      };
+      // On a phone the still is the first frame of the take we are winding back to.
+      if (film.dissolve && film.poster && index === 0) dissolve(previous.video, SINK, RETURN, rewind);
+      else rewind();
+      return;
+    }
+    queued ??= prepare(index);
+    if (cutting) play(queued);
+  }
+
+  function checkCut() {
+    if (!active || !current || cutting) return;
+    const { video, index } = current;
+    const shot = shots[index];
+    const end = Math.min(shot.start + shot.length, Number.isFinite(video.duration) ? video.duration - 0.06 : Infinity);
+    if (!video.ended && video.currentTime < end - film.dissolve / 2000) return;
+    cutting = true;
+    clock();
+    lineUp();
+  }
+
+  function startAfter(index: number) {
+    if (!active) return;
+    const next = nextPlayableShot(shots, index, failed);
+    if (next === null) return;
+    current = prepare(next);
+    play(current);
+  }
+
+  function visibility() {
+    const run = !closed && near && document.visibilityState === "visible" && !wantsStill();
+    if (active === run) return;
+    active = run;
+    if (!active) {
+      if (current) hold(current);
+      if (queued) hold(queued);
+      if (fade?.playState === "running") fade.pause();
+      if (entrance?.playState === "running") entrance.pause();
+    } else if (!current) {
+      startAfter(-1);
+    } else {
+      if (!current.video.ended) play(current);
+      if (cutting && queued) play(queued);
+      // A single take can finish just before the tab hides, part way through its return to the still.
+      if (fade && !queued && current.video.ended) fade.play();
+      if (!fade) {
+        lineUp();
+        checkCut();
+      }
+    }
+    clock();
+  }
+
+  const observer = new IntersectionObserver(([entry]) => {
+    near = entry.isIntersecting;
+    visibility();
+  }, { rootMargin: "120px 0px" });
+  observer.observe(panel);
+  document.addEventListener("visibilitychange", visibility);
+  return () => {
+    closed = true;
+    active = false;
+    observer.disconnect();
+    document.removeEventListener("visibilitychange", visibility);
+    reset();
+  };
 }
 
 export function Film({
@@ -119,213 +367,73 @@ export function Film({
   className?: string;
   /** Off shows the footage as it was shot, for comparing against the look. */
   graded?: boolean;
-  /** Starts on the still, as if the visitor had pressed pause. */
+  /** Holds the film on its opening still. */
   paused?: boolean;
   /** Where in the panel each shot's focus point sits, across and down, 0 to 1. */
   at?: Spot;
   /** Anything laid over the picture, above the look. */
   children?: React.ReactNode;
 }) {
-  const calm = useCalm();
+  const stillOnly = useSyncExternalStore(watchPreference, wantsStill, () => true);
   const phone = useMediaQuery("(max-width: 639px)");
-  const visible = useTabVisible();
   const root = useRef<HTMLDivElement>(null);
   const still = useRef<HTMLImageElement>(null);
-  const videos = useRef(new Map<string, HTMLVideoElement>());
-  const near = useInView(root, { margin: "120px 0px" });
-  // The film plays unless the visitor asked for less motion. There is no pause button: it is a quiet backdrop, and
-  // it stops by itself when it is off screen or the tab is hidden. `paused` holds it on the still.
-  const choice: boolean | null = paused ? false : null;
-  const playing = choice ?? !calm;
-  const running = playing && near && visible;
   const shots = useMemo(() => (phone ? film.shots.slice(0, 1).map((shot) => ({ ...shot, length: 3600 })) : film.shots), [film, phone]);
   const files = useMemo(() => [...new Set(shots.map((shot) => shot.file))], [shots]);
-  // Which shot is up, which is lined up behind it, and the dissolve between them while one is under way.
-  const turn = useRef<{ at: number; cued: number | null; fade: Animation | null; busy: boolean }>({ at: 0, cued: null, fade: null, busy: false });
+  const [fx, fy] = film.shots[0]?.focus ?? MIDDLE;
+  const objectPosition = `${fx * 100}% ${fy * 100}%`;
 
-  // Keeps every picture framed as the panel changes size and as each file reports its own.
   useEffect(() => {
     const panel = root.current;
     if (!panel) return;
-    const pictures: Picture[] = [...videos.current.values()];
-    if (still.current) pictures.push(still.current);
-    frame(still.current, shots[0], at);
-    const all = () => pictures.forEach((picture) => aim(picture, at));
-    all();
-    const watch = new ResizeObserver(all);
+    const poster = still.current;
+    frame(poster, shots[0], at);
+    const resize = () => {
+      aim(poster, at);
+      panel.querySelectorAll<HTMLVideoElement>("video[src]").forEach((video) => aim(video, at));
+    };
+    const watch = new ResizeObserver(resize);
     watch.observe(panel);
-    pictures.forEach((picture) => picture.addEventListener(picture instanceof HTMLVideoElement ? "loadedmetadata" : "load", all));
+    poster?.addEventListener("load", resize);
     return () => {
       watch.disconnect();
-      pictures.forEach((picture) => picture.removeEventListener(picture instanceof HTMLVideoElement ? "loadedmetadata" : "load", all));
+      poster?.removeEventListener("load", resize);
     };
-  }, [at, shots, files]);
+  }, [at, shots]);
 
   useEffect(() => {
-    const t = turn.current;
-    const reel = videos.current;
-    if (shots.length === 0) return;
-    if (t.at >= shots.length) t.at = 0;
-    const of = (shot: FilmShot) => reel.get(shot.file);
-    const current = of(shots[t.at]);
-    if (!current) return;
-
-    // With no still to show, park the first shot on its opening frame so the panel isn't empty.
-    if (!film.poster && !current.dataset.asked) {
-      frame(current, shots[t.at], at);
-      fetchFile(current, "metadata", shots[t.at].start);
-      current.dataset.on = "true";
+    if (root.current && shots.length && !paused && !stillOnly && !wantsStill()) {
+      return runFilm(root.current, shots, film, at);
     }
-    if (!running) return;
-    // On the first pass after the page loads, useCalm hasn't yet read the visitor's setting. Ask it directly, so
-    // a visitor who wants less motion never has a file start, or start loading, behind the still.
-    if (choice === null && !calm && window.matchMedia(LESS_MOTION).matches) return;
-
-    const ms = calm ? 0 : film.dissolve;
-    let live = true;
-
-    // The other files, one at a time and in the order the edit needs them.
-    const fetchRest = () => {
-      if (!live) return;
-      const next = shots.find((shot) => !of(shot)?.dataset.asked);
-      const video = next && of(next);
-      if (!next || !video) return;
-      fetchFile(video, "auto", next.start);
-      const on = () => {
-        video.removeEventListener("canplaythrough", on);
-        video.removeEventListener("error", on);
-        fetchRest();
-      };
-      video.addEventListener("canplaythrough", on);
-      video.addEventListener("error", on);
-    };
-    let dropIdle = () => {};
-    const afterFirst = () => {
-      dropIdle = whenIdle(fetchRest);
-    };
-
-    const settle = (old: HTMLVideoElement, next: number) => {
-      old.pause();
-      old.dataset.on = "false";
-      old.style.zIndex = "";
-      t.at = next;
-      t.cued = null;
-      t.fade = null;
-    };
-
-    /** The next shot is in the file that is already up: wind it to the shot's start and frame it there. */
-    const rewind = (video: HTMLVideoElement, shot: FilmShot, next: number) => {
-      t.busy = true;
-      const land = () => {
-        frame(video, shot, at);
-        t.fade?.cancel();
-        t.fade = null;
-        t.at = next;
-        t.cued = null;
-        t.busy = false;
-        if (live) play(video);
-      };
-      const seek = () => {
-        video.addEventListener("seeked", land, { once: true });
-        video.currentTime = shot.start;
-      };
-      // Coming round to the opening shot, the still underneath is that shot's first frame: let it show through.
-      if (ms > 0 && film.poster && next === 0 && shot.zoom === shots[0].zoom) {
-        t.fade = video.animate(SINK, { duration: RETURN, easing: "ease-in-out", fill: "forwards" });
-        t.fade.onfinish = seek;
-      } else seek();
-    };
-
-    const tick = () => {
-      if (t.fade || t.busy) return;
-      const shot = shots[t.at];
-      const video = of(shot);
-      const nextAt = (t.at + 1) % shots.length;
-      const next = shots[nextAt];
-      const nextVideo = of(next);
-      if (!video || !nextVideo) return;
-      const now = video.currentTime;
-      // Line the next shot up once this one is moving.
-      if (nextVideo !== video && t.cued !== nextAt && !video.paused && now > shot.start + 0.3) {
-        fetchFile(nextVideo, "auto", next.start);
-        if (nextVideo.readyState >= 1) {
-          frame(nextVideo, next, at);
-          if (Math.abs(nextVideo.currentTime - next.start) > 0.04) nextVideo.currentTime = next.start;
-          t.cued = nextAt;
-        }
-      }
-      const end = Number.isFinite(video.duration) ? Math.min(shot.start + shot.length, video.duration - 0.06) : shot.start + shot.length;
-      if (now < end - ms / 2000 && !video.ended) return;
-      if (nextVideo === video) {
-        rewind(video, next, nextAt);
-        return;
-      }
-      // Not there yet: this shot runs on, or rests on its last frame, until the next one can play.
-      if (t.cued !== nextAt || nextVideo.seeking || nextVideo.readyState < 3) return;
-      video.style.zIndex = "1";
-      nextVideo.style.zIndex = "2";
-      nextVideo.dataset.on = "true";
-      play(nextVideo);
-      if (ms <= 0) {
-        settle(video, nextAt);
-        return;
-      }
-      // The dissolve is an animation so that it holds when the film is held.
-      t.fade = nextVideo.animate(RISE, { duration: ms, easing: "linear" });
-      t.fade.onfinish = () => settle(video, nextAt);
-    };
-
-    const up = () => {
-      if (current.dataset.on === "true") return;
-      current.dataset.on = "true";
-      current.animate(RISE, { duration: calm ? 1 : 400, easing: "ease-out" });
-    };
-    if (t.fade?.playState === "paused") t.fade.play();
-    if (t.fade) {
-      // Held part way through a dissolve: both of its shots carry on.
-      const next = of(shots[(t.at + 1) % shots.length]);
-      if (next && next !== current) play(next);
-    } else if (!t.busy) {
-      frame(current, shots[t.at], at);
-      fetchFile(current, "auto", shots[t.at].start);
-      current.style.zIndex = "2";
-      current.addEventListener("playing", up, { once: true });
-    }
-    if (current.paused) current.addEventListener("playing", afterFirst, { once: true });
-    else afterFirst();
-    play(current);
-    const timer = setInterval(tick, TICK);
-
-    return () => {
-      live = false;
-      clearInterval(timer);
-      dropIdle();
-      current.removeEventListener("playing", up);
-      current.removeEventListener("playing", afterFirst);
-      if (t.fade?.playState === "running") t.fade.pause();
-      reel.forEach((video) => video.pause());
-    };
-  }, [film, shots, running, calm, choice, at]);
+  }, [at, film, paused, shots, stillOnly]);
 
   if (film.shots.length === 0 && !film.poster) return null;
 
   return (
-    <div ref={root} className={cx("hv2-film", className)} data-graded={graded} data-playing={running}>
+    <div ref={root} className={cx("hv2-film", className)} data-graded={graded} data-playing="false">
       <div className="hv2-film-reel">
-        {film.poster ? <Image ref={still} src={`/film/${film.poster}`} alt="" fill unoptimized loading="eager" className="hv2-film-shot hv2-film-still" /> : null}
-        {files.map((file, i) => (
+        {film.poster ? (
+          <Image
+            ref={still}
+            src={`/film/${film.poster}`}
+            alt=""
+            fill
+            unoptimized
+            loading="eager"
+            className="hv2-film-shot hv2-film-still"
+            data-aimed="true"
+            style={{ objectPosition }}
+          />
+        ) : null}
+        {files.map((file) => (
           <video
             key={file}
-            ref={(video) => {
-              if (video) videos.current.set(file, video);
-              return () => void videos.current.delete(file);
-            }}
             data-file={file}
             data-on="false"
             className="hv2-film-shot hv2-film-clip"
             muted
             playsInline
-            preload={i === 0 ? "metadata" : "none"}
+            preload="none"
             tabIndex={-1}
             aria-hidden
           />

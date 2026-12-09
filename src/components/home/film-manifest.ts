@@ -50,6 +50,15 @@ export interface Film {
   shots: FilmShot[];
 }
 
+/** Looks one lap ahead. A broken file rules out every cut that uses it. */
+export function nextPlayableShot(shots: readonly FilmShot[], after: number, failed: ReadonlySet<string>): number | null {
+  for (let step = 1; step <= shots.length; step++) {
+    const index = (after + step) % shots.length;
+    if (!failed.has(shots[index].file)) return index;
+  }
+  return null;
+}
+
 const LENGTH = 3;
 const SHORTEST = 1;
 const DISSOLVE = 200;
