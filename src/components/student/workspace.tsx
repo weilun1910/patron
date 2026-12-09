@@ -155,12 +155,14 @@ function reduceRun(events: RunEvent[]) {
 }
 
 /** `readOnly`: a sample profile on a shared copy of Patron. Everything shows, and nothing can be changed or started. */
+/** `theirs`: someone else's real profile on a shared copy, read by a visitor, so the heading talks about the student. */
 /** `running`: a build or re-check the server says is still going, for a visit that has no memory of starting it. */
 export function StudentWorkspace({
   graph,
   suggestions,
   tips,
   readOnly = false,
+  theirs = false,
   running = null,
   privateRepos = null,
   githubNotice = null,
@@ -169,6 +171,7 @@ export function StudentWorkspace({
   suggestions: Suggestion[];
   tips: Tip[];
   readOnly?: boolean;
+  theirs?: boolean;
   running?: { id: string; kind: "build" | "recheck" } | null;
   /** Whether private repos are on here, and the student's GitHub connection. Null on a read-only profile. */
   privateRepos?: PrivateRepoStatus | null;
@@ -337,13 +340,17 @@ export function StudentWorkspace({
         <SectionHeading
           as="h1"
           lead={
-            hasWork && !building
-              ? "Patron read your sources and kept the exact line behind each claim. It matches you on the work you leave visible."
-              : "Add links to your work and Patron will read them. It pulls out what you did and quotes the exact line behind each claim, so you can check every one."
+            theirs
+              ? hasWork
+                ? "Patron read their sources and kept the exact line behind each claim. It matches them on the work they leave visible."
+                : "Patron hasn't read this profile's sources yet."
+              : hasWork && !building
+                ? "Patron read your sources and kept the exact line behind each claim. It matches you on the work you leave visible."
+                : "Add links to your work and Patron will read them. It pulls out what you did and quotes the exact line behind each claim, so you can check every one."
           }
           aside={actions}
         >
-          {hasWork || building ? "What your work shows" : "Link your work once"}
+          {theirs ? "What their work shows" : hasWork || building ? "What your work shows" : "Link your work once"}
         </SectionHeading>
         <ErrorNote>{error}</ErrorNote>
 
