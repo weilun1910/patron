@@ -190,6 +190,8 @@ const DEFAULT_THINKING: Record<string, { fast: string; smart: string }> = {
   "gemini-3.8-flash": { fast: "low", smart: "high" },
   "gemini-3.7-flash": { fast: "low", smart: "high" },
   "gemini-4-hydrogen": { fast: "low", smart: "high" },
+  "gemini-4-neon": { fast: "low", smart: "high" },
+  "gemini-4-carbon": { fast: "low", smart: "high" },
 };
 const LEVELS: Record<string, ThinkingLevel> = { minimal: ThinkingLevel.MINIMAL, low: ThinkingLevel.LOW, medium: ThinkingLevel.MEDIUM, high: ThinkingLevel.HIGH };
 export function thinkingFor(model: string, tier: Tier): { thinkingLevel: ThinkingLevel } | { thinkingBudget: number } | null {
@@ -226,7 +228,9 @@ export const PRICES: Record<string, { input: number; output: number; estimate?: 
   "gemini-3.5-flash": { input: 0.75, output: 3.75, estimate: true },
   "gemini-3.5-flash-lite": { input: 0.3, output: 2.5 },
   "gemini-3.1-flash-lite": { input: 0.3, output: 2.5, estimate: true },
-  "gemini-4-hydrogen": { input: 2.0, output: 12.0, estimate: true },
+  "gemini-4-hydrogen": { input: 1.5, output: 7.5 },
+  "gemini-4-neon": { input: 3.0, output: 15.0 }, // paid tier only
+  "gemini-4-carbon": { input: 4.0, output: 20.0 }, // paid tier only
   "gemma-4-31b-it": { input: 0.3, output: 2.5, estimate: true },
   "gemini-3.1-pro-preview": { input: 2.0, output: 12.0 },
   "gemini-embedding-2": { input: 0.2, output: 0 },
