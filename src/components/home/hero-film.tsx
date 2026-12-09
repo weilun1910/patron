@@ -45,7 +45,7 @@ export function HeroFilm(film: FilmProps) {
         <div className={cx(COLUMN, "hv2-full-column pointer-events-none relative z-10 flex flex-col justify-end")}>
           <div className={cx(TWO, "items-end gap-y-10")}>
             <div className="pointer-events-auto">
-              <h1 className="hv2-full-in hv2-full-lift hv2-on-film text-balance font-serif text-[2.5rem] leading-[2.75rem] tracking-[-0.018em] text-paper sm:text-display xl:text-[3.75rem] xl:leading-[4rem] xl:tracking-[-0.022em]">Get hired for the work you&apos;ve already done.</h1>
+              <h1 className="hv2-headline hv2-full-in hv2-full-lift hv2-on-film text-balance font-serif text-paper">Get hired for the work you&apos;ve already done.</h1>
               <p className="hv2-full-in hv2-on-film mt-5 max-w-[46ch] text-heading font-normal leading-[1.65] text-paper/90 [--i:1]">
                 Patron matches Yale juniors and seniors with small startups. A founder sees evidence from your real work before they see your name, and you decide whether they ever get it.
               </p>
