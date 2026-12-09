@@ -238,6 +238,17 @@
   /* The first band covers the last 28px. */
   padding-bottom: 60px;
 }
+/*
+ * On a phone the picture is not in the hero, it opens the first band. So the hero is only as tall as its words,
+ * and the top of the picture is on the first screen.
+ */
+@media (max-width: 639px) {
+  .hv2-full-column {
+    min-height: 0;
+    padding-top: calc(var(--hv2-bar) + 28px);
+    padding-bottom: 56px;
+  }
+}
 .hv2-film.hv2-film-back {
   position: absolute;
   inset: 0;
