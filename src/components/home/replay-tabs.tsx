@@ -5,8 +5,9 @@
  * startup's search drawn as a graph (SearchGraph). Both recordings come in already public (publicRecording), so
  * nothing here reaches past what a visitor may see.
  *
- * Both open at rest on the finished picture, with a button to watch it being made. Both stay mounted, so each tab
- * keeps its place and whether it was paused. The one behind is hidden and inert, and its clock stops while it is.
+ * The tab in front plays by itself, once, when the band is on screen, and rests on the finished picture. Picking a
+ * tab plays its recording from the top. Under reduced motion nothing starts by itself: each tab waits at rest on its
+ * finished picture, with a button to watch it being made.
  */
 import { useId, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
@@ -53,7 +54,12 @@ export function ReplayTabs({ profile, search, initial = "profile" }: { profile: 
   const at = TABS.findIndex((t) => t.id === tab);
   const now = TABS[at];
 
-  const choose = (next: Tab) => setTab(next);
+  // Picking a tab is asking to watch it, so its player starts without waiting for half of itself to be on screen.
+  const [picked, setPicked] = useState(false);
+  const choose = (next: Tab) => {
+    setTab(next);
+    setPicked(true);
+  };
   // Arrow keys move along the tabs and pick the one they land on, as tabs do everywhere.
   const onKey = (e: React.KeyboardEvent) => {
     const to = e.key === "ArrowRight" ? (at + 1) % TABS.length : e.key === "ArrowLeft" ? (at - 1 + TABS.length) % TABS.length : e.key === "Home" ? 0 : e.key === "End" ? TABS.length - 1 : -1;
@@ -92,18 +98,12 @@ export function ReplayTabs({ profile, search, initial = "profile" }: { profile: 
       <p className="mt-3 max-w-[66ch] text-small text-ink-3">{now.line}</p>
       <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-tab-${tab}`} className="mt-4">
         <Panel caption={captionOf(tab === "profile" ? profile : search)}>
-          {TABS.map((t) => {
-            const front = t.id === tab;
-            return (
-              <div key={t.id} inert={!front} aria-hidden={!front} className={front ? undefined : "invisible h-0 overflow-hidden"}>
-                {t.id === "profile" ? (
-                  <RunPlayer recording={profile} hideNames={false} autoplay={false} compact watchLabel="Watch it build" restLine={profile.ms ? `Patron built this profile in ${spokenDuration(profile.ms)}.` : undefined} />
-                ) : (
-                  <RunPlayer recording={search} hideNames autoplay={false} compact searchView={SearchGraph} searchStage={stage} searchPace={paceSearchGraph} watchLabel="Watch the search" restLine="Pick a shortlisted student to see the sentence that got them there." />
-                )}
-              </div>
-            );
-          })}
+          {/* One player at a time, made new for each visit to a tab, so a tab always starts from the top. */}
+          {tab === "profile" ? (
+            <RunPlayer recording={profile} hideNames={false} key="profile" eager={picked} compact watchLabel="Watch it build" restLine={profile.ms ? `Patron built this profile in ${spokenDuration(profile.ms)}.` : undefined} />
+          ) : (
+            <RunPlayer recording={search} hideNames key="search" eager={picked} compact searchView={SearchGraph} searchStage={stage} searchPace={paceSearchGraph} watchLabel="Watch the search" restLine="Pick a shortlisted student to see the sentence that got them there." />
+          )}
         </Panel>
       </div>
     </div>
