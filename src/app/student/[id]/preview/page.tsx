@@ -133,6 +133,7 @@ async function AnonymousPreview({ id }: { id: string }) {
             evidence={card.evidence.map((e, i) => ({ ...e, evidenceId: `e${i}`, revealed: null }))}
             links={[]}
             work={[]}
+            aside={<HiddenUntilApproved theirs />}
           />
         </Section>
       ) : null}

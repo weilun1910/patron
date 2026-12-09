@@ -27,29 +27,32 @@ export interface ViewerGroup {
 }
 
 const HIDDEN = [
-  { icon: IconPerson, text: "Your name" },
-  { icon: IconMail, text: "Your Yale email" },
-  { icon: IconBuilding, text: "Project and company names" },
-  { icon: IconLink, text: "Every link to your work" },
+  { icon: IconPerson, text: "Your name", theirs: "Their name" },
+  { icon: IconMail, text: "Your Yale email", theirs: "Their Yale email" },
+  { icon: IconBuilding, text: "Project and company names", theirs: "Project and company names" },
+  { icon: IconLink, text: "Every link to your work", theirs: "Every link to their work" },
 ];
 
-/** Beside the card, on the night ground: a short list under a hairline, with no box of its own. */
-export function HiddenUntilApproved() {
+/**
+ * Beside the card, on the night ground: a short list under a hairline, with no box of its own. `theirs` is for a
+ * visitor reading someone else's card, so the list talks about the student.
+ */
+export function HiddenUntilApproved({ theirs = false }: { theirs?: boolean }) {
   return (
     <div className="border-t border-hairline pt-6">
       <p className="flex items-center gap-2 font-semibold text-ink">
         <IconLock className="size-4 shrink-0 text-ink-3" />
-        What stays hidden until you approve
+        {theirs ? "What stays hidden until they approve" : "What stays hidden until you approve"}
       </p>
       <ul className="mt-4 space-y-2.5">
-        {HIDDEN.map(({ icon: Icon, text }) => (
+        {HIDDEN.map(({ icon: Icon, text, theirs: theirText }) => (
           <li key={text} className="flex items-center gap-3 text-ink-2">
             <Icon className="size-4 shrink-0 text-ink-3" />
-            {text}
+            {theirs ? theirText : text}
           </li>
         ))}
       </ul>
-      <p className="mt-4 text-small text-ink-3">Only the startup you approve gets these details.</p>
+      <p className="mt-4 text-small text-ink-3">{theirs ? "Only the startup they approve gets these details." : "Only the startup you approve gets these details."}</p>
     </div>
   );
 }
@@ -75,25 +78,26 @@ export function PreviewViewers({ studentId, published, groups }: { studentId: st
       >
         Who has your summary
       </SectionHeading>
-      <div className="mt-10 grid grid-cols-1 gap-y-10 md:mt-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-x-12 xl:gap-x-16">
-        <div className="grid grid-cols-2 gap-x-5 self-start md:gap-x-10">
-          <Count value={groups.length} label={groups.length === 1 ? "Startup got your summary" : "Startups got your summary"} rule={1} i={2} />
-          <Count value={sawAll} label="Saw your full profile" rule={1} i={3} />
-        </div>
-        {groups.length ? (
+      {groups.length ? (
+        <div className="mt-10 grid grid-cols-1 gap-y-10 md:mt-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-x-12 xl:gap-x-16">
+          <div className="grid grid-cols-2 gap-x-5 self-start md:gap-x-10">
+            <Count value={groups.length} label={groups.length === 1 ? "Startup got your summary" : "Startups got your summary"} rule={1} i={2} />
+            <Count value={sawAll} label="Saw your full profile" rule={1} i={3} />
+          </div>
           <ul className="border-t border-hairline">
             {groups.map((g, index) => (
               <ViewerRow key={g.startupId} studentId={studentId} group={g} i={2 + Math.min(index, 6)} />
             ))}
           </ul>
-        ) : (
-          <Arrive i={2}>
-            <Slot as="p" className="px-5 py-6 text-ink-3">
-              No startup has been sent your summary yet.
-            </Slot>
-          </Arrive>
-        )}
-      </div>
+        </div>
+      ) : (
+        // Nobody yet: one quiet line, with no pair of zeros standing over it.
+        <Arrive i={2} className="mt-10 md:mt-12">
+          <Slot as="p" className="px-5 py-6 text-ink-3">
+            No startup has been sent your summary yet.
+          </Slot>
+        </Arrive>
+      )}
     </>
   );
 }
