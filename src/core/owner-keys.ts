@@ -59,16 +59,36 @@ export function ownerKeyMatches(key: string | null | undefined, storedHash: stri
  * What a visitor may do with a student profile.
  * - edit: everything, as the student.
  * - view: every page, nothing changes (sample students, with the check on).
+ * - shown: a real student's work and the card founders get, and nothing changes. Their intros and preferences stay
+ *   theirs (a real profile its owner shows to everyone, with the check on).
  * - preview: only the anonymous card a founder would see (someone else's profile).
  * - none: no such profile.
  */
-export type StudentAccess = "edit" | "view" | "preview" | "none";
+export type StudentAccess = "edit" | "view" | "shown" | "preview" | "none";
 
-export function studentAccessFor(o: { checkOn: boolean; exists: boolean; isSample: boolean; owns: boolean }): StudentAccess {
+/**
+ * Real profiles whose owner asked for everyone on a shared copy of Patron to see them, so the team has one real
+ * profile to look at next to the samples. Everyone can read their work. Only the owner changes it, and only the owner
+ * sees their intros and preferences.
+ */
+const SHOWN_PROFILES: ReadonlySet<string> = new Set(["stu_felix"]);
+
+export function isShownProfile(studentId: string): boolean {
+  return SHOWN_PROFILES.has(studentId);
+}
+
+export function studentAccessFor(o: { checkOn: boolean; exists: boolean; isSample: boolean; owns: boolean; shown?: boolean }): StudentAccess {
   if (!o.exists) return "none";
   if (!o.checkOn) return "edit";
   if (o.isSample) return "view";
-  return o.owns ? "edit" : "preview";
+  if (o.owns) return "edit";
+  return o.shown ? "shown" : "preview";
+}
+
+/** The order of a list of students to choose from: shown real profiles, then the visitor's own, then the samples, each by name. */
+export function byWhoToChoose(a: { id: string; name: string; isSample: boolean }, b: { id: string; name: string; isSample: boolean }): number {
+  const rank = (s: { id: string; isSample: boolean }) => (isShownProfile(s.id) ? 0 : s.isSample ? 2 : 1);
+  return rank(a) - rank(b) || a.name.localeCompare(b.name);
 }
 
 /**

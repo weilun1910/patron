@@ -7,7 +7,7 @@ import { introSeer, studentPage } from "@/server/ownership";
 
 export default async function IntrosPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const access = await studentPage(id);
+  const access = await studentPage(id, "own");
   const graph = await getProfile(id).catch(() => null);
   if (!graph) notFound();
   // A failed read goes to the error page. Showing "No intros yet" to a student who has requests would be a lie.

@@ -6,6 +6,7 @@ import { listStartups } from "@/server/startups";
 import { startupLink } from "@/core/sample-copies";
 import { copyBySample, ownerCheckOn, visibleIds } from "@/server/ownership";
 import { sitePassed } from "@/server/site-pass";
+import { byWhoToChoose } from "@/core/owner-keys";
 
 export interface DirectoryEntry {
   id: string;
@@ -56,6 +57,6 @@ export async function loadStudentDirectory(): Promise<DirectoryEntry[]> {
   const students = await visibleIds(await listStudents());
   return students
     .slice()
-    .sort((a, b) => Number(a.isSample) - Number(b.isSample) || a.name.localeCompare(b.name))
+    .sort(byWhoToChoose)
     .map((s) => ({ id: s.id, name: s.name, detail: `${s.major}, class of ${s.classYear}`, isSample: s.isSample, photo: photoOf(s.id) }));
 }

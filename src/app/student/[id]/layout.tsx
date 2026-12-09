@@ -32,7 +32,7 @@ export default async function StudentLayout({ children, params }: { children: Re
   } catch {}
   try {
     // A sample student's requests from other visitors' copies of sample startups aren't this visitor's to see.
-    waiting = (await getIntrosForStudent(id, await introSeer())).filter((i) => i.status === "requested").length;
+    if (access !== "shown") waiting = (await getIntrosForStudent(id, await introSeer())).filter((i) => i.status === "requested").length;
   } catch {}
   return (
     <>
@@ -42,16 +42,22 @@ export default async function StudentLayout({ children, params }: { children: Re
         nav={
           <SubNav
             items={[
-              { href: `/student/${id}`, label: "Your work", exact: true },
+              { href: `/student/${id}`, label: access === "shown" ? "Their work" : "Your work", exact: true },
               { href: `/student/${id}/preview`, label: "What startups see" },
-              { href: `/student/${id}/intros`, label: "Intros", count: waiting },
-              { href: `/student/${id}/preferences`, label: "Preferences" },
+              // A real profile shown to everyone keeps its intros and preferences for its owner.
+              ...(access === "shown"
+                ? []
+                : [
+                    { href: `/student/${id}/intros`, label: "Intros", count: waiting },
+                    { href: `/student/${id}/preferences`, label: "Preferences" },
+                  ]),
             ]}
           />
         }
         notes={
-          access === "view" || owner ? (
+          access === "view" || access === "shown" || owner ? (
             <>
+              {access === "shown" ? <ViewOnlyNote>This is a real student&apos;s profile, built from their own work. You can look around but not change it, and their intros and preferences stay theirs.</ViewOnlyNote> : null}
               {access === "view" ? <ViewOnlyNote>This is a sample profile, so you can look around but not change it. If your copy of a sample startup asks this student for an intro, you can answer that request as them on Intros.</ViewOnlyNote> : null}
               {owner ? <OwnerLink subjectId={id} what="profile" /> : null}
             </>

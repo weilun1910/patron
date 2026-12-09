@@ -9,7 +9,7 @@ const WORK_TYPES = new Set(["project", "experience", "writing", "course"]);
 
 export default async function PreferencesPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const access = await studentPage(id);
+  const access = await studentPage(id, "own");
   const graph = await getProfile(id).catch(() => null);
   if (!graph) notFound();
   const { student } = graph;

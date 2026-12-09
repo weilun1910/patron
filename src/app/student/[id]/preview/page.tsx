@@ -15,7 +15,8 @@ export default async function PreviewPage({ params }: { params: Promise<{ id: st
   // With the owner check on, someone else's profile gets the founder's view only (src/server/ownership.ts).
   const access = await studentPreviewAccess(id);
   if (access === "none") notFound();
-  if (access === "preview") return <AnonymousPreview id={id} />;
+  // A real profile shown to everyone shows the card founders get. Who looked at it stays the owner's.
+  if (access === "preview" || access === "shown") return <AnonymousPreview id={id} />;
   const graph = await getProfile(id).catch(() => null);
   if (!graph) notFound();
   const [preview, log] = await Promise.all([getAnonymizedPreview(id).catch(() => null), getViewLog(id, await introSeer())]);

@@ -6,6 +6,7 @@ import { Avatar } from "@/components/faces";
 import { photoOf } from "@/core/photos";
 import { listStudents } from "@/server/students";
 import { ownerCheckOn, visibleIds } from "@/server/ownership";
+import { byWhoToChoose, isShownProfile } from "@/core/owner-keys";
 
 // Reads live data on every request. Without this the production build freezes the page at build time.
 export const dynamic = "force-dynamic";
@@ -15,7 +16,7 @@ export default async function ChooseStudent() {
   let failed = false;
   try {
     // With the owner check on, only the samples and the profiles this browser made (src/server/ownership.ts).
-    students = (await visibleIds(await listStudents())).slice().sort((a, b) => Number(a.isSample) - Number(b.isSample) || a.name.localeCompare(b.name));
+    students = (await visibleIds(await listStudents())).slice().sort(byWhoToChoose);
   } catch {
     failed = true;
   }
@@ -23,7 +24,7 @@ export default async function ChooseStudent() {
   return (
     <Page>
       <Title>Choose a student</Title>
-      <p className="mt-1.5 max-w-[620px] text-ink-2">{ownerCheckOn() ? "There is no login yet, so you pick who you are. You'll see the sample students here, plus any profile you made in this browser." : "There is no login in this build, so you pick who you are. Each student sees their own work, what startups see, and the intros waiting for them."}</p>
+      <p className="mt-1.5 max-w-[620px] text-ink-2">{ownerCheckOn() ? "There is no login yet, so you pick who you are. You'll see one real profile and the sample students here, plus any profile you made in this browser." : "There is no login in this build, so you pick who you are. Each student sees their own work, what startups see, and the intros waiting for them."}</p>
 
       {failed ? (
         <EmptyState className="mt-10" title="Patron couldn't load the students">
@@ -58,6 +59,7 @@ export default async function ChooseStudent() {
                     <Pill>Not published</Pill>
                   )}
                   {s.isSample ? <SampleTag /> : null}
+                  {isShownProfile(s.id) ? <Pill>Real profile</Pill> : null}
                 </div>
               </Link>
             </li>
