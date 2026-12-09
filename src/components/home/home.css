@@ -529,11 +529,15 @@ html:has(.hv2-page) body > footer {
   animation: none;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .hv2-page[data-armed] [data-arrive]:not([data-arrived]) {
+  /*
+   * Only what bands.tsx marked (data-held) waits. The profile map, the funnel and the shortlist carry the kit's own
+   * data-arrive marks, and nothing here would ever let those go, so they come in with the panel they sit in.
+   */
+  .hv2-page[data-armed] [data-held]:not([data-arrived]) {
     opacity: 0;
   }
   /* The focus is never inside something you can't see (bands.tsx also marks it as arrived). */
-  .hv2-page[data-armed] [data-arrive]:not([data-arrived]):focus-within {
+  .hv2-page[data-armed] [data-held]:not([data-arrived]):focus-within {
     opacity: 1;
   }
   .hv2-page[data-armed] [data-arrive][data-arrived="in"] {

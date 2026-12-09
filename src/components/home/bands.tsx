@@ -43,6 +43,8 @@ export function Arrivals() {
         // A panel inside a panel arrives with the outer one.
         if (el.dataset.arrive || (kind === "rise" && el.parentElement?.closest("[data-panel]"))) continue;
         el.dataset.arrive = kind;
+        // Only what this page marked is held back. A reused inner component's own entrance marks are left alone (home.css).
+        el.dataset.held = "";
         el.style.setProperty("--i", String(order));
         marked.push(el);
       }
@@ -82,6 +84,7 @@ export function Arrivals() {
       delete page.dataset.armed;
       for (const el of marked) {
         delete el.dataset.arrive;
+        delete el.dataset.held;
         delete el.dataset.arrived;
       }
     };
