@@ -9,6 +9,7 @@ import { stripMarkup, tidyQuote } from "@/lib/quote";
 import { IconArrowUpRight, IconLock, IconTrash } from "../icons";
 import { getEvidenceDetailAction, setEvidenceReviewAction } from "@/app/actions";
 import { Button, Pill, TrustChip, cx, plural } from "../ui";
+import { PRIVATE_TRUST_LINE } from "@/core/private-copy";
 import { Drawer, ErrorNote, useAct } from "../ui-client";
 import type { FlowTarget } from "./profile-flow";
 import { type EvidenceLite, type FlowModel, SIGNAL_WORD, WORK_WORD } from "./profile-model";
@@ -136,7 +137,10 @@ function WorkBody({ model, id, hidden, readOnly, busy, onRemove, onUpdate }: { m
         </>
       )}
 
-      <SectionLabel>{plural(byEvidence.size, "quote")} behind this work</SectionLabel>
+      <SectionLabel>
+        {/* A founder gets no quote from a private repo, only the line Patron checked. */}
+        {[...byEvidence.keys()].every((k) => !model.evidence.get(k)?.quote) && byEvidence.size ? `${plural(byEvidence.size, "line")} Patron checked` : `${plural(byEvidence.size, "quote")} behind this work`}
+      </SectionLabel>
       <div className="space-y-2.5">
         {[...byEvidence.entries()].map(([evId, shows]) => {
           const ev = model.evidence.get(evId);
@@ -337,7 +341,10 @@ function PrivateEvidenceCard({ ev, shows, readOnly }: { ev: EvidenceLite; shows?
     <article className="rounded-card border border-hairline bg-surface p-3.5">
       <p className="text-small font-medium leading-snug text-ink">{ev.claim}</p>
       {ev.quote ? <blockquote className="mt-2 border-l-2 border-line pl-3 text-small leading-relaxed text-ink-3">{tidyQuote(ev.quote)}</blockquote> : null}
-      <p className="mt-2 text-label leading-snug text-ink-3">Founders see the line above with a private repo label. They never see this quote, the file or the repo, even after an intro.</p>
+      {/* A founder after an intro gets the claim with no quote: they read what the label means instead. */}
+      <p className="mt-2 text-label leading-snug text-ink-3">
+        {ev.quote ? "Founders see the line above with a private repo label. They never see this quote, the file or the repo, even after an intro." : PRIVATE_TRUST_LINE}
+      </p>
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
         <Pill>
           <IconLock className="-ml-0.5 size-3" />
@@ -351,7 +358,7 @@ function PrivateEvidenceCard({ ev, shows, readOnly }: { ev: EvidenceLite; shows?
           </Pill>
         ))}
       </div>
-      <div className="mt-2 flex items-center gap-3 text-label text-ink-3">
+      <div className={cx("mt-2 flex items-center gap-3 text-label text-ink-3", !ev.quote && readOnly && "hidden")}>
         <span className="min-w-0 flex-1">
           {ev.locator ? <span className="font-mono text-[11px]">In {ev.locator}. </span> : null}
           Patron doesn&apos;t keep a copy of your code, so there&apos;s nothing around this quote to show.

@@ -9,6 +9,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { type IconComponent, IconAlert, IconBook, IconBriefcase, IconChevronRight, IconDocument, IconFolder, IconGlobe, IconLayers, IconLock, IconPen, IconRepo } from "../icons";
 import type { GraphNode, Source } from "@/core/types";
 import { TrustDot, cx, timeAgo } from "../ui";
+import { PRIVATE_WORK_TAG } from "@/core/private-copy";
 import { Toggle, arrive } from "../ui-client";
 import { type FlowModel, SIGNAL_WORD, WORK_WORD, connected, linkKey, supported } from "./profile-model";
 
@@ -280,7 +281,8 @@ export function ProfileFlow({
           {work.map((n) => {
             const isHidden = hidden.has(n.id);
             const Icon = WORK_ICON[n.type as keyof typeof WORK_ICON] ?? IconFolder;
-            const meta = n.meta as { timeframe?: string; role?: string; overflow?: boolean };
+            // privateOnly: set on a founder's view of work that rests only on a private repo (src/intros/intros.ts).
+            const meta = n.meta as { timeframe?: string; role?: string; overflow?: boolean; privateOnly?: boolean };
             const count = evidenceCount(n);
             const trust = model.bestTrust.get(n.id);
             return (
@@ -301,6 +303,12 @@ export function ProfileFlow({
                         <Icon className="size-3.5" />
                         {WORK_WORD[n.type] ?? "Work"}
                         {meta.timeframe ? <span>{meta.timeframe}</span> : null}
+                        {meta.privateOnly ? (
+                          <span className="inline-flex items-center gap-1">
+                            <IconLock className="size-3" />
+                            {PRIVATE_WORK_TAG}
+                          </span>
+                        ) : null}
                       </p>
                       <p className="mt-1 font-medium leading-snug text-ink">{n.label}</p>
                       {n.summary ? <p className="mt-0.5 line-clamp-2 text-small text-ink-2">{n.summary}</p> : null}
@@ -319,7 +327,7 @@ export function ProfileFlow({
                       <>
                         {trust ? <TrustDot trust={trust} /> : null}
                         <span className="underline decoration-line underline-offset-2 transition-colors group-hover:text-ink group-hover:decoration-ink-3">
-                          {count ? `See the ${count === 1 ? "quote" : `${count} quotes`} behind it` : "See what Patron read"}
+                          {meta.privateOnly ? "See what Patron checked" : count ? `See the ${count === 1 ? "quote" : `${count} quotes`} behind it` : "See what Patron read"}
                         </span>
                         <IconChevronRight className="-ml-1 size-3 transition-transform group-hover:translate-x-0.5" />
                       </>

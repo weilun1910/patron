@@ -8,6 +8,7 @@ import { useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { IconArrowUpRight, IconBook, IconBriefcase, IconCheck, IconFolder, IconLock, IconMail, IconPen } from "../icons";
 import type { EvidencePreview } from "@/core/types";
+import { PRIVATE_NO_LINK, PRIVATE_TRUST_LINE } from "@/core/private-copy";
 import { Card, Divider, Pill, TRUST_LABEL, TrustChip } from "../ui";
 import { Reveal, Segmented, arrive, fade, rise, settle } from "../ui-client";
 
@@ -144,7 +145,7 @@ export function PreviewCard({
                 <div className="flex flex-wrap items-center gap-2">
                   <TrustChip trust={e.trust} />
                   {e.privateSource ? (
-                    <span className="inline-flex items-center gap-1 text-label text-ink-3">
+                    <span title={PRIVATE_TRUST_LINE} className="inline-flex items-center gap-1 text-label text-ink-3">
                       <IconLock className="size-3" />
                       Private repo
                     </span>
@@ -214,7 +215,7 @@ export function PreviewCard({
 /** The link for one piece of evidence: a locked bar before approval, the work itself after. */
 function LinkSlot({ locked, link, selfDescribed, delay }: { locked: boolean; link: PreviewLink; selfDescribed: boolean; delay: number }) {
   // A private repo has nothing to lock or open, before or after an intro: say so in both states.
-  if (link?.private) return <div className="mt-2 flex min-h-5 items-center text-small text-ink-3">Private repo, so there&apos;s no link.</div>;
+  if (link?.private) return <div className="mt-2 flex min-h-5 items-center text-small text-ink-3">{PRIVATE_NO_LINK}</div>;
   let opened: React.ReactNode;
   if (link?.url) {
     opened = (

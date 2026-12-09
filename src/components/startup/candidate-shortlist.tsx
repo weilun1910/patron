@@ -8,7 +8,8 @@ import Link from "next/link";
 import { tidyQuote } from "@/lib/quote";
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { IconArrowUpRight, IconCheck, IconClock, IconDashedCircle, IconMail } from "../icons";
+import { IconArrowUpRight, IconCheck, IconClock, IconDashedCircle, IconLock, IconMail } from "../icons";
+import { PRIVATE_NO_LINK, PRIVATE_TRUST_NOTE } from "@/core/private-copy";
 import type { EvidencePreview, FitLevel, Requirement } from "@/core/types";
 import type { FounderCandidate } from "@/match/views";
 import { requestIntroAction, submitFeedbackAction } from "@/app/actions";
@@ -122,10 +123,12 @@ function CandidateDetail({ c, requirements, startupId }: { c: FounderCandidate; 
           {c.unavailable} Patron stops showing a student&apos;s work as soon as they change what they share or who they are open to.
         </p>
       ) : null}
+      {c.sourceNote && !c.unavailable ? <p className="mt-5 max-w-[66ch] rounded-control bg-sunken px-3.5 py-2.5 text-small text-ink-2">{c.sourceNote}</p> : null}
 
       <p className="mt-5 max-w-[66ch] font-medium text-ink">{c.headline}</p>
 
       <Section title="Why Patron sent them">
+        {c.why.some((l) => l.evidence.some((e) => e.privateSource)) ? <p className="-mt-1 mb-3 max-w-[66ch] text-small text-ink-3">{PRIVATE_TRUST_NOTE}</p> : null}
         <ul className="space-y-4">
           {c.why.map((line, i) => (
             <li key={i}>
@@ -219,10 +222,18 @@ function EvidenceRow({ ev, delay, count = 1 }: { ev: EvidencePreview; delay: num
     <li className="rounded-control bg-sunken/70 px-3 py-2">
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
         <TrustChip trust={ev.trust} short />
-        {chipSaysIt ? null : <span className="text-label text-ink-3">{ev.sourceType}</span>}
+        {/* A private repo has nothing to lock or open, before or after an intro, so it says so instead of showing a locked link. */}
+        {ev.privateSource ? (
+          <span className="inline-flex items-center gap-1 text-label text-ink-3">
+            <IconLock className="size-3" />
+            {PRIVATE_NO_LINK}
+          </span>
+        ) : chipSaysIt ? null : (
+          <span className="text-label text-ink-3">{ev.sourceType}</span>
+        )}
         {count > 1 ? <span className="text-label text-ink-3">{count} passages</span> : null}
         <span className="flex-1" />
-        <span className="text-label">
+        <span className={cx("text-label", ev.privateSource && "hidden")}>
           <Reveal locked={!r} width={74} delay={delay}>
             {r ? (
               r.url ? (

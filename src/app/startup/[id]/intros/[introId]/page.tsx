@@ -6,6 +6,7 @@ import { Card, EmptyState, Heading, LinkButton, Pill, Title, TrustChip, buttonCl
 import { RevealedProfile } from "@/components/startup/revealed-profile";
 import { getIntrosForStartup, getRevealedProfile } from "@/server/startups";
 import { startupPage } from "@/server/ownership";
+import { PRIVATE_NO_LINK, PRIVATE_TRUST_NOTE } from "@/core/private-copy";
 
 export default async function RevealedProfilePage({ params }: { params: Promise<{ id: string; introId: string }> }) {
   const { id, introId } = await params;
@@ -84,6 +85,8 @@ export default async function RevealedProfilePage({ params }: { params: Promise<
         <section className="mt-10">
           <Heading>Why Patron sent them</Heading>
           <p className="text-small text-ink-3">The same reasons you saw on the shortlist, with the work behind each one now open.</p>
+          {why.some((l) => l.evidence.some((e) => e.privateSource)) ? <p className="mt-1 max-w-[720px] text-small text-ink-3">{PRIVATE_TRUST_NOTE}</p> : null}
+          {intro.sourceNote ? <p className="mt-3 max-w-[720px] rounded-control bg-sunken px-3.5 py-2.5 text-small text-ink-2">{intro.sourceNote}</p> : null}
           <Card className="mt-3 divide-y divide-hairline">
             {why.map((line, n) => (
               <div key={n} className="px-4 py-3.5">
@@ -92,7 +95,16 @@ export default async function RevealedProfilePage({ params }: { params: Promise<
                   {line.evidence.map((ev) => (
                     <li key={ev.evidenceId} className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-small">
                       <TrustChip trust={ev.trust} short />
-                      {ev.revealed ? (
+                      {ev.privateSource ? (
+                        // A private repo stays closed after an intro: the label, no link, and what Patron checked.
+                        <>
+                          <span className="inline-flex items-center gap-1 text-ink-3">
+                            <IconLock className="size-3" />
+                            {PRIVATE_NO_LINK}
+                          </span>
+                          <span className="basis-full text-ink-2">{ev.description}</span>
+                        </>
+                      ) : ev.revealed ? (
                         <>
                           <span className="text-ink">{ev.revealed.title}</span>
                           {ev.revealed.url ? (

@@ -214,6 +214,7 @@ function IntroducedCard({ intro, startupId, primary, order, requirements }: { in
 
           <p className="mt-4 max-w-[720px] text-small text-ink-2">{intro.candidate.headline}</p>
           {intro.unavailable ? <p className="mt-3 max-w-[720px] rounded-control bg-sunken px-3.5 py-2.5 text-small text-ink-2">{intro.unavailable}</p> : null}
+          {intro.sourceNote && !intro.unavailable ? <p className="mt-3 max-w-[720px] rounded-control bg-sunken px-3.5 py-2.5 text-small text-ink-2">{intro.sourceNote}</p> : null}
 
           <div className="mt-5 flex flex-wrap items-center gap-2">
             {who ? (
