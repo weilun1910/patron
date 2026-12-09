@@ -7,7 +7,8 @@
  */
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useId, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useEffectEvent, useId, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { IconAlert, IconClose, IconLock } from "./icons";
 import { cx } from "./ui";
@@ -146,23 +147,85 @@ export function SubNav({ items }: { items: Array<{ href: string; label: string; 
 
 /* A floating panel (the drawer, a popover) is always lit: `day` keeps it white when it opens from a night band. */
 
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+const noSubscribe = () => () => {};
+/** False on the server and in the first pass after it, then true: a portal can only go to a body that exists. */
+function useMounted(): boolean {
+  return useSyncExternalStore(
+    noSubscribe,
+    () => true,
+    () => false,
+  );
+}
+
+/**
+ * A panel that slides in from the right over everything else. It goes straight into <body>, so no stacking context
+ * on the page (a sticky header, a band with `isolation: isolate`) can draw over it. While it is open it holds the
+ * keyboard: focus moves to its Close button, Tab and Shift+Tab stay inside it, and Escape, the Close button or a
+ * click outside it close it. Focus then goes back to whatever opened it.
+ */
 export function Drawer({ open, onClose, title, eyebrow, children, width = 460 }: { open: boolean; onClose: () => void; title: React.ReactNode; eyebrow?: React.ReactNode; children: React.ReactNode; width?: number }) {
+  const mounted = useMounted();
+  const panel = useRef<HTMLElement>(null);
+  const close = useRef<HTMLButtonElement>(null);
+  const titleId = useId();
+  const dismiss = useEffectEvent(() => onClose());
+
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
-  return (
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    // The panel is in the page by the next frame.
+    const frame = requestAnimationFrame(() => close.current?.focus({ preventScroll: true }));
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        dismiss();
+        return;
+      }
+      const box = panel.current;
+      if (e.key !== "Tab" || !box) return;
+      const items = [...box.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.getClientRects().length > 0);
+      if (!items.length) {
+        e.preventDefault();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      const at = document.activeElement;
+      if (!box.contains(at)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      } else if (e.shiftKey && at === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && at === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("keydown", onKey);
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, [open]);
+
+  if (!mounted) return null;
+  return createPortal(
     <AnimatePresence>
       {open ? (
         <>
-          <motion.div key="scrim" className="fixed inset-0 z-40 bg-ink/10" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade} onClick={onClose} />
+          <motion.div key="scrim" aria-hidden className="fixed inset-0 z-40 bg-ink/10" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade} onClick={onClose} />
           <motion.aside
             key="panel"
+            ref={panel}
             role="dialog"
             aria-modal="true"
             className="day quiet-scroll fixed bottom-3 right-3 top-3 z-50 flex max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-card border border-hairline bg-raised shadow-float"
+            aria-labelledby={titleId}
+            className="quiet-scroll fixed bottom-3 right-3 top-3 z-50 flex max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-card border border-hairline bg-raised text-ink shadow-float"
             style={{ width }}
             initial={{ x: width + 24, opacity: 0.6 }}
             animate={{ x: 0, opacity: 1 }}
@@ -172,17 +235,23 @@ export function Drawer({ open, onClose, title, eyebrow, children, width = 460 }:
             <header className="flex items-start justify-between gap-4 border-b border-hairline px-5 py-4">
               <div className="min-w-0">
                 {eyebrow ? <p className="text-label font-medium text-ink-3">{eyebrow}</p> : null}
-                <h2 className="text-heading font-semibold text-ink">{title}</h2>
+                <h2 id={titleId} className="text-heading font-semibold text-ink">
+                  {title}
+                </h2>
               </div>
-              <button type="button" onClick={onClose} aria-label="Close" className="-mr-1 grid size-8 shrink-0 place-items-center rounded-full text-ink-3 hover:bg-sunken hover:text-ink">
+              <button ref={close} type="button" onClick={onClose} aria-label="Close" className="-mr-1 grid size-10 shrink-0 place-items-center rounded-full text-ink-3 hover:bg-sunken hover:text-ink sm:size-8">
                 <IconClose className="size-4" />
               </button>
             </header>
-            <div className="quiet-scroll min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
+            {/* Focusable, so the keyboard can reach it and scroll it even when it holds nothing else to focus. */}
+            <div tabIndex={0} className="quiet-scroll min-h-0 flex-1 overflow-y-auto px-5 py-4">
+              {children}
+            </div>
           </motion.aside>
         </>
       ) : null}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }
 
