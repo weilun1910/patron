@@ -32,10 +32,15 @@ export function EntryNotice() {
   };
 
   return (
-    <aside role="note" aria-label="About this site" className="fixed inset-x-3 bottom-3 z-50 mx-auto flex max-w-[640px] flex-col gap-3 rounded-card border border-line bg-raised p-4 shadow-lift sm:flex-row sm:items-center sm:gap-5">
+    <aside
+      role="note"
+      aria-label="About this site"
+      data-arrive="rise"
+      className="day fixed inset-x-3 bottom-3 z-50 mx-auto flex max-w-[680px] flex-col gap-4 rounded-card border border-hairline bg-raised p-5 shadow-float sm:flex-row sm:items-center sm:gap-6"
+    >
       <div className="min-w-0">
-        <p className="text-small font-semibold text-ink">Patron is a student project, not a real hiring service.</p>
-        <p className="mt-0.5 text-small text-ink-2">The sample startups are real companies whose public job posts we used as examples. They aren&apos;t involved, and the sample students are made up.</p>
+        <p className="text-body font-semibold text-ink">Patron is a student project, not a real hiring service.</p>
+        <p className="mt-1 text-small text-ink-2">The sample startups are real companies whose public job posts we used as examples. They aren&apos;t involved, and the sample students are made up.</p>
       </div>
       <Button type="button" variant="primary" onClick={close} className="shrink-0 self-start sm:self-center">
         Got it
