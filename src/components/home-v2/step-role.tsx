@@ -1,0 +1,155 @@
+"use client";
+
+/**
+ * Step 4. A founder pastes a job post. Each line either becomes a requirement that work can prove, or is set
+ * aside with the reason. The requirement cards can be edited here the way they can in the app.
+ */
+import { useRef, useState } from "react";
+import { motion } from "motion/react";
+import { EyeOff } from "lucide-react";
+import type { Requirement } from "@/core/types";
+import { cx } from "../ui";
+import { arrive, Segmented } from "../ui-client";
+import { useCalm, useSeen, useSequence } from "./motion";
+import { Chapter, Panel, PlayAgain } from "./parts";
+import { LEFT_OUT, POST_INTRO, POST_LINES, REQUIREMENTS, WEIGHT_WORD } from "./sample";
+
+const BEATS = [600, 800, 800, 800, 900, 800] as const;
+
+export function StepRole() {
+  const ref = useRef<HTMLDivElement>(null);
+  const seen = useSeen(ref);
+  const calm = useCalm();
+  const [run, setRun] = useState(0);
+  const step = useSequence(seen, BEATS, calm, run);
+  const [edits, setEdits] = useState<Record<string, Partial<Pick<Requirement, "kind" | "weight">>>>({});
+  const requirements = REQUIREMENTS.map((r) => ({ ...r, ...edits[r.id] }));
+  const edit = (id: string, patch: Partial<Pick<Requirement, "kind" | "weight">>) => setEdits((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
+  const musts = requirements.filter((r) => r.kind === "must").length;
+
+  return (
+    <Chapter
+      n={4}
+      who="founder"
+      title="A founder pastes a job post."
+      lead="Patron turns the post into requirements that work can prove, and the founder can edit every one. Lines about school, grades or culture fit are set aside, with the reason shown."
+    >
+      <div ref={ref}>
+        <Panel
+          caption="Fernway's new role"
+          action={
+            step >= BEATS.length ? (
+              <PlayAgain
+                onClick={() => {
+                  setEdits({});
+                  setRun((r) => r + 1);
+                }}
+              />
+            ) : null
+          }
+        >
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+            <div>
+              <p className="text-small font-semibold text-ink">The job post</p>
+              <p className="text-label text-ink-3">Pasted as it was written.</p>
+              <div className="mt-3 rounded-card border border-hairline bg-surface px-4 py-3.5 text-small leading-relaxed text-ink-2">
+                <p className="font-semibold text-ink">{POST_INTRO[0]}</p>
+                <p className="mt-1">{POST_INTRO[1]}</p>
+                <p className="mt-3 font-medium text-ink">What you&apos;ll do and what we look for</p>
+                <ul className="mt-1.5 space-y-1.5">
+                  {POST_LINES.map((line, i) => {
+                    const out = "out" in line.to;
+                    const on = step >= i + 1;
+                    return (
+                      <li key={line.text} className="flex gap-2">
+                        <span aria-hidden className={cx("mt-[9px] size-1 shrink-0 rounded-full transition-colors duration-300", on && !out ? "bg-ember" : "bg-ink-4")} />
+                        <span>
+                          <span className={out ? "hv2-strike" : "hv2-mark"} data-on={on}>
+                            {line.text}
+                          </span>
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+
+              <motion.div
+                initial={false}
+                animate={step >= 5 ? { opacity: 1, y: 0 } : { opacity: 0, y: 8 }}
+                transition={{ ...arrive, delay: step >= 5 && !calm ? 0.3 : 0 }}
+                aria-hidden={step < 5}
+                className="mt-3 rounded-card border border-hairline bg-surface p-3.5"
+              >
+                <p className="flex items-center gap-1.5 text-small font-semibold text-ink">
+                  <EyeOff className="size-3.5 text-ink-3" />
+                  Left out of matching
+                </p>
+                <p className="mt-0.5 text-label text-ink-3">Patron matches on work a person has done. These lines from the posting are set aside, each with the reason.</p>
+                <ul className="mt-2.5 space-y-2.5">
+                  {LEFT_OUT.map((item, i) => (
+                    <motion.li key={item.text} initial={false} animate={{ opacity: step >= 5 + i ? 1 : 0 }} transition={{ duration: 0.25, delay: step >= 5 + i && !calm ? 0.35 : 0 }}>
+                      <p className="text-small text-ink-2 line-through decoration-line">{item.text}</p>
+                      <p className="text-label text-ink-3">{item.why}</p>
+                    </motion.li>
+                  ))}
+                </ul>
+              </motion.div>
+            </div>
+
+            <div>
+              <p className="text-small font-semibold text-ink">What the person should have done</p>
+              <p className="text-label text-ink-3">{musts === 1 ? "1 must have" : `${musts} must haves`}. Change any of these and the next search uses your version.</p>
+              <ul className="mt-3 space-y-2">
+                {requirements.map((r, i) => {
+                  const on = step >= i + 1;
+                  return (
+                    <motion.li
+                      key={r.id}
+                      initial={false}
+                      animate={on ? { opacity: 1, x: 0 } : { opacity: 0, x: 14 }}
+                      transition={{ ...arrive, delay: on && !calm ? 0.3 : 0 }}
+                      inert={!on}
+                      className="rounded-card border border-hairline bg-surface p-3.5"
+                    >
+                      <p className="font-medium leading-snug text-ink">{r.text}</p>
+                      <p className="mt-0.5 text-label text-ink-3">Shown by {r.evidenceHint}</p>
+                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                        <Segmented
+                          size="sm"
+                          value={r.kind}
+                          onChange={(kind) => edit(r.id, { kind })}
+                          options={[
+                            { value: "must", label: "Must have" },
+                            { value: "nice", label: "Nice to have" },
+                          ]}
+                        />
+                        <Weight value={r.weight} onChange={(weight) => edit(r.id, { weight })} />
+                      </div>
+                    </motion.li>
+                  );
+                })}
+              </ul>
+            </div>
+          </div>
+        </Panel>
+      </div>
+    </Chapter>
+  );
+}
+
+/** Three bars, shortest to tallest. Pressing one sets how much the requirement counts. */
+function Weight({ value, onChange }: { value: number; onChange: (next: 1 | 2 | 3) => void }) {
+  return (
+    <span className="inline-flex items-center gap-2">
+      <span className="inline-flex items-end">
+        {([1, 2, 3] as const).map((n) => (
+          <button key={n} type="button" onClick={() => onChange(n)} aria-label={WEIGHT_WORD[n]} aria-pressed={value === n} title={WEIGHT_WORD[n]} className="group flex h-6 items-end px-[2px]">
+            <span className={cx("block w-[7px] rounded-[2px] transition-colors duration-150", n === 1 ? "h-2" : n === 2 ? "h-3" : "h-4", n <= value ? "bg-ink" : "bg-line group-hover:bg-ink-4")} />
+          </button>
+        ))}
+      </span>
+      <span className="w-[92px] text-label text-ink-3">{WEIGHT_WORD[value]}</span>
+    </span>
+  );
+}

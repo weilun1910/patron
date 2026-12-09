@@ -1,0 +1,158 @@
+"use client";
+
+/** Pieces every chapter of the long homepage shares: the numbered header, the sample panel and the handoff between steps. */
+import { type RefObject, useRef } from "react";
+import Link from "next/link";
+import { motion, useInView, useScroll, useTransform } from "motion/react";
+import { ArrowDown, ArrowRight, Building2, GraduationCap, RotateCcw } from "lucide-react";
+import type { FitLevel } from "@/core/types";
+import { LogoMark } from "../logo-mark";
+import { cx, LEVEL_WORD, SampleTag } from "../ui";
+import { arrive } from "../ui-client";
+import { useCalm } from "./motion";
+
+export type Who = "student" | "patron" | "founder";
+
+const WHO_WORD: Record<Who, string> = { student: "Student", patron: "Patron", founder: "Founder" };
+
+/** Whose turn it is. The story passes between three parties, so each chapter says who is acting. */
+export function RoleTag({ who }: { who: Who }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 text-small font-medium text-ink-3">
+      {who === "student" ? <GraduationCap className="size-4" /> : who === "founder" ? <Building2 className="size-4" /> : <LogoMark className="size-4" />}
+      {WHO_WORD[who]}
+    </span>
+  );
+}
+
+/** The step number. It sits on the thread and fills in as the chapter reaches the middle of the window. */
+function Badge({ n, target }: { n: number; target: RefObject<HTMLElement | null> }) {
+  const calm = useCalm();
+  const { scrollYProgress } = useScroll({ target, offset: ["start 0.66", "start 0.52"] });
+  const backgroundColor = useTransform(scrollYProgress, [0, 1], ["#f6f5ef", "#1b1a16"]);
+  const color = useTransform(scrollYProgress, [0, 1], ["#736f66", "#f6f5ef"]);
+  const borderColor = useTransform(scrollYProgress, [0, 1], ["#cbc7b9", "#1b1a16"]);
+  const shape = "grid size-8 shrink-0 place-items-center rounded-full border text-small font-semibold tabular-nums";
+  // With less motion asked for, every badge is simply filled. A separate element, so no scroll-driven colour is left on it.
+  if (calm) {
+    return (
+      <span aria-hidden className={cx(shape, "border-ink bg-ink text-paper")}>
+        {n}
+      </span>
+    );
+  }
+  return (
+    <motion.span aria-hidden style={{ backgroundColor, color, borderColor }} className={cx(shape, "border-line bg-paper text-ink-3")}>
+      {n}
+    </motion.span>
+  );
+}
+
+/** Number, whose turn it is, a heading on the left and one paragraph on the right. */
+export function ChapterHead({ n, who, title, children, target }: { n: number; who: Who; title: string; children: React.ReactNode; target: RefObject<HTMLElement | null> }) {
+  return (
+    <header className="relative">
+      <div className="flex items-center gap-2.5">
+        <span className="md:absolute md:-left-16 md:-top-1.5">
+          <Badge n={n} target={target} />
+        </span>
+        <RoleTag who={who} />
+      </div>
+      <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-x-16 gap-y-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+        <h2 className="max-w-[24ch] text-balance text-[1.625rem] font-semibold leading-[2rem] tracking-[-0.012em] text-ink sm:text-title">
+          <span className="sr-only">Step {n}. </span>
+          {title}
+        </h2>
+        <p className="max-w-[54ch] text-body text-ink-2 lg:pt-1.5">{children}</p>
+      </div>
+    </header>
+  );
+}
+
+export function Chapter({ n, who, title, lead, children }: { n: number; who: Who; title: string; lead: React.ReactNode; children: React.ReactNode }) {
+  const ref = useRef<HTMLElement>(null);
+  return (
+    <section ref={ref} className="relative">
+      <ChapterHead n={n} who={who} title={title} target={ref}>
+        {lead}
+      </ChapterHead>
+      <div className="mt-8">{children}</div>
+    </section>
+  );
+}
+
+/** The frame around every piece of sample product. The caption says whose screen it is. */
+export function Panel({ caption, action, children, className, flush }: { caption: string; action?: React.ReactNode; children: React.ReactNode; className?: string; flush?: boolean }) {
+  return (
+    <div className={cx("rounded-[14px] border border-hairline bg-sunken/45", className)}>
+      <div className="flex min-h-11 items-center gap-2 border-b border-hairline px-4 sm:px-5">
+        <span className="min-w-0 truncate text-label font-medium text-ink-2">{caption}</span>
+        <SampleTag className="shrink-0" />
+        <span className="flex-1" />
+        {action ? <span className="shrink-0">{action}</span> : null}
+      </div>
+      <div className={flush ? undefined : "p-4 sm:p-6"}>{children}</div>
+    </div>
+  );
+}
+
+/** What one step passes to the next. It rides on the thread between two chapters. */
+export function Handoff({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const seen = useInView(ref, { once: true, amount: 1, margin: "0px 0px -18% 0px" });
+  return (
+    <div ref={ref} className="py-12 md:py-16">
+      <motion.p
+        initial={false}
+        animate={seen ? { opacity: 1, y: 0 } : { opacity: 0, y: -10 }}
+        transition={arrive}
+        className="relative inline-flex min-h-8 max-w-full items-center gap-2 rounded-full border border-hairline bg-surface py-1.5 pl-[9px] pr-3.5 text-small text-ink-2 md:-ml-16"
+      >
+        <ArrowDown className="size-3.5 shrink-0 text-ink-3" />
+        <span>{children}</span>
+      </motion.p>
+    </div>
+  );
+}
+
+/** A level bar whose segments fill one after another, the way the judge settles on a level. */
+export function FillLevel({ level, shown, delay = 0 }: { level: FitLevel; shown: boolean; delay?: number }) {
+  return (
+    <span className="inline-flex items-center gap-[3px]" role="img" aria-label={LEVEL_WORD[level]}>
+      {[1, 2, 3].map((i) => (
+        <span key={i} className="relative h-1.5 w-5 overflow-hidden rounded-full bg-hairline">
+          {i <= level ? (
+            <motion.span
+              className={cx("absolute inset-0 origin-left rounded-full", level === 1 ? "bg-ink-4" : "bg-moss")}
+              initial={false}
+              animate={{ scaleX: shown ? 1 : 0 }}
+              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1], delay: shown ? delay + (i - 1) * 0.14 : 0 }}
+            />
+          ) : null}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+export function PlayAgain({ onClick, label = "Play again" }: { onClick: () => void; label?: string }) {
+  return (
+    <button type="button" onClick={onClick} className="inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-label font-medium text-ink-3 transition-colors hover:bg-sunken hover:text-ink">
+      <RotateCcw className="size-3" />
+      {label}
+    </button>
+  );
+}
+
+/** A way into one side of the app. */
+export function Door({ href, title, line, className }: { href: string; title: string; line: string; className?: string }) {
+  return (
+    <Link href={href} className={cx("group block rounded-card border border-line bg-raised p-4 transition-colors hover:border-ink", className)}>
+      <span className="flex items-center justify-between gap-2">
+        <span className="font-semibold text-ink">{title}</span>
+        <ArrowRight className="size-4 text-ink-3 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-ink" />
+      </span>
+      <span className="mt-1 block text-small text-ink-2">{line}</span>
+    </Link>
+  );
+}
