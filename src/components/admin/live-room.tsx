@@ -151,7 +151,7 @@ export function LiveRoom({ initialRuns, initialRecording, pinned: startPinned = 
             </button>
           )}
         </div>
-        <div className={cx("mt-5", full ? "min-h-0 flex-1" : "h-[640px]")}>
+        <div className={cx("mt-5", full ? "min-h-0 flex-1" : "h-[clamp(440px,calc(100dvh-370px),640px)]")}>
           {rec ? (
             <RunPlayer key={`${rec.runId}:${playKey}`} recording={rec} hideNames={hideNames} autoplay />
           ) : (

@@ -277,7 +277,7 @@ export function linesUpTo(rec: Recording, upto: number, hideNames: boolean): Lin
         break;
       case "end":
         finish();
-        out.push({ at: i, state: "done", text: step.ok ? (rec.ms ? `Done in ${spokenDuration(rec.ms)}` : "Done") : "Stopped before it finished", sub: step.message ?? undefined, tone: step.ok ? "good" : "warn" });
+        out.push({ at: i, state: "done", text: step.ok ? (rec.ms && rec.ms >= 3000 ? `Done in ${spokenDuration(rec.ms)}` : "Done") : "Stopped before it finished", sub: step.message ?? undefined, tone: step.ok ? "good" : "warn" });
         break;
       case "edge":
         break;
