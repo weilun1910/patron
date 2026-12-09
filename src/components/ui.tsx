@@ -51,10 +51,11 @@ export function buttonClass(variant: ButtonVariant = "secondary", size: ButtonSi
     size === "sm" && "h-8 px-3 text-small",
     size === "md" && "h-9 px-4 text-small",
     size === "lg" && "h-11 px-5 text-body",
-    variant === "primary" && "bg-ink text-paper hover:bg-[#33312a]",
+    // `on-ink`, `on-moss` and the tint of ink on hover follow the ground, so these pills are light on night with dark type.
+    variant === "primary" && "bg-ink text-on-ink hover:bg-ink/88",
     variant === "secondary" && "border border-line bg-raised text-ink hover:border-ink-3",
     variant === "quiet" && "text-ink-2 hover:bg-sunken hover:text-ink",
-    variant === "approve" && "bg-moss text-white hover:bg-moss-ink",
+    variant === "approve" && "bg-moss text-on-moss hover:bg-moss-ink",
     variant === "danger" && "text-rust hover:bg-rust-soft",
     extra,
   );
@@ -117,7 +118,7 @@ export function Pill({ tone = "neutral", children, className, dot }: { tone?: To
         tone === "moss" && "bg-moss-soft text-moss-ink",
         tone === "slate" && "bg-slate-soft text-slate",
         tone === "rust" && "bg-rust-soft text-rust",
-        tone === "ink" && "bg-ink text-paper",
+        tone === "ink" && "bg-ink text-on-ink",
         className,
       )}
     >

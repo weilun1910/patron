@@ -9,11 +9,11 @@ Startup-clean, in the family of the YC directory and Granola: a warm paper page,
 Inner pages use "the mix", which Felix chose on 9 Dec 2026. A page opens on the dark ground with its title in white. A paper sheet comes up over it with a round corner. On the paper, the things you can act on are raised cards, and counts are big serif numerals. Each section is its own place with its own ground and a heading large enough to own it, so a page doesn't read as one long document. The home page has its own look (a film hero) and shares the same tokens.
 
 - **Colour** (Tailwind names from `src/app/globals.css`): `paper` is the page, `floor` a step below it, `surface` flat cards, `raised` raised cards, inputs and floating panels, `sunken` wells and hover. `hairline` borders, `line` stronger borders. `ink`, `ink-2`, `ink-3`, `ink-4` for text from strongest to faintest.
-- **Night** (`bg-night`, `#1a1611`) is the one dark ground. It stays slightly warm on purpose. Never define a second dark. Put the class `night` on a dark block and the ink, border and surface tokens re-point to their light-on-dark values, so the same classes work inside it. `day` puts them back for something that stays lit on the dark: a logo, a photo, a menu.
+- **Night** (`bg-night`, `#1a1611`) is the one dark ground. It stays slightly warm on purpose. Never define a second dark. Put the class `night` on a dark block and the ink, border and surface tokens re-point to their light-on-dark values, so the same classes work inside it. `day` puts them back for something that stays lit on the dark: a menu, a drawer, a sample screen. Text on an ink fill uses `on-ink` (`text-on-ink`) and text on a moss fill uses `on-moss`. Both turn dark on night, where those fills are the light ones. Don't write `text-paper` or `text-white` for them.
 - **Ember** (`ember`, `ember-soft`, `ember-ink`) is the brand and the one highlight on a screen: the count the page led to, the person who is waiting, the mark on a kept quote. Pick one. Never a button colour.
 - **Moss** means a student's yes, or evidence Patron read itself. Don't spend it on a status every row shares. If every startup in a list is verified, say so once for the list and mark only the one that isn't. **Slate** means an uploaded document. A **dashed grey outline** means self-described. **Rust** means decline, remove or an error.
 - **Shape**: cards `rounded-card` (12), controls `rounded-control` (8), buttons and chips are pills, and the sheet's corner is `rounded-t-sheet` (28).
-- **Buttons**: the primary button is a black pill, and a screen has one. Everything else is `secondary` (outlined) or `quiet`. `approve` (moss) is only for a student saying yes. `danger` (rust text) is for remove and decline.
+- **Buttons**: the primary button is a black pill, and a screen has one. On night it is the same pill in light, with dark type. Everything else is `secondary` (outlined) or `quiet`. `approve` (moss) is only for a student saying yes. `danger` (rust text) is for remove and decline.
 
 ## Type
 
@@ -56,8 +56,8 @@ Choosing between them: if you can act on it or open it, it is raised. If it is q
 - **The top bar** is night on every inner page. It follows the route (`barTone` in `src/components/kit/bar-tone.ts`), so a new page gets it without doing anything. The home page keeps its own bar.
 - **The opening** of a page: its title, one line under it, a few facts as chips, and a count or two at most.
 - **Once more, at most**, on a long page: `<Section tone="night">` for the one thing the page is about. Not as a footer, and not to break up a list. A short page has none.
-- **Not on night**: a form, long reading, a table, or the primary button. See "Known gaps on night" below.
-- **Lit on night**: logos and photos (`<Opening mark>` does it, anywhere else wrap them in `day`), and every menu and drawer.
+- **Not on night**: a form, long reading or a table. Buttons, chips and level bars all work there.
+- **Lit on night**: logos and photos, which keep their own colours anywhere without a wrapper, and every menu and drawer.
 
 ## The kit
 
@@ -133,12 +133,11 @@ A page is an opening and then a short stack of sections. Nothing else sits at th
 - The sheet's top edge is drawn once, by the last night block above the paper: the top bar on a page with no opening, a layout's opening for its pages, or the page's own opening. `globals.css` hides the others, so never draw one yourself.
 - A layout that wraps its pages in a column marks the column `data-sheet`, which is what lets a kit page run the full width.
 
-**Known gaps on night**
+**On night**
 
-The `night` class doesn't re-point everything yet, so keep these off the dark for now:
-
-- `Button variant="primary"` is light on light, because `paper` isn't re-pointed. Use `secondary` or `quiet`.
-- `Pill tone="slate"` and `tone="rust"`, and the "Uploaded document" chip, keep their paper colours.
+- Every token has a night value, so `Button`, `Pill`, `TrustChip`, `LevelBar` and `Redacted` need nothing extra there. `raised` is a clear step lighter than `sunken`, so a chosen chip shows on its track.
+- `paper`, `ember` and white stay the same on night. Use `paper` for a ground, never for text on an ink fill (that is `on-ink`, and `on-moss` on moss). White on ember is fine anywhere.
+- Re-point the tokens with `night` and `day` only. A rule that sets them by hand misses any token added later.
 
 ## Motion
 

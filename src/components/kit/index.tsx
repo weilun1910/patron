@@ -77,7 +77,8 @@ function SheetEdge({ by }: { by: "section" | "page" }) {
  * - `nav` is the section's row of tabs. It sits first, right under the top bar, so it never moves between pages.
  * - `notes` is for a layout's own notices (a view-only line, the owner's edit link). They sit under the tabs on the
  *   night ground, so they stay in one place whether or not the page under them brings its own opening.
- * - `mark` is the logo or the photo at 64. It stays lit on the dark ground.
+ * - `mark` is the logo or the photo at 64. Both keep their own colours on the dark ground. The disc that stands in
+ *   for a hidden photo follows the ground, like a redaction bar.
  * - `tall` is for a page someone lands on. Leave it off for a page inside a section.
  * - `tone="paper"` puts the title on the sheet instead, for a page that is a form or a record with nothing to
  *   announce. The top bar is still night, and the sheet still comes up under it.
@@ -123,7 +124,7 @@ export function Opening({
         </Arrive>
       ) : null}
       {mark ? (
-        <Arrive i={first} as="span" className="day flex shrink-0 self-center sm:col-start-1 sm:row-span-4 sm:row-start-1 sm:mt-1 sm:self-start">
+        <Arrive i={first} as="span" className="flex shrink-0 self-center sm:col-start-1 sm:row-span-4 sm:row-start-1 sm:mt-1 sm:self-start">
           {mark}
         </Arrive>
       ) : null}

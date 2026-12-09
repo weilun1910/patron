@@ -42,9 +42,9 @@ async function fetchStudents(): Promise<DirectoryEntry[] | null> {
   }
 }
 
-/** A startup's logo or a student's photo in the picker. `day` keeps it lit on the night bar. */
+/** A startup's logo or a student's photo in the picker. Both keep their own colours on the night bar. */
 function Mark({ entry, persona, size }: { entry: DirectoryEntry; persona: "student" | "startup"; size: FaceSize }) {
-  return <span className="day flex shrink-0">{persona === "startup" ? <StartupLogo name={entry.name} logo={entry.logo} size={size} /> : <Avatar name={entry.name} photo={entry.photo} size={size} />}</span>;
+  return <span className="flex shrink-0">{persona === "startup" ? <StartupLogo name={entry.name} logo={entry.logo} size={size} /> : <Avatar name={entry.name} photo={entry.photo} size={size} />}</span>;
 }
 
 /**
@@ -146,7 +146,7 @@ function Bar({ startups, tone }: { startups: DirectoryEntry[]; tone: BarTone }) 
             const active = persona === p.key;
             return (
               <button key={p.key} type="button" aria-label={p.label} aria-current={active ? "page" : undefined} onClick={() => go(p.key)} className={cx("relative h-8 whitespace-nowrap rounded-full px-2 text-small font-medium transition-colors sm:px-3.5", active ? "text-ink" : "text-ink-3 hover:text-ink-2")}>
-                {active ? <motion.span layoutId={`persona-${group}`} className={cx("absolute inset-0 rounded-full", tone === "page" ? "bg-raised shadow-lift" : "bg-line")} transition={settle} /> : null}
+                {active ? <motion.span layoutId={`persona-${group}`} className="absolute inset-0 rounded-full bg-raised shadow-lift" transition={settle} /> : null}
                 <span className="relative">
                   {p.short ? (
                     <>

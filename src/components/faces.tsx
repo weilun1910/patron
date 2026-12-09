@@ -41,7 +41,7 @@ function Edge({ className }: { className: string }) {
 
 function Letters({ text, size, round, className }: { text: string; size: FaceSize; round: boolean; className?: string }) {
   return (
-    <span aria-hidden className={cx("relative inline-grid shrink-0 select-none place-items-center bg-paper font-medium leading-none tracking-[0.01em] text-ink-2", BOX[size], LETTER[size], round ? "rounded-full" : SQUARE[size], className)}>
+    <span aria-hidden className={cx("day relative inline-grid shrink-0 select-none place-items-center bg-paper font-medium leading-none tracking-[0.01em] text-ink-2", BOX[size], LETTER[size], round ? "rounded-full" : SQUARE[size], className)}>
       {text}
       <Edge className="ring-hairline" />
     </span>
@@ -52,7 +52,7 @@ function Letters({ text, size, round, className }: { text: string; size: FaceSiz
 export function StartupLogo({ name, logo, size = 28, className }: { name: string; logo?: LogoRef | null; size?: FaceSize; className?: string }) {
   if (!logo) return <Letters text={monogram(name, false)} size={size} round={false} className={className} />;
   return (
-    <span aria-hidden className={cx("relative inline-grid shrink-0 place-items-center overflow-hidden", BOX[size], SQUARE[size], logo.tile === "dark" ? "bg-ink" : "bg-raised", logo.fit === "inset" && INSET[size], className)}>
+    <span aria-hidden className={cx("day relative inline-grid shrink-0 place-items-center overflow-hidden", BOX[size], SQUARE[size], logo.tile === "dark" ? "bg-ink" : "bg-raised", logo.fit === "inset" && INSET[size], className)}>
       <Image src={logo.src} alt="" width={size} height={size} unoptimized loading="lazy" className="size-full object-contain" />
       {/* A dark tile gets a faint light edge, so it still has one on the night ground. */}
       <Edge className={logo.tile === "dark" ? "ring-white/[0.14]" : "ring-ink/[0.09]"} />
@@ -64,7 +64,7 @@ export function StartupLogo({ name, logo, size = 28, className }: { name: string
 export function Avatar({ name, photo, size = 28, className }: { name: string; photo?: string | null; size?: FaceSize; className?: string }) {
   if (!photo) return <Letters text={monogram(name, true)} size={size} round className={className} />;
   return (
-    <span aria-hidden className={cx("relative inline-block shrink-0 overflow-hidden rounded-full bg-sunken", BOX[size], className)}>
+    <span aria-hidden className={cx("day relative inline-block shrink-0 overflow-hidden rounded-full bg-sunken", BOX[size], className)}>
       <Image src={photo} alt="" width={size} height={size} unoptimized loading="lazy" className="size-full object-cover" />
       <Edge className="ring-ink/10" />
     </span>

@@ -12,6 +12,10 @@
   --color-ink-2: #56534a;
   --color-ink-3: #736f66;
   --color-ink-4: #b4b0a4;
+  /* Text on an ink fill (the primary button's label) and on a moss fill (the approve button's). Both fills are
+     light on night, so there these turn to the night ground. */
+  --color-on-ink: #f6f5ef;
+  --color-on-moss: #ffffff;
   --color-ember: #f1571f;
   --color-ember-soft: #fce9dc;
   --color-ember-ink: #ae3a0d;
@@ -138,6 +142,11 @@
  * Ember and moss stay the only colour. A panel on night is `bg-surface` or `bg-raised` with a `border-hairline`:
  * a faint lift of the ground with a hairline of light around it. A redaction bar is drawn in the colour of the type
  * it hides, so here it is a light bar. `.day` puts the tokens back, for a sample screen that should stay lit.
+ *
+ * `raised` is a clear step lighter than `sunken`, so the chosen chip shows on its track and a button on a well.
+ * `on-ink` and `on-moss` turn dark, because an ink or moss fill is light here. Slate and rust keep their meaning
+ * in lighter tints, and rust leans red so it stays apart from ember.
+ * Anything that re-points these by hand instead of using `.day` has to list every one of them.
  */
 .night {
   --color-ink: #f6f5ef;
@@ -146,15 +155,20 @@
   --color-ink-4: rgb(246 245 239 / 0.42);
   --color-hairline: rgb(246 245 239 / 0.12);
   --color-line: rgb(246 245 239 / 0.22);
+  --color-on-ink: var(--color-night);
+  --color-on-moss: var(--color-night);
   --color-surface: rgb(246 245 239 / 0.055);
-  --color-raised: rgb(246 245 239 / 0.07);
+  --color-raised: rgb(246 245 239 / 0.12);
   --color-sunken: rgb(246 245 239 / 0.08);
   --color-ember-soft: rgb(241 87 31 / 0.36);
   --color-ember-ink: #ff9a6e;
   --color-moss: #a9c567;
   --color-moss-soft: rgb(169 197 103 / 0.17);
   --color-moss-ink: #cbdea2;
-  color: var(--color-ink);
+  --color-slate: #b3c5d8;
+  --color-slate-soft: rgb(157 180 204 / 0.2);
+  --color-rust: #f48e88;
+  --color-rust-soft: rgb(244 142 136 / 0.17);
 }
 .day {
   --color-ink: #1b1a16;
@@ -163,6 +177,8 @@
   --color-ink-4: #b4b0a4;
   --color-hairline: #e2dfd4;
   --color-line: #cbc7b9;
+  --color-on-ink: #f6f5ef;
+  --color-on-moss: #ffffff;
   --color-surface: #fdfcf9;
   --color-raised: #ffffff;
   --color-sunken: #eeece3;
@@ -171,7 +187,17 @@
   --color-moss: #55701c;
   --color-moss-soft: #eaf0d9;
   --color-moss-ink: #3b5010;
-  color: var(--color-ink);
+  --color-slate: #4a5b6e;
+  --color-slate-soft: #e5e9ee;
+  --color-rust: #b4432e;
+  --color-rust-soft: #f6e2dc;
+}
+/* The type takes the scope's ink. In the base layer, so a text colour class on the same element still wins. */
+@layer base {
+  .night,
+  .day {
+    color: var(--color-ink);
+  }
 }
 
 html {
