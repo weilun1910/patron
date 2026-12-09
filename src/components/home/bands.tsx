@@ -26,8 +26,9 @@ export function Band({ tone = "paper", id, children, className }: { tone?: "pape
 
 /** What arrives, and in what order within its section. Step headings and panels go last so a heading leads its section in. */
 const ARRIVING: ReadonlyArray<readonly [selector: string, kind: string, order: number]> = [
-  [".hv2-band h2", "lift", 0],
-  [".hv2-band h2 + p", "rise", 1],
+  // A band's heading, and a step's: the steps are h3 under the journey's h2.
+  [".hv2-band :is(h2, [data-step] header h3)", "lift", 0],
+  [".hv2-band :is(h2, [data-step] header h3) + p", "rise", 1],
   [".hv2-band [data-panel]", "rise", 2],
   [".hv2-band-night a.group", "rise", 2],
 ];
