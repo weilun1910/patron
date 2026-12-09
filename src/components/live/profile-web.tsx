@@ -11,7 +11,7 @@ import { useMemo } from "react";
 import { isWorkNode, type RecQuote, type Recording } from "@/core/recording";
 import { cx } from "../ui";
 import { IconDocument, IconGlobe, IconLock, IconPen, IconRepo, type IconComponent } from "../icons";
-import { type Frame, Masked, fresh, part, prog, seen } from "./frame";
+import { type Frame, Masked, fresh, part, plain, prog, seen } from "./frame";
 import { HIDDEN_BUCKET, curve, profileCast, type ProfileCast, type ProfileLayout } from "./layout";
 import type { Script } from "./script";
 
@@ -179,7 +179,7 @@ export function ProfileWeb({ rec, frame: f, layout: L, script: S, hideNames, spo
                 style={{ left: words.x, top: words.y - lift, width: words.w, opacity: (age === 0 ? p : age === 1 ? 0.4 : 0.16) * (tall && age > 0 ? 0 : 1), transform: `translateY(${age === 0 ? (1 - p) * 8 : 0}px)` }}
               >
                 <blockquote className={cx("border-l-2 pl-3 text-ink", age === 0 ? "border-ember" : "border-line", q.code ? "font-mono text-[12.5px] leading-[1.55]" : "text-[14.5px] leading-[1.5]", tall ? "line-clamp-4" : "line-clamp-3")}>
-                  <Masked text={q.quote} terms={terms} hide={hideNames} />
+                  <Masked text={q.code ? q.quote : plain(q.quote)} terms={terms} hide={hideNames} />
                 </blockquote>
                 {age === 0 ? (
                   <p className="mt-1 flex gap-2 pl-3.5 text-[11px] text-ink-3">

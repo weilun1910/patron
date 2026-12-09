@@ -115,3 +115,12 @@ describe("pacing", () => {
     expect(spokenDuration(120_000)).toBe("2 minutes");
   });
 });
+
+describe("plain", () => {
+  it("drops Markdown marks from a prose quote and keeps the words", async () => {
+    const { plain } = await import("../../src/components/live/frame");
+    expect(plain("5. **Jan 2026, Hack the Stacks (24h).** `syllabot`, syllabus PDFs into your calendar.")).toBe("5. Jan 2026, Hack the Stacks (24h). syllabot, syllabus PDFs into your calendar.");
+    expect(plain("## Results\n- cut p95 from 2.3 ms to 1.4 ms, see [the PR](https://example.com/pr/1)")).toBe("Results\ncut p95 from 2.3 ms to 1.4 ms, see the PR");
+    expect(plain("a * b ** c stays as it is")).toBe("a * b ** c stays as it is");
+  });
+});

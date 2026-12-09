@@ -44,6 +44,17 @@ export const easeOut = (p: number) => 1 - Math.pow(1 - Math.max(0, Math.min(1, p
 /** The first part of a beat, stretched to 0..1: `part(p, 0.3)` is done a third of the way in. */
 export const part = (p: number, until: number) => easeOut(until <= 0 ? 1 : p / until);
 
+/**
+ * A prose quote without its Markdown marks, for reading on screen: "**Jan 2026.** `syllabot`" reads as
+ * "Jan 2026. syllabot". Never used on code, where the marks are the content.
+ */
+export const plain = (text: string) =>
+  text
+    .replace(/^\s{0,3}(?:#{1,6}|>|[-*+])\s+/gm, "")
+    .replace(/(\*\*|__)(?=\S)(.+?)(?<=\S)\1/g, "$2")
+    .replace(/`([^`\n]+)`/g, "$1")
+    .replace(/\[([^\]\n]+)\]\((?:[^)\n]+)\)/g, "$1");
+
 /** Text with names drawn as short ink bars when names are hidden. */
 export function Masked({ text, terms, hide }: { text: string; terms: string[]; hide: boolean }) {
   if (!hide || !terms.length || !text) return <>{text}</>;

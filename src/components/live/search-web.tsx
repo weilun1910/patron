@@ -9,7 +9,7 @@ import { useMemo } from "react";
 import { LEVEL_WORDS, type RecCited, type Recording, type Step } from "@/core/recording";
 import { cx } from "../ui";
 import { IconCheck } from "../icons";
-import { type Frame, Masked, fresh, part, prog, seen } from "./frame";
+import { type Frame, Masked, fresh, part, plain, prog, seen } from "./frame";
 import { curve, searchCast, type SearchLayout } from "./layout";
 import type { Script } from "./script";
 
@@ -227,7 +227,7 @@ function Quote({ card, layout: L, frame: f, name, terms, hideNames }: { card: Ca
       </p>
       {text ? (
         <blockquote className={cx("mt-2 line-clamp-4 border-l-2 pl-3 text-ink", card.lifted ? "border-moss" : "border-ember", first?.code && !card.lifted ? "font-mono text-[12px] leading-[1.55]" : "text-[13.5px] leading-[1.5]")}>
-          <Masked text={text} terms={terms} hide={hideNames} />
+          <Masked text={first?.code && !card.lifted ? text : plain(text)} terms={terms} hide={hideNames} />
         </blockquote>
       ) : isPrivate ? (
         <p className="mt-2 border-l-2 border-line pl-3 text-[12.5px] leading-[1.5] text-ink-3">This came from a private repo, so the words aren&apos;t shown.</p>
