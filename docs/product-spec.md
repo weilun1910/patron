@@ -67,7 +67,7 @@ A startup or a person is easier to place with a face next to the name. Each samp
 
 A student's photo goes wherever their name already shows, and nowhere else. That's the student chooser, the picker, the top of their own pages, the "after you approve" side of their preview, and the admin page. A founder sees the photo only once the student approves an intro, next to the name on the shortlist, the intro and the full profile, and it goes away with the name if the student withdraws or blocks them. The anonymous card, a shortlist before an intro, the career office page, the home page and the Live tab never show one. A student with no photo shows their initials.
 
-The sample students are made up, so each one carries a placeholder photo of a well-known tech founder, like Mark Zuckerberg or Alexandr Wang, taken from Wikimedia Commons under a free licence. The founders have nothing to do with Patron, and `public/people/CREDITS.md` names each photo's author and licence. Real students, Felix included, show their initials until they have a photo of their own.
+The sample students are made up, so each one carries a placeholder photo of a well-known tech founder, like Mark Zuckerberg or Alexandr Wang, taken from Wikimedia Commons under a free licence. The founders have nothing to do with Patron, and `public/people/CREDITS.md` names each photo's author and licence. Felix's photo is listed by hand. Every other real student shows their initials until they add a photo from Edit details.
 
 ## What Patron learns from founders
 
@@ -100,6 +100,14 @@ Also built now because they are cheap and make the product whole: limit which st
 - Anonymity vs evidence links: before approval the founder sees each piece of evidence described, with identifying names and the link locked. After approval the links open.
 - "Continuously checks sources" is a re-check that produces suggestions the student accepts or dismisses, with an auto-apply setting.
 - No personality scoring. Signals are capabilities with evidence (for example "shipped to real users", "customer-facing").
+
+## Your details
+
+A student can change their name, email, class year and major from Edit details, next to their name at the top of their own pages. The new name shows wherever the old one did: their own pages, the "Viewing as" picker, and intros they've approved. The anonymous headline keeps its words, and only its opening ("Senior, engineering.") follows a new year or major.
+
+The same panel adds, changes or removes their photo. The browser takes the middle square and shrinks it to 256 px before sending it, and it has to be a JPEG, PNG or WebP. A founder sees it only where they'd see the name.
+
+Delete my profile sits at the bottom, set apart. Online, only the browser that made the profile can use it, and only after typing the name. It deletes the profile, its sources and uploads, the photo and the edit link. An intro still waiting on the student is withdrawn and an approved one is closed, and the founder sees "They left Patron." on it, with no name, photo or email. Samples can't be edited or deleted.
 
 ## The admin page
 
