@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Stage } from "@/core/types";
 import { createStartupAction } from "@/app/actions";
-import { Button, Card, Field, TextInput } from "../ui";
+import { Raised } from "../kit";
+import { Button, Field, TextInput } from "../ui";
 import { ErrorNote, Segmented, useAct } from "../ui-client";
 
 const STAGES: Array<{ value: Stage; label: string }> = [
@@ -75,8 +76,8 @@ export function AddStartupForm() {
   const problem = (key: string) => (problems[key] ? <p className="mt-1 text-label text-rust">{problems[key]}</p> : null);
 
   return (
-    <form onSubmit={submit} noValidate className="mt-8">
-      <Card className="space-y-5 p-6">
+    <form onSubmit={submit} noValidate>
+      <Raised className="space-y-4 px-5 py-5 sm:px-6 sm:py-6">
         <Field label="Company name">
           <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="Ledgerline" autoFocus aria-invalid={!!problems.name} />
           {problem("name")}
@@ -106,8 +107,8 @@ export function AddStartupForm() {
         </Field>
         <div>
           <p className="text-small font-medium text-ink">Stage</p>
-          <div className="mt-1.5 overflow-x-auto">
-            <Segmented value={stage} onChange={setStage} options={STAGES} />
+          <div className="-mx-1 mt-0.5 overflow-x-auto p-1">
+            <Segmented label="Stage" value={stage} onChange={setStage} options={STAGES} />
           </div>
         </div>
         <div className="grid gap-5 sm:grid-cols-[160px_1fr]">
@@ -120,7 +121,7 @@ export function AddStartupForm() {
             {problem("industry")}
           </Field>
         </div>
-      </Card>
+      </Raised>
       <ErrorNote>{error}</ErrorNote>
       <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
         <Button type="submit" variant="primary" size="lg" disabled={busy || leaving}>
