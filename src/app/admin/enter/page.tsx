@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { Field, Page, Title, buttonClass, inputClass } from "@/components/ui";
+import { PasscodePage } from "@/components/kit/gate";
 import { adminMode } from "@/core/admin-key";
 import { isAdmin } from "@/server/admin-access";
 
@@ -13,19 +13,13 @@ export default async function AdminEnter({ searchParams }: { searchParams: Promi
   if (await isAdmin()) redirect("/admin");
   const { wrong } = await searchParams;
   return (
-    <Page narrow>
-      <p className="text-small font-medium text-ink-3">Admin</p>
-      <Title className="mt-2">Type the admin passcode</Title>
-      <p className="mt-1.5 text-ink-2">It&apos;s the one set on Vercel. This browser remembers it for 30 days.</p>
-      <form method="post" action="/api/admin/enter" className="mt-6 max-w-[360px] space-y-4">
-        <Field label="Passcode">
-          <input type="password" name="passcode" required autoFocus autoComplete="current-password" className={`${inputClass} h-10`} />
-        </Field>
-        {wrong ? <p className="text-small text-rust">That passcode isn&apos;t right.</p> : null}
-        <button type="submit" className={buttonClass("primary", "md")}>
-          Open the admin page
-        </button>
-      </form>
-    </Page>
+    <PasscodePage
+      eyebrow="Admin"
+      title="Type the admin passcode"
+      lead="It's the one set on Vercel. This browser remembers it for 30 days."
+      action="/api/admin/enter"
+      wrong={wrong ? "That passcode isn't right." : null}
+      submit="Open the admin page"
+    />
   );
 }
