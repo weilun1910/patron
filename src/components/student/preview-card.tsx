@@ -9,7 +9,8 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { IconArrowUpRight, IconBook, IconBriefcase, IconCheck, IconFolder, IconLock, IconMail, IconPen } from "../icons";
 import type { EvidencePreview } from "@/core/types";
 import { PRIVATE_NO_LINK, PRIVATE_TRUST_LINE } from "@/core/private-copy";
-import { Card, Divider, Pill, TRUST_LABEL, TrustChip } from "../ui";
+import { Divider, Pill, TRUST_LABEL, TrustChip } from "../ui";
+import { Raised } from "../kit";
 import { Reveal, Segmented, arrive, fade, rise, settle } from "../ui-client";
 import { RevealFace } from "../face-reveal";
 
@@ -90,8 +91,9 @@ export function PreviewCard({
         </div>
       )}
 
-      <Card as="article" className="relative mt-4 overflow-hidden p-6">
-        <motion.span aria-hidden className="absolute inset-x-0 top-0 h-0.5 origin-left bg-moss" initial={false} animate={{ scaleX: before ? 0 : 1 }} transition={settle} />
+      {/* The card is the one thing this page is for, so it is the raised surface. */}
+      <Raised as="article" className="relative mt-4 overflow-hidden p-6">
+        <motion.span aria-hidden className="absolute inset-x-0 top-0 h-[3px] origin-left bg-moss" initial={false} animate={{ scaleX: before ? 0 : 1 }} transition={settle} />
 
         <div className="flex items-start justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3.5">
@@ -161,12 +163,12 @@ export function PreviewCard({
                   ) : null}
                 </div>
                 <p className="mt-1.5 text-small leading-relaxed text-ink">{e.description}</p>
-                <LinkSlot locked={before} link={e.privateSource ? { title: "", url: null, private: true } : (links[i] ?? null)} selfDescribed={e.sourceType === "Self-described"} delay={delayAt(i + 2)} />
+                <LinkSlot locked={before} link={e.privateSource ? { title: "", url: null, private: true } : (links[i] ?? null)} selfDescribed={e.sourceType === "Self-described"} delay={delayAt(i + 2)} theirs={anonymousOnly} />
               </li>
             ))}
           </ul>
         ) : (
-          <p className="mt-3 text-small text-ink-3">No evidence is attached to your summary yet. It appears here after Patron reads your work.</p>
+          <p className="mt-3 text-small text-ink-3">{anonymousOnly ? "No evidence is attached to this summary yet." : "No evidence is attached to your summary yet. It appears here after Patron reads your work."}</p>
         )}
 
         <AnimatePresence initial={false}>
@@ -201,7 +203,7 @@ export function PreviewCard({
                   return (
                     <motion.li key={w.id} variants={rise}>
                       {w.url ? (
-                        <a href={w.url} target="_blank" rel="noreferrer" className="flex items-center gap-2.5 rounded-control border border-hairline px-3 py-2 transition-colors hover:border-ink-3">
+                        <a href={w.url} target="_blank" rel="noreferrer" className="flex items-center gap-2.5 rounded-control border border-hairline px-3 py-2 transition-colors hover:border-ink-3 hover:bg-sunken/50">
                           {body}
                         </a>
                       ) : (
@@ -214,13 +216,16 @@ export function PreviewCard({
             </motion.div>
           ) : null}
         </AnimatePresence>
-      </Card>
+      </Raised>
     </div>
   );
 }
 
-/** The link for one piece of evidence: a locked bar before approval, the work itself after. */
-function LinkSlot({ locked, link, selfDescribed, delay }: { locked: boolean; link: PreviewLink; selfDescribed: boolean; delay: number }) {
+/**
+ * The link for one piece of evidence: a locked bar before approval, the work itself after. `theirs` is a visitor
+ * reading someone else's card, so the hints talk about the student.
+ */
+function LinkSlot({ locked, link, selfDescribed, delay, theirs = false }: { locked: boolean; link: PreviewLink; selfDescribed: boolean; delay: number; theirs?: boolean }) {
   // A private repo has nothing to lock or open, before or after an intro: say so in both states.
   if (link?.private) return <div className="mt-2 flex min-h-5 items-center text-small text-ink-3">{PRIVATE_NO_LINK}</div>;
   let opened: React.ReactNode;
@@ -232,7 +237,7 @@ function LinkSlot({ locked, link, selfDescribed, delay }: { locked: boolean; lin
       </a>
     );
   } else if (selfDescribed) {
-    opened = <span className="text-ink-3">In your words, nothing to open</span>;
+    opened = <span className="text-ink-3">{theirs ? "In their words, nothing to open" : "In your words, nothing to open"}</span>;
   } else {
     opened = <span className="text-ink-2">{link?.title ? `${link.title}, shown in your full profile` : "Shown in your full profile"}</span>;
   }
@@ -246,7 +251,7 @@ function LinkSlot({ locked, link, selfDescribed, delay }: { locked: boolean; lin
       <AnimatePresence initial={false}>
         {locked ? (
           <motion.span key="hint" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { ...fade, delay } }} transition={fade} className="text-label text-ink-4">
-            {link?.url ? "Link hidden, opens after you approve" : link?.title ? "Title hidden until you approve" : "Hidden until you approve"}
+            {theirs ? "Hidden until they approve" : link?.url ? "Link hidden, opens after you approve" : link?.title ? "Title hidden until you approve" : "Hidden until you approve"}
           </motion.span>
         ) : null}
       </AnimatePresence>

@@ -79,7 +79,8 @@ export default async function PreviewPage({ params }: { params: Promise<{ id: st
           )}
         </div>
 
-        <div className="space-y-4">
+        {/* The card is long and this column is short, so on a laptop it stays in view beside the card. */}
+        <div className="space-y-4 lg:sticky lg:top-[76px]">
           <HiddenUntilApproved />
           <PreviewViewers studentId={id} published={student.published} groups={groups} />
         </div>
@@ -101,7 +102,7 @@ async function AnonymousPreview({ id }: { id: string }) {
     <div>
       <Title>What a startup sees before this student says yes</Title>
       <p className="mt-1.5 max-w-[640px] text-ink-2">Founders see a card like this in their shortlist, with reasons written for their role. The student&apos;s name, email and links stay hidden until they approve an intro.</p>
-      <div className="mt-9 max-w-[780px]">
+      <div className="mt-9 grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         {preview?.headline ? (
           <PreviewCard
             anonymousOnly
@@ -116,6 +117,9 @@ async function AnonymousPreview({ id }: { id: string }) {
         ) : (
           <EmptyState title="This student hasn't shared a summary yet">Their card shows up here once they publish it to startups.</EmptyState>
         )}
+        <div className="lg:sticky lg:top-[76px]">
+          <HiddenUntilApproved theirs />
+        </div>
       </div>
     </div>
   );
