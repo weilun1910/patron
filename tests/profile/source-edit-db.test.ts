@@ -104,7 +104,10 @@ describe.skipIf(!ok)("editing and reading one source", () => {
     await updateSource(original, { locator: newText });
     const g = await getProfile(sid);
     expect(g.nodes.find((n) => n.id === original)).toMatchObject({ label: "Music research", summary: "", meta: { evidenceIds: [other] } });
-    expect(g.evidence[0]).toMatchObject({ id: other, workNodeId: original, quote: newText });
+    expect(g.evidence[0]).toMatchObject({ id: other, quote: newText });
+    // The profile view doesn't carry work links, so read the kept quote's link from its row.
+    const [kept] = await m.db.select({ work: m.p.evidence.workNodeId }).from(m.p.evidence).where(m.orm.eq(m.p.evidence.id, other));
+    expect(kept.work).toBe(original);
     expect(g.edges[0].evidenceIds).toEqual([other]);
     expect(JSON.stringify(g.nodes)).not.toContain(oldText);
   });
