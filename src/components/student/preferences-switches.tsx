@@ -7,12 +7,12 @@
 import Link from "next/link";
 import { useState } from "react";
 import { setAutoApplyAction, setPublishedAction } from "@/app/actions";
-import { Card } from "../ui";
 import { ErrorNote, Toggle, useAct } from "../ui-client";
+import { Raised } from "../kit";
 
 export function PreferencesSwitches({ studentId, published, autoApply, hasWork }: { studentId: string; published: boolean; autoApply: boolean; hasWork: boolean }) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 lg:sticky lg:top-[76px]">
       {/* Keyed on the stored value, so a refresh after saving starts each card from the truth. */}
       <SwitchCard
         key={`auto-${autoApply}`}
@@ -76,7 +76,7 @@ function SwitchCard({
     });
   };
   return (
-    <Card className="p-5">
+    <Raised className="p-5">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="text-small font-semibold text-ink">{title}</p>
@@ -86,6 +86,6 @@ function SwitchCard({
       </div>
       {footer}
       <ErrorNote>{error}</ErrorNote>
-    </Card>
+    </Raised>
   );
 }

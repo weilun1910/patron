@@ -15,7 +15,7 @@ export default async function PreferencesPage({ params }: { params: Promise<{ id
   const { student } = graph;
   const hasWork = graph.nodes.some((n) => WORK_TYPES.has(n.type) && n.visible);
   const controls = (
-    <div className="mt-9 grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+    <div className="mt-7 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
       <PreferencesForm studentId={id} initial={student.preferences} />
       <PreferencesSwitches studentId={id} published={student.published} autoApply={student.autoApplyUpdates} hasWork={hasWork} />
     </div>
@@ -24,7 +24,7 @@ export default async function PreferencesPage({ params }: { params: Promise<{ id
   return (
     <div>
       <Title>What you want next</Title>
-      <p className="mt-1.5 max-w-[640px] text-ink-2">Preferences decide which roles you are matched to. They never change how your work is judged.</p>
+      <p className="mt-1.5 max-w-[600px] text-ink-2">Preferences decide which roles you are matched to. They never change how your work is judged.</p>
 
       {access === "view" ? (
         // A sample profile can be read but not changed: every control inside is switched off.

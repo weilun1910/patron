@@ -8,8 +8,9 @@ import { AnimatePresence, motion } from "motion/react";
 import { IconCheck, IconEyeOff, IconPlus } from "../icons";
 import type { RoleType, Stage, StudentPreferences } from "@/core/types";
 import { updatePreferencesAction } from "@/app/actions";
-import { Button, Card, TextArea, cx, stageWord } from "../ui";
+import { Button, TextArea, cx, stageWord } from "../ui";
 import { ErrorNote, TagInput, fade, useAct } from "../ui-client";
+import { CardFoot, Raised } from "../kit";
 
 const ROLE_TYPES: Array<{ value: RoleType; label: string }> = [
   { value: "internship", label: "Internship" },
@@ -60,35 +61,38 @@ export function PreferencesForm({ studentId, initial }: { studentId: string; ini
   };
 
   return (
-    <Card className="p-6">
-      <div className="space-y-7">
-        <Group label="Open to">
-          <div className="flex flex-wrap gap-1.5">
-            {ROLE_TYPES.map((t) => (
-              <ChoicePill
-                key={t.value}
-                checked={prefs.openTo.includes(t.value)}
-                onToggle={() => update({ openTo: toggleIn(prefs.openTo, t.value, ROLE_TYPES.map((x) => x.value)) })}
-              >
-                {t.label}
-              </ChoicePill>
-            ))}
-          </div>
-          {!valid ? <p className="mt-2 text-label text-rust">Pick at least one, or no role can be matched to you.</p> : null}
-        </Group>
+    <Raised>
+      <div className="space-y-6 px-5 pb-6 pt-5 sm:px-6 sm:pt-6">
+        {/* The two rows of choices sit side by side when there is room, so the form is a row shorter. */}
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-6 xl:grid-cols-[216px_minmax(0,1fr)]">
+          <Group label="Open to">
+            <div className="flex flex-wrap gap-1.5">
+              {ROLE_TYPES.map((t) => (
+                <ChoicePill
+                  key={t.value}
+                  checked={prefs.openTo.includes(t.value)}
+                  onToggle={() => update({ openTo: toggleIn(prefs.openTo, t.value, ROLE_TYPES.map((x) => x.value)) })}
+                >
+                  {t.label}
+                </ChoicePill>
+              ))}
+            </div>
+            {!valid ? <p className="mt-2 text-label text-rust">Pick at least one, or no role can be matched to you.</p> : null}
+          </Group>
+
+          <Group label="Stage" hint="None selected means any stage">
+            <div className="flex flex-wrap gap-1.5">
+              {STAGES.map((s) => (
+                <ChoicePill key={s} checked={prefs.stages.includes(s)} onToggle={() => update({ stages: toggleIn(prefs.stages, s, STAGES) })}>
+                  {stageWord(s)}
+                </ChoicePill>
+              ))}
+            </div>
+          </Group>
+        </div>
 
         <Group label="Kinds of role" hint="Type one and press Enter, or pick from the list">
           <TagInput value={prefs.roleKinds} onChange={(roleKinds) => update({ roleKinds })} suggestions={ROLE_SUGGESTIONS} placeholder="Product engineer, design, research" />
-        </Group>
-
-        <Group label="Stage" hint="None selected means any stage">
-          <div className="flex flex-wrap gap-1.5">
-            {STAGES.map((s) => (
-              <ChoicePill key={s} checked={prefs.stages.includes(s)} onToggle={() => update({ stages: toggleIn(prefs.stages, s, STAGES) })}>
-                {stageWord(s)}
-              </ChoicePill>
-            ))}
-          </div>
         </Group>
 
         <Group label="Industries" hint="Leave empty for any">
@@ -109,31 +113,34 @@ export function PreferencesForm({ studentId, initial }: { studentId: string; ini
             onChange={(e) => update({ note: e.target.value })}
             maxLength={600}
             placeholder="The kind of team, the problems you want to work on, where you want to be next year."
-            className="mt-2 min-h-28"
+            className="mt-2 min-h-24"
           />
           <p className="mt-1.5 text-label text-ink-3">Patron compares this with each role to see whether it fits what you want. Startups don&apos;t see it.</p>
         </div>
       </div>
 
-      <div className="mt-7 flex flex-wrap items-center gap-3 border-t border-hairline pt-5">
-        <Button variant="primary" disabled={!dirty || !valid || pending} onClick={save}>
-          {pending ? "Saving" : "Save preferences"}
-        </Button>
-        <AnimatePresence mode="wait" initial={false}>
-          {pending ? null : saved && !dirty ? (
-            <motion.span key="saved" initial={{ opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={fade} className="inline-flex items-center gap-1 text-small text-ink-3">
-              <IconCheck className="size-3.5" />
-              Saved
-            </motion.span>
-          ) : dirty ? (
-            <motion.span key="dirty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade} className="text-label text-ink-3">
-              Unsaved changes
-            </motion.span>
-          ) : null}
-        </AnimatePresence>
-      </div>
-      <ErrorNote>{error}</ErrorNote>
-    </Card>
+      {/* From a tablet up the foot stays at the bottom of the window, so Save is in reach from any field. */}
+      <CardFoot className="px-5 py-3.5 sm:px-6 md:sticky md:bottom-0">
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="primary" disabled={!dirty || !valid || pending} onClick={save}>
+            {pending ? "Saving" : "Save preferences"}
+          </Button>
+          <AnimatePresence mode="wait" initial={false}>
+            {pending ? null : saved && !dirty ? (
+              <motion.span key="saved" initial={{ opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={fade} className="inline-flex items-center gap-1 text-small text-ink-2">
+                <IconCheck className="size-3.5" />
+                Saved
+              </motion.span>
+            ) : dirty ? (
+              <motion.span key="dirty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade} className="text-label text-ink-2">
+                Unsaved changes
+              </motion.span>
+            ) : null}
+          </AnimatePresence>
+        </div>
+        <ErrorNote>{error}</ErrorNote>
+      </CardFoot>
+    </Raised>
   );
 }
 
