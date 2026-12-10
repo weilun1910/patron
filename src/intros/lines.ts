@@ -39,3 +39,11 @@ export function studentEndingLine(startupName: string, e: IntroEnding & { before
   if (e.endedBy === "student") return `${startupName} says you decided not to go ahead ${WHEN[e.stage]}`;
   return `${startupName} didn't take it further ${WHEN[e.stage]}`;
 }
+
+/**
+ * intros.closed_reason for every intro a student had open when they deleted their profile (src/server/student-details.ts):
+ * a request they hadn't answered, or an intro they had said yes to. Their name, email and photo went with the profile.
+ */
+export const LEFT_REASON = "student left Patron";
+/** What the founder reads on those intros, in place of the name. */
+export const LEFT_LINE = "They left Patron.";

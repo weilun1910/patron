@@ -1,10 +1,11 @@
 /**
- * A student's own details and photo (server only). The rules that don't need the database (what a valid name or email
- * is, the headline opening, who may see a photo) are in src/core/student-details.ts, so the edit form and the tests
- * read the same ones.
+ * A student's own details, photo and profile: changing them, and deleting the profile (server only). The rules that
+ * don't need the database (what a valid name or email is, the headline opening, who may see a photo) are in
+ * src/core/student-details.ts, so the edit form and the tests read the same ones.
  *
  * Every change goes through requireStudentEdit, like the other student actions, and a sample is never changed, even on
- * a laptop with the owner check off.
+ * a laptop with the owner check off. Deleting asks for more: the browser that made the profile, never a workspace the
+ * admin page opened (the admin has Delete for good for that).
  *
  * What a name change reaches. Everything that shows a name reads it from the student's row each time: the top of
  * their pages, the student chooser and picker, the admin page, and an approved intro (identityOf in
@@ -16,18 +17,22 @@
  * keep the headline they were made with.
  */
 import "server-only";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, gt, inArray, sql } from "drizzle-orm";
 import { db, ready } from "@/db/client";
-import { intros, students } from "@/db/schema";
+import { candidates, intros, profileRuns, runLeases, sources, students } from "@/db/schema";
 import { cleanDetails, detailsProblems, mayServePhoto, swapHeadlinePrefix, type Details, type DetailsProblem } from "@/core/student-details";
 import { PHOTO_MAX_BYTES, isPhotoKey, newPhotoKey, photoTypeOfKey, photoUrl, sniffPhoto } from "@/core/photo-keys";
 import { headlinePrefix } from "@/profile/lint";
 import { toStudent } from "@/profile/store";
 import type { Student } from "@/core/types";
-import { blobConfigured, deletePhoto, readPhoto, savePhoto } from "@/ingest/upload-store";
+import { blobConfigured, deletePhoto, readPhoto, removeUploadFile, savePhoto, uploadPathname } from "@/ingest/upload-store";
 import { forgetGuardTerms, founderIntroViews } from "@/intros/intros";
+import { LEFT_REASON } from "@/intros/lines";
+import { forgetInstallation, getConnection } from "@/profile/private-repos";
 import { isAdmin } from "./admin-access";
-import { NotOwnerError, SAMPLE_STUDENT, ownerCheckOn, requireStudentEdit, startupAccess, studentAccess } from "./ownership";
+import { NotOwnerError, SAMPLE_STUDENT, ownerCheckOn, requireStudentEdit, startupAccess, studentAccess, studentView } from "./ownership";
+import { deleteRowsOf } from "./rows-of";
+import { DEAD_MS } from "./run-lease";
 
 /** A problem with the details, field by field, that the form shows under each field. */
 export class DetailsError extends Error {
@@ -36,6 +41,9 @@ export class DetailsError extends Error {
     this.name = "DetailsError";
   }
 }
+
+/** The same words intros and shortlists use for a student who is gone (src/intros/access.ts). */
+const GONE = "Student no longer on Patron";
 
 async function studentRow(studentId: string) {
   await ready();
@@ -142,3 +150,88 @@ async function founderSeesPhoto(studentId: string, url: string): Promise<boolean
   if (!mine.length) return false;
   return (await founderIntroViews(mine)).some((v) => v.revealed?.photo === url);
 }
+
+/* ---------------- delete ---------------- */
+
+/**
+ * Deletes the student's own profile for good: their sources, uploaded files, photo, work, evidence, graph,
+ * preferences, suggestions, profile builds and edit key, and their GitHub connection.
+ *
+ * What startups keep is their own record, handled like the admin page's Remove (src/server/admin.ts) and a student
+ * withdrawing from a startup (withdrawFromStartup in src/intros/intros.ts). A request the student hadn't answered
+ * becomes withdrawn, an approved intro is closed, and both say "They left Patron." in place of the name. Shortlist
+ * cards are retired as "Student no longer on Patron". The name, email and photo go with the row, so no founder sees
+ * them again, and the career office stops counting the student (withoutRemoved in src/server/ocs.ts).
+ *
+ * Only the student who made it may delete it: with the owner check on, the browser holding its key. They type the
+ * name to confirm, like the admin's Delete for good. A profile build that is running right now has to finish first.
+ */
+export async function deleteStudent(studentId: string, typedName: string): Promise<void> {
+  const row = await editable(studentId);
+  if (ownerCheckOn() && !(await studentView(studentId)).owner) throw new NotOwnerError("Only the student who made this profile can delete it.");
+  const typed = String(typedName ?? "").trim().replace(/\s+/g, " ");
+  if (typed !== row.name.trim().replace(/\s+/g, " ")) throw new Error("Type your name exactly as it's shown to delete your profile.");
+  if (await buildRunning(studentId)) throw new Error("Your profile is building. Delete it once the build finishes.");
+
+  const files = (await db.select({ locator: sources.locator }).from(sources).where(and(eq(sources.studentId, studentId), eq(sources.kind, "pdf"))))
+    .map((r) => r.locator.trim())
+    .filter((l) => !!uploadPathname(l));
+  const github = await getConnection(studentId);
+
+  await db.transaction(async (tx) => {
+    const now = new Date();
+    // Wait for anything else answering this student's intros, which locks the same row (src/intros/intros.ts).
+    await tx.execute(sql`select id from students where id = ${studentId} for update`);
+    await tx
+      .update(intros)
+      .set({ status: "withdrawn", respondedAt: now, closedReason: LEFT_REASON, closedAt: now })
+      .where(and(eq(intros.studentId, studentId), eq(intros.status, "requested")));
+    await tx
+      .update(intros)
+      .set({ status: "closed", closedReason: LEFT_REASON, closedAt: now })
+      .where(and(eq(intros.studentId, studentId), eq(intros.status, "approved")));
+    await tx
+      .update(candidates)
+      .set({ verdict: "withdrawn", filterReason: GONE, withdrawnAt: now })
+      .where(and(eq(candidates.studentId, studentId), inArray(candidates.verdict, ["shortlisted", "qualified_not_selected"])));
+    await deleteRowsOf(tx, "leaving", studentId);
+  });
+  forgetGuardTerms(studentId);
+
+  // Files go after the rows, so a failure here leaves no profile pointing at a missing file.
+  for (const f of files) {
+    try {
+      await removeUploadFile(f, process.cwd());
+    } catch (e) {
+      console.error(`[delete] could not delete an uploaded file of ${studentId}:`, e instanceof Error ? e.message : e);
+    }
+  }
+  await dropPhoto(row.photoKey, studentId);
+  if (github) {
+    try {
+      await forgetInstallation(github.installationId);
+    } catch (e) {
+      console.error(`[delete] could not take Patron off the GitHub account of ${studentId}:`, e instanceof Error ? e.message : e);
+    }
+  }
+}
+
+/**
+ * A profile build or re-check that is still working: its lease beat lately (src/server/run-lease.ts), or, for a run
+ * without one, it started in the last ten minutes. A run cut off long ago doesn't stop a delete.
+ */
+async function buildRunning(studentId: string): Promise<boolean> {
+  const runs = await db.select({ id: profileRuns.id, startedAt: profileRuns.startedAt }).from(profileRuns).where(and(eq(profileRuns.studentId, studentId), eq(profileRuns.status, "running")));
+  if (!runs.length) return false;
+  try {
+    const alive = await db
+      .select({ id: runLeases.runId })
+      .from(runLeases)
+      .where(and(inArray(runLeases.runId, runs.map((r) => r.id)), gt(runLeases.beatAt, sql`now() - ${sql.raw(`interval '${DEAD_MS} milliseconds'`)}`)));
+    if (alive.length) return true;
+  } catch {
+    // No lease table: fall back to the start time.
+  }
+  return runs.some((r) => Date.now() - r.startedAt.getTime() < 10 * 60_000);
+}
+

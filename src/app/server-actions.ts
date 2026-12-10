@@ -42,7 +42,7 @@ export async function createStudentAction(input: { name: string; email: string; 
     return s;
   });
 }
-/* Your details and photo (src/server/student-details.ts). Each one checks the owner itself. */
+/* Your details, photo and Delete my profile (src/server/student-details.ts). Each one checks the owner itself. */
 export async function updateStudentAction(studentId: string, patch: { name?: string; email?: string; classYear?: number; major?: string }) {
   return guard(async () => {
     const s = await details.updateStudent(String(studentId ?? ""), { name: patch?.name, email: patch?.email, classYear: patch?.classYear, major: patch?.major });
@@ -60,6 +60,14 @@ export async function removeStudentPhotoAction(studentId: string) {
   return guard(async () => {
     await details.removeStudentPhoto(String(studentId ?? ""));
   });
+}
+export async function deleteStudentAction(studentId: string, typedName: string): Promise<Failed> {
+  const done = await guard(async () => {
+    await details.deleteStudent(String(studentId ?? ""), String(typedName ?? ""));
+    return { path: "/student" };
+  });
+  if (isFailed(done)) return done;
+  redirect(done.path, RedirectType.replace);
 }
 const PUBLIC_SOURCE_KINDS = ["github_repo", "url", "pdf", "text"] as const;
 export async function addSourceAction(studentId: string, input: { kind: "github_repo" | "url" | "pdf" | "text"; label: string; locator: string }) {

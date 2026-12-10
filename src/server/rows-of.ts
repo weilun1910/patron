@@ -6,8 +6,10 @@
  * touched otherwise: the admin's own log (admin_actions keeps the name), and the model ledger and cache (llm_calls,
  * llm_cache), which aren't filed by person or startup.
  *
- * Two callers: the admin page's Delete for good (src/server/admin.ts) and Start over on a visitor's copy of a sample
- * startup (deleteCopy in src/server/copies.ts).
+ * Three callers: the admin page's Delete for good (src/server/admin.ts), Start over on a visitor's copy of a sample
+ * startup (deleteCopy in src/server/copies.ts), and a student's own Delete my profile (src/server/student-details.ts).
+ * The last one keeps the founder's side of the student's intros and shortlist cards (FOUNDER_SIDE), so a founder's
+ * records stay whole and can say the student left.
  */
 import { sql, type SQL } from "drizzle-orm";
 import { db } from "../db/client";
@@ -18,7 +20,14 @@ export type SubjectKind = "student" | "startup";
 const NEVER = new Set(["admin_actions", "llm_calls", "llm_cache", "llm_slots", "llm_model_state"]);
 type Target = { table: string; column: string; values: string[] };
 
-async function deletionTargets(q: Tx | typeof db, kind: SubjectKind, id: string): Promise<Target[]> {
+/**
+ * What a student leaving keeps: the startup's records of them. Their intros (and the check-ins, outcomes and reasons
+ * filed by intro), the cards in founders' searches and the feedback founders gave on those cards. Everything else with
+ * the student's id goes, a table added later included.
+ */
+export const FOUNDER_SIDE = new Set(["intros", "candidates", "founder_feedback"]);
+
+async function deletionTargets(q: Tx | typeof db, kind: SubjectKind | "leaving", id: string): Promise<Target[]> {
   const cols = (await q.execute(
     sql`select table_name, column_name from information_schema.columns where table_schema = current_schema() and column_name in ('student_id', 'startup_id', 'role_id', 'match_run_id', 'candidate_id', 'intro_id', 'run_id')`,
   )) as unknown as Array<{ table_name: string; column_name: string }>;
@@ -26,6 +35,16 @@ async function deletionTargets(q: Tx | typeof db, kind: SubjectKind, id: string)
   const ids = async (query: SQL) => ((await q.execute(query)) as unknown as Array<{ id: string }>).map((r) => r.id);
   const by = (column: string, values: string[]) => tablesWith(column).map((table) => ({ table, column, values }));
 
+  if (kind === "leaving") {
+    const [runIds, sourceIds] = await Promise.all([ids(sql`select id from profile_runs where student_id = ${id}`), ids(sql`select id from sources where student_id = ${id}`)]);
+    return [
+      ...by("student_id", [id]).filter((t) => !FOUNDER_SIDE.has(t.table)),
+      { table: "llm_cache", column: "source_id", values: sourceIds },
+      ...by("run_id", runIds),
+      { table: "owner_keys", column: "subject_id", values: [id] },
+      { table: "students", column: "id", values: [id] },
+    ];
+  }
   if (kind === "student") {
     const [introIds, cardIds, runIds, sourceIds] = await Promise.all([
       ids(sql`select id from intros where student_id = ${id}`),
@@ -64,7 +83,7 @@ async function deletionTargets(q: Tx | typeof db, kind: SubjectKind, id: string)
 }
 
 /** One WHERE per table, so a row reached two ways is counted and deleted once. */
-async function byTable(q: Tx | typeof db, kind: SubjectKind, id: string): Promise<Map<string, SQL>> {
+async function byTable(q: Tx | typeof db, kind: SubjectKind | "leaving", id: string): Promise<Map<string, SQL>> {
   const out = new Map<string, SQL[]>();
   for (const t of await deletionTargets(q, kind, id)) {
     if (!t.values.length) continue;
@@ -75,7 +94,7 @@ async function byTable(q: Tx | typeof db, kind: SubjectKind, id: string): Promis
 }
 
 /** How many rows per table `deleteRowsOf` would delete, leaving out tables with none. */
-export async function countRowsOf(q: Tx | typeof db, kind: SubjectKind, id: string): Promise<Record<string, number>> {
+export async function countRowsOf(q: Tx | typeof db, kind: SubjectKind | "leaving", id: string): Promise<Record<string, number>> {
   const rows: Record<string, number> = {};
   for (const [table, where] of await byTable(q, kind, id)) {
     const [r] = (await q.execute(sql`select count(*)::int as n from ${sql.identifier(table)} where ${where}`)) as unknown as Array<{ n: number }>;
@@ -85,7 +104,7 @@ export async function countRowsOf(q: Tx | typeof db, kind: SubjectKind, id: stri
 }
 
 /** Deletes them, inside the caller's transaction. Returns the rows deleted per table, leaving out tables with none. */
-export async function deleteRowsOf(tx: Tx, kind: SubjectKind, id: string): Promise<Record<string, number>> {
+export async function deleteRowsOf(tx: Tx, kind: SubjectKind | "leaving", id: string): Promise<Record<string, number>> {
   const out: Record<string, number> = {};
   for (const [table, where] of await byTable(tx, kind, id)) {
     const [r] = (await tx.execute(sql`with gone as (delete from ${sql.identifier(table)} where ${where} returning 1) select count(*)::int as n from gone`)) as unknown as Array<{ n: number }>;

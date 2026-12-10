@@ -1,10 +1,10 @@
 /**
- * Your details and your photo, on the TEST database (TEST_DATABASE_URL), never the dev one. Skipped when no test
- * database is reachable. Every guard is checked three ways: the owner may, someone else may not, and a sample may not.
- * The photo route is checked for who it lets in and who it turns away. No model calls.
+ * Your details, your photo and Delete my profile, on the TEST database (TEST_DATABASE_URL), never the dev one. Skipped
+ * when no test database is reachable. Every guard is checked three ways: the owner may, someone else may not, and a
+ * sample may not. The photo route is checked for who it lets in and who it turns away. No model calls.
  *
  * Each "browser" is its own cookie jar, swapped in under next/headers, as in tests/hosting/ownership-db.test.ts.
- * Photos go to data/photos under the working folder and are deleted at the end. Every row carries the tsdt_ marker.
+ * Photos and PDFs go to data/ under the working folder and are deleted at the end. Every row carries the tsdt_ marker.
  */
 import "../../src/core/env";
 import fs from "node:fs";
@@ -72,13 +72,15 @@ const form = (bytes: Uint8Array, type = "image/png") => {
 };
 const failed = (v: unknown) => (v && typeof v === "object" && "failed" in v ? (v as { failed: string }).failed : null);
 
-describe.skipIf(!ok)("your details and photo (test database)", () => {
+describe.skipIf(!ok)("your details, photo and profile (test database)", () => {
   let m: {
     db: typeof import("../../src/db/client")["db"];
     s: typeof import("../../src/db/schema");
     orm: typeof import("drizzle-orm");
     actions: typeof import("../../src/app/server-actions");
+    details: typeof import("../../src/server/student-details");
     route: typeof import("../../src/app/api/photo/[key]/route");
+    startups: typeof import("../../src/server/startups");
     directory: typeof import("../../src/lib/directory");
     photos: typeof import("../../src/core/photos");
   };
@@ -86,14 +88,24 @@ describe.skipIf(!ok)("your details and photo (test database)", () => {
   const stranger = newBrowser();
   const made = { students: new Set<string>(), keys: new Set<string>() };
   const SAMPLE = `stu_${P}sample`;
+  const SU = `su_${P}a`;
 
   async function cleanup() {
     const { db, s, orm } = m;
     const stu = [...made.students, SAMPLE, ...(await db.select({ id: s.students.id }).from(s.students).where(orm.like(s.students.name, `${P}%`))).map((r) => r.id)];
     for (const k of (await db.select({ k: s.students.photoKey }).from(s.students).where(orm.inArray(s.students.id, stu))).map((r) => r.k)) if (k) made.keys.add(k);
-    await db.delete(s.ownerKeys).where(orm.inArray(s.ownerKeys.subjectId, stu));
+    for (const t of [s.evidence, s.artifacts, s.sources, s.graphNodes, s.profileRuns, s.intros, s.candidates, s.viewLogs, s.withdrawals]) await db.delete(t).where(orm.inArray(t.studentId, stu));
+    await db.delete(s.ownerKeys).where(orm.inArray(s.ownerKeys.subjectId, [...stu, SU]));
     await db.delete(s.students).where(orm.inArray(s.students.id, stu));
+    // A deleted student's intros and cards stay with the startup, so they are found by their own marked ids.
+    await db.delete(s.intros).where(orm.like(s.intros.id, `${P}%`));
+    await db.delete(s.candidates).where(orm.like(s.candidates.id, `${P}%`));
+    await db.delete(s.profileRuns).where(orm.like(s.profileRuns.id, `${P}%`));
+    await db.delete(s.matchRuns).where(orm.like(s.matchRuns.id, `${P}%`));
+    await db.delete(s.roles).where(orm.like(s.roles.id, `${P}%`));
+    await db.delete(s.startups).where(orm.like(s.startups.id, `su_${P}%`));
     for (const k of made.keys) fs.rmSync(path.join(ROOT, "data/photos", k), { force: true });
+    for (const id of stu) fs.rmSync(path.join(ROOT, "data/uploads", id), { recursive: true, force: true });
   }
 
   /** A fresh real student, made by the owner's browser like the onboarding form does. */
@@ -119,7 +131,9 @@ describe.skipIf(!ok)("your details and photo (test database)", () => {
       s: await import("../../src/db/schema"),
       orm: await import("drizzle-orm"),
       actions: await import("../../src/app/server-actions"),
+      details: await import("../../src/server/student-details"),
       route: await import("../../src/app/api/photo/[key]/route"),
+      startups: await import("../../src/server/startups"),
       directory: await import("../../src/lib/directory"),
       photos: await import("../../src/core/photos"),
     };
@@ -172,6 +186,7 @@ describe.skipIf(!ok)("your details and photo (test database)", () => {
     expect(failed(await m.actions.updateStudentAction(SAMPLE, { name: `${P}Changed` }))).toBe(msg);
     expect(failed(await m.actions.setStudentPhotoAction(SAMPLE, form(PNG)))).toBe(msg);
     expect(failed(await m.actions.removeStudentPhotoAction(SAMPLE))).toBe(msg);
+    expect(failed(await m.actions.deleteStudentAction(SAMPLE, `${P}Sam Sample`))).toBe(msg);
     expect(await row(SAMPLE)).toMatchObject({ name: `${P}Sam Sample`, photoKey: null });
   });
 
@@ -267,5 +282,78 @@ describe.skipIf(!ok)("your details and photo (test database)", () => {
     made.keys.add((await row(id)).photoKey!);
     vi.stubEnv("VERCEL", "1");
     expect((await fetchPhoto(key)).status).toBe(404);
+  });
+
+  /* ---------------- delete ---------------- */
+
+  it("deletes the profile only for its owner, after they type their name", async () => {
+    const id = await makeStudent("Dee Leaving");
+    stranger.use();
+    expect(failed(await m.actions.deleteStudentAction(id, `${P}Dee Leaving`))).toBe("Only the student who made this profile can change it.");
+    owner.use();
+    expect(failed(await m.actions.deleteStudentAction(id, "Dee"))).toBe("Type your name exactly as it's shown to delete your profile.");
+    await m.db.insert(m.s.profileRuns).values({ id: `${P}run_live`, studentId: id, kind: "profile", status: "running" });
+    expect(failed(await m.actions.deleteStudentAction(id, `${P}Dee Leaving`))).toBe("Your profile is building. Delete it once the build finishes.");
+    await m.db.update(m.s.profileRuns).set({ status: "done", finishedAt: new Date() }).where(m.orm.eq(m.s.profileRuns.id, `${P}run_live`));
+    expect(await row(id)).toBeDefined();
+  });
+
+  it("removes everything of the student's, and leaves founders a plain note where the name was", async () => {
+    const id = await makeStudent("Eve Gone");
+    const { db, s, orm } = m;
+    owner.use();
+    await m.actions.setStudentPhotoAction(id, form(PNG));
+    const key = (await row(id)).photoKey!;
+    made.keys.add(key);
+    // A PDF they uploaded, a source, evidence and a profile build.
+    const pdf = `data/uploads/${id}/cv.pdf`;
+    fs.mkdirSync(path.join(ROOT, path.dirname(pdf)), { recursive: true });
+    fs.writeFileSync(path.join(ROOT, pdf), "%PDF-1.4 test");
+    await db.insert(s.sources).values({ id: `${P}src_${id}`, studentId: id, kind: "pdf", label: "cv.pdf", locator: pdf, status: "read" } as never);
+    await db.insert(s.profileRuns).values({ id: `${P}run_${id}`, studentId: id, kind: "profile", status: "done", finishedAt: new Date() });
+    // A startup that found them twice: one intro they approved, one they hadn't answered.
+    await db.insert(s.startups).values({ id: SU, name: "Tallyloft", domain: "tallyloft.example", oneLiner: "Bookkeeping", stage: "seed", industry: "Fintech", verified: true, isSample: false } as never);
+    const spec = { summary: "x", outcomes: [], requirements: [], greatLooksLike: [], notUsed: [] };
+    for (const n of ["a", "b"]) {
+      await db.insert(s.roles).values({ id: `${P}role_${n}`, startupId: SU, title: `Engineer ${n}`, type: "internship", location: "NYC", rawText: "x", spec: spec as never, status: "matched" } as never);
+      await db.insert(s.matchRuns).values({ id: `${P}mrun_${n}`, roleId: `${P}role_${n}`, status: "done", finishedAt: new Date(), judged: 1, shortlisted: 1 } as never);
+      await db.insert(s.candidates).values({ id: `${P}cand_${n}`, matchRunId: `${P}mrun_${n}`, roleId: `${P}role_${n}`, studentId: id, alias: "Candidate A", rank: 1, score: 80, workFit: 80, verdict: "shortlisted", headline: "Senior, engineering. Built a ledger.", why: [], gaps: [], requirementResults: [], previews: {} } as never);
+    }
+    await db.insert(s.intros).values({ id: `${P}intro_a`, candidateId: `${P}cand_a`, roleId: `${P}role_a`, startupId: SU, studentId: id, status: "approved", respondedAt: new Date() });
+    await db.insert(s.intros).values({ id: `${P}intro_b`, candidateId: `${P}cand_b`, roleId: `${P}role_b`, startupId: SU, studentId: id, status: "requested" });
+    const before = await m.startups.getIntrosForStartup(SU);
+    expect(before.find((i) => i.id === `${P}intro_a`)?.revealed).toMatchObject({ name: `${P}Eve Gone`, photo: `/api/photo/${key}` });
+
+    owner.use();
+    await expect(m.actions.deleteStudentAction(id, ` ${P}Eve   Gone `)).rejects.toThrow("REDIRECT /student");
+
+    expect(await row(id)).toBeUndefined();
+    for (const t of [s.sources, s.profileRuns, s.evidence, s.graphNodes]) expect(await db.select().from(t).where(orm.eq(t.studentId, id))).toHaveLength(0);
+    expect(await db.select().from(s.ownerKeys).where(orm.eq(s.ownerKeys.subjectId, id))).toHaveLength(0);
+    expect(fs.existsSync(path.join(ROOT, pdf))).toBe(false);
+    expect(fs.existsSync(path.join(ROOT, "data/uploads", id))).toBe(false);
+    expect(fs.existsSync(path.join(ROOT, "data/photos", key))).toBe(false);
+    expect((await fetchPhoto(key)).status).toBe(404);
+
+    // The startup keeps its record, closed honestly.
+    const kept = await db.select().from(s.intros).where(orm.eq(s.intros.studentId, id));
+    expect(kept.find((i) => i.id === `${P}intro_a`)).toMatchObject({ status: "closed", closedReason: "student left Patron" });
+    expect(kept.find((i) => i.id === `${P}intro_b`)).toMatchObject({ status: "withdrawn", closedReason: "student left Patron" });
+    const cards = await db.select().from(s.candidates).where(orm.eq(s.candidates.studentId, id));
+    expect(cards.map((c) => [c.verdict, c.filterReason])).toEqual([
+      ["withdrawn", "Student no longer on Patron"],
+      ["withdrawn", "Student no longer on Patron"],
+    ]);
+    // The founder sees both intros, says the student left, and nothing that names them.
+    const after = await m.startups.getIntrosForStartup(SU);
+    expect(after.map((i) => i.id).sort()).toEqual([`${P}intro_a`, `${P}intro_b`]);
+    for (const i of after) {
+      expect(i.revealed).toBeNull();
+      expect(i.closedNote).toBe("They left Patron.");
+      const json = JSON.stringify(i);
+      for (const x of ["Eve", "ada@", key, "/api/photo"]) expect(json, x).not.toContain(x);
+    }
+    expect((await m.startups.getShortlist(`${P}role_a`)).candidates).toHaveLength(0);
+    made.students.delete(id);
   });
 });

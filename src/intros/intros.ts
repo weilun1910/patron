@@ -27,7 +27,7 @@ import {
   type StudentIntro,
 } from "../match/views";
 import { citedEvidenceIds, NOT_AVAILABLE, studentAccess, visibleOnly, withoutReasons, type StudentAccess } from "./access";
-import { ENDED_BY, ENDED_REASON, isEndedReason, type EndedBy, type IntroEnding } from "./lines";
+import { ENDED_BY, ENDED_REASON, LEFT_LINE, LEFT_REASON, isEndedReason, type EndedBy, type IntroEnding } from "./lines";
 import { detachSource, learnFrom, reasonResults, type LearnOpts, type ReasonItem } from "../learning/learn";
 import type { NoteResult } from "../learning/lines";
 import { assertApproved, assertCanApprove, furthest, INTRO_CAP, introMessage } from "./rules";
@@ -423,7 +423,9 @@ export function introViewFor(
   const published = showIdentity && b!.student.published;
   const dropped = strip ? { record: withoutReasons(c), note: null } : dropRemovedPrivate(c, a.visible, b);
   const record = dropped.record;
-  const unavailable = strip ? NOT_AVAILABLE : showIdentity && !published ? PAUSED : null;
+  // A student who deleted their profile is gone for good, and the founder is told so plainly (src/intros/lines.ts).
+  const left = r.closedReason === LEFT_REASON;
+  const unavailable = strip ? (left ? LEFT_LINE : NOT_AVAILABLE) : showIdentity && !published ? PAUSED : null;
   // A founder barred from this student gets no free text at all: their own notes could name the student's work.
   const notes = a.barred ? checks.map((x) => ({ ...x, note: "" })) : checks;
   const view = buildFounderIntro(
@@ -442,7 +444,7 @@ export function introViewFor(
   );
   // Closed intros keep the contact details the student consented to; the profile button is for approved ones.
   if (r.status === "closed" && showIdentity) view.revealed = identityOf(b!);
-  view.closedNote = r.status === "closed" && !a.barred && (r.closedReason === HIRE_UNDONE_AT_CAP || r.closedReason === ENDING_UNDONE_AT_CAP) ? HIRE_UNDONE_AT_CAP_LINE : null;
+  view.closedNote = left ? LEFT_LINE : r.status === "closed" && !a.barred && (r.closedReason === HIRE_UNDONE_AT_CAP || r.closedReason === ENDING_UNDONE_AT_CAP) ? HIRE_UNDONE_AT_CAP_LINE : null;
   if (r.status === "withdrawn" && r.closedReason === ENDED_REASON.role_closed) view.closedNote = "You closed the role before they answered.";
   view.sourceNote = dropped.note;
   return view;

@@ -10,7 +10,6 @@
  * returns those cards to the shortlist.
  */
 import "server-only";
-import fs from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { and, count, desc, eq, gte, inArray, isNotNull, isNull } from "drizzle-orm";
@@ -21,9 +20,9 @@ import { logoOf } from "@/core/logos";
 import { photoOf } from "@/core/photos";
 import type { LogoRef } from "@/core/types";
 import { publicMessage } from "@/lib/action-result";
-import { blobConfigured, deletePhoto, deleteUpload, uploadPathname } from "@/ingest/upload-store";
+import { deletePhoto, removeUploadFile, uploadPathname } from "@/ingest/upload-store";
 import { isPhotoKey } from "@/core/photo-keys";
-import { FIXTURES_DIR, UPLOADS_DIR } from "@/ingest/paths";
+import { FIXTURES_DIR } from "@/ingest/paths";
 import { canGrantOpen, grantOpen } from "./admin-access";
 import { forgetInstallation, getConnection } from "@/profile/private-repos";
 import { countRowsOf, deleteRowsOf, type SubjectKind, type Tx } from "./rows-of";
@@ -414,14 +413,7 @@ async function fromSeed(kind: SubjectKind, id: string): Promise<boolean> {
 
 /** Deletes one uploaded PDF: from Blob when it is connected, otherwise from data/uploads on this machine. */
 async function deleteFile(locator: string): Promise<void> {
-  if (blobConfigured()) return deleteUpload(locator);
-  const root = path.resolve(process.cwd(), UPLOADS_DIR);
-  const abs = path.resolve(process.cwd(), locator);
-  if (!abs.startsWith(root + path.sep)) return;
-  await fs.rm(abs, { force: true });
-  // The student's own folder goes too once it is empty.
-  const dir = path.dirname(abs);
-  if (dir !== root) await fs.rmdir(dir).catch(() => {});
+  return removeUploadFile(locator, process.cwd());
 }
 
 export interface DeleteReport {

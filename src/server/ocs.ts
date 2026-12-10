@@ -178,10 +178,12 @@ type Loaded = {
 /**
  * The rows the numbers are made from. Profiles and startups the admin page removed (src/server/admin.ts) are left
  * out, with everything that hangs off them: a removed startup's roles, searches and intros, and a removed student's
- * cards and intros.
+ * cards and intros. A student who deleted their own profile (src/server/student-details.ts) has no row any more, and
+ * the cards and intros startups keep of them are left out the same way.
  */
 export function withoutRemoved(l: Loaded): OcsRows {
-  const goneStudents = new Set(l.st.filter((s) => s.removedAt).map((s) => s.id));
+  const known = new Set(l.st.map((s) => s.id));
+  const goneStudents = new Set([...l.st.filter((s) => s.removedAt).map((s) => s.id), ...[...l.ins, ...l.cands].map((r) => r.studentId).filter((id) => !known.has(id))]);
   const goneStartups = new Set(l.su.filter((s) => s.removedAt).map((s) => s.id));
   const goneRoles = new Set(l.ro.filter((r) => goneStartups.has(r.startupId)).map((r) => r.id));
   const liveIntros = l.ins.filter((i) => !goneStudents.has(i.studentId) && !goneStartups.has(i.startupId));

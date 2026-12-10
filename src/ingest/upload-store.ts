@@ -80,6 +80,22 @@ export async function deleteUpload(locator: string): Promise<void> {
   await del(pathname);
 }
 
+/**
+ * Deletes one uploaded PDF wherever it is kept: in Blob when it is connected, otherwise from data/uploads under rootDir,
+ * along with the student's own folder once it is empty. A locator outside data/uploads is left alone.
+ */
+export async function removeUploadFile(locator: string, rootDir: string): Promise<void> {
+  const pathname = uploadPathname(locator);
+  if (!pathname) return;
+  if (blobConfigured()) return deleteUpload(pathname);
+  const root = path.resolve(rootDir, UPLOADS_DIR);
+  const abs = path.resolve(rootDir, pathname);
+  if (!abs.startsWith(root + path.sep)) return;
+  await fs.rm(abs, { force: true });
+  const dir = path.dirname(abs);
+  if (dir !== root) await fs.rmdir(dir).catch(() => {});
+}
+
 /* ---------------- student photos ---------------- */
 
 // A photo is kept like a PDF: privately in Blob when it is configured, otherwise on disk. Its path is data/photos/<file>

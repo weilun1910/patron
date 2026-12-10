@@ -1,12 +1,15 @@
 /**
  * The rules for a student's own details and photo, with no database: what a valid change is, how the anonymous
- * headline's opening follows the class year and major, what a photo file must be, and who may get an uploaded photo.
+ * headline's opening follows the class year and major, what a photo file must be, who may get an uploaded photo, and
+ * what a founder and the career office see of a student who deleted their profile.
  */
 import { describe, expect, it } from "vitest";
 import { cleanDetails, detailsProblems, mayServePhoto, swapHeadlinePrefix } from "../../src/core/student-details";
 import { PHOTO_ACCEPT, isPhotoKey, newPhotoKey, photoPathname, photoTypeOfKey, photoUrl, sniffPhoto } from "../../src/core/photo-keys";
 import { photoOf } from "../../src/core/photos";
 import { headlinePrefix } from "../../src/profile/lint";
+import { computeOcsStats, withoutRemoved } from "../../src/server/ocs";
+import { LEFT_LINE, LEFT_REASON } from "../../src/intros/lines";
 import type { StudentAccess } from "../../src/core/owner-keys";
 
 const good = { name: "Ada Quill", email: "ada@yale.edu", classYear: 2027, major: "Computer Science" };
@@ -124,5 +127,38 @@ describe("who may get an uploaded photo", () => {
     expect(await ask({ removed: true, checkOn: false })).toBe(false);
     expect(await ask({ access: "preview" })).toBe(false);
     expect(await ask({ access: "none" })).toBe(false);
+  });
+});
+
+describe("a student who deleted their profile", () => {
+  it("is left out of the career office numbers, like a removed one", () => {
+    const at = new Date("2026-12-01T00:00:00Z");
+    const rows = {
+      st: [{ id: "stu_live", published: true, removedAt: null }],
+      src: [],
+      ev: [],
+      su: [{ id: "su_1", name: "Ledgerline", verified: true, removedAt: null }],
+      ro: [{ id: "role_1", startupId: "su_1", type: "internship", status: "matched" }],
+      runs: [{ id: "run_1", roleId: "role_1", status: "done", startedAt: at, finishedAt: at, shortlisted: 2 }],
+      cands: [
+        { matchRunId: "run_1", roleId: "role_1", studentId: "stu_live", verdict: "shortlisted" },
+        { matchRunId: "run_1", roleId: "role_1", studentId: "stu_gone", verdict: "withdrawn" },
+      ],
+      ins: [
+        { id: "i_1", roleId: "role_1", startupId: "su_1", studentId: "stu_live", status: "approved", stage: "intro", requestedAt: at, respondedAt: at },
+        { id: "i_2", roleId: "role_1", startupId: "su_1", studentId: "stu_gone", status: "closed", stage: "intro", requestedAt: at, respondedAt: at },
+      ],
+      chk: [],
+      outs: [],
+    } as unknown as Parameters<typeof withoutRemoved>[0];
+    const kept = withoutRemoved(rows);
+    expect(kept.intros.map((i) => i.id)).toEqual(["i_1"]);
+    expect(kept.shortlistedCandidates).toHaveLength(1);
+    expect(() => computeOcsStats(kept)).not.toThrow();
+  });
+
+  it("leaves founders a plain line in place of the name", () => {
+    expect(LEFT_LINE).toBe("They left Patron.");
+    expect(LEFT_REASON).toBe("student left Patron");
   });
 });
