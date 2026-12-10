@@ -1,4 +1,5 @@
-import { EmptyState, LinkButton, Title } from "@/components/ui";
+import { About, Board } from "@/components/kit/tool";
+import { EmptyState, LinkButton } from "@/components/ui";
 import { IconArrowRight } from "@/components/icons";
 import { FeedFilters } from "@/components/admin/feed-filters";
 import { FeedList } from "@/components/admin/feed-list";
@@ -32,12 +33,10 @@ export default async function AdminActivity({ searchParams }: { searchParams: Pr
   };
 
   return (
-    <>
-      <Title>Recent activity</Title>
-      <p className="mt-1.5 max-w-[680px] text-ink-2">Everything that happened on Patron, newest first. It&apos;s built from what Patron already keeps, so it goes back to the start. It never shows what students wrote or uploaded.</p>
-      <div className="mb-3 mt-6">
-        <FeedFilters kind={kind ?? ""} who={who} people={people} />
-      </div>
+    <Board>
+      <About title="Recent activity" aside={<FeedFilters kind={kind ?? ""} who={who} people={people} />}>
+        Everything that happened on Patron, newest first. It&apos;s built from what Patron already keeps, so it goes back to the start. It never shows what students wrote or uploaded.
+      </About>
       {page ? (
         page.items.length ? (
           <>
@@ -59,15 +58,11 @@ export default async function AdminActivity({ searchParams }: { searchParams: Pr
             </div>
           </>
         ) : (
-          <EmptyState className="mt-2" title={before ? "Nothing older" : "Nothing here yet"}>
-            {kind || who ? "Nothing matches these filters. Try everything, or everyone." : "Profiles, searches and intros show up here as they happen."}
-          </EmptyState>
+          <EmptyState title={before ? "Nothing older" : "Nothing here yet"}>{kind || who ? "Nothing matches these filters. Try everything, or everyone." : "Profiles, searches and intros show up here as they happen."}</EmptyState>
         )
       ) : (
-        <EmptyState className="mt-2" title="Patron couldn't load the activity">
-          Reload the page in a moment.
-        </EmptyState>
+        <EmptyState title="Patron couldn't load the activity">Reload the page in a moment.</EmptyState>
       )}
-    </>
+    </Board>
   );
 }
