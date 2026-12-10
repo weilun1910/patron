@@ -1,15 +1,18 @@
 /**
- * The frame of a page that is a tool someone checks: the career office dashboard, the admin pages.
+ * The frame of a page that is a tool someone works in or checks: the career office dashboard, a startup's pages, the
+ * admin pages.
  *
  * <Opening> and <Section> are for a page that is read from the top down, so they give every part a screen of room. A
  * tool wants everything close together instead. It opens on a short strip of the night ground (the title, one line
- * and a note, or the title with its tabs under it), and then a board on the sheet holds a tight grid of panels.
+ * and a note, or the title with its tabs under it), and then a board on the sheet holds a tight grid of panels. Under
+ * a layout that already has a night header (a startup's logo, name and tabs), a page skips the strip and starts its
+ * board with a <Head>.
  *
  * Server-safe. Like the rest of the kit there is no class merging, so `className` is for a piece's place in a grid:
  * never a background, a border, a shadow or a text size.
  */
 import { cx } from "../ui";
-import { Arrive, Raised, Seen } from "./index";
+import { Arrive, BackLink, Raised, Seen } from "./index";
 
 const WIDE = "mx-auto w-full max-w-[1200px] px-6";
 
@@ -82,6 +85,33 @@ export function Board({ children }: { children: React.ReactNode }) {
 }
 
 /**
+ * A page's own header row, the first thing on its board: the page's title at title size with its chips under it, and
+ * the page's actions at the right. It is for a page under a layout whose night header already says whose pages these
+ * are, so it carries the page's one h1. `back` is the kit's <BackLink> above the title, for a page one step inside
+ * a tab. `line` is one sentence under the title. Chips go in as children.
+ */
+export function Head({ back, title, tag, line, aside, children }: { back?: { href: string; label: string }; title: React.ReactNode; tag?: React.ReactNode; line?: React.ReactNode; aside?: React.ReactNode; children?: React.ReactNode }) {
+  return (
+    <Arrive as="header" i={0} className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3 pb-4">
+      <div className="min-w-0">
+        {back ? (
+          <div className="-mt-1 mb-0.5 flex">
+            <BackLink href={back.href}>{back.label}</BackLink>
+          </div>
+        ) : null}
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          <h1 className="text-balance font-serif text-title text-ink">{title}</h1>
+          {tag ? <span className="mt-0.5 inline-flex">{tag}</span> : null}
+        </div>
+        {line ? <p className="mt-1 max-w-[84ch] text-body text-ink-2">{line}</p> : null}
+        {children ? <div className="mt-2.5">{children}</div> : null}
+      </div>
+      {aside ? <div className="shrink-0">{aside}</div> : null}
+    </Arrive>
+  );
+}
+
+/**
  * The line a board can open on: what this page is, in a sentence or two, with a count or an action at the right.
  * It holds the page's h1. When tabs above already name the page, leave `show` off and the title is there for a
  * screen reader only, so the word isn't said twice. `show` is for a page no tab names.
@@ -129,21 +159,35 @@ export function Subject({ mark, name, tags, facts, children, actions, stats, i =
 }
 
 /**
+ * The heading of a panel: its title in the serif, one line under it saying what the panel shows, and a count or the
+ * panel's one action at the right. <Panel> uses it. A part of a board that is not a card (a list of raised cards, the
+ * shortlist) uses it bare, so every part of a board is headed the same way. The words give way first, so the action
+ * keeps its place beside the title while there is room for both.
+ */
+export function PanelHead({ title, hint, aside, wide, as: As = "h2" }: { title: React.ReactNode; hint?: React.ReactNode; aside?: React.ReactNode; /** The hint runs the width of the board, for a part that is not a card. */ wide?: boolean; as?: "h1" | "h2" | "h3" }) {
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-2">
+      <div className={cx("min-w-0", aside ? "flex-1 basis-[16rem]" : undefined)}>
+        <As className="font-serif text-statement text-ink">{title}</As>
+        {hint ? <p className={cx("mt-0.5 text-small text-ink-3", wide ? "max-w-[124ch]" : "max-w-[88ch]")}>{hint}</p> : null}
+      </div>
+      {aside ? <div className="shrink-0">{aside}</div> : null}
+    </div>
+  );
+}
+
+/**
  * One panel of a board: a raised card with its heading in the serif and one line under it saying what the panel
  * shows. Panels in one row of a grid come out the same height, and what is inside can push itself to the bottom with
  * `mt-auto`. `flush` is for a table or a list that runs to the panel's edges. `aside` sits at the right of the
  * heading, for a count or the panel's one action. `i` is its place in the order the panels come in.
  */
-export function Panel({ title, hint, aside, children, flush, i = 0, as: As = "h2", className }: { title: React.ReactNode; hint?: React.ReactNode; aside?: React.ReactNode; children: React.ReactNode; flush?: boolean; i?: number; as?: "h1" | "h2" | "h3"; className?: string }) {
+export function Panel({ title, hint, aside, children, flush, i = 0, as = "h2", className }: { title: React.ReactNode; hint?: React.ReactNode; aside?: React.ReactNode; children: React.ReactNode; flush?: boolean; i?: number; as?: "h1" | "h2" | "h3"; className?: string }) {
   return (
     <Arrive i={Math.min(i, 6)} className={cx("flex min-w-0", className)}>
       <Raised as="section" className={cx("flex w-full min-w-0 flex-col", flush && "overflow-hidden")}>
-        <header className="flex flex-wrap items-start justify-between gap-x-8 gap-y-2 px-5 pt-5 sm:px-6">
-          <div className="min-w-0">
-            <As className="font-serif text-statement text-ink">{title}</As>
-            {hint ? <p className="mt-0.5 max-w-[88ch] text-small text-ink-3">{hint}</p> : null}
-          </div>
-          {aside ? <div className="shrink-0">{aside}</div> : null}
+        <header className="px-5 pt-5 sm:px-6">
+          <PanelHead title={title} hint={hint} aside={aside} as={as} />
         </header>
         <div className={cx("flex min-w-0 flex-1 flex-col", flush ? "pt-4" : "px-5 pb-5 pt-4 sm:px-6 sm:pb-6")}>{children}</div>
       </Raised>
@@ -154,9 +198,10 @@ export function Panel({ title, hint, aside, children, flush, i = 0, as: As = "h2
 /**
  * Counts side by side in even columns, each with its label under it. The numerals are in the sans and only as large
  * as a tile needs. They step down a size when a count runs to five figures on a phone, where three share about
- * 300px, and to six figures anywhere. `wrap` is for four or more: two to a line on a phone.
+ * 300px, and to six figures anywhere. `wrap` is for four or more: two to a line on a phone. `accent` puts one number
+ * in ember, for the one count a row of tiles is about.
  */
-export function Stats({ stats, wrap, className }: { stats: Array<{ value: number; label: string }>; wrap?: boolean; className?: string }) {
+export function Stats({ stats, wrap, className }: { stats: Array<{ value: number; label: string; accent?: boolean }>; wrap?: boolean; className?: string }) {
   const figures = Math.max(...stats.map((s) => String(s.value).length));
   const size = figures >= 6 ? "text-statement" : figures >= 5 ? "text-statement sm:text-title" : "text-title";
   return (
@@ -164,7 +209,7 @@ export function Stats({ stats, wrap, className }: { stats: Array<{ value: number
       {stats.map((s) => (
         <div key={s.label} className="flex min-w-0 flex-col-reverse justify-end">
           <dt className="text-small text-ink-2">{s.label}</dt>
-          <dd className={cx("font-semibold tabular-nums tracking-[-0.02em] text-ink", size)}>{s.value.toLocaleString("en-US")}</dd>
+          <dd className={cx("font-semibold tabular-nums tracking-[-0.02em]", s.accent ? "text-ember" : "text-ink", size)}>{s.value.toLocaleString("en-US")}</dd>
         </div>
       ))}
     </dl>
@@ -172,7 +217,7 @@ export function Stats({ stats, wrap, className }: { stats: Array<{ value: number
 }
 
 /** A stat tile: what the numbers are about, and then two or three of them as <Stats>. */
-export function Tile({ title, icon, stats, i = 0, className }: { title: string; icon?: React.ReactNode; stats: Array<{ value: number; label: string }>; i?: number; className?: string }) {
+export function Tile({ title, icon, stats, i = 0, className }: { title: string; icon?: React.ReactNode; stats: Array<{ value: number; label: string; accent?: boolean }>; i?: number; className?: string }) {
   return (
     <Arrive i={Math.min(i, 6)} className={cx("flex min-w-0", className)}>
       <Raised as="section" className="w-full min-w-0 px-5 pb-[18px] pt-4 sm:px-6">

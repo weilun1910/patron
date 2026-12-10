@@ -19,7 +19,7 @@ const WIDE = "mx-auto w-full max-w-[1200px] px-6";
 
 /* ---------- entrances ---------- */
 
-type ArriveTag = "div" | "p" | "span" | "li" | "ul" | "ol" | "section" | "article" | "aside" | "h1" | "h2" | "h3" | "dl" | "figure" | "blockquote";
+type ArriveTag = "div" | "p" | "span" | "li" | "ul" | "ol" | "section" | "article" | "aside" | "header" | "h1" | "h2" | "h3" | "dl" | "figure" | "blockquote";
 
 /** `--i` is an element's place in the order its block arrives in: the heading is 0, the line under it 1, and so on. */
 const order = (i: number) => ({ "--i": i }) as React.CSSProperties;
@@ -59,9 +59,10 @@ export function Mark({ children, i = 3 }: { children: React.ReactNode; i?: numbe
 
 /* ---------- the opening and the sheet ---------- */
 
+/** The way one step back, above a title: "All startups" in a layout's header, "All roles" on a page's own header row. */
 export function BackLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <Link href={href} className="group inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-sm text-small font-medium text-ink-3 transition-colors hover:text-ink">
+    <Link href={href} className="group -mx-1.5 inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-sm px-1.5 text-small font-medium text-ink-3 transition-colors hover:text-ink">
       <IconArrowLeft className="size-3.5 transition-transform duration-200 ease-out-soft group-hover:-translate-x-0.5 motion-reduce:transform-none" />
       {children}
     </Link>
@@ -91,11 +92,14 @@ function SheetEdge({ by }: { by: "section" | "page" }) {
  * - `tall` is for a page someone lands on. Leave it off for a page inside a section.
  * - `tone="paper"` puts the title on the sheet instead, for a page that is a form or a record with nothing to
  *   announce. The top bar is still night, and the sheet still comes up under it.
+ * - `compact` is for a layout whose pages are tools (a startup's pages): the mark at 40 and the name at title size,
+ *   so the header says whose pages these are and the work starts on the first screen. Give it `navAt="foot"`.
  */
 export function Opening({
   part = "page",
   tone = "night",
   tall,
+  compact,
   nav,
   navAt = "top",
   notes,
@@ -110,6 +114,7 @@ export function Opening({
   part?: "page" | "section";
   tone?: "night" | "paper";
   tall?: boolean;
+  compact?: boolean;
   nav?: React.ReactNode;
   navAt?: "top" | "foot";
   notes?: React.ReactNode;
@@ -122,7 +127,7 @@ export function Opening({
   children?: React.ReactNode;
 }) {
   const body = Boolean(mark || title || lead || aside || children);
-  const headerPadding = tone === "paper" ? "pt-6 md:pt-8" : tall ? "pb-10 pt-12 md:pb-16 md:pt-20" : "pb-8 pt-9 md:pb-10 md:pt-12";
+  const headerPadding = tone === "paper" ? "pt-6 md:pt-8" : compact ? (eyebrow ? "pb-4 pt-4 md:pb-5 md:pt-5" : "pb-4 pt-6 md:pb-5 md:pt-7") : tall ? "pb-10 pt-12 md:pb-16 md:pt-20" : "pb-8 pt-9 md:pb-10 md:pt-12";
   const first = eyebrow ? 1 : 0;
   const Heading = part === "section" ? "p" : "h1";
   // With a mark, a phone shows it in the title's row and runs the rest the full width under it. From a tablet up
@@ -131,29 +136,29 @@ export function Opening({
   const words = (
     <>
       {mark ? (
-        <Arrive i={first} as="span" className="flex shrink-0 self-center sm:col-start-1 sm:row-span-4 sm:row-start-1 sm:mt-1 sm:self-start">
+        <Arrive i={first} as="span" className={cx("flex shrink-0 self-center sm:col-start-1 sm:row-start-1", compact ? undefined : "sm:row-span-4 sm:mt-1 sm:self-start")}>
           {mark}
         </Arrive>
       ) : null}
       {title ? (
         <div className={cx("flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 self-center", Boolean(mark) && "sm:col-start-2")}>
-          <Heading data-arrive="lift" style={order(first)} className="text-balance font-serif text-chapter text-ink md:text-display">
+          <Heading data-arrive="lift" style={order(first)} className={cx("text-balance font-serif text-ink", compact ? "text-title" : "text-chapter md:text-display")}>
             {title}
           </Heading>
           {tag ? (
-            <Arrive i={first + 1} as="span" className="mt-1.5 inline-flex">
+            <Arrive i={first + 1} as="span" className={cx(compact ? "mt-0.5" : "mt-1.5", "inline-flex")}>
               {tag}
             </Arrive>
           ) : null}
         </div>
       ) : null}
       {lead ? (
-        <Arrive i={first + 1} className={cx("max-w-[62ch] text-lead text-ink-2", Boolean(title) && "mt-3", cell)}>
+        <Arrive i={first + 1} className={cx(compact ? "max-w-[76ch] text-body text-ink-2" : "max-w-[62ch] text-lead text-ink-2", Boolean(title) && (compact ? "mt-1.5" : "mt-3"), cell)}>
           {lead}
         </Arrive>
       ) : null}
       {children ? (
-        <Arrive i={first + 2} className={cx(Boolean(title || lead) && "mt-6", cell)}>
+        <Arrive i={first + 2} className={cx(Boolean(title || lead) && (compact ? "mt-3.5" : "mt-6"), cell)}>
           {children}
         </Arrive>
       ) : null}
@@ -165,12 +170,12 @@ export function Opening({
       {notes ? <div className={cx(WIDE, "flow-root pt-3")}>{notes}</div> : null}
       {eyebrow || body ? (
         <header className={cx(WIDE, body ? headerPadding : "py-1.5")}>
-          {eyebrow ? <Arrive className={cx("text-small text-ink-3", body && "mb-3")}>{eyebrow}</Arrive> : null}
+          {eyebrow ? <Arrive className={cx("text-small text-ink-3", body && (compact ? "mb-2.5" : "mb-3"))}>{eyebrow}</Arrive> : null}
           {body ? (
-            <div className={cx(Boolean(aside) && "lg:flex lg:items-end lg:justify-between lg:gap-16")}>
-              <div className={cx("min-w-0", mark ? "grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 sm:gap-x-6" : undefined, Boolean(aside) && "lg:max-w-[760px]")}>{words}</div>
+            <div className={cx(Boolean(aside) && (compact ? "lg:flex lg:items-end lg:justify-between lg:gap-10" : "lg:flex lg:items-end lg:justify-between lg:gap-16"))}>
+              <div className={cx("min-w-0", mark ? (compact ? "grid grid-cols-[auto_minmax(0,1fr)] gap-x-3.5" : "grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 sm:gap-x-6") : undefined, Boolean(aside) && !compact && "lg:max-w-[760px]")}>{words}</div>
               {aside ? (
-                <Arrive i={first + 2} className="mt-8 shrink-0 lg:mt-0">
+                <Arrive i={first + 2} className={cx(compact ? "mt-5" : "mt-8", "shrink-0 lg:mt-0")}>
                   {aside}
                 </Arrive>
               ) : null}
