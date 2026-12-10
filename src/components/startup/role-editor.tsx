@@ -12,7 +12,8 @@ import type { Requirement, Role, RoleSpec } from "@/core/types";
 import type { FounderNoteView } from "@/learning/lines";
 import { Button, Card, Heading, Hint, TextArea, TextInput, cx, roleTypeWord } from "../ui";
 import { ErrorNote, Segmented, arrive, useAct } from "../ui-client";
-import { Arrive, Raised, SectionHeading } from "../kit";
+import { Arrive, Raised } from "../kit";
+import { PanelHead } from "../kit/tool";
 
 const DEFAULT_QUESTIONS = [
   "Think of the best person you've worked with in a role like this. What had they already done?",
@@ -118,21 +119,21 @@ export function RoleEditor({
 
   return (
     <>
-      <SectionHeading
-        lead="Each line is something a person has done, so Patron can check it against real work. Rewrite them until they sound like you."
+      <PanelHead
+        wide
+        title="What you're looking for"
+        hint="Each line is something a person has done, so Patron can check it against real work. Rewrite them until they sound like you."
         aside={
           <Button aria-expanded={details} onClick={() => setDetails((v) => !v)}>
             {details ? "Done" : "Edit title and details"}
           </Button>
         }
-      >
-        What you&apos;re looking for
-      </SectionHeading>
+      />
       <AnimatePresence initial={false}>
         {details ? (
           // The padding keeps the fields' focus borders inside the box that clips the unfolding.
           <motion.div key="details" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={arrive} className="-mx-1 overflow-hidden px-1">
-            <div className="grid max-w-[784px] gap-3 pb-1 pt-7 sm:grid-cols-[1fr_1fr_auto]">
+            <div className="grid max-w-[784px] gap-3 pb-1 pt-4 sm:grid-cols-[1fr_1fr_auto]">
               <TextInput value={draft.title} onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))} placeholder="Role title" aria-label="Role title" />
               <TextInput value={draft.location} onChange={(e) => setDraft((d) => ({ ...d, location: e.target.value }))} placeholder="Location" aria-label="Location" />
               <Segmented
@@ -149,7 +150,7 @@ export function RoleEditor({
         ) : null}
       </AnimatePresence>
 
-      <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-8 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0">
           {/* The lines themselves: each one a card the founder rewrites, weighs or removes. */}
           <Arrive i={2} className="space-y-3">
@@ -201,7 +202,7 @@ export function RoleEditor({
             ) : null}
           </Arrive>
 
-          <Arrive as="section" i={3} className="mt-12 border-t border-hairline pt-9">
+          <Arrive as="section" i={3} className="mt-9 border-t border-hairline pt-7">
             <Heading as="h3">What does great look like?</Heading>
             <Hint className="mt-1.5 max-w-[62ch]">Answer any of these in a sentence or two. Patron folds your answers into the requirements when you search.</Hint>
             <div className="mt-6 space-y-5">
@@ -221,7 +222,7 @@ export function RoleEditor({
           </Arrive>
 
           {/* Where the lines came from. It is context, so it comes after the things to edit and stays short until asked for. */}
-          <Arrive as="section" i={4} className="mt-12 border-t border-hairline pt-9">
+          <Arrive as="section" i={4} className="mt-9 border-t border-hairline pt-7">
             <Heading as="h3">What Patron read in the posting</Heading>
             <p className={cx("mt-2 max-w-[68ch] text-ink-2", !posting && "line-clamp-2")}>{draft.spec.summary}</p>
             <AnimatePresence initial={false}>
@@ -250,7 +251,7 @@ export function RoleEditor({
           </Arrive>
         </div>
 
-        <Arrive as="aside" i={3} className="space-y-4 lg:sticky lg:top-20 lg:self-start">
+        <Arrive as="aside" i={3} className="space-y-3 lg:sticky lg:top-20 lg:self-start">
           {/* The one thing to do on this page, kept beside the lines while they are edited. */}
           <Raised className="p-5">
             <p className="font-semibold leading-snug text-ink">How many people do you want to meet?</p>
