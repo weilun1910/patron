@@ -7,7 +7,8 @@ import type { Student } from "@/core/types";
 import { listStudents } from "@/server/students";
 import { OwnerLink, ViewOnlyNote } from "@/components/owner-link";
 import { getIntrosForStudent } from "@/server/startups";
-import { introSeer, studentView } from "@/server/ownership";
+import { introSeer, ownerCheckOn, studentView } from "@/server/ownership";
+import { EditDetails } from "@/components/student/edit-details";
 
 export default async function StudentLayout({ children, params }: { children: React.ReactNode; params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -70,7 +71,14 @@ export default async function StudentLayout({ children, params }: { children: Re
         }
         mark={me ? <Avatar name={me.name} photo={photoOf(me)} size={64} /> : undefined}
         title={me?.name}
-        tag={me?.isSample ? <SampleTag /> : undefined}
+        tag={
+          me?.isSample ? (
+            <SampleTag />
+          ) : me && access === "edit" ? (
+            // The student's own profile. Deleting it is for the browser that made it, never a workspace the admin opened.
+            <EditDetails student={{ id: me.id, name: me.name, email: me.email, classYear: me.classYear, major: me.major, photo: photoOf(me) }} canDelete={owner || !ownerCheckOn()} />
+          ) : undefined
+        }
         lead={me ? `${me.major}, class of ${me.classYear}` : undefined}
       />
       <div data-sheet className="mx-auto w-full max-w-[1200px] px-6 pb-24 pt-6">

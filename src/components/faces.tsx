@@ -8,8 +8,8 @@
  *
  * The name is always written next to the mark, so the image itself is hidden from screen readers.
  *
- * A student's photo is resolved on the server from their id (src/core/photos.ts), only where their name is already
- * shown. Never pass one to anything a founder sees before the student approves an intro.
+ * A student's photo is resolved on the server from their row (photoOf in src/core/photos.ts), only where their name is
+ * already shown. Never pass one to anything a founder sees before the student approves an intro.
  */
 import Image from "next/image";
 import type { LogoRef } from "@/core/types";
