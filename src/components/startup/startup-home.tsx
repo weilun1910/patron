@@ -13,6 +13,7 @@ import { Button, LinkButton, Pill, plural, roleTypeWord, stageWord, timeAgo } fr
 import { Working } from "../ui-client";
 import { VerifyCard } from "./home-verify";
 import { CopyNote } from "./copy-note";
+import { EditStartup } from "./edit-startup";
 
 export interface RoleRow {
   role: Role;
@@ -103,7 +104,11 @@ export function StartupHome({ startup, rows, mine }: { startup: Startup & { role
             <p className="px-1 text-small text-ink-3">Posting roles is free. Patron charges $1,000 only when you hire someone you met here.</p>
           </div>
 
-          <Panel i={2} title="Your startup">
+          <Panel
+            i={2}
+            title="Your startup"
+            aside={startup.isSample ? undefined : <EditStartup startupId={startup.id} name={startup.name} oneLiner={startup.oneLiner} stage={startup.stage} />}
+          >
             <p className="text-ink-2">{startup.oneLiner}</p>
             <dl className="mt-4 divide-y divide-hairline border-t border-hairline">
               {facts.map((f) => (

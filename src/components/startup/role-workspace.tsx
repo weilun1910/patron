@@ -20,6 +20,7 @@ import { Arrive, Raised, Well } from "../kit";
 import { Board, Head, PanelHead } from "../kit/tool";
 import { useRun } from "../use-run";
 import { CandidateShortlist } from "./candidate-shortlist";
+import { CloseRole } from "./close-role";
 import { asideCounts, EMPTY_FUNNEL, type FunnelState, MATCH_PACE, MatchFunnel, reduceMatch, settledFunnel } from "./match-funnel";
 import { type RoleDraft, RoleEditor } from "./role-editor";
 
@@ -262,6 +263,8 @@ export function RoleWorkspace({
           blocker && blockerText ? ` The must have people missed most was "${blockerText}", and ${blocker.missed} of ${blocker.of} didn't show it.` : ""
         }`
       : null;
+  // A closed role keeps its last shortlist to read, and searching or asking for intros waits until it reopens.
+  const closed = role.status === "closed";
   // A finished search is four tiles. The whole funnel, dots and reasons, is one click behind them.
   const whole = searching || failed || detail;
 
@@ -273,7 +276,12 @@ export function RoleWorkspace({
             back={{ href: `/startup/${startup.id}`, label: "All roles" }}
             title={role.title}
             aside={
-              view === "match" && !searching ? (
+              closed ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Pill>Closed</Pill>
+                  {startup.isSample ? null : <CloseRole roleId={role.id} status={role.status} />}
+                </div>
+              ) : view === "match" && !searching ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <Button variant={failed ? "secondary" : "quiet"} onClick={() => setView("edit")}>
                     Edit what you&apos;re looking for
@@ -283,7 +291,10 @@ export function RoleWorkspace({
                       Search again
                     </Button>
                   )}
+                  {startup.isSample ? null : <CloseRole roleId={role.id} status={role.status} />}
                 </div>
+              ) : !searching && !startup.isSample ? (
+                <CloseRole roleId={role.id} status={role.status} />
               ) : undefined
             }
           >

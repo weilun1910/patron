@@ -22,11 +22,11 @@ export function CloseRole({ roleId, status }: { roleId: string; status: Role["st
     <div>
       {showConfirm && <p id={hintId} className="mb-2 text-small text-ink-2">Closing withdraws unanswered intro requests.</p>}
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant={showConfirm ? "danger" : "secondary"} disabled={busy}
+        <Button variant={showConfirm ? "danger" : "secondary"} disabled={busy}
           aria-describedby={showConfirm ? hintId : undefined} onClick={submit}>
           {closed ? (busy ? "Reopening" : "Reopen") : busy ? "Closing" : showConfirm ? "Confirm close" : "Close this role"}
         </Button>
-        {showConfirm && <Button size="sm" variant="quiet" disabled={busy} onClick={() => setConfirming(false)}>Cancel</Button>}
+        {showConfirm && <Button variant="quiet" disabled={busy} onClick={() => setConfirming(false)}>Cancel</Button>}
       </div>
       <div aria-live="polite"><ErrorNote>{error}</ErrorNote></div>
     </div>
