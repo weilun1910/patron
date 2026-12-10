@@ -4,9 +4,17 @@
 
 Patron is our proof of concept for matching Yale juniors and seniors with small startups. A student links their work once. A founder gets up to three people whose work fits the role, and each student decides whether to meet them.
 
-![Patron's homepage offers a student entrance and a hiring entrance beside a clinic scheduler excerpt and the anonymous card it supports.](docs/screenshots/home.png)
+![Patron's homepage has a student entrance and a hiring entrance beside a clinic scheduler excerpt and the anonymous card it supports.](docs/screenshots/home.png)
 
-The homepage opens with a film behind two ways in, one for students and one for founders. Scroll down to follow Maya's clinic scheduler through seven steps, each with its own replay button. Change the sample founder's requirements and see who makes the shortlist. "Watch Patron do the reading" plays back a real profile build and a startup search on sample data as they come into view.
+The homepage opens with a short film behind two ways in, one for students and one for founders. The card beside them shows what a founder gets: the student's exact words, with the name left off.
+
+Scroll down to follow Maya's clinic scheduler through seven steps, from linking her work to saying yes to an intro. Each step plays as it comes into view and has its own replay button. You can change the sample founder's requirements and see who makes the shortlist.
+
+![Step six of the walkthrough shows a sample shortlist of three anonymous candidates, with the reasons Patron sent the first one.](docs/screenshots/home-shortlist.png)
+
+"Watch Patron do the reading" plays back a real profile build and a real startup search, both recorded on sample data.
+
+![A recorded run draws quotes from three sources into two projects on a sample student's profile.](docs/screenshots/home-runs.png)
 
 ## What your work shows
 
@@ -22,7 +30,7 @@ You choose which projects count and which startups can see you. Before publishin
 
 Paste a job post and Patron turns it into requirements you can edit. It sets aside requests about grades, school prestige or culture fit. Each shortlisted person comes with reasons tied to their work and a list of things Patron couldn't verify. If nobody meets the requirements, the shortlist is empty.
 
-![A sample hardware role at Phinity Labs returned two people. One has approved an intro and the other is still anonymous, with reasons the founder can read.](docs/screenshots/shortlist.png)
+![A sample hardware role at Phinity Labs. Patron started from 12 published profiles and sent the founder two people, with a note under each step saying why.](docs/screenshots/shortlist.png)
 
 In the demo, a founder tells Patron that a student project only counts as shipped if someone outside the course used it. Patron remembers that for this company's searches. The founder can edit the note or switch it off.
 
