@@ -8,6 +8,7 @@
  * never pass a background, a border, a shadow or a text size.
  */
 import Link from "next/link";
+import { IconArrowLeft } from "../icons";
 import { cx } from "../ui";
 import { Seen } from "./seen";
 
@@ -57,6 +58,15 @@ export function Mark({ children, i = 3 }: { children: React.ReactNode; i?: numbe
 }
 
 /* ---------- the opening and the sheet ---------- */
+
+export function BackLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <Link href={href} className="group inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-sm text-small font-medium text-ink-3 transition-colors hover:text-ink">
+      <IconArrowLeft className="size-3.5 transition-transform duration-200 ease-out-soft group-hover:-translate-x-0.5 motion-reduce:transform-none" />
+      {children}
+    </Link>
+  );
+}
 
 /** Paper coming up over the night ground. Drawn once, by the last night block above the paper (globals.css). */
 function SheetEdge({ by }: { by: "section" | "page" }) {
@@ -111,7 +121,8 @@ export function Opening({
   aside?: React.ReactNode;
   children?: React.ReactNode;
 }) {
-  const body = Boolean(eyebrow || mark || title || lead || aside || children);
+  const body = Boolean(mark || title || lead || aside || children);
+  const headerPadding = tone === "paper" ? "pt-6 md:pt-8" : tall ? "pb-10 pt-12 md:pb-16 md:pt-20" : "pb-8 pt-9 md:pb-10 md:pt-12";
   const first = eyebrow ? 1 : 0;
   const Heading = part === "section" ? "p" : "h1";
   // With a mark, a phone shows it in the title's row and runs the rest the full width under it. From a tablet up
@@ -119,11 +130,6 @@ export function Opening({
   const cell = mark ? "col-span-2 sm:col-span-1 sm:col-start-2" : undefined;
   const words = (
     <>
-      {eyebrow ? (
-        <Arrive i={0} className={cx("mb-3 text-small text-ink-3", cell)}>
-          {eyebrow}
-        </Arrive>
-      ) : null}
       {mark ? (
         <Arrive i={first} as="span" className="flex shrink-0 self-center sm:col-start-1 sm:row-span-4 sm:row-start-1 sm:mt-1 sm:self-start">
           {mark}
@@ -157,16 +163,19 @@ export function Opening({
     <div data-opening={part} data-nav-at={navAt} className={tone === "night" ? "night bg-night" : "bg-paper"}>
       {nav && navAt === "top" ? <div className={cx(WIDE, tone === "night" ? "pt-1.5" : "pt-0")}>{nav}</div> : null}
       {notes ? <div className={cx(WIDE, "flow-root pt-3")}>{notes}</div> : null}
-      {body ? (
-        <header className={cx(WIDE, tone === "paper" ? "pt-6 md:pt-8" : tall ? "pb-10 pt-12 md:pb-16 md:pt-20" : "pb-8 pt-9 md:pb-10 md:pt-12")}>
-          <div className={cx(Boolean(aside) && "lg:flex lg:items-end lg:justify-between lg:gap-16")}>
-            <div className={cx("min-w-0", mark ? "grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 sm:gap-x-6" : undefined, Boolean(aside) && "lg:max-w-[760px]")}>{words}</div>
-            {aside ? (
-              <Arrive i={first + 2} className="mt-8 shrink-0 lg:mt-0">
-                {aside}
-              </Arrive>
-            ) : null}
-          </div>
+      {eyebrow || body ? (
+        <header className={cx(WIDE, body ? headerPadding : "py-1.5")}>
+          {eyebrow ? <Arrive className={cx("text-small text-ink-3", body && "mb-3")}>{eyebrow}</Arrive> : null}
+          {body ? (
+            <div className={cx(Boolean(aside) && "lg:flex lg:items-end lg:justify-between lg:gap-16")}>
+              <div className={cx("min-w-0", mark ? "grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 sm:gap-x-6" : undefined, Boolean(aside) && "lg:max-w-[760px]")}>{words}</div>
+              {aside ? (
+                <Arrive i={first + 2} className="mt-8 shrink-0 lg:mt-0">
+                  {aside}
+                </Arrive>
+              ) : null}
+            </div>
+          ) : null}
         </header>
       ) : null}
       {nav && navAt === "foot" ? (

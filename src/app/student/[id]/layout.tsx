@@ -1,5 +1,5 @@
 import { SubNav } from "@/components/ui-client";
-import { Opening } from "@/components/kit";
+import { BackLink, Opening } from "@/components/kit";
 import { SampleTag } from "@/components/ui";
 import { Avatar } from "@/components/faces";
 import { photoOf } from "@/core/photos";
@@ -13,12 +13,15 @@ export default async function StudentLayout({ children, params }: { children: Re
   const { id } = await params;
   // With the owner check on (src/server/ownership.ts), someone else's profile shows only its anonymous card.
   const { access, owner } = await studentView(id);
+  const backLink = <BackLink href="/student">All students</BackLink>;
   if (access === "preview") {
     return (
       <>
-        <div className="mx-auto w-full max-w-[1200px] px-6 pt-3">
-          <ViewOnlyNote>This is someone else&apos;s profile, so you see the anonymous card founders get. Only the student who made it can open the rest.</ViewOnlyNote>
-        </div>
+        <Opening
+          part="section"
+          notes={<ViewOnlyNote>This is someone else&apos;s profile, so you see the anonymous card founders get. Only the student who made it can open the rest.</ViewOnlyNote>}
+          eyebrow={backLink}
+        />
         <div data-sheet className="mx-auto w-full max-w-[1200px] px-6 pb-24 pt-6">
           {children}
         </div>
@@ -39,6 +42,7 @@ export default async function StudentLayout({ children, params }: { children: Re
       {/* Whose profile this is, on the night ground above the sheet. Only on the student's own pages, where their name already shows. */}
       <Opening
         part="section"
+        eyebrow={backLink}
         navAt="foot"
         nav={
           <SubNav

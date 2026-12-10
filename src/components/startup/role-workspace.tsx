@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { IconArrowLeft, IconMapPin } from "../icons";
+import { IconMapPin } from "../icons";
 import type { LogoRef, Requirement, Role } from "@/core/types";
 import type { FounderCandidate } from "@/match/views";
 import type { MatchRunView } from "@/server/startups";
@@ -17,7 +17,7 @@ import type { FounderNoteView } from "@/learning/lines";
 import { Button, Card, Pill, SampleTag, cx, plural, roleTypeWord, timeAgo } from "../ui";
 import { ErrorNote, arrive, useAct, leave } from "../ui-client";
 import { StartupLogo } from "../faces";
-import { Arrive, Opening, Raised, Section, SectionHeading, Well } from "../kit";
+import { Arrive, BackLink, Opening, Raised, Section, SectionHeading, Well } from "../kit";
 import { useRun } from "../use-run";
 import { CandidateShortlist } from "./candidate-shortlist";
 import { asideCounts, EMPTY_FUNNEL, type FunnelState, MATCH_PACE, MatchFunnel, reduceMatch, settledFunnel } from "./match-funnel";
@@ -266,11 +266,10 @@ export function RoleWorkspace({
       <main>
         <Opening
           eyebrow={
-            <Link href={`/startup/${startup.id}`} className="group inline-flex items-center gap-1.5 rounded-sm font-medium text-ink-3 transition-colors hover:text-ink">
-              <IconArrowLeft className="size-3.5 transition-transform duration-200 ease-out-soft group-hover:-translate-x-0.5 motion-reduce:transform-none" />
+            <BackLink href={`/startup/${startup.id}`}>
               <StartupLogo name={startup.name} logo={startup.logo} size={20} />
               Roles at {startup.name}
-            </Link>
+            </BackLink>
           }
           title={role.title}
           tag={startup.isSample ? <SampleTag /> : undefined}

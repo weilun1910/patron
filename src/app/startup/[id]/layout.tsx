@@ -1,5 +1,5 @@
 import { StartupSubNav } from "@/components/startup/home-subnav";
-import { Opening } from "@/components/kit";
+import { BackLink, Opening } from "@/components/kit";
 import { OwnerLink } from "@/components/owner-link";
 import { getIntrosForStartup } from "@/server/startups";
 import { startupView } from "@/server/ownership";
@@ -24,7 +24,13 @@ export default async function StartupLayout({ children, params }: { children: Re
   return (
     <>
       {/* The startup's tabs, on the night ground right under the top bar. Each page under them brings its own opening. */}
-      <Opening part="section" nav={<StartupSubNav startupId={id} waiting={waiting} />} notes={owner ? <OwnerLink subjectId={id} what="startup" /> : undefined} />
+      <Opening
+        part="section"
+        eyebrow={<BackLink href="/startup">All startups</BackLink>}
+        navAt="foot"
+        nav={<StartupSubNav startupId={id} waiting={waiting} />}
+        notes={owner ? <OwnerLink subjectId={id} what="startup" /> : undefined}
+      />
       <div data-sheet className="mx-auto w-full max-w-[1200px] px-6 pb-24 pt-6">
         {children}
       </div>
