@@ -417,6 +417,13 @@ function Column({ plan, f, rest, name, width, sel, onPick }: ViewProps & { width
   // Where a person will stand. While the pool is filtered it says who is left, since the sentence above says who went.
   const slotLine = f.cur === plan.filterAt ? (st.filterP < 0.45 || !plan.left ? "" : `${plan.pool - plan.left} of ${plan.pool} are open to this role`) : poolLine(plan, f, st);
   const quiet = "text-ink-3";
+  // The first seconds, before anyone's work is read, have no sentence and nobody to show. The column opens on the
+  // whole list of requirements instead, arriving one by one, then the pool and who is left in it, and hands over to
+  // the three places below as the first person's work is opened.
+  const firstRead = plan.people.length ? Math.min(...plan.people.map((p) => p.judgingAt)) : plan.shortlistAt >= 0 ? plan.shortlistAt : plan.endAt;
+  const into = rest || firstRead < 0 ? 1 : span(prog(f, firstRead), 0, 0.5);
+  const gone = f.cur > plan.filterAt || st.filterP >= 0.45 ? plan.left : 0;
+  const aside = f.cur >= plan.retrievalAt && plan.retrievalAt >= 0 ? plan.unread : 0;
   return (
     <div className="mx-auto w-full max-w-[520px]">
       <div style={{ opacity: span(st.roleP, 0, 0.2) }}>
@@ -424,89 +431,125 @@ function Column({ plan, f, rest, name, width, sel, onPick }: ViewProps & { width
         <p className="mt-0.5 font-serif text-[27px] leading-[31px] tracking-[-0.012em] text-ink">{plan.title}</p>
       </div>
 
-      <div className="relative mt-5 pl-[30px]">
-        <span aria-hidden className="absolute bottom-3 left-[5px] top-2 w-px bg-line" style={{ opacity: span(st.roleP, 0.2, 0.5) }} />
-
-        {/* the requirement, in full */}
-        <div className="relative" style={{ minHeight: room.req + 24, opacity: span(st.roleP, 0.25, 0.6) }}>
-          <span aria-hidden className={cx("absolute -left-[30px] top-[27px] size-[11px] rounded-full border-[1.5px]", reading ? (tone === "ink" ? "border-ink" : "border-ember") : "border-ink-2", !req?.must ? "bg-surface" : reading ? (tone === "ink" ? "bg-ink" : "bg-ember") : "bg-ink-2")} />
-          <div className="flex items-center justify-between gap-3">
-            <p className={cx("text-[12.5px] leading-5", quiet)}>{req?.must ? "Must-have" : "Nice to have"}</p>
-            <p aria-hidden className="flex items-center gap-1.5">
-              {plan.reqs.map((r) => {
-                const lv = who ? levelAt(plan, who, r.id, rest ? Infinity : f.cur) : undefined;
-                const here = r.id === req?.id;
-                return <span key={r.id} className={cx("block rounded-full", here ? "size-2" : "size-1.5", lv === undefined ? "bg-line" : lv >= 2 ? (here && tone === "ember" ? "bg-ember" : "bg-ink") : lv === 1 ? "bg-ink-3" : "border border-ink-3 bg-transparent")} />;
+      {/* The opening and the column share one cell, so the band keeps its height when one gives way to the other. */}
+      <div className="grid grid-cols-[minmax(0,1fr)]">
+        {into < 1 ? (
+          <div className="mt-5 [grid-area:1/1]" style={{ opacity: 1 - into }}>
+            <p className="min-h-[75px] font-serif text-[18px] leading-[25px] text-ink-2">{narrationAt(plan, f, st, name)}</p>
+            <ul className="relative mt-3 pl-[30px]">
+              <span aria-hidden className="absolute bottom-5 left-[5px] top-2 w-px bg-line" style={{ opacity: span(st.roleP, 0.2, 0.5) }} />
+              {plan.reqs.map((r, i) => {
+                const p = span(st.roleP, 0.16 + i * 0.12, 0.34 + i * 0.12);
+                const head = i === 0 || plan.reqs[i - 1].must !== r.must;
+                return (
+                  <li key={r.id} className="relative pb-3" style={{ opacity: p, transform: `translateY(${(1 - p) * 6}px)` }}>
+                    {head ? <p className={cx("text-[12.5px] leading-5", quiet)}>{r.must ? "Must-have" : "Nice to have"}</p> : null}
+                    <span aria-hidden className={cx("absolute -left-[30px] size-[11px] rounded-full border-[1.5px] border-ink-2", r.must ? "bg-ink-2" : "bg-surface")} style={{ top: head ? 25 : 5 }} />
+                    <p className="text-[15px] leading-[21px] text-ink">{r.short}</p>
+                  </li>
+                );
               })}
-            </p>
+            </ul>
+            <div className="pt-1" style={{ opacity: span(st.filterP, 0, 0.2) }}>
+              {plan.pool <= 48 ? (
+                <p aria-hidden className="flex flex-wrap gap-[7px]">
+                  {Array.from({ length: plan.pool }, (_, i) => {
+                    const out = i >= plan.pool - gone || (i >= plan.pool - gone - aside && aside > 0);
+                    return <span key={i} className={cx("block size-[9px] rounded-full border-[1.5px] transition-colors duration-300", out ? "border-line" : "border-ink-2")} />;
+                  })}
+                </p>
+              ) : null}
+              <p className="mt-2 min-h-5 text-[13.5px] leading-5 text-ink-2">{slotLine || students(plan.pool)}</p>
+            </div>
           </div>
-          <p className="mt-1 text-[15px] leading-[21px] text-ink">{req?.label}</p>
-        </div>
+        ) : null}
 
-        {/* the piece of work, and its sentence right under the requirement it backs */}
-        <div className="relative mt-4" style={{ minHeight: room.quote }}>
-          <span aria-hidden className={cx("absolute -left-[29px] top-[5px] size-[9px] rounded-[1.5px] border-[1.5px]", reading?.kind === "quote" ? (tone === "ink" ? "border-ink bg-ink" : "border-ember bg-ember") : reading ? "border-ember bg-surface" : "border-line bg-surface")} style={{ opacity: st.filterP > 0 || reading ? 1 : 0 }} />
-          {reading ? (
-            <figure style={{ opacity: readP }}>
-              <p className={cx("text-[12.5px] leading-5", tone === "ink" ? quiet : "text-ember-ink")}>{reading.kind === "quote" ? `A piece of ${name(reading.level.alias)}'s work` : "No piece of work"}</p>
-              <blockquote className={cx("mt-1 text-pretty font-serif text-[18px] leading-[25px]", reading.kind === "quote" ? "text-ink" : "text-ink-2")}>{reading.kind === "quote" ? `"${reading.text}"` : `Nothing in ${name(reading.level.alias)}'s work shows this one.`}</blockquote>
-              <figcaption className={cx("mt-2 text-[13.5px] leading-5", tone === "ink" ? "text-ink-2" : "text-ember-ink")}>{fitWords(plan, reading.level)}</figcaption>
-            </figure>
-          ) : (
-            <p className="font-serif text-[18px] leading-[25px] text-ink-2">{narration}</p>
-          )}
-        </div>
+        <div className="[grid-area:1/1]" style={{ opacity: into, visibility: into > 0 ? undefined : "hidden" }}>
+          <div className="relative mt-5 pl-[30px]">
+            <span aria-hidden className="absolute bottom-3 left-[5px] top-2 w-px bg-line" style={{ opacity: span(st.roleP, 0.2, 0.5) }} />
 
-        {/* whose it is */}
-        <div className="relative mt-3 min-h-[40px]">
-          <span aria-hidden className={cx("absolute -left-[31px] top-[4px] size-[13px] rounded-full border-[1.5px]", !person ? "border-line bg-surface" : st.done && person.rank > 0 ? "border-moss bg-moss" : st.active ? "border-ember bg-surface" : "border-ink-2 bg-surface")} style={{ opacity: st.filterP > 0 ? 1 : 0 }} />
-          {person ? (
-            <>
-              <p className="text-[15px] font-medium leading-5 text-ink">{name(person.alias)}</p>
-              {sub ? <p className={cx("text-[12.5px] leading-[18px]", sub.tone === "ember" ? "text-ember-ink" : sub.tone === "moss" ? "text-moss-ink" : quiet)}>{sub.text}</p> : null}
-            </>
-          ) : (
-            <p className="text-[15px] leading-5 text-ink-2">{slotLine}</p>
-          )}
-        </div>
-      </div>
+            {/* the requirement, in full */}
+            <div className="relative" style={{ minHeight: room.req + 24, opacity: span(st.roleP, 0.25, 0.6) }}>
+              <span aria-hidden className={cx("absolute -left-[30px] top-[27px] size-[11px] rounded-full border-[1.5px]", reading ? (tone === "ink" ? "border-ink" : "border-ember") : "border-ink-2", !req?.must ? "bg-surface" : reading ? (tone === "ink" ? "bg-ink" : "bg-ember") : "bg-ink-2")} />
+              <div className="flex items-center justify-between gap-3">
+                <p className={cx("text-[12.5px] leading-5", quiet)}>{req?.must ? "Must-have" : "Nice to have"}</p>
+                <p aria-hidden className="flex items-center gap-1.5">
+                  {plan.reqs.map((r) => {
+                    const lv = who ? levelAt(plan, who, r.id, rest ? Infinity : f.cur) : undefined;
+                    const here = r.id === req?.id;
+                    return <span key={r.id} className={cx("block rounded-full", here ? "size-2" : "size-1.5", lv === undefined ? "bg-line" : lv >= 2 ? (here && tone === "ember" ? "bg-ember" : "bg-ink") : lv === 1 ? "bg-ink-3" : "border border-ink-3 bg-transparent")} />;
+                  })}
+                </p>
+              </div>
+              <p className="mt-1 text-[15px] leading-[21px] text-ink">{req?.label}</p>
+            </div>
 
-      {/* the pool in one line, then the shortlist to pick from */}
-      <div className="mt-4 border-t border-hairline pt-3">
-        <p className="min-h-5 text-[13.5px] leading-5 text-ink-2">{person || st.done ? poolLine(plan, f, st) : ""}</p>
-        <ul className="mt-1" style={{ opacity: st.settle, visibility: st.done ? undefined : "hidden" }}>
-          {[...plan.best.keys()].map((alias) => {
-            const on = alias === sel;
-            const listed = plan.shortlist.includes(alias);
-            return (
-              <li key={alias}>
-                <button type="button" disabled={!rest} aria-pressed={on} onClick={() => onPick(alias)} className="flex min-h-11 w-full items-center gap-3 rounded-[8px] text-left outline-offset-2">
-                  <span aria-hidden className={cx("ml-px size-[11px] shrink-0 rounded-full", listed ? "bg-moss" : "border-[1.5px] border-ink-2", on && "outline outline-[1.5px] outline-offset-[3px] outline-ink")} />
-                  <span className={cx("text-[15px] leading-5", on ? "font-medium text-ink" : "text-ink-2")}>{name(alias)}</span>
-                  <span className={cx("ml-auto text-[13px] leading-5", on ? "text-ink-2" : quiet)}>{on ? "Showing" : "Show their sentence"}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-        <div style={{ visibility: rest ? undefined : "hidden" }}>
-          <button type="button" disabled={!rest} aria-expanded={open} aria-controls={listId} onClick={() => setOpen(!open)} className="min-h-11 text-[13.5px] leading-5 text-ink-2 underline decoration-line underline-offset-4 outline-offset-2">
-            {open ? "Hide the requirements" : `See all ${plan.reqs.length} requirements`}
-          </button>
-          <ul id={listId} hidden={!open || !rest} className="pb-1">
-            {plan.reqs.map((r) => {
-              const lv = plan.people.find((p) => p.alias === sel)?.final.get(r.id) ?? 0;
-              return (
-                <li key={r.id} className="flex items-baseline justify-between gap-4 border-t border-hairline py-2.5">
-                  <span className="text-[14px] leading-5 text-ink">
-                    {r.label}
-                    <span className={cx("block text-[12.5px]", quiet)}>{r.must ? "Must-have" : "Nice to have"}</span>
-                  </span>
-                  <span className={cx("shrink-0 text-[13px] leading-5", lv >= 2 ? "font-medium text-ink" : "text-ink-2")}>{LEVEL_WORDS[lv]}</span>
-                </li>
-              );
-            })}
-          </ul>
+            {/* the piece of work, and its sentence right under the requirement it backs */}
+            <div className="relative mt-4" style={{ minHeight: room.quote }}>
+              <span aria-hidden className={cx("absolute -left-[29px] top-[5px] size-[9px] rounded-[1.5px] border-[1.5px]", reading?.kind === "quote" ? (tone === "ink" ? "border-ink bg-ink" : "border-ember bg-ember") : reading ? "border-ember bg-surface" : "border-line bg-surface")} style={{ opacity: st.filterP > 0 || reading ? 1 : 0 }} />
+              {reading ? (
+                <figure style={{ opacity: readP }}>
+                  <p className={cx("text-[12.5px] leading-5", tone === "ink" ? quiet : "text-ember-ink")}>{reading.kind === "quote" ? `A piece of ${name(reading.level.alias)}'s work` : "No piece of work"}</p>
+                  <blockquote className={cx("mt-1 text-pretty font-serif text-[18px] leading-[25px]", reading.kind === "quote" ? "text-ink" : "text-ink-2")}>{reading.kind === "quote" ? `"${reading.text}"` : `Nothing in ${name(reading.level.alias)}'s work shows this one.`}</blockquote>
+                  <figcaption className={cx("mt-2 text-[13.5px] leading-5", tone === "ink" ? "text-ink-2" : "text-ember-ink")}>{fitWords(plan, reading.level)}</figcaption>
+                </figure>
+              ) : (
+                <p className="font-serif text-[18px] leading-[25px] text-ink-2">{narration}</p>
+              )}
+            </div>
+
+            {/* whose it is */}
+            <div className="relative mt-3 min-h-[40px]">
+              <span aria-hidden className={cx("absolute -left-[31px] top-[4px] size-[13px] rounded-full border-[1.5px]", !person ? "border-line bg-surface" : st.done && person.rank > 0 ? "border-moss bg-moss" : st.active ? "border-ember bg-surface" : "border-ink-2 bg-surface")} style={{ opacity: st.filterP > 0 ? 1 : 0 }} />
+              {person ? (
+                <>
+                  <p className="text-[15px] font-medium leading-5 text-ink">{name(person.alias)}</p>
+                  {sub ? <p className={cx("text-[12.5px] leading-[18px]", sub.tone === "ember" ? "text-ember-ink" : sub.tone === "moss" ? "text-moss-ink" : quiet)}>{sub.text}</p> : null}
+                </>
+              ) : (
+                <p className="text-[15px] leading-5 text-ink-2">{slotLine}</p>
+              )}
+            </div>
+          </div>
+
+          {/* the pool in one line, then the shortlist to pick from */}
+          <div className="mt-4 border-t border-hairline pt-3">
+            <p className="min-h-5 text-[13.5px] leading-5 text-ink-2">{person || st.done ? poolLine(plan, f, st) : ""}</p>
+            <ul className="mt-1" style={{ opacity: st.settle, visibility: st.done ? undefined : "hidden" }}>
+              {[...plan.best.keys()].map((alias) => {
+                const on = alias === sel;
+                const listed = plan.shortlist.includes(alias);
+                return (
+                  <li key={alias}>
+                    <button type="button" disabled={!rest} aria-pressed={on} onClick={() => onPick(alias)} className="flex min-h-11 w-full items-center gap-3 rounded-[8px] text-left outline-offset-2">
+                      <span aria-hidden className={cx("ml-px size-[11px] shrink-0 rounded-full", listed ? "bg-moss" : "border-[1.5px] border-ink-2", on && "outline outline-[1.5px] outline-offset-[3px] outline-ink")} />
+                      <span className={cx("text-[15px] leading-5", on ? "font-medium text-ink" : "text-ink-2")}>{name(alias)}</span>
+                      <span className={cx("ml-auto text-[13px] leading-5", on ? "text-ink-2" : quiet)}>{on ? "Showing" : "Show their sentence"}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <div style={{ visibility: rest ? undefined : "hidden" }}>
+              <button type="button" disabled={!rest} aria-expanded={open} aria-controls={listId} onClick={() => setOpen(!open)} className="min-h-11 text-[13.5px] leading-5 text-ink-2 underline decoration-line underline-offset-4 outline-offset-2">
+                {open ? "Hide the requirements" : `See all ${plan.reqs.length} requirements`}
+              </button>
+              <ul id={listId} hidden={!open || !rest} className="pb-1">
+                {plan.reqs.map((r) => {
+                  const lv = plan.people.find((p) => p.alias === sel)?.final.get(r.id) ?? 0;
+                  return (
+                    <li key={r.id} className="flex items-baseline justify-between gap-4 border-t border-hairline py-2.5">
+                      <span className="text-[14px] leading-5 text-ink">
+                        {r.label}
+                        <span className={cx("block text-[12.5px]", quiet)}>{r.must ? "Must-have" : "Nice to have"}</span>
+                      </span>
+                      <span className={cx("shrink-0 text-[13px] leading-5", lv >= 2 ? "font-medium text-ink" : "text-ink-2")}>{LEVEL_WORDS[lv]}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          </div>
         </div>
       </div>
     </div>
