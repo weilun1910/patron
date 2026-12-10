@@ -282,7 +282,7 @@ export function raisedClass({ lift, on, extra }: { lift?: boolean; on?: boolean;
   return cx(
     "rounded-card bg-raised",
     on ? "shadow-raise ring-2 ring-ink" : "shadow-raise",
-    lift && "transition-[box-shadow,transform] duration-200 ease-out-soft hover:-translate-y-0.5 hover:shadow-raise-hover active:translate-y-0 active:shadow-raise motion-reduce:transform-none motion-reduce:transition-none",
+    lift && "transition-[box-shadow,translate] duration-200 ease-out-soft hover:-translate-y-0.5 hover:shadow-raise-hover active:translate-y-0 active:shadow-raise motion-reduce:translate-none motion-reduce:transition-none",
     extra,
   );
 }
