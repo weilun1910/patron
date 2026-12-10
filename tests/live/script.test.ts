@@ -91,3 +91,20 @@ describe("a replay of an older build", () => {
     expect(linesUpTo(rec(together, ["This run kept no step-by-step timings, so the steps follow the order Patron reads in."]), 1, false).some((l) => l.at === -1)).toBe(false);
   });
 });
+
+describe("a search's captions", () => {
+  const search = (pool: number, eligible: number): Recording => ({
+    ...rec([
+      { kind: "role", at: 0, requirements: [{ id: "r1", text: "Has shipped an app", kind: "must", weight: 3 }], pool },
+      { kind: "filter", at: 10, eligible, left: [{ reason: "Not open to this kind of role", count: pool - eligible }] },
+    ]),
+    kind: "search",
+    student: null,
+    pool,
+  });
+
+  it("calls the pool students", () => {
+    expect(linesUpTo(search(11, 7), 1, true).at(-1)?.text).toBe("7 of 11 students can be considered");
+    expect(linesUpTo(search(1, 1), 1, true).at(-1)?.text).toBe("1 of 1 student can be considered");
+  });
+});

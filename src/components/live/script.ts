@@ -248,7 +248,7 @@ export function linesUpTo(rec: Recording, upto: number, hideNames: boolean): Lin
         finish();
         const left = step.left.reduce((n, l) => n + l.count, 0);
         const top = [...step.left].sort((a, b) => b.count - a.count).filter((l) => l.count > 0)[0];
-        out.push({ at: i, state: "now", text: `${step.eligible} of ${count(rec.pool, "person", "people")} can be considered`, sub: left ? `${left} left out${top && top.count === left ? `. ${top.reason}` : " by the rules"}` : "Nobody left out by a rule" });
+        out.push({ at: i, state: "now", text: `${step.eligible} of ${count(rec.pool, "student")} can be considered`, sub: left ? `${left} left out${top && top.count === left ? `. ${top.reason}` : " by the rules"}` : "Nobody left out by a rule" });
         break;
       }
       case "retrieval":

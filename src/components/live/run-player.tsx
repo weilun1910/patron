@@ -449,7 +449,7 @@ function Counts({ rec, cur, className }: { rec: Recording; cur: number; classNam
     const shortlist = upto.findLast((s) => s.kind === "shortlist");
     const judged = upto.filter((s) => s.kind === "judged").length;
     items = [
-      [String(rec.pool), rec.pool === 1 ? "person" : "people"],
+      [String(rec.pool), rec.pool === 1 ? "student" : "students"],
       [filter?.kind === "filter" ? String(filter.eligible) : "-", "considered"],
       [String(judged), "judged"],
       [shortlist?.kind === "shortlist" ? String(shortlist.aliases.length) : "-", "shortlisted"],

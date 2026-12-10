@@ -60,15 +60,16 @@ export function SearchWeb({ rec, frame: f, layout: L, script: S, hideNames, rest
   const poolScale = L.pool.length / Math.max(1, cast.pool);
   const eligibleDots = filter ? Math.round(filter.eligible * poolScale) : L.pool.length;
   const keptDots = retrieval ? Math.round(retrieval.kept * poolScale) : eligibleDots;
+  const pool = `${cast.pool} ${cast.pool === 1 ? "student" : "students"}`;
   const poolWords = retrieval
     ? judged.size >= retrieval.kept || ended
-      ? `${retrieval.kept} judged of ${cast.pool} people`
+      ? `${retrieval.kept} judged of ${pool}`
       : judged.size
         ? `${judged.size} of ${retrieval.kept} judged so far`
-        : `${retrieval.kept} of ${cast.pool} people to judge`
+        : `${retrieval.kept} of ${pool} to judge`
     : filter
-      ? `${filter.eligible} of ${cast.pool} people can be considered`
-      : `${cast.pool} people`;
+      ? `${filter.eligible} of ${pool} can be considered`
+      : pool;
   const rolePrg = prog(f, S.roleAt);
   const restThread = restKey ? levels.get(restKey) : undefined;
 
