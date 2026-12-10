@@ -60,7 +60,6 @@ export function Journey() {
       <section id="how" className="scroll-mt-16 pt-20 md:pt-28">
         <div className="md:pl-16">
           <h2 className="text-[1.625rem] font-semibold leading-[2rem] tracking-[-0.012em] text-ink sm:text-title">How your work becomes an intro</h2>
-          <p className="mt-2 max-w-[58ch] text-ink-2">Seven steps, shown with one made-up student, Maya, and one made-up startup, Fernway. Most of what you see below can be clicked, and whatever you change in Fernway&apos;s job post carries on into its search and its shortlist.</p>
         </div>
         {/* The margin beside the shortlist on very wide screens (home.css, "Sides") follows who is on it. */}
         <div ref={ref} className="relative mt-12 md:mt-16 md:pl-16" style={{ "--hv2-side-quotes": founderMargin(search.shortlist) } as CSSProperties}>
