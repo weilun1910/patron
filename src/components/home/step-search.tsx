@@ -61,7 +61,7 @@ export function StepSearch({ search, edited }: { search: SampleSearch; edited: b
       n={5}
       who="patron"
       title="Patron searches, then checks each person's work against every requirement."
-      lead="Preferences are checked on both sides before anyone's work is read. Then Patron reads each remaining person's evidence against each requirement and gives it a level in words. A person is sent only when every must have comes out Solid or Strong, and their levels, counted by how much each requirement matters, come out nearly Solid on average."
+      lead="Preferences are checked on both sides before anyone's work is read. Then Patron reads each remaining person's evidence against each requirement and gives it a level in words. A person is sent only when every must have comes out Solid or Strong."
     >
       <div ref={ref}>
         <Panel caption={edited ? "Fernway's search, with your changes" : "Fernway's search"} replay={{ ...replay, done: settled }}>

@@ -51,7 +51,7 @@ export function StepLink({ off, onOff }: { off: Set<string>; onOff: (next: Set<s
       n={1}
       who="student"
       title="Link your work once."
-      lead="Add a repo, a link, a PDF, or a few lines about work you can't link. You choose which of them Patron may read. After this there's no resume to tailor and nothing to apply to."
+      lead="Add a repo, a link, a PDF, or a few lines about work you can't link. You choose which of them Patron may read."
     >
       <div ref={ref}>
         <Panel caption="Maya's sources" replay={{ ...replay, done: settled }}>

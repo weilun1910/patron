@@ -25,7 +25,7 @@ export function After() {
       </span>
       <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-x-16 gap-y-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         <h2 className="max-w-[24ch] text-balance text-[1.625rem] font-semibold leading-[2rem] tracking-[-0.012em] text-ink sm:text-title">Yale&apos;s career office sees how it turns out.</h2>
-        <p className="max-w-[54ch] text-body text-ink-2 lg:pt-1.5">Its dashboard counts every step from shortlist to hire and names the startups involved. A student never appears on it by name.</p>
+        <p className="max-w-[54ch] text-body text-ink-2 lg:pt-1.5">Its dashboard counts every step from shortlist to hire and names the startups involved.</p>
       </div>
       <div ref={ref} className="mt-8">
         <Panel caption="The career office dashboard" replay={{ ...replay, done: grown }}>

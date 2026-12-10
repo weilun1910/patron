@@ -63,7 +63,7 @@ export function StepYes({ requirements }: { requirements: Requirement[] }) {
       n={7}
       who="student"
       title="You decide who gets your name."
-      lead="An intro request shows you the startup, the role and which of your work caught the founder's eye. Approving shares your name, Yale email and full profile. Declining shares nothing, and the founder isn't told why."
+      lead="An intro request shows you the startup, the role and which of your work caught the founder's eye. Approving shares your name, Yale email and full profile."
     >
       <div ref={panel}>
         <Panel
