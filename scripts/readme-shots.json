@@ -2,7 +2,7 @@
   {"name": "home", "route": "/", "height": 900, "wait": 9000},
   {"name": "home-shortlist", "route": "/", "height": 1000, "scrollTo": "Up to three people", "after": 7000},
   {"name": "home-runs", "route": "/", "height": 960, "scrollTo": "Watch Patron", "after": 9000, "offset": 110},
-  {"name": "student-work", "route": "/student/stu_omar-haddad", "height": 1120},
+  {"name": "student-work", "route": "/student/stu_omar-haddad", "height": 1120, "wait": 9000},
   {"name": "student-preview", "route": "/student/stu_omar-haddad/preview", "height": 1030},
   {"name": "shortlist", "route": "/startup/su_0vp7knl47d4y/roles/role_x269h01sgnmq", "height": 1360, "wait": 5000},
   {"name": "learned", "route": "/startup/su_gnkler9z4tnt/learned", "height": 800},
