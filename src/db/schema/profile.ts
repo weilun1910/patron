@@ -19,6 +19,12 @@ export const students = pgTable("students", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   /** Set when the admin page removes the profile: it leaves every list, search and shortlist until put back. */
   removedAt: timestamp("removed_at", { withTimezone: true }),
+  /**
+   * The photo the student uploaded (src/core/photo-keys.ts): a random file name like "Xk3...q.jpg", stored privately
+   * under data/photos/ (or the same path in Blob) and served only to people who may see the name. null means no
+   * upload, so src/core/photos.ts falls back to the hand-kept list. "" means the student removed their photo.
+   */
+  photoKey: text("photo_key"),
 });
 
 /** One event for each time a student makes their profile public. */

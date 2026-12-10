@@ -42,11 +42,23 @@ export async function createStudentAction(input: { name: string; email: string; 
     return s;
   });
 }
-/* Your details (src/server/student-details.ts). It checks the owner itself. */
+/* Your details and photo (src/server/student-details.ts). Each one checks the owner itself. */
 export async function updateStudentAction(studentId: string, patch: { name?: string; email?: string; classYear?: number; major?: string }) {
   return guard(async () => {
     const s = await details.updateStudent(String(studentId ?? ""), { name: patch?.name, email: patch?.email, classYear: patch?.classYear, major: patch?.major });
     return { name: s.name, email: s.email, classYear: s.classYear, major: s.major };
+  });
+}
+export async function setStudentPhotoAction(studentId: string, form: FormData) {
+  return guard(async () => {
+    const file = form instanceof FormData ? form.get("photo") : null;
+    if (!(file instanceof Blob)) throw new Error("No photo was sent.");
+    return details.setStudentPhoto(String(studentId ?? ""), new Uint8Array(await file.arrayBuffer()));
+  });
+}
+export async function removeStudentPhotoAction(studentId: string) {
+  return guard(async () => {
+    await details.removeStudentPhoto(String(studentId ?? ""));
   });
 }
 const PUBLIC_SOURCE_KINDS = ["github_repo", "url", "pdf", "text"] as const;

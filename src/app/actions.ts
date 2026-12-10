@@ -18,6 +18,8 @@ function unwrap<A extends unknown[], T>(action: (...args: A) => Promise<T | Fail
 
 export const createStudentAction = unwrap(server.createStudentAction);
 export const updateStudentAction = unwrap(server.updateStudentAction);
+export const setStudentPhotoAction = unwrap(server.setStudentPhotoAction);
+export const removeStudentPhotoAction = unwrap(server.removeStudentPhotoAction);
 export const addSourceAction = unwrap(server.addSourceAction);
 export const setSourceReadAllowedAction = unwrap(server.setSourceReadAllowedAction);
 export const removeSourceAction = unwrap(server.removeSourceAction);

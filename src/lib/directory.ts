@@ -59,5 +59,5 @@ export async function loadStudentDirectory(): Promise<DirectoryEntry[]> {
   return students
     .slice()
     .sort(byWhoToChoose)
-    .map((s) => ({ id: s.id, name: s.name, detail: `${s.major}, class of ${s.classYear}`, isSample: s.isSample, photo: photoOf(s.id) }));
+    .map((s) => ({ id: s.id, name: s.name, detail: `${s.major}, class of ${s.classYear}`, isSample: s.isSample, photo: photoOf(s) }));
 }

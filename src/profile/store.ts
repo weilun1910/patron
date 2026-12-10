@@ -40,6 +40,7 @@ export function toStudent(r: StudentRow): Student {
     anonymizedHeadline: r.anonymizedHeadline,
     anonymizedBullets: r.anonymizedBullets ?? [],
     createdAt: r.createdAt.toISOString(),
+    photoKey: r.photoKey ?? null,
   };
 }
 

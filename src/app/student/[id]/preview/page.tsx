@@ -65,7 +65,7 @@ export default async function PreviewPage({ params }: { params: Promise<{ id: st
             <PreviewCard
               name={student.name}
               email={student.email}
-              photo={photoOf(student.id)}
+              photo={photoOf(student)}
               headline={preview.headline}
               bullets={preview.bullets ?? []}
               evidence={evidence}

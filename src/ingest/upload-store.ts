@@ -1,5 +1,5 @@
 /**
- * Where uploaded PDFs are kept.
+ * Where uploaded PDFs and student photos are kept.
  *
  * On a laptop they are files under data/uploads/<studentId>/. A host like Vercel has no disk that lasts from one
  * request to the next, so there they go to a private Vercel Blob store instead, under the same path. The locator
@@ -13,6 +13,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { SkipSourceError } from "./types";
 import { UPLOADS_DIR, readResolved } from "./paths";
+import { photoPathname, photoTypeOfKey } from "../core/photo-keys";
 
 type Env = Record<string, string | undefined>;
 
@@ -77,4 +78,51 @@ export async function deleteUpload(locator: string): Promise<void> {
   if (!pathname || !blobConfigured()) return;
   const { del } = await import("@vercel/blob");
   await del(pathname);
+}
+
+/* ---------------- student photos ---------------- */
+
+// A photo is kept like a PDF: privately in Blob when it is configured, otherwise on disk. Its path is data/photos/<file>
+// (photoPathname in src/core/photo-keys.ts), outside public/, so Next never serves it by itself, and outside
+// data/uploads/, so it can never be added as a source. Only /api/photo/<file> reads it, after checking who is asking.
+
+/** Saves a photo's bytes under its file name. */
+export async function savePhoto(key: string, bytes: Uint8Array, rootDir: string): Promise<void> {
+  const pathname = photoPathname(key);
+  if (blobConfigured()) {
+    const { put } = await import("@vercel/blob");
+    await put(pathname, Buffer.from(bytes), { access: "private", contentType: photoTypeOfKey(key), addRandomSuffix: false });
+    return;
+  }
+  const abs = path.resolve(rootDir, pathname);
+  await fs.mkdir(path.dirname(abs), { recursive: true });
+  await fs.writeFile(abs, bytes);
+}
+
+/** A photo's bytes, or null when there is no such file. */
+export async function readPhoto(key: string, rootDir: string): Promise<Buffer | null> {
+  const pathname = photoPathname(key);
+  if (blobConfigured()) {
+    const { get } = await import("@vercel/blob");
+    const result = await get(pathname, { access: "private" });
+    if (!result || result.statusCode !== 200 || !result.stream) return null;
+    return Buffer.from(await new Response(result.stream).arrayBuffer());
+  }
+  try {
+    return await fs.readFile(path.resolve(rootDir, pathname));
+  } catch (e) {
+    if ((e as { code?: string }).code === "ENOENT") return null;
+    throw e;
+  }
+}
+
+/** Deletes a photo's bytes. A file that is already gone is fine. */
+export async function deletePhoto(key: string, rootDir: string): Promise<void> {
+  const pathname = photoPathname(key);
+  if (blobConfigured()) {
+    const { del } = await import("@vercel/blob");
+    await del(pathname);
+    return;
+  }
+  await fs.rm(path.resolve(rootDir, pathname), { force: true });
 }

@@ -46,6 +46,8 @@ export const Student = z.object({
   anonymizedHeadline: z.string().nullable(), // "Junior, CS + Economics. Built a budgeting app with 400 users."
   anonymizedBullets: z.array(z.string()).default([]),
   createdAt: z.string(),
+  /** The uploaded photo's file name, "" once removed, null for none (src/core/photos.ts decides what shows). */
+  photoKey: z.string().nullable().optional(),
 });
 export type Student = z.infer<typeof Student>;
 

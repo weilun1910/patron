@@ -1,10 +1,13 @@
 /**
- * The rules for a student's own details, with no database: what a valid change is, and how the anonymous headline's
- * opening follows the class year and major.
+ * The rules for a student's own details and photo, with no database: what a valid change is, how the anonymous
+ * headline's opening follows the class year and major, what a photo file must be, and who may get an uploaded photo.
  */
 import { describe, expect, it } from "vitest";
-import { cleanDetails, detailsProblems, swapHeadlinePrefix } from "../../src/core/student-details";
+import { cleanDetails, detailsProblems, mayServePhoto, swapHeadlinePrefix } from "../../src/core/student-details";
+import { PHOTO_ACCEPT, isPhotoKey, newPhotoKey, photoPathname, photoTypeOfKey, photoUrl, sniffPhoto } from "../../src/core/photo-keys";
+import { photoOf } from "../../src/core/photos";
 import { headlinePrefix } from "../../src/profile/lint";
+import type { StudentAccess } from "../../src/core/owner-keys";
 
 const good = { name: "Ada Quill", email: "ada@yale.edu", classYear: 2027, major: "Computer Science" };
 
@@ -49,5 +52,77 @@ describe("the headline's opening", () => {
     expect(swapHeadlinePrefix("Built a payments ledger.", "Senior, economics.")).toBe("Built a payments ledger.");
     expect(swapHeadlinePrefix(null, "Senior, economics.")).toBeNull();
     expect(swapHeadlinePrefix("Junior, engineering.", "Senior, economics.")).toBe("Senior, economics.");
+  });
+});
+
+describe("photo files", () => {
+  it("get a random name with nothing from the student in it", () => {
+    const a = newPhotoKey("jpg");
+    const b = newPhotoKey("jpg");
+    expect(a).not.toBe(b);
+    expect(isPhotoKey(a)).toBe(true);
+    expect(a).toMatch(/^[A-Za-z0-9_-]{32}\.jpg$/);
+    expect(photoUrl(a)).toBe(`/api/photo/${a}`);
+    expect(photoPathname(a)).toBe(`data/photos/${a}`);
+    expect(photoTypeOfKey(newPhotoKey("webp"))).toBe("image/webp");
+  });
+
+  it("refuse anything that could leave the photos folder", () => {
+    for (const bad of ["../x.jpg", "stu_abc.jpg", `${"a".repeat(32)}.svg`, `${"a".repeat(32)}.jpg/..`, "", null]) expect(isPhotoKey(bad)).toBe(false);
+    expect(() => photoPathname("../../.env.local")).toThrow();
+  });
+
+  it("are JPEG, PNG or WebP by their own bytes, whatever they claim to be", () => {
+    expect(sniffPhoto(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0]))).toBe("jpg");
+    expect(sniffPhoto(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]))).toBe("png");
+    expect(sniffPhoto(new Uint8Array([0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4, 0x57, 0x45, 0x42, 0x50]))).toBe("webp");
+    expect(sniffPhoto(new TextEncoder().encode("GIF89a......"))).toBeNull();
+    expect(sniffPhoto(new TextEncoder().encode("<svg xmlns='http://www.w3.org/2000/svg'></svg>"))).toBeNull();
+    expect(sniffPhoto(new TextEncoder().encode("<html><script>alert(1)</script>"))).toBeNull();
+    expect(sniffPhoto(new Uint8Array([0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4, 0x57, 0x41, 0x56, 0x45]))).toBeNull();
+    expect(PHOTO_ACCEPT).toBe("image/jpeg,image/png,image/webp");
+  });
+});
+
+describe("photoOf", () => {
+  const key = newPhotoKey("png");
+  it("shows an upload over the list, the initials once removed, and the list otherwise", () => {
+    expect(photoOf({ id: "stu_nobody", photoKey: key })).toBe(`/api/photo/${key}`);
+    expect(photoOf({ id: "stu_felix", photoKey: key })).toBe(`/api/photo/${key}`);
+    expect(photoOf({ id: "stu_felix", photoKey: "" })).toBeNull();
+    expect(photoOf({ id: "stu_felix", photoKey: null })).toBe(photoOf("stu_felix"));
+    expect(photoOf({ id: "stu_nobody" })).toBeNull();
+    // A value in the column that isn't a photo file name never becomes a path.
+    expect(photoOf({ id: "stu_nobody", photoKey: "../../secret.jpg" })).toBeNull();
+  });
+});
+
+describe("who may get an uploaded photo", () => {
+  const ask = (o: Partial<{ exists: boolean; removed: boolean; admin: boolean; checkOn: boolean; access: StudentAccess; intro: boolean }>) =>
+    mayServePhoto({
+      exists: o.exists ?? true,
+      removed: o.removed ?? false,
+      admin: o.admin ?? false,
+      checkOn: o.checkOn ?? true,
+      access: async () => o.access ?? "none",
+      approvedIntro: async () => o.intro ?? false,
+    });
+
+  it("lets in whoever may see the name", async () => {
+    expect(await ask({ access: "edit" })).toBe(true);
+    expect(await ask({ access: "view" })).toBe(true);
+    expect(await ask({ access: "shown" })).toBe(true);
+    expect(await ask({ admin: true })).toBe(true);
+    expect(await ask({ admin: true, removed: true })).toBe(true);
+    expect(await ask({ checkOn: false, access: "none" })).toBe(true);
+    expect(await ask({ access: "preview", intro: true })).toBe(true);
+  });
+
+  it("turns everyone else away", async () => {
+    expect(await ask({ exists: false, admin: true })).toBe(false);
+    expect(await ask({ removed: true, access: "edit" })).toBe(false);
+    expect(await ask({ removed: true, checkOn: false })).toBe(false);
+    expect(await ask({ access: "preview" })).toBe(false);
+    expect(await ask({ access: "none" })).toBe(false);
   });
 });

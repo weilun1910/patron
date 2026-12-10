@@ -1,7 +1,8 @@
 /**
- * A student's own details (name, email, class year, major). Pure, so the edit form, the server and the tests read the
- * same rules. The server side is src/server/student-details.ts.
+ * A student's own details (name, email, class year, major) and who may see their uploaded photo. Pure, so the edit
+ * form, the server and the tests read the same rules. The server side is src/server/student-details.ts.
  */
+import type { StudentAccess } from "./owner-keys";
 
 /** The class years a student can pick. The onboarding form (src/components/student/onboarding-form.tsx) offers the same two. */
 export const CLASS_YEARS = [2027, 2028] as const;
@@ -52,4 +53,24 @@ export function swapHeadlinePrefix(headline: string | null, nextPrefix: string):
   if (!m) return headline;
   const rest = headline.slice(m[0].length);
   return rest ? `${nextPrefix} ${rest}` : nextPrefix;
+}
+
+/**
+ * Whether the person asking may get a student's uploaded photo: only someone who may already see that student's name.
+ * - nobody, for a photo that isn't on file or a student the admin page removed (the admin excepted);
+ * - the admin, who sees every name on the admin page;
+ * - anyone on a laptop copy with the owner check off, where every student's own pages are open to the one person using it;
+ * - with the check on, whoever may open the student's own pages: the owner (edit), anyone on a sample (view), and a
+ *   teammate on a real profile's shared view (shown), all of which show the name at the top;
+ * - a founder whose intro with the student is approved, and whose intros page shows the name right now.
+ * Everyone else gets the same "not found" as a file that doesn't exist.
+ */
+export async function mayServePhoto(f: { exists: boolean; removed: boolean; admin: boolean; checkOn: boolean; access: () => Promise<StudentAccess>; approvedIntro: () => Promise<boolean> }): Promise<boolean> {
+  if (!f.exists) return false;
+  if (f.admin) return true;
+  if (f.removed) return false;
+  if (!f.checkOn) return true;
+  const access = await f.access();
+  if (access === "edit" || access === "view" || access === "shown") return true;
+  return f.approvedIntro();
 }

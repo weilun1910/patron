@@ -23,7 +23,7 @@ const CARD = `${P}cand_a`;
 const INTRO = `${P}intro_a`;
 // Random like the real file names, and built at runtime so no fixed string in the repo is it.
 const FILE = ["w7xq", "2mfd"].join("");
-vi.mock("../../src/core/photos", () => ({ photoOf: (id: string) => (id === "stu_tsph_a" ? `/people/${["w7xq", "2mfd"].join("")}.jpg` : null), photoFiles: () => [] }));
+vi.mock("../../src/core/photos", () => ({ photoOf: (s: string | { id: string }) => ((typeof s === "string" ? s : s.id) === "stu_tsph_a" ? `/people/${["w7xq", "2mfd"].join("")}.jpg` : null), photoFiles: () => [] }));
 
 const spec = {
   summary: "Builds bookkeeping software.",

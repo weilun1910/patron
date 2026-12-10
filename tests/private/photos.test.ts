@@ -1,6 +1,7 @@
 /**
  * A student's photo shows only where their name does. Checked three ways, with no database and no model:
- * - the founder's card and intro row carry the photo only once the student approves, and lose it with the name;
+ * - the founder's card and intro row carry the photo only once the student approves, and lose it with the name, for a
+ *   photo on the hand-kept list and for one the student uploaded alike;
  * - only the files that already return names import src/core/photos.ts, and no browser code reaches it;
  * - every photo in the list is a real file with a credit line.
  */
@@ -11,7 +12,19 @@ import { describe, expect, it, vi } from "vitest";
 // A made-up photo for the made-up student below. The file name is random on purpose, like the real ones.
 const FILE = ["k3v9", "qz71"].join("");
 const PHOTO = `/people/${FILE}.jpg`;
-vi.mock("../../src/core/photos", () => ({ photoOf: (id: string) => (id === "stu_q" ? `/people/${["k3v9", "qz71"].join("")}.jpg` : null), photoFiles: () => [] }));
+// An uploaded photo's file name, as src/core/photo-keys.ts makes them: random, nothing from the student id.
+const KEY = `${["Zq4", "Lw9", "Tn2", "Xc7", "Pd1", "Mh8", "Ry5", "Kb3", "Vf6", "Gs0", "Jt"].join("")}.webp`;
+const UPLOAD = `/api/photo/${KEY}`;
+// The listed photo comes from this stand-in. An upload goes through the real photoOf, which is what decides.
+vi.mock("../../src/core/photos", async (real: () => Promise<typeof import("../../src/core/photos")>) => {
+  const r = await real();
+  return {
+    ...r,
+    photoOf: (s: string | { id: string; photoKey?: string | null }) =>
+      typeof s !== "string" && s.photoKey != null ? r.photoOf(s) : (typeof s === "string" ? s : s.id) === "stu_q" ? `/people/${["k3v9", "qz71"].join("")}.jpg` : null,
+    photoFiles: () => [],
+  };
+});
 
 const { studentAccess } = await import("../../src/intros/access");
 const { cardViewFor, guardTermsFor, introViewFor } = await import("../../src/intros/intros");
@@ -22,7 +35,7 @@ const startup = { id: "su_1", name: "Ledgerline", domain: "ledgerline.com", webs
 const role = { type: "internship" as const };
 const roleRef = { id: "role_1", title: "Engineer" };
 
-function bundle(prefs: Record<string, unknown> = {}): StudentBundle {
+function bundle(prefs: Record<string, unknown> = {}, photoKey: string | null = null): StudentBundle {
   const now = new Date("2026-12-01T00:00:00Z");
   return {
     student: {
@@ -39,6 +52,7 @@ function bundle(prefs: Record<string, unknown> = {}): StudentBundle {
       anonymizedBullets: [],
       anonymizedEvidence: [],
       createdAt: now,
+      photoKey,
     },
     sources: [{ id: "src_1", studentId: "stu_q", kind: "github_repo", label: "github.com/quinnz/ledger", locator: "quinnz/ledger", readAllowed: true, status: "read", error: null, contentHash: "h1", lastReadAt: now }],
     artifacts: [{ id: "art_1", sourceId: "src_1", studentId: "stu_q", kind: "repo", title: "ledger", url: "https://github.com/quinnz/ledger", text: "", trust: "verified", contentHash: "a1", meta: {} }],
@@ -70,11 +84,22 @@ function card(): CandidateRecord {
 }
 
 const intro = (status: string) => ({ id: "intro_1", status, stage: "intro", founderNote: null, requestedAt: new Date(), respondedAt: new Date() });
-const hasPhoto = (v: unknown) => JSON.stringify(v).includes(FILE) || JSON.stringify(v).includes("/people/");
+const STEM = KEY.replace(/\.webp$/, "");
+const hasPhoto = (v: unknown) => ["/people/", "/api/photo", FILE, STEM].some((x) => JSON.stringify(v).includes(x));
 
-describe("the founder's card and intro row", () => {
-  const b = bundle();
+const KINDS = [
+  { kind: "a photo on the list", key: null, PHOTO, FILE },
+  { kind: "a photo the student uploaded", key: KEY, PHOTO: UPLOAD, FILE: STEM },
+];
+
+describe.each(KINDS)("the founder's card and intro row, with $kind", ({ key, PHOTO, FILE }) => {
+  const bundle_ = (prefs: Record<string, unknown> = {}) => bundle(prefs, key);
+  const b = bundle_();
   const open = studentAccess(b, startup, role, new Set());
+
+  it("uses the photo the student has", () => {
+    expect(introViewFor(intro("approved"), card(), roleRef, [], open, b).revealed?.photo).toBe(PHOTO);
+  });
 
   it("carry no photo on the anonymous card, before an intro or while one is waiting", () => {
     const anonymous = cardViewFor(card(), open, b, null, null)!;
@@ -98,13 +123,28 @@ describe("the founder's card and intro row", () => {
     const withdrawn = introViewFor(intro("closed"), card(), roleRef, [], studentAccess(b, startup, role, new Set(["su_1"])), b);
     expect(withdrawn.revealed).toBeNull();
     expect(hasPhoto(withdrawn)).toBe(false);
-    const blocked = bundle({ blockedCompanies: ["Ledgerline"] });
+    const blocked = bundle_({ blockedCompanies: ["Ledgerline"] });
     const v = introViewFor(intro("approved"), card(), roleRef, [], studentAccess(blocked, startup, role, new Set()), blocked);
     expect(hasPhoto(v)).toBe(false);
   });
 
   it("count the photo's file name as identifying, so Patron's own text can't carry it either", () => {
     expect(guardTermsFor(b).strings).toEqual(expect.arrayContaining([PHOTO, FILE]));
+  });
+});
+
+describe("an uploaded photo", () => {
+  it("wins over the list, and once removed shows the initials even for a student on the list", () => {
+    expect(introViewFor(intro("approved"), card(), roleRef, [], studentAccess(bundle({}, KEY), startup, role, new Set()), bundle({}, KEY)).revealed?.photo).toBe(UPLOAD);
+    const removed = bundle({}, "");
+    const v = introViewFor(intro("approved"), card(), roleRef, [], studentAccess(removed, startup, role, new Set()), removed);
+    expect(v.revealed).toMatchObject({ name: "Quinn Zephyrine", photo: null });
+    expect(hasPhoto(v)).toBe(false);
+  });
+
+  it("has an address with nothing from the student in it", () => {
+    expect(UPLOAD).not.toContain("stu_q");
+    expect(UPLOAD.startsWith("/api/photo/")).toBe(true);
   });
 });
 

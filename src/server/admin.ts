@@ -21,7 +21,8 @@ import { logoOf } from "@/core/logos";
 import { photoOf } from "@/core/photos";
 import type { LogoRef } from "@/core/types";
 import { publicMessage } from "@/lib/action-result";
-import { blobConfigured, deleteUpload, uploadPathname } from "@/ingest/upload-store";
+import { blobConfigured, deletePhoto, deleteUpload, uploadPathname } from "@/ingest/upload-store";
+import { isPhotoKey } from "@/core/photo-keys";
 import { FIXTURES_DIR, UPLOADS_DIR } from "@/ingest/paths";
 import { canGrantOpen, grantOpen } from "./admin-access";
 import { forgetInstallation, getConnection } from "@/profile/private-repos";
@@ -114,7 +115,7 @@ export async function adminStudents(which: "live" | "removed" | { id: string } =
     removedAt: iso(s.removedAt),
     sources: src.get(s.id) ?? 0,
     evidence: ev.get(s.id) ?? 0,
-    photo: photoOf(s.id),
+    photo: photoOf(s),
   }));
 }
 
@@ -275,7 +276,7 @@ export async function adminStartup(startupId: string): Promise<AdminStartupDetai
   const [runs, ins, acts, copyList] = await Promise.all([
     roleIds.length ? db.select().from(matchRuns).where(inArray(matchRuns.roleId, roleIds)).orderBy(desc(matchRuns.startedAt)) : Promise.resolve([]),
     db
-      .select({ i: intros, roleTitle: roles.title, studentName: students.name })
+      .select({ i: intros, roleTitle: roles.title, studentName: students.name, studentPhotoKey: students.photoKey })
       .from(intros)
       .innerJoin(roles, eq(roles.id, intros.roleId))
       .innerJoin(students, eq(students.id, intros.studentId))
@@ -296,7 +297,7 @@ export async function adminStartup(startupId: string): Promise<AdminStartupDetai
       const done = mine.find((x) => x.status === "done");
       return { id: r.id, title: r.title, type: r.type, status: r.status, createdAt: r.createdAt.toISOString(), searches: mine.length, lastSearchAt: iso(mine[0]?.startedAt), lastShortlisted: done ? done.shortlisted : null };
     }),
-    introList: ins.map((r) => ({ id: r.i.id, roleTitle: r.roleTitle, studentName: r.studentName, studentId: r.i.studentId, studentPhoto: photoOf(r.i.studentId), status: r.i.status, at: r.i.requestedAt.toISOString() })),
+    introList: ins.map((r) => ({ id: r.i.id, roleTitle: r.roleTitle, studentName: r.studentName, studentId: r.i.studentId, studentPhoto: photoOf({ id: r.i.studentId, photoKey: r.studentPhotoKey }), status: r.i.status, at: r.i.requestedAt.toISOString() })),
     copyList,
     actions: acts,
   };
@@ -440,10 +441,11 @@ export async function deleteForGood(kind: SubjectKind, id: string, typedName: st
   if (typed !== s.name.trim().replace(/\s+/g, " ")) throw new Error("Type the name exactly as it's shown to delete it.");
   const files = kind === "student" ? await uploadsOf(id) : [];
   const github = kind === "student" ? await getConnection(id) : null;
+  const photo = kind === "student" ? (await db.select({ key: students.photoKey }).from(students).where(eq(students.id, id)))[0]?.key : null;
 
   const { rows, logId, detail } = await db.transaction(async (tx) => {
     const out = await deleteRowsOf(tx, kind, id);
-    const detail = { rows: Object.values(out).reduce((a, b) => a + b, 0), files: files.length };
+    const detail = { rows: Object.values(out).reduce((a, b) => a + b, 0), files: files.length + (isPhotoKey(photo) ? 1 : 0) };
     return { rows: out, detail, logId: await logAction(tx, { action: "delete", kind, id, name: s.name, isSample: s.isSample, copyOf: s.sampleOf, detail }) };
   });
 
@@ -457,10 +459,19 @@ export async function deleteForGood(kind: SubjectKind, id: string, typedName: st
       console.error(`[admin] could not delete an uploaded file of ${id}:`, e instanceof Error ? e.message : e);
     }
   }
+  // The photo they uploaded, if any (src/core/photo-keys.ts). Counted with the files if it can't be deleted.
+  if (isPhotoKey(photo)) {
+    try {
+      await deletePhoto(photo, process.cwd());
+    } catch (e) {
+      filesFailed++;
+      console.error(`[admin] could not delete the photo of ${id}:`, e instanceof Error ? e.message : e);
+    }
+  }
   if (filesFailed) await db.update(adminActions).set({ detail: { ...detail, filesFailed } }).where(eq(adminActions.id, logId));
   // The connection row went with the student. Take Patron off their GitHub account too, so nothing is left there.
   if (github) await forgetInstallation(github.installationId);
-  return { rows, files: files.length - filesFailed, filesFailed };
+  return { rows, files: detail.files - filesFailed, filesFailed };
 }
 
 /* ---------------- open a workspace ---------------- */

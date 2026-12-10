@@ -68,7 +68,7 @@ export default async function StudentLayout({ children, params }: { children: Re
             </>
           ) : undefined
         }
-        mark={me ? <Avatar name={me.name} photo={photoOf(me.id)} size={64} /> : undefined}
+        mark={me ? <Avatar name={me.name} photo={photoOf(me)} size={64} /> : undefined}
         title={me?.name}
         tag={me?.isSample ? <SampleTag /> : undefined}
         lead={me ? `${me.major}, class of ${me.classYear}` : undefined}

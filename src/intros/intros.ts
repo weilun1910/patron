@@ -343,8 +343,11 @@ async function founderContextFor(rows: CandidateRow[]): Promise<{
 /** Approved means identity may be shown. Closed intros keep what was already revealed, unless the student has since withdrawn or blocked. */
 const revealedStatus = (s: string) => s === "approved" || s === "closed";
 
-/** Who the student is, for a founder after they approve: the one place a founder's view gets a name or a photo. */
-const identityOf = (b: StudentBundle): RevealedIdentity => ({ name: b.student.name, email: b.student.email, classYear: b.student.classYear, major: b.student.major, photo: photoOf(b.student.id) });
+/**
+ * Who the student is, for a founder after they approve: the one place a founder's view gets a name or a photo. Read
+ * from the student's row each time, so a name, email or photo the student changes since shows here too.
+ */
+const identityOf = (b: StudentBundle): RevealedIdentity => ({ name: b.student.name, email: b.student.email, classYear: b.student.classYear, major: b.student.major, photo: photoOf(b.student) });
 
 /** Founder cards for rows already past `recheckConsent`. Every card is built against the student's access right now. */
 export async function founderCandidates(rows: CandidateRow[]): Promise<FounderCandidate[]> {
@@ -481,7 +484,7 @@ export interface GuardTerms {
  */
 export function guardTermsFor(b: StudentBundle): GuardTerms {
   const idn = identityFor(b);
-  const strings = identifyingStrings({ studentId: b.student.id, name: b.student.name, email: b.student.email, handles: idn.handles, urls: idn.urls, photo: photoOf(b.student.id) });
+  const strings = identifyingStrings({ studentId: b.student.id, name: b.student.name, email: b.student.email, handles: idn.handles, urls: idn.urls, photo: photoOf(b.student) });
   return { strings: [...new Set([...strings, ...idn.terms.phrases, ...idn.terms.looseTokens])], exact: idn.terms.exactTokens };
 }
 
