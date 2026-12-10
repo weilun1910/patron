@@ -25,7 +25,7 @@ const TABS: Array<{ id: Tab; label: string; line: string }> = [
   {
     id: "profile",
     label: "A student's profile",
-    line: "This is a sample student's profile.",
+    line: "This is a sample student's profile, but a real run.",
   },
   {
     id: "search",
