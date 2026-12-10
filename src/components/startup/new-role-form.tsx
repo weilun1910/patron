@@ -98,7 +98,7 @@ export function NewRoleForm({ startupId }: { startupId: string }) {
             onChange={(e) => setText(e.target.value)}
             placeholder="Paste the posting: what the role is, what the person will do, and what you're looking for."
             aria-label="Text of the job post"
-            className="min-h-[280px]"
+            className="min-h-48 sm:min-h-[280px]"
           />
         )}
         {mode === "url" ? <p className="mt-2 text-label text-ink-3">Most job boards work, like Ashby, Greenhouse, Lever or your own careers page. If a page won&apos;t open, paste the text instead.</p> : null}
@@ -116,11 +116,11 @@ export function NewRoleForm({ startupId }: { startupId: string }) {
           {working ? (
             <motion.div key="reading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade} aria-live="polite">
               <Working>Reading the posting and turning it into things a person has done.</Working>
-              <div className="mt-4 space-y-2.5" aria-hidden>
+              <div className="mt-4 divide-y divide-hairline rounded-control bg-floor" aria-hidden>
                 {[92, 78, 85, 64].map((w, i) => (
-                  <div key={i} className="flex items-center gap-3 rounded-control border border-hairline bg-surface px-3 py-3">
-                    <span className="size-4 shrink-0 rounded-full bg-sunken" />
-                    <span className="reading h-2.5 rounded-full bg-sunken" style={{ width: `${w}%`, animationDelay: `${i * 0.18}s` }} />
+                  <div key={i} className="flex min-h-10 items-center gap-3 px-3">
+                    <span className="size-4 shrink-0 rounded-full bg-line" />
+                    <span className="reading h-2.5 rounded-full bg-line" style={{ width: `${w}%`, animationDelay: `${i * 0.18}s` }} />
                   </div>
                 ))}
               </div>
