@@ -1,4 +1,4 @@
-import { Title } from "@/components/ui";
+import { About, Board } from "@/components/kit/tool";
 import { LiveRoom } from "@/components/admin/live-room";
 import { adminPage } from "@/server/admin-access";
 import { recentRuns, recordRun, resolveRun } from "@/server/recorder";
@@ -18,12 +18,9 @@ export default async function AdminLive({ searchParams }: { searchParams: Promis
   const first = asked ?? (runs.find((r) => r.status === "running") ?? runs.find((r) => r.status === "done") ?? runs[0])?.runId;
   const recording = first ? await recordRun(first) : null;
   return (
-    <>
-      <Title>Live</Title>
-      <p className="mt-1.5 max-w-[680px] text-ink-2">Patron reading a student&apos;s work or running a search, step by step, with the real quotes and evidence. When nothing is going on, it replays the latest run.</p>
-      <div className="mt-6">
-        <LiveRoom initialRuns={runs} initialRecording={recording} pinned={!!asked} />
-      </div>
-    </>
+    <Board>
+      <About title="Live">Patron reading a student&apos;s work or running a search, step by step, with the real quotes and evidence. When nothing is going on, it replays the latest run.</About>
+      <LiveRoom initialRuns={runs} initialRecording={recording} pinned={!!asked} />
+    </Board>
   );
 }

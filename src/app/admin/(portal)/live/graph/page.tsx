@@ -5,7 +5,7 @@ import { NotPublic, publicRecording } from "@/core/public-recording";
 import type { Recording } from "@/core/recording";
 import { ReplayTabs } from "@/components/home/replay-tabs";
 import saved from "@/components/home/replay/sample-build.json";
-import { Title } from "@/components/ui";
+import { About, Board } from "@/components/kit/tool";
 import { adminPage } from "@/server/admin-access";
 import { recentRuns, recordRun } from "@/server/recorder";
 import { GraphCheck } from "./graph-check";
@@ -63,11 +63,12 @@ export default async function AdminLiveGraph({ searchParams }: { searchParams: P
     }
   }
   return (
-    <>
-      <Title>The search graph</Title>
-      <p className="mt-1.5 max-w-[680px] text-ink-2">How a sample search looks as a graph on the homepage, in the form a visitor&apos;s browser gets. {note}</p>
+    <Board>
+      <About show title="The search graph">
+        How a sample search looks as a graph on the homepage, in the form a visitor&apos;s browser gets. {note}
+      </About>
       {files.length ? (
-        <p className="mt-3 flex max-w-[860px] flex-wrap gap-x-3 gap-y-1 text-small text-ink-3">
+        <p className="mb-6 flex max-w-[860px] flex-wrap gap-x-3 gap-y-1 text-small text-ink-3">
           <span>Public files:</span>
           {files.map((f) => (
             <Link key={f} href={`?file=${f}`} className={f === q.file ? "font-medium text-ink" : "hover:text-ink"}>
@@ -76,9 +77,7 @@ export default async function AdminLiveGraph({ searchParams }: { searchParams: P
           ))}
         </p>
       ) : null}
-      <div className="mt-8">
-        {rec ? <GraphCheck key={q.file ?? q.run ?? "latest"} recording={rec} /> : <p className="text-ink-3">{problem || `There's no finished sample search to play${q.run ? " for that run" : ""}.`}</p>}
-      </div>
+      {rec ? <GraphCheck key={q.file ?? q.run ?? "latest"} recording={rec} /> : <p className="text-ink-3">{problem || `There's no finished sample search to play${q.run ? " for that run" : ""}.`}</p>}
       {rec ? (
         <section className="mt-14 max-w-[1200px] border-t border-hairline pt-8" data-graph-tabs>
           <h2 className="text-small font-medium text-ink-3">As the homepage band, with the profile beside it</h2>
@@ -87,6 +86,6 @@ export default async function AdminLiveGraph({ searchParams }: { searchParams: P
           </div>
         </section>
       ) : null}
-    </>
+    </Board>
   );
 }

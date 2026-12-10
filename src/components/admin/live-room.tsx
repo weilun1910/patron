@@ -11,6 +11,7 @@
 import { useEffect, useRef, useState } from "react";
 import { personName, startupName, type Recording } from "@/core/recording";
 import type { RunListItem } from "@/server/recorder";
+import { Panel } from "../kit/tool";
 import { RunPlayer } from "../live/run-player";
 import { buttonClass, cx, EmptyState } from "../ui";
 import { Toggle } from "../ui-client";
@@ -131,9 +132,10 @@ export function LiveRoom({ initialRuns, initialRecording, pinned: startPinned = 
     <>
       <div ref={room} className={cx("flex flex-col bg-paper", full ? "h-dvh w-full px-10 pb-8 pt-7" : "", fallback && "fixed inset-0 z-[60]")}>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-          <div className="min-w-0 flex-1">
+          {/* On a phone the line that says what is playing has the row to itself, with the controls under it. */}
+          <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
             {title ? (
-              <p className="truncate text-small text-ink-2">
+              <p className="text-small text-ink-2 sm:truncate">
                 <span className="font-medium text-ink">{title.lead}</span>
                 <span suppressHydrationWarning>, {title.time}</span>
               </p>
@@ -155,7 +157,8 @@ export function LiveRoom({ initialRuns, initialRecording, pinned: startPinned = 
             </button>
           )}
         </div>
-        <div className={cx("mt-5", full ? "min-h-0 flex-1" : "h-[clamp(440px,calc(100dvh-370px),640px)]")}>
+        {/* The height leaves room for the bar, the admin strip and the lines above it, so the player's controls stay on screen. */}
+        <div className={cx("mt-4", full ? "min-h-0 flex-1" : "h-[clamp(440px,calc(100dvh-372px),640px)]")}>
           {rec ? (
             <RunPlayer key={playerKey(rec, playKey)} recording={rec} hideNames={hideNames} autoplay />
           ) : (
@@ -165,21 +168,35 @@ export function LiveRoom({ initialRuns, initialRecording, pinned: startPinned = 
       </div>
 
       {!full ? (
-        <section className="mt-10">
-          <h2 className="text-heading font-semibold text-ink">Recent runs</h2>
-          <p className="mt-1 text-small text-ink-3">Pick one to play it. A run going now is at the top.</p>
-          <ul className="mt-3 divide-y divide-hairline rounded-card border border-hairline bg-surface">
+        <Panel flush className="mt-6" title="Recent runs" hint="Pick one to play it. A run going now is at the top.">
+          <ul className="divide-y divide-hairline border-t border-hairline">
             {runs.map((r) => {
               const on = rec?.runId === r.runId;
               return (
                 <li key={r.runId}>
-                  <button type="button" onClick={() => void open(r.runId, true)} className={cx("flex w-full items-center gap-4 px-4 py-2.5 text-left transition-colors hover:bg-sunken/50", on && "bg-sunken/60")}>
-                    <span className="w-[104px] shrink-0 text-label text-ink-3">{KIND_WORD[r.kind]}</span>
-                    <span className="min-w-0 flex-1 truncate text-small font-medium text-ink">{whoOf(r, hideNames)}</span>
-                    <span className="shrink-0 text-label text-ink-3" suppressHydrationWarning>
-                      {when(r.startedAt)}
+                  {/* One line from a tablet up. On a phone the name comes first and keeps the width, with the kind and the time under it. */}
+                  <button
+                    type="button"
+                    onClick={() => void open(r.runId, true)}
+                    aria-current={on ? "true" : undefined}
+                    className={cx(
+                      "grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-0.5 px-5 py-3 text-left transition-colors hover:bg-sunken/50 focus-visible:-outline-offset-2! sm:grid-cols-[104px_minmax(0,1fr)_auto_76px] sm:px-6 sm:py-2.5",
+                      on && "bg-sunken/60",
+                    )}
+                  >
+                    <span className="min-w-0 text-small font-medium text-ink sm:col-start-2 sm:row-start-1 sm:truncate">{whoOf(r, hideNames)}</span>
+                    <span className="col-start-1 row-start-2 flex gap-x-3 text-label text-ink-3 sm:contents">
+                      <span className="sm:col-start-1 sm:row-start-1">{KIND_WORD[r.kind]}</span>
+                      <span className="tabular-nums sm:col-start-3 sm:row-start-1" suppressHydrationWarning>
+                        {when(r.startedAt)}
+                      </span>
                     </span>
-                    <span className={cx("inline-flex w-[76px] shrink-0 items-center justify-end gap-1.5 text-label", r.status === "running" ? "text-ember-ink" : r.status === "failed" ? "text-ink-3" : "text-ink-2")}>
+                    <span
+                      className={cx(
+                        "col-start-2 row-span-2 row-start-1 inline-flex items-center justify-end gap-1.5 text-label sm:col-start-4 sm:row-span-1",
+                        r.status === "running" ? "text-ember-ink" : r.status === "failed" ? "text-ink-3" : "text-ink-2",
+                      )}
+                    >
                       {r.status === "running" ? <span className="pulse-dot size-1.5 rounded-full bg-ember" /> : null}
                       {r.status === "running" ? "Going now" : r.status === "failed" ? "Stopped" : "Done"}
                     </span>
@@ -188,7 +205,7 @@ export function LiveRoom({ initialRuns, initialRecording, pinned: startPinned = 
               );
             })}
           </ul>
-        </section>
+        </Panel>
       ) : null}
     </>
   );
