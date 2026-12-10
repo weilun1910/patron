@@ -37,6 +37,10 @@ Before any text reaches a model, `scrubContacts` in `src/ingest/scrub.ts` remove
 
 PDFs arrive through `POST /api/upload`, which saves them to `data/uploads/<studentId>/`. `isOwnUploadLocator` in `src/ingest/paths.ts` makes sure a student can only add a PDF from their own folder.
 
+A public source keeps its ID when the student edits it. Add and edit use the same input rules. A rename keeps the last read and its evidence. Replacing the content clears its artifacts, quotes and suggestions in the same transaction as the edit. Work that still has quotes from another source stays on the graph. Generated wording that depended on the old source comes back after the next read.
+
+The drawer starts a profile build with the source ID in the run's saved stats. The reader and its cleanup cover just that source, including when a worker resumes the run. The final graph and founder summary use all the evidence that remains.
+
 ## Reading a private repo
 
 A student can add a private repo they pick on GitHub. Patron pulls out general skills and ways of working from it, the student checks every line, and a founder only ever sees a general claim with a "Private repo" label.

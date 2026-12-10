@@ -10,32 +10,27 @@ vi.mock("../../src/db/client", () => {
   type Cond = { op: "eq"; col: string; val: unknown } | { op: "and"; parts: Cond[] };
   const match = (r: Run, c: Cond | undefined): boolean =>
     !c ? true : c.op === "and" ? c.parts.every((p) => match(r, p)) : (r as unknown as Record<string, unknown>)[c.col] === c.val;
-  return {
-    ready: async () => {},
-    db: {
-      insert: () => ({
-        values: (v: Run) => ({
-          onConflictDoNothing: async () => {
-            if (!state.runs.has(v.id)) state.runs.set(v.id, { ...v, startedAt: new Date() });
-          },
+  const query = {
+    insert: () => ({
+      values: async (v: Run) => { state.runs.set(v.id, { ...v, startedAt: new Date() }); },
+    }),
+    select: () => ({
+      from: () => ({
+        where: (c: Cond) => ({
+          for: async () => [],
+          orderBy: async () => [...state.runs.values()].filter((r) => match(r, c)).sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime()),
         }),
       }),
-      select: () => ({
-        from: () => ({
-          where: (c: Cond) => ({
-            orderBy: async () => [...state.runs.values()].filter((r) => match(r, c)).sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime()),
-          }),
-        }),
+    }),
+    update: () => ({
+      set: (patch: Partial<Run>) => ({
+        where: async (c: Cond) => {
+          for (const r of state.runs.values()) if (match(r, c)) Object.assign(r, patch);
+        },
       }),
-      update: () => ({
-        set: (patch: Partial<Run>) => ({
-          where: async (c: Cond) => {
-            for (const r of state.runs.values()) if (match(r, c)) Object.assign(r, patch);
-          },
-        }),
-      }),
-    },
+    }),
   };
+  return { ready: async () => {}, db: { ...query, transaction: (fn: (tx: typeof query) => unknown) => fn(query) } };
 });
 vi.mock("drizzle-orm", async (orig) => {
   const real = await orig<typeof import("drizzle-orm")>();

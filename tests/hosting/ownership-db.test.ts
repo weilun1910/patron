@@ -207,6 +207,33 @@ describe.skipIf(!ok)("owner keys (test database)", () => {
     expect((detail as { context: string }).context).toContain("nightly jobs");
   });
 
+  it("only the owner of a live, real profile may edit or re-read its source", async () => {
+    const owner = newBrowser();
+    owner.use();
+    const id = await makeStudent("SourceEditor");
+    const source = await m.actions.addSourceAction(id, { kind: "url", label: "Site", locator: "example.org" });
+    if ("failed" in source) throw new Error(source.failed);
+    // A second click follows the registered run. No reading job or model call starts in this test.
+    const run = `run_${id}`;
+    made.runs.add(run);
+    await m.db.insert(m.schema.profileRuns).values({ id: run, studentId: id, kind: "profile", stats: { sourceId: source.id } });
+    const edit = () => m.actions.updateSourceAction(source.id, { label: "Portfolio" });
+    const read = () => m.actions.rereadSourceAction(source.id);
+    expect(failed(await edit())).toBeNull();
+    expect(await read()).toEqual({ runId: run });
+
+    newBrowser().use();
+    for (const action of [edit, read]) expect(failed(await action())).toBe("Only the student who made this profile can change it.");
+
+    owner.use();
+    await m.db.update(m.schema.students).set({ isSample: true }).where(m.orm.eq(m.schema.students.id, id));
+    for (const action of [edit, read]) expect(failed(await action())).toMatch(/Sample profiles can't be changed/);
+    await m.db.update(m.schema.students).set({ isSample: false, removedAt: new Date() }).where(m.orm.eq(m.schema.students.id, id));
+    for (const action of [edit, read]) expect(failed(await action())).toMatch(/profile was removed/);
+    vi.stubEnv("PATRON_REQUIRE_OWNER", "");
+    for (const action of [edit, read]) expect(failed(await action())).toMatch(/profile was removed/);
+  });
+
   it("one browser can own several profiles and startups at once, and only those", async () => {
     const mine = newBrowser();
     mine.use();

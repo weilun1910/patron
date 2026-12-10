@@ -4,6 +4,7 @@
  * The profile as three columns: what the student linked, the work Patron found in it, and what that work shows.
  * Lines between the columns are the evidence. Hover anything to follow its lines; click to read the quotes.
  */
+import { CHANGED_SOURCE } from "@/core/source-input";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { type IconComponent, IconAlert, IconBook, IconBriefcase, IconChevronRight, IconDocument, IconFolder, IconGlobe, IconLayers, IconLock, IconPen, IconRepo } from "../icons";
@@ -480,11 +481,11 @@ function SourceRow({
   else if (source.status === "read" && waiting) status = "Read, waiting for your check";
   else if (source.status === "read") status = works ? `Read ${timeAgo(source.lastReadAt)}` : "Read, nothing to cite";
   else if (source.status === "no_access") status = "Can't open it now";
-  else status = "Not read yet";
+  else status = source.status === "changed" ? CHANGED_SOURCE : "Not read yet";
 
   // A repo reads better as its name, with where it lives underneath.
   const repo = source.kind === "github_repo" ? source.locator.replace(/^https?:\/\/github\.com\//, "").replace(/\/+$/, "") : null;
-  const title = repo ? repo.split("/").pop() || source.label : source.label;
+  const title = repo && source.label === `github.com/${repo}` ? repo.split("/").pop() || source.label : source.label;
   if (repo && typeof status === "string" && !failed) status = `${source.access === "private" ? "Private repo" : "GitHub"}, ${status.charAt(0).toLowerCase()}${status.slice(1)}`;
 
   const off = !source.readAllowed;

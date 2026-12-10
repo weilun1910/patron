@@ -59,7 +59,7 @@ export const Source = z.object({
   label: z.string(), // "github.com/someone/project", "Portfolio", "Senior essay.pdf"
   locator: z.string(), // "owner/repo", a URL, a file path, or the text itself for kind "text"
   readAllowed: z.boolean(), // student's read permission. false = Patron must not fetch or use it
-  status: z.enum(["pending", "reading", "read", "error", "no_access"]), // no_access: a private repo Patron can't open anymore
+  status: z.enum(["pending", "changed", "reading", "read", "error", "no_access"]), // no_access: a private repo Patron can't open anymore
   error: z.string().nullable(),
   contentHash: z.string().nullable(),
   lastReadAt: z.string().nullable(),

@@ -11,10 +11,10 @@ import { buildProfile, rebuildGraph, refreshSummary } from "./build";
 import { applySuggestion, recheckSources } from "./recheck";
 import { quoteContext } from "./ground";
 import { headlinePrefix, plainDashes } from "./lint";
-import { isOwnUploadLocator } from "../ingest/paths";
+import { isPublicSourceKind, normalizeSourceInput } from "../core/source-input";
+import { invalidateSource, type ProfileTx } from "./invalidate-source";
 import { deleteUpload, uploadPathname } from "../ingest/upload-store";
 import { runIsStalled } from "../match/activity";
-import { TEXT_CAP } from "../ingest/text";
 import { isBanned } from "../ingest/types";
 import { toArtifactNoText, toEdge, toEvidence, toNode, toSource, toStudent, toSuggestion, WORK_TYPES } from "./store";
 import { keepAlive } from "../core/keep-alive";
@@ -159,13 +159,8 @@ export async function createStudent(input: { name: string; email: string; classY
 export async function addSource(studentId: string, input: { kind: Source["kind"]; label: string; locator: string }): Promise<Source> {
   await ready();
   const kind = SourceKind.parse(input.kind);
-  let locator = input.locator.trim();
-  // Files come only from the upload flow (data/uploads/<studentId>/<file>); sample packs only from the seed scripts.
   if (kind === "sample_pack") throw new Error("Sample files can't be added to a profile.");
-  if (kind === "pdf" && !isOwnUploadLocator(locator, studentId)) throw new Error("Upload the PDF first, then add it.");
-  if (kind === "text") locator = locator.slice(0, TEXT_CAP);
-  if (kind === "url" && !/^https?:\/\//i.test(locator)) locator = `https://${locator}`;
-  const label = input.label.trim() || (kind === "github_repo" ? `github.com/${locator}` : kind === "url" ? locator.replace(/^https?:\/\//, "") : kind === "text" ? "Self-described work" : locator);
+  const { locator, label } = normalizeSourceInput(studentId, { ...input, kind });
   const blocked = isBanned(locator) || isBanned(label);
   const [r] = await db
     .insert(sources)
@@ -203,22 +198,67 @@ export async function setSourceReadAllowed(sourceId: string, allowed: boolean): 
   }
 }
 
+async function deleteUnsharedPdf(s: typeof sources.$inferSelect, q: Pick<typeof db, "select"> = db) {
+  if (s.kind !== "pdf" || !uploadPathname(s.locator)) return;
+  const sharing = await q.select({ id: sources.id }).from(sources).where(and(eq(sources.locator, s.locator), ne(sources.id, s.id))).limit(1);
+  if (!sharing.length) await deleteUpload(s.locator);
+}
+
 export async function removeSource(sourceId: string): Promise<void> {
   await ready();
   const s = (await db.select().from(sources).where(eq(sources.id, sourceId)).limit(1))[0];
   if (!s) return;
   // An uploaded PDF leaves the Blob store with its source. The file goes first, so a failed delete keeps the source
   // and the student can try again. A locator two sources share (copied by hand) stays until the last one goes.
-  if (s.kind === "pdf" && uploadPathname(s.locator)) {
-    const sharing = await db.select({ id: sources.id }).from(sources).where(and(eq(sources.locator, s.locator), ne(sources.id, sourceId))).limit(1);
-    if (!sharing.length) await deleteUpload(s.locator);
-  }
+  await deleteUnsharedPdf(s);
   const arts = await db.select({ id: artifacts.id }).from(artifacts).where(eq(artifacts.sourceId, sourceId));
   if (arts.length) await db.delete(evidence).where(inArray(evidence.artifactId, arts.map((a) => a.id)));
   await db.delete(artifacts).where(eq(artifacts.sourceId, sourceId));
   if (s.access === "private") await forgetPrivateSource(sourceId, s.studentId);
   await db.delete(sources).where(eq(sources.id, sourceId));
   if (arts.length) await scheduleGraphRebuild(s.studentId);
+}
+
+async function editableSource(sourceId: string, tx: Pick<typeof db, "select">) {
+  const [row] = await tx.select({ source: sources, sample: students.isSample, removed: students.removedAt })
+    .from(sources).innerJoin(students, eq(students.id, sources.studentId)).where(eq(sources.id, sourceId)).for("update");
+  if (!row) throw new Error("Source not found");
+  if (row.removed) throw new Error("This profile was removed from Patron.");
+  if (row.sample) throw new Error("Sample profiles can't be changed here. Make your own profile to try this.");
+  if (row.source.access === "private" || !isPublicSourceKind(row.source.kind)) throw new Error("This source can't be changed here.");
+  return { ...row.source, kind: row.source.kind };
+}
+
+export async function updateSource(sourceId: string, patch: { label?: string; locator?: string }): Promise<void> {
+  await ready();
+  await db.transaction(async (tx) => {
+    const s = await editableSource(sourceId, tx);
+    const label = String(patch.label ?? s.label).trim();
+    // A saved locator can predate today's input rules, particularly the per-student upload folder.
+    const next = patch.locator === undefined && label
+      ? { locator: s.locator, label }
+      : normalizeSourceInput(s.studentId, { kind: s.kind, label, locator: patch.locator ?? s.locator }, s.locator);
+    if (patch.locator === undefined) next.locator = s.locator;
+    const blocked = isBanned(next.locator) || isBanned(next.label);
+    const excludedBefore = !s.readAllowed && s.error === "This source is excluded.";
+    if (next.locator === s.locator && blocked === excludedBefore) {
+      if (next.label !== s.label) await tx.update(sources).set({ label: next.label }).where(eq(sources.id, s.id));
+      return;
+    }
+    // Build and re-check admission takes the same student's row lock. A read of the old locator must finish first.
+    if ((await liveRunFor(s.studentId, "profile", tx)) || (await liveRunFor(s.studentId, "recheck", tx))) throw new Error(READ_IN_PROGRESS);
+    await invalidateSource(tx, s);
+    await tx.update(sources).set({
+      ...next, readAllowed: !blocked && s.readAllowed, status: blocked ? "error" : "changed",
+      error: blocked ? "This source is excluded." : null, contentHash: null, lastReadAt: null,
+    }).where(eq(sources.id, s.id));
+    if (next.locator !== s.locator) await deleteUnsharedPdf(s, tx);
+  });
+}
+
+export async function rereadSource(sourceId: string): Promise<{ runId: string }> {
+  await ready();
+  return startReading({ sourceId }, "profile");
 }
 
 /* ---------------- the student's check of a private repo ---------------- */
@@ -275,54 +315,65 @@ export async function setEvidenceReview(evidenceId: string, review: "approved" |
 
 /** What a run that went silent is marked with (the process running it has gone). */
 export const STALLED_RUN_ERROR = "Stopped before it finished: no progress for 5 minutes.";
+const READ_IN_PROGRESS = "Wait for the current read to finish.";
 
 /**
  * A run of this kind still alive for this student, if any. A "running" row that has been silent for 5 minutes (the
  * same rule as matching and the poll route, src/match/activity.ts) is marked failed instead, so a build whose process
  * died never stays "running" forever and never blocks a new one.
  */
-async function liveRunFor(studentId: string, kind: "profile" | "recheck"): Promise<string | null> {
-  const rows = await db
+async function liveRunFor(studentId: string, kind: "profile" | "recheck", tx: ProfileTx) {
+  const rows = await tx
     .select()
     .from(profileRuns)
     .where(and(eq(profileRuns.studentId, studentId), eq(profileRuns.kind, kind), eq(profileRuns.status, "running")))
     .orderBy(desc(profileRuns.startedAt));
-  let live: string | null = null;
+  let live: typeof rows[number] | null = null;
   for (const r of rows) {
-    if (await runIsStalled(r)) {
-      await db.update(profileRuns).set({ status: "failed", error: STALLED_RUN_ERROR, finishedAt: new Date() }).where(and(eq(profileRuns.id, r.id), eq(profileRuns.status, "running")));
-    } else live ??= r.id;
+    if (await runIsStalled(r, tx)) {
+      await tx.update(profileRuns).set({ status: "failed", error: STALLED_RUN_ERROR, finishedAt: new Date() }).where(and(eq(profileRuns.id, r.id), eq(profileRuns.status, "running")));
+    } else live ??= r;
   }
   return live;
 }
 
 export async function startProfileBuild(studentId: string, opts: { pace?: number } = {}): Promise<{ runId: string }> {
   await ready();
-  const running = [...jobs.keys()].find((k) => k.startsWith(`build:${studentId}:`));
-  if (running) return { runId: running.split(":")[2] };
-  const live = await liveRunFor(studentId, "profile");
-  if (live) return { runId: live };
-  const runId = id("run");
-  // The row exists before the id is returned, so the page's first poll always finds the run.
-  await db.insert(profileRuns).values({ id: runId, studentId, kind: "profile", status: "running" }).onConflictDoNothing();
-  // The lease lets the page following this build start it again if the host cuts it off (src/server/resume.ts).
-  const worker = await openLease(runId);
-  await background(`build:${studentId}:${runId}`, () => leased(runId, worker, () => buildProfile(studentId, runId, { pace: opts.pace ?? 60 })));
-  return { runId };
+  return startReading({ studentId }, "profile", opts.pace);
 }
 
 export async function startRecheck(studentId: string): Promise<{ runId: string }> {
   await ready();
-  // One recheck at a time per student: a second click gets the one already running.
-  const running = [...jobs.keys()].find((k) => k.startsWith(`recheck:${studentId}:`));
-  if (running) return { runId: running.split(":")[2] };
-  const live = await liveRunFor(studentId, "recheck");
-  if (live) return { runId: live };
-  const runId = id("run");
-  await db.insert(profileRuns).values({ id: runId, studentId, kind: "recheck", status: "running" }).onConflictDoNothing();
-  const worker = await openLease(runId);
-  await background(`recheck:${studentId}:${runId}`, () => leased(runId, worker, () => recheckSources(studentId, runId)));
-  return { runId };
+  return startReading({ studentId }, "recheck");
+}
+
+async function startReading(target: { studentId: string } | { sourceId: string }, kind: "profile" | "recheck", pace = 60) {
+  const run = await db.transaction(async (tx) => {
+    let owner: string;
+    const sourceId = "sourceId" in target ? target.sourceId : undefined;
+    if ("sourceId" in target) {
+      const source = await editableSource(target.sourceId, tx);
+      if (!source.readAllowed || isBanned(source.locator) || isBanned(source.label)) throw new Error("Patron can't read this source while reading is off.");
+      owner = source.studentId;
+    } else {
+      owner = target.studentId;
+      await tx.select({ id: students.id }).from(students).where(eq(students.id, owner)).for("update");
+    }
+    const live = await liveRunFor(owner, kind, tx);
+    if (live && live.stats?.sourceId === sourceId) return { owner, id: live.id, existing: true };
+    if (live) throw new Error(READ_IN_PROGRESS);
+    const other = await liveRunFor(owner, kind === "profile" ? "recheck" : "profile", tx);
+    if (other && (sourceId || other.stats?.sourceId)) throw new Error(READ_IN_PROGRESS);
+    const runId = id("run");
+    await tx.insert(profileRuns).values({ id: runId, studentId: owner, kind, status: "running", stats: sourceId ? { sourceId } : {} });
+    return { owner, id: runId, existing: false };
+  });
+  if (!run.existing) {
+    const worker = await openLease(run.id);
+    if (kind === "profile") await background(`build:${run.owner}:${run.id}`, () => leased(run.id, worker, () => buildProfile(run.owner, run.id, { pace })));
+    else await background(`recheck:${run.owner}:${run.id}`, () => leased(run.id, worker, () => recheckSources(run.owner, run.id)));
+  }
+  return { runId: run.id };
 }
 
 /**

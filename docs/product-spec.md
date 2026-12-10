@@ -33,6 +33,7 @@ No payments are built. Show the pricing in copy only.
 ## Core flow
 
 1. **Student links work once**: coursework, projects, work experience, GitHub, Substack, design portfolio, papers, and can add private repos they pick on GitHub. Patron opens each link and reads the individual pages. The student chooses which sources Patron may read (read permissions) and can turn individual projects on or off. If a long source comes back with almost nothing, Patron reads it once more.
+   The student can rename a source, fix a public link, change a note or replace a PDF. Renaming keeps the quotes. Replacing the content takes its old quotes off the profile. The student can then ask Patron to read just that source again. Private repos stay in their own panel.
 2. **Student states preferences (optional)**: kinds of startups and roles they want. They can limit which startups see even an anonymized summary (by stage or industry) and block specific companies.
 3. **Student previews the anonymized summary** founders will see.
 4. **Startup verifies** (email domain), **posts a role free** by pasting a job link or text, answers up to three "what great looks like" questions, and **sets shortlist size** (1 to 3, default 3).

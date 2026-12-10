@@ -16,7 +16,7 @@ import { PRIVATE_SOURCE_PHRASE } from "../core/private-evidence";
 import { allSourcesFailedMessage, plainError, PlainError } from "./errors";
 import { extractArtifact, type GroundedItem } from "./extract";
 import { normalizeForMatch } from "./ground";
-import { finishRun, isPrivateRepoSource, prepareText, privateIdentityFor, readSource, rebuildGraph, shownLabel } from "./build";
+import { finishRun, isPrivateRepoSource, lockReadableSource, prepareText, privateIdentityFor, readSource, rebuildGraph, shownLabel } from "./build";
 import { githubHandlesFromSources, sha, stableId, WORK_TYPES } from "./store";
 import { slug } from "./skills";
 
@@ -150,6 +150,7 @@ export async function recheckSources(studentId: string, runId: string, opts: { a
             });
             if (!res.items.length) continue;
             const saved = await withSuggestionLock(studentId, async (tx) => {
+              await lockReadableSource(tx, src);
               const history = await tx.select({ kind: suggestions.kind, status: suggestions.status, payload: suggestions.payload })
                 .from(suggestions).where(and(eq(suggestions.studentId, studentId), inArray(suggestions.status, ["open", "dismissed"])));
               const known: ClaimLike[] = await tx.select({ claim: evidence.claim, quote: evidence.quote }).from(evidence).where(eq(evidence.studentId, studentId));
@@ -200,6 +201,7 @@ export async function recheckSources(studentId: string, runId: string, opts: { a
           const missing = oldArts.filter((old) => !present.has(old.id));
           if (missing.length) {
             const saved = await withSuggestionLock(studentId, async (tx) => {
+              await lockReadableSource(tx, src);
               const open = await tx.select({ payload: suggestions.payload }).from(suggestions)
                 .where(and(eq(suggestions.studentId, studentId), eq(suggestions.kind, "stale_work"), eq(suggestions.status, "open")));
               const stale = new Set(open.map((s) => s.payload.removeArtifactId));
@@ -214,6 +216,10 @@ export async function recheckSources(studentId: string, runId: string, opts: { a
             });
             created.push(...saved);
             if (priv) for (const id of saved) createdPrivate.add(id);
+          }
+          if (src.status === "changed") {
+            await db.update(sources).set({ status: "read", lastReadAt: new Date(), contentHash: newHash })
+              .where(and(eq(sources.id, src.id), eq(sources.locator, src.locator), eq(sources.status, "changed"), eq(sources.readAllowed, true)));
           }
           await emit(runId, "source.done", { sourceId: src.id, artifacts: fetched.length, evidence: found });
         } catch (e) {
@@ -262,33 +268,36 @@ export async function recheckSources(studentId: string, runId: string, opts: { a
 
 /** Writes an accepted suggestion's rows. The caller rebuilds the graph (one consolidation for many accepts). */
 export async function applySuggestion(suggestionId: string, opts: { rebuild?: boolean; ai?: Ai } = {}) {
-  const s = (await db.select().from(suggestions).where(eq(suggestions.id, suggestionId)).limit(1))[0];
-  if (!s) throw new Error("Suggestion not found");
-  if (s.status !== "open") return;
-  const p = s.payload as unknown as SuggestionPayload;
-  if (p.removeArtifactId) {
-    await db.delete(evidence).where(eq(evidence.artifactId, p.removeArtifactId));
-    await db.delete(artifacts).where(eq(artifacts.id, p.removeArtifactId));
-  }
-  if (p.artifact) {
-    const a = p.artifact;
-    const isPrivate = (a.meta as Record<string, unknown> | undefined)?.private === true;
-    await db
-      .insert(artifacts)
-      .values({ id: a.id, sourceId: p.sourceId, studentId: s.studentId, kind: a.kind, title: a.title, url: a.url, text: a.text, trust: a.trust, meta: a.meta, contentHash: a.contentHash, isPrivate })
-      .onConflictDoUpdate({ target: artifacts.id, set: { kind: a.kind, title: a.title, url: a.url, text: a.text, trust: a.trust, meta: a.meta, contentHash: a.contentHash, isPrivate } });
-    for (const it of p.items ?? []) {
-      const evId = stableId.evidence(s.studentId, a.id, it.quote);
-      const row = { id: evId, studentId: s.studentId, artifactId: a.id, claim: it.claim, quote: it.quote, locator: it.locator || "", kind: it.kind, trust: a.trust, status: it.status, actor: it.actor, skills: it.skills, signals: it.signals, domains: it.domains, workLabel: it.workLabel, workType: it.workType, anonClaim: it.anonClaim, workNodeId: p.workNodeId ?? null, isPrivate };
-      await db.insert(evidence).values(row).onConflictDoUpdate({ target: evidence.id, set: row });
+  const studentId = await db.transaction(async (tx) => {
+    const s = (await tx.select().from(suggestions).where(eq(suggestions.id, suggestionId)).limit(1).for("update"))[0];
+    if (!s) throw new Error("Suggestion not found");
+    if (s.status !== "open") return null;
+    const p = s.payload as unknown as SuggestionPayload;
+    if (p.removeArtifactId) {
+      await tx.delete(evidence).where(eq(evidence.artifactId, p.removeArtifactId));
+      await tx.delete(artifacts).where(eq(artifacts.id, p.removeArtifactId));
     }
-  }
-  await db.update(suggestions).set({ status: "accepted" }).where(eq(suggestions.id, suggestionId));
-  // Mark sibling suggestions that carry the same artifact as accepted too (new_skill + new_evidence pairs).
-  if (p.artifact) {
-    const open = await db.select().from(suggestions).where(and(eq(suggestions.studentId, s.studentId), eq(suggestions.status, "open")));
-    const siblings = open.filter((o) => (o.payload as unknown as SuggestionPayload).artifact?.id === p.artifact!.id && (o.payload as unknown as SuggestionPayload).workLabel === p.workLabel);
-    if (siblings.length) await db.update(suggestions).set({ status: "accepted" }).where(inArray(suggestions.id, siblings.map((x) => x.id)));
-  }
-  if (opts.rebuild) await rebuildGraph(s.studentId, null, { ai: opts.ai });
+    if (p.artifact) {
+      const a = p.artifact;
+      const isPrivate = (a.meta as Record<string, unknown> | undefined)?.private === true;
+      await tx
+        .insert(artifacts)
+        .values({ id: a.id, sourceId: p.sourceId, studentId: s.studentId, kind: a.kind, title: a.title, url: a.url, text: a.text, trust: a.trust, meta: a.meta, contentHash: a.contentHash, isPrivate })
+        .onConflictDoUpdate({ target: artifacts.id, set: { kind: a.kind, title: a.title, url: a.url, text: a.text, trust: a.trust, meta: a.meta, contentHash: a.contentHash, isPrivate } });
+      for (const it of p.items ?? []) {
+        const evId = stableId.evidence(s.studentId, a.id, it.quote);
+        const row = { id: evId, studentId: s.studentId, artifactId: a.id, claim: it.claim, quote: it.quote, locator: it.locator || "", kind: it.kind, trust: a.trust, status: it.status, actor: it.actor, skills: it.skills, signals: it.signals, domains: it.domains, workLabel: it.workLabel, workType: it.workType, anonClaim: it.anonClaim, workNodeId: p.workNodeId ?? null, isPrivate };
+        await tx.insert(evidence).values(row).onConflictDoUpdate({ target: evidence.id, set: row });
+      }
+    }
+    await tx.update(suggestions).set({ status: "accepted" }).where(eq(suggestions.id, suggestionId));
+    // Mark sibling suggestions that carry the same artifact as accepted too (new_skill + new_evidence pairs).
+    if (p.artifact) {
+      const open = await tx.select().from(suggestions).where(and(eq(suggestions.studentId, s.studentId), eq(suggestions.status, "open")));
+      const siblings = open.filter((o) => (o.payload as unknown as SuggestionPayload).artifact?.id === p.artifact!.id && (o.payload as unknown as SuggestionPayload).workLabel === p.workLabel);
+      if (siblings.length) await tx.update(suggestions).set({ status: "accepted" }).where(inArray(suggestions.id, siblings.map((x) => x.id)));
+    }
+    return s.studentId;
+  });
+  if (studentId && opts.rebuild) await rebuildGraph(studentId, null, { ai: opts.ai });
 }

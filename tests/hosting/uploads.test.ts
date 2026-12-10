@@ -3,7 +3,9 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// The route checks ownership first (src/server/ownership.ts). With the check off, as here, that check returns at once.
+// Storage tests stub the owner check, which also looks for removed profiles on a laptop.
+const checkOwner = vi.hoisted(() => vi.fn<(id: string) => Promise<void>>());
+vi.mock("../../src/server/ownership", async (orig) => ({ ...await orig<typeof import("../../src/server/ownership")>(), requireStudentEdit: checkOwner }));
 vi.mock("server-only", () => ({}));
 
 // A stand-in Blob store: put, get and del act on this map. Nothing here reaches Vercel.
@@ -30,6 +32,7 @@ vi.mock("@vercel/blob", () => ({
 import { blobConfigured, deleteUpload, readSourceFile, saveUpload, uploadLimitBytes, uploadPathname } from "../../src/ingest/upload-store";
 import { resolveSourcePath } from "../../src/ingest/paths";
 import { SkipSourceError } from "../../src/ingest/types";
+import { NotOwnerError } from "../../src/server/ownership";
 import { POST } from "../../src/app/api/upload/route";
 
 function uploadRequest(studentId: string, bytes: number, name = "resume.pdf") {
@@ -40,6 +43,7 @@ function uploadRequest(studentId: string, bytes: number, name = "resume.pdf") {
 }
 
 beforeEach(() => {
+  checkOwner.mockReset().mockResolvedValue(undefined);
   store.blobs.clear();
   store.calls.length = 0;
   vi.stubEnv("BLOB_STORE_ID", "");
@@ -76,6 +80,7 @@ describe("with Blob on", () => {
 
   it("the upload route stores the PDF privately at its locator and returns that locator", async () => {
     const res = await POST(uploadRequest("stu_owner1", 1000));
+    expect(checkOwner).toHaveBeenCalledWith("stu_owner1");
     expect(res.status).toBe(200);
     const body = (await res.json()) as { locator: string; label: string };
     expect(body.locator).toMatch(/^data\/uploads\/stu_owner1\/[a-z0-9]+-resume\.pdf$/);
@@ -84,6 +89,13 @@ describe("with Blob on", () => {
     expect(saved?.access).toBe("private");
     expect(saved?.contentType).toBe("application/pdf");
     expect(saved?.bytes.length).toBe(1000);
+  });
+
+  it("refuses a replacement upload before writing the file when the owner check fails", async () => {
+    checkOwner.mockRejectedValueOnce(new NotOwnerError("Only the student who made this profile can change it."));
+    const res = await POST(uploadRequest("stu_owner1", 1000));
+    expect(res.status).toBe(403);
+    expect(store.calls).toEqual([]);
   });
 
   it("refuses a file over 4 MB before storing anything", async () => {

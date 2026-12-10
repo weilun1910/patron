@@ -7,10 +7,10 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { IconAlert, IconCheck, IconLightbulb, IconMinus, IconPlus, IconQuote, IconRefresh, IconUpload } from "../icons";
+import { IconAlert, IconCheck, IconLightbulb, IconMinus, IconPlus, IconQuote, IconRefresh } from "../icons";
 import type { GraphEdge, GraphNode, ProfileGraph, RunEvent, Suggestion } from "@/core/types";
 import {
-  addSourceAction,
+  rereadSourceAction,
   removeNodeAction,
   removeSourceAction,
   resolveSuggestionAction,
@@ -21,12 +21,14 @@ import {
   startRecheckAction,
   updateNodeAction,
 } from "@/app/actions";
-import { Button, Card, Pill, TextArea, TextInput, Title, cx, plural } from "../ui";
+import { Button, Card, Pill, Title, cx, plural } from "../ui";
 import { Raised, raisedClass } from "../kit";
 import { Tile } from "../kit/tool";
 import { IconTile, Slot, StatusLine, slotClass } from "../kit/student";
 import { ErrorNote, Segmented, Working, arrive, useAct } from "../ui-client";
 import { useRun } from "../use-run";
+import type { PublicSourceKind } from "@/core/source-input";
+import { SourceForm } from "./source-form";
 import { EvidenceDrawer } from "./evidence-drawer";
 import { type GithubNotice, type PrivateRepoStatus, PrivateRepoPanel, PrivateRepoTabLine, PrivateSourceNote } from "./private-repo-panel";
 import { PrivateReview } from "./private-review";
@@ -83,6 +85,7 @@ function reduceRun(events: RunEvent[]) {
   const edges: GraphEdge[] = [];
   let phase: "starting" | "reading" | "consolidating" | "summary" | "finished" | "failed" = "starting";
   let reading: string | null = null;
+  let sourceId: string | undefined;
   type Stats = { nodes?: number; evidence?: number; groundingRate?: number; suggestions?: number; autoApplied?: boolean };
   let stats = null as Stats | null;
   let message: string | null = null;
@@ -92,6 +95,7 @@ function reduceRun(events: RunEvent[]) {
     const d = e.data as Record<string, unknown>;
     switch (e.type) {
       case "run.started":
+        if (typeof d.sourceId === "string") sourceId = d.sourceId;
         for (const s of (d.sources as Array<{ id: string }> | undefined) ?? []) src(s.id);
         break;
       case "source.reading":
@@ -117,9 +121,13 @@ function reduceRun(events: RunEvent[]) {
         }
         break;
       }
-      case "source.done":
-        src(String(d.sourceId)).state = "done";
+      case "source.done": {
+        const row = src(String(d.sourceId));
+        row.state = "done";
+        if (typeof d.evidence === "number") row.evidence = d.evidence;
+        if (typeof d.artifacts === "number") row.artifacts = d.artifacts;
         break;
+      }
       case "source.failed": {
         const row = src(String(d.sourceId));
         row.state = "failed";
@@ -148,7 +156,7 @@ function reduceRun(events: RunEvent[]) {
         break;
     }
   }
-  return { sources, artifacts, evidence, nodes, edges, phase, reading, stats, message };
+  return { sourceId, sources, artifacts, evidence, nodes, edges, phase, reading, stats, message };
 }
 
 /** `readOnly`: a sample profile on a shared copy of Patron. Everything shows, and nothing can be changed or started. */
@@ -228,7 +236,7 @@ export function StudentWorkspace({
   };
 
   /* ----- the run ----- */
-  const [run, setRun] = useState<{ id: string; kind: RunKind; restored?: boolean } | null>(null);
+  const [run, setRun] = useState<{ id: string; kind: RunKind; sourceId?: string; restored?: boolean } | null>(null);
   const storeKey = `patron.run.${studentId}`;
   // A build keeps going on the server if the page is reloaded, so pick it back up.
   useEffect(() => {
@@ -262,14 +270,14 @@ export function StudentWorkspace({
   });
   useEffect(() => () => clearTimeout(clearTimer.current), []);
   const live = useMemo(() => (run ? reduceRun(events) : null), [run, events]);
-  const building = !!run && run.kind === "build" && live?.phase !== "failed";
+  const building = !!run && run.kind === "build" && !run.sourceId && !live?.sourceId && live?.phase !== "failed";
 
-  const begin = (kind: RunKind) => {
-    setTarget(null);
+  const begin = (kind: RunKind, sourceId?: string) => {
     act(
-      () => (kind === "build" ? startProfileBuildAction(studentId) : startRecheckAction(studentId)),
+      () => sourceId ? rereadSourceAction(sourceId) : kind === "build" ? startProfileBuildAction(studentId) : startRecheckAction(studentId),
       ({ runId }) => {
-        const next = { id: runId, kind };
+        setTarget(null);
+        const next = { id: runId, kind, sourceId };
         window.sessionStorage.setItem(storeKey, JSON.stringify(next));
         setRun(next);
       },
@@ -466,7 +474,8 @@ export function StudentWorkspace({
         model={model}
         hidden={hidden}
         readOnly={readOnly}
-        busy={busy}
+        busy={busy || !!run}
+        onRereadSource={graph.student.isSample ? undefined : (id) => begin("build", id)}
         error={target ? error : null}
         onClose={() => setTarget(null)}
         onUpdateNode={(id, patch) => act(() => updateNodeAction(id, patch))}
@@ -493,6 +502,7 @@ function RunBanner({ kind, live, onDismiss }: { kind: RunKind; live: ReturnType<
   const rate = live.stats?.groundingRate;
   let line: React.ReactNode;
   if (failed) line = live.message;
+  else if (done && live.sourceId) line = `Done. Patron found ${plural(live.sources.get(live.sourceId)?.evidence ?? 0, "quote")} in this source.`;
   else if (done)
     line =
       kind === "build"
@@ -541,66 +551,9 @@ function RunBanner({ kind, live, onDismiss }: { kind: RunKind; live: ReturnType<
 
 /* ---------- adding a source ---------- */
 
-type Kind = "github_repo" | "url" | "pdf" | "text";
-
 function SourceComposer({ studentId, empty, privateRepos, onPrivate }: { studentId: string; empty: boolean; privateRepos: PrivateRepoStatus | null; onPrivate: () => void }) {
   const [open, setOpen] = useState(empty);
-  const [kind, setKind] = useState<Kind>("github_repo");
-  const [value, setValue] = useState("");
-  const [name, setName] = useState("");
-  const [file, setFile] = useState<File | null>(null);
-  const [uploading, setUploading] = useState(false);
-  const [localError, setLocalError] = useState<string | null>(null);
-  const [act, busy, error] = useAct();
-  const fileInput = useRef<HTMLInputElement>(null);
-
-  const reset = () => {
-    setValue("");
-    setName("");
-    setFile(null);
-    setLocalError(null);
-  };
-
-  const submit = async () => {
-    setLocalError(null);
-    if (kind === "github_repo") {
-      const repo = value.trim().replace(/^https?:\/\/(www\.)?github\.com\//i, "").replace(/\.git$/, "").replace(/\/+$/, "");
-      if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) return setLocalError("Write it as owner/repo, or paste the GitHub link.");
-      act(() => addSourceAction(studentId, { kind, label: `github.com/${repo}`, locator: repo }), reset);
-    } else if (kind === "url") {
-      let url = value.trim();
-      if (url && !/^https?:\/\//i.test(url)) url = `https://${url}`;
-      try {
-        const u = new URL(url);
-        act(() => addSourceAction(studentId, { kind, label: name.trim() || `${u.host.replace(/^www\./, "")}${u.pathname === "/" ? "" : u.pathname}`, locator: url }), reset);
-      } catch {
-        setLocalError("That doesn't look like a link.");
-      }
-    } else if (kind === "pdf") {
-      if (!file) return setLocalError("Choose a PDF first.");
-      setUploading(true);
-      try {
-        const form = new FormData();
-        form.set("file", file);
-        form.set("studentId", studentId);
-        const res = await fetch("/api/upload", { method: "POST", body: form });
-        // A host refuses a body over its limit before Patron sees it, and the answer is not JSON.
-        if (res.status === 413) return setLocalError("That PDF is too big to upload here. Try one under 4 MB.");
-        const body = (await res.json()) as { locator?: string; label?: string; error?: string };
-        if (!res.ok || !body.locator) return setLocalError(body.error ?? "The upload didn't go through.");
-        act(() => addSourceAction(studentId, { kind, label: name.trim() || body.label || file.name, locator: body.locator! }), reset);
-      } catch {
-        setLocalError("The upload didn't go through.");
-      } finally {
-        setUploading(false);
-      }
-    } else {
-      const text = value.trim();
-      if (text.length < 40) return setLocalError("Say a little more, like what you did, who it was for and what came of it.");
-      act(() => addSourceAction(studentId, { kind, label: name.trim() || "In my words", locator: text.slice(0, 600) }), reset);
-    }
-  };
-
+  const [kind, setKind] = useState<PublicSourceKind>("github_repo");
   if (!open) {
     return (
       <button type="button" onClick={() => setOpen(true)} className={slotClass({ press: true, extra: "flex h-11 w-full items-center gap-2.5 px-3 text-small font-medium" })}>
@@ -617,10 +570,7 @@ function SourceComposer({ studentId, empty, privateRepos, onPrivate }: { student
       <Segmented
         size="sm"
         value={kind}
-        onChange={(k) => {
-          setKind(k);
-          reset();
-        }}
+        onChange={setKind}
         options={[
           { value: "github_repo", label: "Repo" },
           { value: "url", label: "Link" },
@@ -628,48 +578,13 @@ function SourceComposer({ studentId, empty, privateRepos, onPrivate }: { student
           { value: "text", label: "Describe" },
         ]}
       />
-      <div className="mt-2.5 space-y-2">
-        {kind === "github_repo" ? (
-          <>
-            <TextInput autoFocus value={value} onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()} placeholder="owner/repo" className="font-mono text-small" />
-            <PrivateRepoTabLine status={privateRepos} onOpen={onPrivate} />
-          </>
-        ) : null}
-        {kind === "url" ? (
-          <>
-            <TextInput autoFocus value={value} onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()} placeholder="A portfolio, a live product, a post" />
-            <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="What is it? (optional)" />
-          </>
-        ) : null}
-        {kind === "pdf" ? (
-          <>
-            <input ref={fileInput} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-            <button type="button" onClick={() => fileInput.current?.click()} className="flex h-10 w-full items-center gap-2 rounded-control border border-dashed border-line px-3 text-small text-ink-2 hover:border-ink-3 hover:text-ink">
-              <IconUpload className="size-3.5" />
-              <span className="truncate">{file ? file.name : "Choose a paper, a deck or a resume"}</span>
-            </button>
-          </>
-        ) : null}
-        {kind === "text" ? (
-          <>
-            <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="Name it, like Summer at a fintech startup" />
-            <TextArea autoFocus value={value} maxLength={600} onChange={(e) => setValue(e.target.value)} placeholder="For work you can't link. Say what you did, who it was for and what came of it." className="min-h-28 text-small" />
-            <p className="text-label text-ink-3">Patron has nothing to open here, so this is marked self-described and counts for less. {value.length}/600</p>
-          </>
-        ) : null}
-      </div>
-      <ErrorNote>{localError ?? error}</ErrorNote>
-      <div className="mt-2.5 flex items-center gap-1.5">
-        {/* The page's black button is Read my work or Publish, so this one is outlined. */}
-        <Button variant="secondary" size="sm" disabled={busy || uploading} onClick={submit}>
-          {uploading ? "Uploading" : busy ? "Adding" : "Add"}
-        </Button>
-        {!empty ? (
-          <Button variant="quiet" size="sm" onClick={() => setOpen(false)}>
-            Close
-          </Button>
-        ) : null}
-      </div>
+      <SourceForm
+        key={kind}
+        kind={kind}
+        studentId={studentId}
+        repoOptions={<PrivateRepoTabLine status={privateRepos} onOpen={onPrivate} />}
+        onClose={empty ? undefined : () => setOpen(false)}
+      />
       <div className="mt-3 border-t border-hairline pt-2.5">
         <p className="text-label text-ink-3">Coming later, so new work is picked up without you adding it</p>
         <div className="mt-1.5 flex gap-1.5">

@@ -70,6 +70,18 @@ export async function removeSourceAction(sourceId: string) {
     await students.removeSource(sourceId);
   });
 }
+export async function updateSourceAction(sourceId: string, patch: { label?: string; locator?: string }) {
+  return guard(async () => {
+    await owner.requireSourceEdit(sourceId);
+    return students.updateSource(sourceId, patch);
+  });
+}
+export async function rereadSourceAction(sourceId: string) {
+  return guard(async () => {
+    await owner.requireSourceEdit(sourceId);
+    return students.rereadSource(sourceId);
+  });
+}
 /* ---------- private repos (src/profile/private-repos.ts) ---------- */
 
 export async function privateRepoStatusAction(studentId: string) {

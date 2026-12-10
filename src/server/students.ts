@@ -11,6 +11,8 @@ export {
   addSource,
   setSourceReadAllowed,
   removeSource,
+  updateSource,
+  rereadSource,
   startProfileBuild,
   setNodeVisible,
   updateNode,

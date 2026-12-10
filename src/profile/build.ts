@@ -133,8 +133,15 @@ export async function readSource(
   }
 }
 
+/** Recheck after slow I/O, under the same row lock an edit takes. A late worker cannot restore old receipts. */
+export async function lockReadableSource(tx: Tx, src: SourceRow) {
+  const [current] = await tx.select({ locator: sources.locator, label: sources.label, allowed: sources.readAllowed })
+    .from(sources).where(eq(sources.id, src.id)).for("share");
+  if (!current?.allowed || current.locator !== src.locator || isBanned(current.label)) throw new PlainError("Patron can no longer read this source.");
+}
+
 /** Scrub + store one artifact; returns its id and the stored (scrubbed) text. */
-export async function storeArtifact(studentId: string, sourceId: string, f: FetchedArtifact) {
+export async function storeArtifact(studentId: string, sourceId: string, f: FetchedArtifact, writer: Pick<typeof db, "insert"> = db) {
   const text = prepareText(f);
   const title = isBanned(f.title) ? "Untitled" : f.title;
   const id = stableId.artifact(sourceId, f.url, title);
@@ -144,14 +151,14 @@ export async function storeArtifact(studentId: string, sourceId: string, f: Fetc
   const isPrivate = f.meta?.private === true;
   const stored = isPrivate ? "" : text;
   const meta = isPrivate ? { ...f.meta, words: (text.match(/\S+/g) ?? []).length } : f.meta;
-  await db
+  await writer
     .insert(artifacts)
     .values({ id, sourceId, studentId, kind: f.kind, title, url: f.url, text: stored, trust: f.trust, meta, contentHash, isPrivate })
     .onConflictDoUpdate({ target: artifacts.id, set: { kind: f.kind, title, url: f.url, text: stored, trust: f.trust, meta, contentHash, isPrivate } });
   return { id, text, title, contentHash, isPrivate };
 }
 
-export async function storeEvidence(studentId: string, artifactId: string, trust: Trust, res: ExtractResult, opts: { isPrivate?: boolean; approved?: boolean } = {}): Promise<string[]> {
+export async function storeEvidence(studentId: string, artifactId: string, trust: Trust, res: ExtractResult, opts: { isPrivate?: boolean; approved?: boolean } = {}, writer: Pick<typeof db, "insert"> = db): Promise<string[]> {
   const ids: string[] = [];
   for (const it of res.items) {
     const id = stableId.evidence(studentId, artifactId, it.quote);
@@ -177,7 +184,7 @@ export async function storeEvidence(studentId: string, artifactId: string, trust
     };
     // A private repo's findings wait for the student's check. review is never in the update, so a rebuild keeps
     // what the student chose (evidence ids are stable).
-    await db
+    await writer
       .insert(evidence)
       .values({ ...row, claimKey: null, workNodeId: null, ...(opts.isPrivate && !opts.approved ? { review: "pending" } : {}) })
       .onConflictDoUpdate({ target: evidence.id, set: { ...row } });
@@ -210,20 +217,25 @@ export async function buildProfile(studentId: string, runId: string, opts: Build
       const stu = (await db.select().from(students).where(eq(students.id, studentId)).limit(1))[0];
       if (!stu) throw new Error(`Student not found: ${studentId}`);
       const allSources = await db.select().from(sources).where(eq(sources.studentId, studentId)).orderBy(asc(sources.createdAt), asc(sources.id));
-      const allowed = allSources.filter((s) => s.readAllowed);
+      // The run row holds the scope, so a resumed single-source read cannot become a full build.
+      const [run] = await db.select({ stats: profileRuns.stats }).from(profileRuns).where(eq(profileRuns.id, runId));
+      const sourceId = typeof run.stats.sourceId === "string" ? run.stats.sourceId : null;
+      const readable = allSources.filter((s) => s.readAllowed);
+      const allowed = sourceId ? readable.filter((s) => s.id === sourceId && s.access !== "private") : readable;
+      if (sourceId && !allowed.length) throw new PlainError("Patron can no longer read this source.");
       const ctx: ReadContext = { studentId, githubHandles: githubHandlesFromSources(allSources), rootDir: ROOT, allowFixtures: opts.allowFixtures === true };
 
-      await emit(runId, "run.started", { kind: "profile", studentId, sources: allowed.map((s) => ({ id: s.id, label: shownLabel(s), kind: s.kind })) });
+      await emit(runId, "run.started", { kind: "profile", studentId, ...(sourceId ? { sourceId } : {}), sources: allowed.map((s) => ({ id: s.id, label: shownLabel(s), kind: s.kind })) });
 
       // Sources the student turned off: their artifacts and evidence leave the profile.
-      const blockedIds = allSources.filter((s) => !s.readAllowed).map((s) => s.id);
+      const blockedIds = sourceId ? [] : allSources.filter((s) => !s.readAllowed).map((s) => s.id);
       if (blockedIds.length) {
         await db.delete(evidence).where(inArray(evidence.artifactId, db.select({ id: artifacts.id }).from(artifacts).where(inArray(artifacts.sourceId, blockedIds))));
         await db.delete(artifacts).where(inArray(artifacts.sourceId, blockedIds));
       }
 
       // URLs listed as their own sources are not re-read by a hub page's link following.
-      const alreadyRead = new Set<string>(allowed.filter((s) => s.kind === "url").map((s) => normUrl(s.locator)));
+      const alreadyRead = new Set<string>(readable.filter((s) => s.kind === "url").map((s) => normUrl(s.locator)));
       const touchedArtifacts: string[] = [];
       const touchedEvidence: string[] = [];
       let proposed = 0;
@@ -231,7 +243,8 @@ export async function buildProfile(studentId: string, runId: string, opts: Build
       const failures: unknown[] = [];
 
       await pool(allowed, SOURCE_CONCURRENCY, async (src) => {
-        await db.update(sources).set({ status: "reading", error: null }).where(eq(sources.id, src.id));
+        const sameSource = and(eq(sources.id, src.id), eq(sources.locator, src.locator), eq(sources.readAllowed, true));
+        await db.update(sources).set({ status: "reading", error: null }).where(sameSource);
         await emit(runId, "source.reading", { sourceId: src.id, label: shownLabel(src) });
         const priv = isPrivateRepoSource(src);
         try {
@@ -242,7 +255,10 @@ export async function buildProfile(studentId: string, runId: string, opts: Build
           let evCount = 0;
           const hashes: string[] = [];
           await pool(fetched, ARTIFACT_CONCURRENCY, async (f) => {
-            const stored = await storeArtifact(studentId, src.id, f);
+            const stored = await db.transaction(async (tx) => {
+              await lockReadableSource(tx, src);
+              return storeArtifact(studentId, src.id, f, tx);
+            });
             touchedArtifacts.push(stored.id);
             hashes.push(stored.contentHash);
             await emit(runId, "artifact.read", { sourceId: src.id, artifactId: stored.id, title: priv ? PRIVATE_SOURCE_PHRASE : stored.title, kind: f.kind, chars: stored.text.length });
@@ -255,8 +271,11 @@ export async function buildProfile(studentId: string, runId: string, opts: Build
             grounded += res.grounded;
             // A private repo's log line gives counts only: no name, no error text (it can quote the model's answer).
             log(priv ? `  ${PRIVATE_SOURCE_PHRASE}: ${res.items.length} items (${res.grounded}/${res.proposed} grounded)` : `  ${src.label} / ${stored.title}: ${res.items.length} items (${res.grounded}/${res.proposed} grounded)${reaskNote(res.reasks)}`);
-            await db.update(artifacts).set({ meta: { ...(stored.isPrivate ? { ...f.meta, words: (stored.text.match(/\S+/g) ?? []).length } : f.meta), _works: res.works } }).where(eq(artifacts.id, stored.id));
-            const ids = await storeEvidence(studentId, stored.id, f.trust, res, { isPrivate: stored.isPrivate, approved: opts.approvePrivate?.includes(src.id) === true });
+            const ids = await db.transaction(async (tx) => {
+              await lockReadableSource(tx, src);
+              await tx.update(artifacts).set({ meta: { ...(stored.isPrivate ? { ...f.meta, words: (stored.text.match(/\S+/g) ?? []).length } : f.meta), _works: res.works } }).where(eq(artifacts.id, stored.id));
+              return storeEvidence(studentId, stored.id, f.trust, res, { isPrivate: stored.isPrivate, approved: opts.approvePrivate?.includes(src.id) === true }, tx);
+            });
             touchedEvidence.push(...ids);
             evCount += ids.length;
             for (let i = 0; i < res.items.length; i++) {
@@ -267,12 +286,12 @@ export async function buildProfile(studentId: string, runId: string, opts: Build
           // A page that renders only in a browser (a JS app) reads as a few characters. Say so instead of failing.
           const thin = fetched.length > 0 && evCount === 0 && fetched.every((f) => f.meta?.thin === true || f.text.trim().length < 200);
           const note = thin ? (src.kind === "url" ? THIN_PAGE_NOTE : "There was almost no text to read here.") : null;
-          await db.update(sources).set({ status: "read", error: note, contentHash: contentHashOf(hashes), lastReadAt: new Date() }).where(eq(sources.id, src.id));
+          await db.update(sources).set({ status: "read", error: note, contentHash: contentHashOf(hashes), lastReadAt: new Date() }).where(sameSource);
           await emit(runId, "source.done", { sourceId: src.id, artifacts: fetched.length, evidence: evCount });
         } catch (e) {
           if (e instanceof NoAccessError) {
             // A private repo Patron can't open anymore. Nothing is deleted; founders stop seeing it until it's back.
-            await db.update(sources).set({ status: "no_access", error: null }).where(eq(sources.id, src.id));
+            await db.update(sources).set({ status: "no_access", error: null }).where(sameSource);
             await emit(runId, "source.failed", { sourceId: src.id, message: e.message });
             return;
           }
@@ -281,7 +300,7 @@ export async function buildProfile(studentId: string, runId: string, opts: Build
             if ((e as Error)?.name === "BudgetExceededError") throw e;
             failures.push(e);
             const message = e instanceof SkipSourceError || e instanceof PlainError ? plainError(e) : plainError(e, "Patron couldn't read this private repo. Try again in a minute.").replace(/^Patron couldn't find this repository, or it isn't public\.$/, "Patron couldn't read this private repo. Try again in a minute.");
-            await db.update(sources).set({ status: "error", error: message }).where(eq(sources.id, src.id));
+            await db.update(sources).set({ status: "error", error: message }).where(sameSource);
             await emit(runId, "source.failed", { sourceId: src.id, message });
             return;
           }
@@ -291,7 +310,7 @@ export async function buildProfile(studentId: string, runId: string, opts: Build
             const keptEv = keptArts.length ? (await db.select({ id: evidence.id }).from(evidence).where(inArray(evidence.artifactId, keptArts))).map((x) => x.id) : [];
             touchedArtifacts.push(...keptArts);
             touchedEvidence.push(...keptEv);
-            await db.update(sources).set({ status: keptArts.length ? "read" : "error", error: keptArts.length ? null : e.message }).where(eq(sources.id, src.id));
+            await db.update(sources).set({ status: keptArts.length ? "read" : "error", error: keptArts.length ? null : e.message }).where(sameSource);
             await emit(runId, "source.done", { sourceId: src.id, artifacts: keptArts.length, evidence: keptEv.length, unchanged: true });
             return;
           }
@@ -300,7 +319,7 @@ export async function buildProfile(studentId: string, runId: string, opts: Build
           if ((e as Error)?.name === "BudgetExceededError") throw e;
           failures.push(e);
           const message = plainError(e, "Patron couldn't read this source. Try again in a minute.");
-          await db.update(sources).set({ status: "error", error: message }).where(eq(sources.id, src.id));
+          await db.update(sources).set({ status: "error", error: message }).where(sameSource);
           await emit(runId, "source.failed", { sourceId: src.id, message });
         }
       });
@@ -309,27 +328,32 @@ export async function buildProfile(studentId: string, runId: string, opts: Build
       if (allowed.length > 0 && failures.length === allowed.length) throw new PlainError(allSourcesFailedMessage(failures));
 
       // Drop artifacts / evidence from earlier builds that this build no longer produced (only for sources read OK).
-      const okSources = (await db.select({ id: sources.id }).from(sources).where(and(eq(sources.studentId, studentId), eq(sources.status, "read")))).map((r) => r.id);
-      if (okSources.length) {
-        const staleArts = await db
-          .select({ id: artifacts.id })
-          .from(artifacts)
-          .where(and(inArray(artifacts.sourceId, okSources), touchedArtifacts.length ? notInArray(artifacts.id, touchedArtifacts) : sql`true`));
-        if (staleArts.length) {
-          await db.delete(evidence).where(inArray(evidence.artifactId, staleArts.map((a) => a.id)));
-          await db.delete(artifacts).where(inArray(artifacts.id, staleArts.map((a) => a.id)));
+      await db.transaction(async (tx) => {
+        await checkSourceSnapshot(tx, studentId, allowed);
+        const okSources = allowed.length ? (await tx.select({ id: sources.id }).from(sources)
+          .where(and(inArray(sources.id, allowed.map((s) => s.id)), eq(sources.status, "read")))).map((r) => r.id) : [];
+        if (okSources.length) {
+          const staleArts = await tx
+            .select({ id: artifacts.id })
+            .from(artifacts)
+            .where(and(inArray(artifacts.sourceId, okSources), touchedArtifacts.length ? notInArray(artifacts.id, touchedArtifacts) : sql`true`));
+          if (staleArts.length) {
+            await tx.delete(evidence).where(inArray(evidence.artifactId, staleArts.map((a) => a.id)));
+            await tx.delete(artifacts).where(inArray(artifacts.id, staleArts.map((a) => a.id)));
+          }
+          const okArts = (await tx.select({ id: artifacts.id }).from(artifacts).where(inArray(artifacts.sourceId, okSources))).map((a) => a.id);
+          if (okArts.length)
+            await tx.delete(evidence).where(and(inArray(evidence.artifactId, okArts), touchedEvidence.length ? notInArray(evidence.id, touchedEvidence) : sql`true`));
         }
-        const okArts = (await db.select({ id: artifacts.id }).from(artifacts).where(inArray(artifacts.sourceId, okSources))).map((a) => a.id);
-        if (okArts.length)
-          await db.delete(evidence).where(and(inArray(evidence.artifactId, okArts), touchedEvidence.length ? notInArray(evidence.id, touchedEvidence) : sql`true`));
-      }
+      });
 
       const graph = await rebuildGraph(studentId, runId, { ai, pace, log });
-      return { ...graph, proposed, grounded, failedSources: failures.length };
+      return { ...graph, sourceId, proposed, grounded, failedSources: failures.length };
     });
 
     const groundingRate = result.proposed ? Math.round((result.grounded / result.proposed) * 1000) / 1000 : 1;
     const stats = {
+      ...(result.sourceId ? { sourceId: result.sourceId } : {}),
       nodes: result.nodes,
       edges: result.edges,
       evidence: result.evidence,
@@ -350,6 +374,20 @@ export async function buildProfile(studentId: string, runId: string, opts: Build
     log(`  ! run failed: ${e instanceof Error ? e.message : e}`);
     await finishRun(runId, false, { message }, { error: message });
     throw e;
+  }
+}
+
+type SourceSnapshot = Pick<SourceRow, "id" | "locator" | "readAllowed">;
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+// A graph or summary refresh may be running in another request when the student edits a source.
+// Lock only while publishing the result, and discard it if it used a locator that has since changed.
+async function checkSourceSnapshot(tx: Tx, studentId: string, before: SourceSnapshot[]) {
+  await tx.select({ id: students.id }).from(students).where(eq(students.id, studentId)).for("update");
+  const now = await tx.select({ id: sources.id, locator: sources.locator, readAllowed: sources.readAllowed }).from(sources).where(eq(sources.studentId, studentId));
+  const byId = new Map(now.map((s) => [s.id, s]));
+  if (before.some((s) => s.locator !== byId.get(s.id)?.locator || s.readAllowed !== byId.get(s.id)?.readAllowed)) {
+    throw new PlainError("Your sources changed during the read. Read them again.");
   }
 }
 
@@ -435,59 +473,63 @@ export async function rebuildGraph(studentId: string, runId: string | null, opts
   const hiddenWorks = plan.nodes.filter((n) => n.visible === false).length;
   log(`  graph: ${plan.nodes.length} nodes (${hiddenWorks} works past the cap start hidden), ${plan.edges.length} edges, ${plan.setAside.size} evidence set aside, ${plan.dropped.size} excluded`);
 
-  // Preserve the student's choices: visibility and edited labels/summaries, keyed by stable node id.
-  const oldNodes = await db.select().from(graphNodes).where(eq(graphNodes.studentId, studentId));
-  const oldById = new Map(oldNodes.map((n) => [n.id, n]));
-  const keyToId = new Map(plan.nodes.map((n) => [n.key, stableId.node(studentId, n.key)]));
-  const removedByStudent = new Set(oldNodes.filter((n) => (n.meta as Record<string, unknown>)?.removed).map((n) => n.id));
+  const { nodeRowsOut, edgeRows, removedByStudent, keyToId } = await db.transaction(async (tx) => {
+    await checkSourceSnapshot(tx, studentId, allSources);
+    // Preserve the student's choices: visibility and edited labels/summaries, keyed by stable node id.
+    const oldNodes = await tx.select().from(graphNodes).where(eq(graphNodes.studentId, studentId));
+    const oldById = new Map(oldNodes.map((n) => [n.id, n]));
+    const keyToId = new Map(plan.nodes.map((n) => [n.key, stableId.node(studentId, n.key)]));
+    const removedByStudent = new Set(oldNodes.filter((n) => (n.meta as Record<string, unknown>)?.removed).map((n) => n.id));
 
-  // Evidence -> work node + claimKey.
-  for (const e of evIn) {
-    const wk = plan.evidenceWork.get(e.id);
-    const workNodeId = wk ? keyToId.get(wk) ?? null : null;
-    await db.update(evidence).set({ workNodeId: workNodeId && !removedByStudent.has(workNodeId) ? workNodeId : null, claimKey: plan.claimKeys.get(e.id) ?? null }).where(eq(evidence.id, e.id));
-  }
+    // Evidence -> work node + claimKey.
+    for (const e of evIn) {
+      const wk = plan.evidenceWork.get(e.id);
+      const workNodeId = wk ? keyToId.get(wk) ?? null : null;
+      await tx.update(evidence).set({ workNodeId: workNodeId && !removedByStudent.has(workNodeId) ? workNodeId : null, claimKey: plan.claimKeys.get(e.id) ?? null }).where(eq(evidence.id, e.id));
+    }
 
-  // Nodes: upsert, then remove nodes the plan no longer has.
-  const keepIds: string[] = [];
-  const nodeRowsOut: Array<typeof graphNodes.$inferSelect> = [];
-  for (const n of plan.nodes) {
-    const nid = keyToId.get(n.key)!;
-    keepIds.push(nid);
-    const old = oldById.get(nid);
-    const oldMeta = (old?.meta ?? {}) as Record<string, unknown>;
-    const edited = oldMeta.userEdited as { label?: string; summary?: string } | undefined;
-    const row = {
-      id: nid,
-      studentId,
-      type: n.type,
-      // Plain hyphens only, in what the system wrote and in the student's own edits.
-      label: plainDashes(edited?.label ?? n.label),
-      summary: plainDashes(edited?.summary ?? n.summary),
-      // A student's own show/hide choice survives rebuilds; what the system chose last time does not. A work with
-      // no edges stays hidden either way (nothing to show for it).
-      visible: typeof oldMeta.userVisible === "boolean" && !n.meta.noEdges ? oldMeta.userVisible : n.visible ?? true,
-      signalKey: n.signalKey,
-      meta: { ...n.meta, ...(edited ? { userEdited: edited } : {}), ...(oldMeta.removed ? { removed: true } : {}), ...(typeof oldMeta.userVisible === "boolean" ? { userVisible: oldMeta.userVisible } : {}) },
-      key: n.key,
-    };
-    if (oldMeta.removed) row.visible = false;
-    await db.insert(graphNodes).values(row).onConflictDoUpdate({ target: graphNodes.id, set: { type: row.type, label: row.label, summary: row.summary, visible: row.visible, signalKey: row.signalKey, meta: row.meta, key: row.key } });
-    nodeRowsOut.push({ ...row, createdAt: old?.createdAt ?? new Date() });
-  }
-  if (keepIds.length) await db.delete(graphNodes).where(and(eq(graphNodes.studentId, studentId), notInArray(graphNodes.id, keepIds)));
-  else await db.delete(graphNodes).where(eq(graphNodes.studentId, studentId));
+    // Nodes: upsert, then remove nodes the plan no longer has.
+    const keepIds: string[] = [];
+    const nodeRowsOut: Array<typeof graphNodes.$inferSelect> = [];
+    for (const n of plan.nodes) {
+      const nid = keyToId.get(n.key)!;
+      keepIds.push(nid);
+      const old = oldById.get(nid);
+      const oldMeta = (old?.meta ?? {}) as Record<string, unknown>;
+      const edited = oldMeta.userEdited as { label?: string; summary?: string } | undefined;
+      const row = {
+        id: nid,
+        studentId,
+        type: n.type,
+        // Plain hyphens only, in what the system wrote and in the student's own edits.
+        label: plainDashes(edited?.label ?? n.label),
+        summary: plainDashes(edited?.summary ?? n.summary),
+        // A student's own show/hide choice survives rebuilds; what the system chose last time does not. A work with
+        // no edges stays hidden either way (nothing to show for it).
+        visible: typeof oldMeta.userVisible === "boolean" && !n.meta.noEdges ? oldMeta.userVisible : n.visible ?? true,
+        signalKey: n.signalKey,
+        meta: { ...n.meta, ...(edited ? { userEdited: edited } : {}), ...(oldMeta.removed ? { removed: true } : {}), ...(typeof oldMeta.userVisible === "boolean" ? { userVisible: oldMeta.userVisible } : {}) },
+        key: n.key,
+      };
+      if (oldMeta.removed) row.visible = false;
+      await tx.insert(graphNodes).values(row).onConflictDoUpdate({ target: graphNodes.id, set: { type: row.type, label: row.label, summary: row.summary, visible: row.visible, signalKey: row.signalKey, meta: row.meta, key: row.key } });
+      nodeRowsOut.push({ ...row, createdAt: old?.createdAt ?? new Date() });
+    }
+    if (keepIds.length) await tx.delete(graphNodes).where(and(eq(graphNodes.studentId, studentId), notInArray(graphNodes.id, keepIds)));
+    else await tx.delete(graphNodes).where(eq(graphNodes.studentId, studentId));
 
-  // Edges: replace.
-  await db.delete(graphEdges).where(eq(graphEdges.studentId, studentId));
-  const edgeRows = plan.edges
-    .map((e) => {
-      const from = keyToId.get(e.fromKey)!;
-      const to = keyToId.get(e.toKey)!;
-      return { id: stableId.edge(studentId, from, to), studentId, fromId: from, toId: to, type: e.type, strength: e.strength, evidenceIds: e.evidenceIds };
-    })
-    .filter((e) => e.evidenceIds.length > 0 && !removedByStudent.has(e.fromId) && !removedByStudent.has(e.toId));
-  if (edgeRows.length) await db.insert(graphEdges).values(edgeRows).onConflictDoNothing();
+    // Edges: replace.
+    await tx.delete(graphEdges).where(eq(graphEdges.studentId, studentId));
+    const edgeRows = plan.edges
+      .map((e) => {
+        const from = keyToId.get(e.fromKey)!;
+        const to = keyToId.get(e.toKey)!;
+        return { id: stableId.edge(studentId, from, to), studentId, fromId: from, toId: to, type: e.type, strength: e.strength, evidenceIds: e.evidenceIds };
+      })
+      .filter((e) => e.evidenceIds.length > 0 && !removedByStudent.has(e.fromId) && !removedByStudent.has(e.toId));
+    if (edgeRows.length) await tx.insert(graphEdges).values(edgeRows).onConflictDoNothing();
+    return { nodeRowsOut, edgeRows, removedByStudent, keyToId };
+  });
 
   // Events: work nodes first, then skills, signals, interests; each edge after both ends exist.
   const order = ["project", "experience", "writing", "course", "skill", "signal", "interest"];
@@ -583,6 +625,14 @@ export function scarceFor(studentId: string): ScarceMode {
 /** Re-writes the anonymized headline, bullets and evidence previews from the visible graph. */
 export async function refreshSummary(studentId: string, opts: { ai?: Ai; log?: (s: string) => void; dryRun?: boolean } = {}) {
   const ai = opts.ai ?? realAi;
+  const snapshot = await db.select({ id: sources.id, locator: sources.locator, readAllowed: sources.readAllowed }).from(sources).where(eq(sources.studentId, studentId));
+  const save = async (summary: Pick<typeof students.$inferSelect, "anonymizedHeadline" | "anonymizedBullets" | "anonymizedEvidence">) => {
+    if (opts.dryRun) return;
+    await db.transaction(async (tx) => {
+      await checkSourceSnapshot(tx, studentId, snapshot);
+      await tx.update(students).set(summary).where(eq(students.id, studentId));
+    });
+  };
   const stu = (await db.select().from(students).where(eq(students.id, studentId)).limit(1))[0];
   const nodes = await db.select().from(graphNodes).where(eq(graphNodes.studentId, studentId)).orderBy(asc(graphNodes.id));
   const visibleWork = nodes.filter((n) => WORK_TYPES.has(n.type) && n.visible);
@@ -597,7 +647,7 @@ export async function refreshSummary(studentId: string, opts: { ai?: Ai; log?: (
 
   if (!visibleWork.length || !evRows.length) {
     const headline = `${(await import("./lint")).headlinePrefix(stu.classYear, stu.major)} Profile still being built.`;
-    await db.update(students).set({ anonymizedHeadline: headline, anonymizedBullets: [], anonymizedEvidence: [] }).where(eq(students.id, studentId));
+    await save({ anonymizedHeadline: headline, anonymizedBullets: [], anonymizedEvidence: [] });
     return { headline, bullets: [] as string[] };
   }
 
@@ -639,7 +689,7 @@ export async function refreshSummary(studentId: string, opts: { ai?: Ai; log?: (
     opts.log?.(`  founder text: ${out.report.fixRounds} fix round(s), fixed ${out.report.fixed.length}, structured fallbacks: ${out.report.fallbacks.join(", ") || "none"}`);
 
   // dryRun returns the new text without saving it (for checking a prompt or lint change).
-  if (!opts.dryRun) await db.update(students).set({ anonymizedHeadline: out.headline, anonymizedBullets: out.bullets, anonymizedEvidence: out.evidence }).where(eq(students.id, studentId));
+  await save({ anonymizedHeadline: out.headline, anonymizedBullets: out.bullets, anonymizedEvidence: out.evidence });
   return { headline: out.headline, bullets: out.bullets };
 }
 

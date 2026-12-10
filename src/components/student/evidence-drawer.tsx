@@ -8,6 +8,8 @@
  * hairline above it, and the words Patron kept are a well cut into the drawer.
  */
 import { useState } from "react";
+import { CHANGED_SOURCE, isPublicSourceKind } from "@/core/source-input";
+import { SourceForm } from "./source-form";
 import { stripMarkup, tidyQuote } from "@/lib/quote";
 import { IconArrowUpRight, IconLock, IconTrash } from "../icons";
 import { getEvidenceDetailAction, setEvidenceReviewAction } from "@/app/actions";
@@ -32,6 +34,7 @@ export function EvidenceDrawer({
   onRemoveNode,
   onUpdateNode,
   onRemoveSource,
+  onRereadSource,
 }: {
   target: FlowTarget | null;
   model: FlowModel;
@@ -43,6 +46,7 @@ export function EvidenceDrawer({
   onRemoveNode?: (id: string) => void;
   onUpdateNode?: (id: string, patch: { label?: string; summary?: string }) => void;
   onRemoveSource?: (id: string) => void;
+  onRereadSource?: (id: string) => void;
 }) {
   const node = target && target.kind !== "source" ? model.nodes.get(target.id) : undefined;
   const source = target?.kind === "source" ? model.sources.find((s) => s.id === target.id) : undefined;
@@ -62,7 +66,7 @@ export function EvidenceDrawer({
     <Drawer open={open} onClose={onClose} eyebrow={eyebrow} title={title}>
       {node && target!.kind === "work" ? <WorkBody key={node.id} model={model} id={node.id} hidden={hidden.has(node.id)} readOnly={readOnly} busy={busy} onRemove={onRemoveNode} onUpdate={onUpdateNode} /> : null}
       {node && target!.kind === "shows" ? <ShowsBody model={model} id={node.id} hidden={hidden} readOnly={readOnly} /> : null}
-      {source ? <SourceBody model={model} id={source.id} readOnly={readOnly} busy={busy} onRemove={onRemoveSource} /> : null}
+      {source ? <SourceBody key={source.id} onReread={onRereadSource} model={model} id={source.id} readOnly={readOnly} busy={busy} onRemove={onRemoveSource} /> : null}
       <ErrorNote>{error}</ErrorNote>
     </Drawer>
   );
@@ -192,9 +196,11 @@ function ShowsBody({ model, id, hidden, readOnly }: { model: FlowModel; id: stri
   );
 }
 
-function SourceBody({ model, id, readOnly, busy, onRemove }: { model: FlowModel; id: string; readOnly?: boolean; busy?: boolean; onRemove?: (id: string) => void }) {
+function SourceBody({ model, id, readOnly, busy, onRemove, onReread }: { model: FlowModel; id: string; readOnly?: boolean; busy?: boolean; onRemove?: (id: string) => void; onReread?: (id: string) => void }) {
   const source = model.sources.find((s) => s.id === id)!;
   const [confirm, setConfirm] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const editable = !readOnly && !!onReread && source.access !== "private" && isPublicSourceKind(source.kind);
   const artifacts = [...model.artifacts.values()].filter((a) => a.sourceId === id);
   const work = [...(model.sourceWork.get(id) ?? [])].map((w) => model.nodes.get(w)).filter(Boolean);
   const isLink = /^https?:\/\//.test(source.locator);
@@ -212,14 +218,23 @@ function SourceBody({ model, id, readOnly, busy, onRemove }: { model: FlowModel;
         {source.status === "error" ? <Pill tone="rust">Couldn&apos;t read it</Pill> : null}
       </div>
       {source.status === "error" && source.error ? <p className="mt-2 text-small text-rust">{source.error}</p> : null}
-      <div className="mt-3 flex items-center gap-1">
+      {editable && editing && isPublicSourceKind(source.kind) ? (
+        <SourceForm kind={source.kind} source={source} studentId={source.studentId} disabled={busy} onClose={() => setEditing(false)} />
+      ) : null}
+      <div className="mt-3 flex flex-wrap items-center gap-1">
         {isLink || source.kind === "github_repo" ? (
           <a href={isLink ? source.locator : `https://github.com/${source.locator}`} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1 rounded-full border border-line bg-raised px-3 text-small font-medium hover:border-ink-3">
             Open it
             <IconArrowUpRight className="size-3.5" />
           </a>
         ) : null}
-        {!readOnly ? (
+        {editable && !editing && !confirm ? (
+          <>
+            <Button variant="secondary" size="sm" disabled={busy || !source.readAllowed} onClick={() => onReread?.(id)}>Read it again</Button>
+            <Button variant="quiet" size="sm" disabled={busy} onClick={() => setEditing(true)}>Edit</Button>
+          </>
+        ) : null}
+        {!readOnly && !editing ? (
           confirm ? (
             <>
               <Button variant="danger" size="sm" disabled={busy} onClick={() => onRemove?.(id)}>
@@ -253,7 +268,7 @@ function SourceBody({ model, id, readOnly, busy, onRemove }: { model: FlowModel;
           </ul>
         </Well>
       ) : (
-        <p className="text-small text-ink-3">{source.status === "read" ? "Nothing readable was found here." : "Not read yet."}</p>
+        <p className="text-small text-ink-3">{source.status === "read" ? "Nothing readable was found here." : source.status === "changed" ? CHANGED_SOURCE : "Not read yet."}</p>
       )}
 
       {work.length ? (

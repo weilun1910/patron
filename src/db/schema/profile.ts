@@ -41,7 +41,7 @@ export const sources = pgTable(
     label: text("label").notNull(),
     locator: text("locator").notNull(),
     readAllowed: boolean("read_allowed").notNull().default(true),
-    status: text("status").notNull().default("pending"), // pending | reading | read | error | no_access
+    status: text("status").notNull().default("pending"), // pending | changed | reading | read | error | no_access
     error: text("error"),
     /** "private" for a repo the student picked on GitHub through Patron's GitHub App. Read with care (src/ingest/github.ts). */
     access: text("access").notNull().default("public"), // public | private

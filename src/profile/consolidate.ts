@@ -551,7 +551,7 @@ function claimKeyFor(ids: string[]): string {
 }
 
 /** Edge strength: each claimKey counts once (max trust in the group); team work counts 0.6. */
-export function edgeStrength(evIds: string[], byId: Map<string, EvidenceIn>, claimKeys: Map<string, string>, teamIds: Set<string>): number {
+export function edgeStrength(evIds: string[], byId: ReadonlyMap<string, Pick<EvidenceIn, "trust">>, claimKeys: Map<string, string>, teamIds: Set<string>): number {
   const best = new Map<string, number>();
   for (const id of evIds) {
     const e = byId.get(id);
