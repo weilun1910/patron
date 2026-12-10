@@ -6,7 +6,9 @@ The visual source of truth is the Figma file "Matching System" (page "Design gui
 
 Startup-clean, in the family of the YC directory and Granola: a warm paper page, near-black ink, one orange accent, lots of space. Minimal and grown-up. No gradients, no glow, no frosted glass, no emoji, no cartoon shapes.
 
-Inner pages use "the mix", which Felix chose on 9 Dec 2026. A page opens on the dark ground with its title in white. A paper sheet comes up over it with a round corner. On the paper, the things you can act on are raised cards, and counts are big serif numerals. Each section is its own place with its own ground and a heading large enough to own it, so a page doesn't read as one long document. The home page has its own look (a film hero) and shares the same tokens.
+Inner pages use "the mix", which Felix chose on 9 Dec 2026. A page opens on the dark ground with its title in white. A paper sheet comes up over it with a round corner. On the paper, the things you can act on are raised cards. The home page has its own look (a film hero) and shares the same tokens.
+
+There are two kinds of page, and the first thing to decide is which one you are building. A page that tells a story (the home page, the privacy page) is grand: each section is its own place with its own ground, a heading large enough to own it and big serif numerals. A page someone works in (everything a student, a founder or the career office opens to get something done) is a tool: a short night header that names where you are, and then a dense working page on the first screen. "Tool pages" below is the rule for those, and most inner pages are tools.
 
 - **Colour** (Tailwind names from `src/app/globals.css`): `paper` is the page, `floor` a step below it, `surface` flat cards, `raised` raised cards, inputs and floating panels, `sunken` wells and hover. `hairline` borders, `line` stronger borders. `ink`, `ink-2`, `ink-3`, `ink-4` for text from strongest to faintest.
 - **Night** (`bg-night`, `#1a1611`) is the one dark ground. It stays slightly warm on purpose. Never define a second dark. Put the class `night` on a dark block and the ink, border and surface tokens re-point to their light-on-dark values, so the same classes work inside it. `day` puts them back for something that stays lit on the dark: a menu, a drawer, a sample screen. Text on an ink fill uses `on-ink` (`text-on-ink`) and text on a moss fill uses `on-moss`. Both turn dark on night, where those fills are the light ones. Don't write `text-paper` or `text-white` for them.
@@ -19,22 +21,23 @@ Inner pages use "the mix", which Felix chose on 9 Dec 2026. A page opens on the 
 
 Hanken Grotesk for everything, except the three things below. JetBrains Mono (`font-mono`) only for raw data like file paths.
 
-Newsreader (`font-serif`, weight 400, never italic) is for the page title, section headings and numerals. They come from `<Opening>`, `<SectionHeading>` and `<Numeral>` or `<Count>`, so a page never writes `font-serif` itself. Card titles, names in a list, buttons and quotes stay in the sans.
+Newsreader (`font-serif`, weight 400, never italic) is for the page title, section and panel headings, and the numerals of a page that tells a story. They come from the kit (`<Opening>`, `<SectionHeading>`, `<Numeral>`, `<Count>`, and on a tool page `<Strip>`, `<Head>`, `<Panel>` and `<PanelHead>`), so a page never writes `font-serif` itself. Card titles, names in a list, buttons, quotes and the numbers in a stat tile stay in the sans.
 
 | Class | Size / line | On a phone | Used for |
 | --- | --- | --- | --- |
 | `text-hero` | 60 / 64 | | The home page's headline. Nowhere else. |
-| `text-display` | 48 / 54 | 36 / 42 | A page's title, in `<Opening>`. |
-| `text-chapter` | 36 / 42 | 30 / 36 | A section's heading, in `<SectionHeading>`. |
-| `text-numeral-lg` | 88 / 88 | 64 / 64 | Counts, in the section they are the point of. |
-| `text-numeral` | 64 / 64 | 44 / 44 | Counts anywhere else, like beside a page's title. |
-| `text-statement` | 24 / 32 | 20 / 28 | The one sentence a card or a section is about, in `<Statement>`. Sans. |
+| `text-display` | 48 / 54 | 36 / 42 | The title of a page that tells a story, in `<Opening>`. |
+| `text-chapter` | 36 / 42 | 30 / 36 | A section's heading on a page that tells a story, in `<SectionHeading>`. A tool page's title in `<Strip>`. |
+| `text-numeral-lg` | 88 / 88 | 64 / 64 | Counts on a page that tells a story, in the section they are the point of. Never on a tool page. |
+| `text-numeral` | 64 / 64 | 44 / 44 | Counts anywhere else on a page that tells a story. Never on a tool page. |
+| `text-title` | 30 / 36 | | On a tool page: the page's title in `<Head>`, the name in a layout's compact `<Opening>`, and the number in a stat tile (sans, semibold). |
+| `text-statement` | 24 / 32 | 20 / 28 | The one sentence a card or a section is about, in `<Statement>` (sans). A panel's heading on a tool page, in `<Panel>` and `<PanelHead>` (serif). |
 | `text-lead` | 17 / 27 | | The line under a title or a section heading. |
 | `text-heading` | 18 / 26 | | A card's title. Sans, semibold. |
 | `text-body` | 15 / 23 | | Everything else. |
 | `text-small`, `text-label` | 13 / 19, 12 / 16 | | Hints, chips, captions. |
 
-Headers are stronger than hints: a hint is `text-label text-ink-3` or `text-small text-ink-3`, never the same weight and size as the thing it explains. `text-title` (30 / 36) and `<Title>` are what pages used before the kit. A page that hasn't moved yet keeps them.
+Headers are stronger than hints: a hint is `text-label text-ink-3` or `text-small text-ink-3`, never the same weight and size as the thing it explains. `<Title>` is what pages used before the kit. A page that hasn't moved yet keeps it.
 
 ## Surfaces
 
@@ -64,30 +67,68 @@ Choosing between them: if you can act on it or open it, it is raised. If it is q
 
 Use these before writing anything new. Do not edit them from a page; add a new component next to your page instead.
 
-- `src/components/kit` (works in server and client components) is the frame of an inner page: `Opening`, `Section`, `SectionHeading`, `Statement`, `Lead`, `Raised`, `RaisedLink`, `raisedClass`, `CardFoot`, `Well`, `Smoked`, `Numeral`, `Count`, the entrances `Arrive`, `Rule`, `Mark` and `Seen`, and `barTone`. "Building a page" below says when to reach for each.
+- `src/components/kit` (works in server and client components) is the frame of an inner page: `Opening`, `BackLink`, `Section`, `SectionHeading`, `Statement`, `Lead`, `Raised`, `RaisedLink`, `raisedClass`, `CardFoot`, `Well`, `Smoked`, `Numeral`, `Count`, the entrances `Arrive`, `Rule`, `Mark` and `Seen`, and `barTone`. "Building a page" below says when to reach for each.
+- `src/components/kit/tool.tsx` (server and client) is the frame of a tool page: `Strip`, `Board`, `Head`, `About`, `Subject`, `Panel`, `PanelHead`, `Stats` and `Tile`. "Tool pages" below says how they fit together.
 - `src/components/ui.tsx` (works in server and client components): `Page`, `Card`, `Title`, `Heading`, `Eyebrow`, `Hint`, `Button`, `LinkButton`, `Pill`, `TrustChip`, `TrustDot`, `Redacted`, `LevelBar`, `Field`, `TextInput`, `TextArea`, `SampleTag`, `EmptyState`, `Divider`, `Stat`, and the helpers `cx`, `plural`, `timeAgo`, `stageWord`, `roleTypeWord`.
 - `src/components/ui-client.tsx` (client only): `useAct` (run a server action, refresh, expose pending and error), `ErrorNote`, `Toggle`, `Segmented`, `SubNav`, `Drawer`, `Popover`, `Reveal` (a redaction bar that lifts), `TagInput`, `Working`, and the motion presets `settle`, `arrive`, `fade`, `stagger`, `rise`.
 - `src/components/faces.tsx` (server and client): `StartupLogo` and `Avatar`, the small mark beside a startup's or a student's name. Use one of the fixed sizes: 20 in a dense line, 28 in a list row, 40 in a card header, 64 in a page's opening. A student's photo is only passed where their name is already shown. `RevealFace` in `src/components/face-reveal.tsx` is the photo behind a dark disc that lifts with the redaction bars.
 - `src/components/use-run.ts`: `useRun(runId)` follows a profile build or a match and releases its events at a readable pace.
 - `src/components/student/profile-flow.tsx`: the three-column profile view. Pass `readOnly` to show someone's profile without controls.
 
+## Tool pages
+
+A page a student, a founder or the career office works in is a tool. Felix said it twice on 9 Dec 2026, about the career office page ("i want yale OCS layout to be reverted to more of a still beautiful but functional dashboard") and about the profile and startup pages ("looks too much like an about page instead of a beautiful dashboard / utility page"), and then set the level: "not all the way back, but somewhere in between". So a tool page keeps the night header and the paper sheet, and everything grand comes off it. Night openings a screen tall, chapter-size headings with a lead paragraph, large numerals and sections as places are for the home page and other pages that tell a story.
+
+What a tool page is:
+
+- **A night header that names where you are, and no more.** On a page of its own (the choosers, the career office page) it is `<Strip title line aside>`: the title, one line and a short note, about 130px tall. Under a layout (a startup's pages, a student's pages) the layout draws it once for all its pages with `<Opening part="section" navAt="foot">`: the way back in `eyebrow` (`<BackLink>`), the logo or photo and the name, and the tabs at the foot, on the sheet's edge. The startup layout passes `compact`, which sets the logo at 40 and the name at title size.
+- **The work starts on the first screen.** Everything on the sheet goes in one `<Board>`. At 1440 by 900 the thing someone opened the page for (the list, the picker and the top of the first reading, the form) is on screen before any scrolling.
+- **One header row for the page.** Under a layout, the board starts with `<Head title aside>`: the page's title at title size (this is the page's h1), its chips as children, and its actions at the right. `back` is the link one step up, like "All roles". A page whose first panel already names it, like a startup's Roles tab, skips `<Head>` and gives that panel `as="h1"`.
+- **Numbers are stat tiles.** `<Tile title stats>` holds one to three numbers in the sans at title size, each with a label under it. `accent` puts one number in ember. A row of tiles is `grid gap-3` or `gap-4`. `<Stats>` is the same numbers without the card, for the foot of another card. No `<Count>` or `<Numeral>` on a tool page.
+- **Sections are panels in a grid.** `<Panel title hint aside>` is a raised card with its heading in the serif at statement size, one line under it, and a count or one action at the right. The words give way first, so the action stays beside the title while there is room. `flush` is for a list or a table that runs to the panel's edges. A part of the board that is not a card, like the shortlist's picker and reading, takes a bare `<PanelHead>` so it is headed the same way. No `<Section>` and no `<SectionHeading>` on a tool page, and never a full-width band per list item.
+- **Dense and legible.** Rows are 40 to 48px for one line and about 56px for two. Use two or three columns, a rail of about 340px for facts, and `lg:sticky` for the thing you pick from while you read. On a phone a row of tiles becomes one card of short rows when four tiles would fill the screen.
+- **Beautiful through craft.** Raised cards and wells, hairlines, one aligned grid, tabular numerals, one ember accent, good hover and focus, and entrances that run once. A tool page is calm, and it is still made on purpose.
+
+A tool whose tabs are its whole header (admin) draws the strip once, in its layout: `<Strip part="section" title="Admin" nav={<SubNav />}>`. The tabs sit at the strip's foot, under the title, so they never move from page to page. Each page under it is a `<Board>` that starts working straight away. A list page opens with `<About title>`: one small line saying what the list is, with its count or its filters at the right. The active tab already names the page, so the `h1` is for screen readers unless the page isn't a tab, where `show` puts it on the sheet. A page about one student or one startup opens with `<Subject>`: the mark, the name as the `h1`, its tags and facts, what you can do to it at the right, and its counts along the foot as `<Stats>`. Lists are one raised table with column headings from 1280px up and stacked rows below that (`src/components/admin/rows.tsx`).
+
+```tsx
+// A page under /startup/[id]. The layout has already drawn the night header and the tabs.
+<main>
+  <Board>
+    <Head back={{ href: `/startup/${id}`, label: "All roles" }} title={role.title} aside={<Button>Search again</Button>}>
+      {/* a few facts as chips */}
+    </Head>
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <Tile title="Sent to you" stats={[{ value: 2, label: "Cleared the bar on the work itself", accent: true }]} />
+      ...
+    </div>
+    <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
+      <Panel title="Roles" hint="One line that says what the panel shows." aside={<Button>Post a role</Button>} flush>
+        ...
+      </Panel>
+      <Panel title="Your startup">...</Panel>
+    </div>
+  </Board>
+</main>
+```
+
+The role page, the startup home and the career office page are the worked examples. On the role page a finished search is `<MatchFunnel look="strip">`, four tiles in a row, and the whole funnel with its dots is one click away behind "How the search went".
+
 ## Building a page
+
+This part is for a page that tells a story: one that is read from the top down, like the privacy page. A page someone works in follows "Tool pages" above.
 
 A page is an opening and then a short stack of sections inside one `<main>`. Nothing else sits at the top level, and there is no `<Page>` wrapper around them.
 
 ```tsx
 <main>
-  <Opening eyebrow="Roles at Phinity Labs" title={role.title}>
-    {/* a few facts as chips */}
-  </Opening>
+  <Opening title="How Patron handles your data" lead="One line that says what the page is for." />
   <Section>
-    <SectionHeading lead="One line that says what this section is for." aside={<Button>Search again</Button>}>
-      How Patron got to two
-    </SectionHeading>
+    <SectionHeading lead="One line that says what this section is for.">What Patron reads</SectionHeading>
     ...
   </Section>
   <Section tone="floor">
-    <SectionHeading>Two people worth meeting</SectionHeading>
+    <SectionHeading>What a startup sees</SectionHeading>
     <Raised className="mt-8 p-6">...</Raised>
   </Section>
 </main>
@@ -95,11 +136,9 @@ A page is an opening and then a short stack of sections inside one `<main>`. Not
 
 **How the page opens**
 
-- A page of its own (a chooser, a form, a passcode page): `<Opening title lead>` on night. Add `tall` when it is a page someone lands on from the top bar.
-- A page that is a tool someone checks (the career office dashboard) uses the tool frame in `src/components/kit/tool.tsx`. `<Strip title line aside>` is a short strip of night, about 130px tall, with the title, one line and a note. Everything else goes in one `<Board>`: a tight grid of `<Tile>`s for counts and `<Panel>`s for a chart, a table or a feed. A tool has no `<Section>`s, because what someone looks for should be on the first screen or one short scroll below it. Numerals are in the sans and only as large as a tile needs. The serif is for the title and the panel headings.
-- A tool with tabs (admin) draws the strip once, in its layout: `<Strip part="section" title="Admin" nav={<SubNav />}>`. The tabs sit at the strip's foot, under the title, so they never move from page to page. Each page under it is a `<Board>` that starts working straight away. A list page opens with `<About title>`: one small line saying what the list is, with its count or its filters at the right. The active tab already names the page, so the `h1` is for screen readers unless the page isn't a tab, where `show` puts it on the sheet. A page about one student or one startup opens with `<Subject>`: the mark, the name as the `h1`, its tags and facts, what you can do to it at the right, and its counts along the foot as `<Stats>`. Lists are one raised table with column headings from 1280px up and stacked rows below that (`src/components/admin/rows.tsx`).
-- A page under `/startup/[id]`: the layout already draws the startup's tabs on night. The page brings its own `<Opening>` with its own title, and the night carries on from the tabs into it. Use `eyebrow` for where the page sits ("Roles at Phinity Labs") and `mark` for the startup's logo at 64 on the startup's own page.
-- A page under `/student/[id]`: the layout's opening already shows the student's photo, name and tabs, so the page brings none. It starts on the sheet with `<Section tight>` and `<SectionHeading as="h1">` as its title.
+- A page of its own that is read from the top down (the privacy page): `<Opening title lead>` on night. Add `tall` when it is a page someone lands on from the top bar.
+- A page someone works in is a tool page, and it opens the way "Tool pages" says: a `<Strip>` when it is a page of its own, and nothing of its own under a layout that has already drawn the header.
+- A page under `/startup/[id]` or `/student/[id]`: the layout's opening already shows whose pages these are (the logo or photo, the name, the way back and the tabs at the foot), so the page brings no opening. It starts on the sheet with its own title row.
 - `tone="paper"` puts the title on the sheet instead. Keep it for a page with almost nothing to announce. A form still opens on night, with the form in a raised card on the sheet.
 - A page that is only one short statement ("That page isn't here", an error, the database notice, an edit link opening) is a `<PlainPage>` from `src/components/kit/plain.tsx`. It has no opening: the statement stands on the sheet a third of the way down, with one line under it and its buttons, and no box.
 - A passcode page is a `<PasscodePage>` from `src/components/kit/gate.tsx`: the prompt on night and the one field in a raised card on the sheet.
@@ -126,13 +165,14 @@ A page is an opening and then a short stack of sections inside one `<main>`. Not
 - `size="lg"` in the section the numbers are the point of, like the search funnel. The default size in an opening's `aside`.
 - `rule` stands the numeral on a hairline. Pass each count's share of the largest in its row and the row reads as a narrowing.
 - `accent` makes it ember. One per screen: the number the rest led to.
-- The search funnel is its own piece, `<MatchFunnel>` in `src/components/startup`. `look="ledger"` is the role page's: four large numerals on rules, with the dots and the reasons under them and no box. The default, `look="card"`, is the boxed one on the home page. When a count on a page already has its numeral in a section, leave it out of the opening's `aside`.
+- These are for a page that tells a story. On a tool page a count is a `<Tile>`.
+- The search funnel is its own piece, `<MatchFunnel>` in `src/components/startup`. The default, `look="card"`, is the boxed one with a row per step and the dots: the home page's, and the role page's while a search runs. `look="strip"` is a finished search on the role page: four stat tiles in a row, or one card of four short rows on a phone. When a count on a page already has its numeral in a section, leave it out of the opening's `aside`.
 
 **Entrances**
 
 - The kit's headings, leads and numerals already come in. For your own content wrap it in `<Arrive i={n}>`. `i` is its place in the order: the heading is 0, the lead 1, your content from 2. In a grid use `i={2 + index}`, and stop counting at about 6.
 - `<Rule>` is a hairline that draws from the left. `<Mark>` draws the ember wash across a kept quote, once on a screen.
-- On a long page the ember follows what is on screen. On the role page it is the funnel's last numeral at the top, and further down it is the reading's: the "Waiting for their reply" pill, or the wash on the first quote a person has let the founder read. The picker's status words stay quiet so they don't add a second one.
+- On a long page the ember follows what is on screen. On the role page it is the last tile's count at the top, and further down it is the reading's: the "Waiting for their reply" pill, or the wash on the first quote a person has let the founder read. The picker's status words stay quiet so they don't add a second one.
 - A `<Section>` below the fold holds its entrances until it scrolls into view. A `<Seen>` does the same for a block that isn't a section.
 - Don't fade server-rendered content in with `motion` and `initial={{ opacity: 0 }}`. It hides the content until the script has run. `motion` is for things that change state after that.
 
