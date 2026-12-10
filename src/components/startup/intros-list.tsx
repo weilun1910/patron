@@ -6,18 +6,17 @@
  * Identity shown here only ever comes from `intro.revealed`, which the server fills for approved intros.
  */
 import { useEffect, useState } from "react";
-import { motion } from "motion/react";
 import { IconCheck, IconClock, IconMail, IconPerson } from "../icons";
 import type { FounderIntro } from "@/match/views";
 import type { FounderNoteView } from "@/learning/lines";
 import { endIntroAction, recordOutcomeAction, saveHireReasonAction, submitCheckInAction, undoEndingAction, undoOutcomeAction } from "@/app/actions";
 import { founderEndingLine, type EndedBy } from "@/intros/lines";
 import { Button, LinkButton, Pill, Redacted, TextArea, buttonClass, cx, timeAgo } from "../ui";
-import { ErrorNote, Reveal, rise, stagger, useAct } from "../ui-client";
+import { ErrorNote, Reveal, useAct } from "../ui-client";
 import { ReasonResult } from "./note-card";
 import { Avatar } from "../faces";
 import { RevealFace } from "../face-reveal";
-import { Raised, Well } from "../kit";
+import { Arrive, Raised, Well } from "../kit";
 import { PanelHead } from "../kit/tool";
 
 type Stage = FounderIntro["stage"];
@@ -39,7 +38,7 @@ export function IntrosList({ intros, startupId, requirements = {} }: { intros: F
   const earlier = intros.filter((i) => i.status === "declined" || i.status === "withdrawn" || i.status === "closed" || (i.status === "requested" && !!i.unavailable));
 
   return (
-    <div className="space-y-9">
+    <div className="space-y-6 wrap-anywhere">
       {introduced.length ? (
         <Group title="Introduced" count={introduced.length} hint="They said yes. Their name and email are open to you now, and so is their full profile for as long as they keep it shared.">
           {introduced.map((i, n) => (
@@ -80,9 +79,9 @@ function Group({ title, count, hint, children }: { title: string; count: number;
         }
         hint={hint}
       />
-      <motion.div className="mt-3.5 space-y-3" variants={stagger} initial="hidden" animate="show">
+      <Arrive className="mt-3.5 space-y-3" i={1}>
         {children}
-      </motion.div>
+      </Arrive>
     </section>
   );
 }
@@ -91,63 +90,60 @@ function Group({ title, count, hint, children }: { title: string; count: number;
 
 function WaitingCard({ intro }: { intro: FounderIntro }) {
   return (
-    <motion.div variants={rise}>
-      {/* One row per person: who they are for now on the left, and why Patron sent them beside it. */}
-      <Raised as="article" className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,5fr)_minmax(0,9fr)]">
-        <div className="p-5 sm:px-6">
-          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1.5">
-            <div className="min-w-0">
-              <p className="font-medium text-ink">{intro.candidate.alias}</p>
-              <p className="text-small text-ink-3">For {intro.role.title}</p>
-            </div>
-            <Pill>
-              <IconClock className="-ml-0.5 size-3.5" />
-              Waiting for them
-            </Pill>
+    <Raised as="article" className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,5fr)_minmax(0,9fr)]">
+      <div className="p-5 sm:px-6">
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1.5">
+          <div className="min-w-0">
+            <p className="font-medium text-ink">{intro.candidate.alias}</p>
+            <p className="text-small text-ink-3">For {intro.role.title}</p>
           </div>
-          <p className="mt-3 text-small text-ink-2">{intro.candidate.headline}</p>
-
-          <dl className="mt-4 grid grid-cols-[auto_1fr] items-center gap-x-6 gap-y-2">
-            <dt className="text-small text-ink-3">Name</dt>
-            <dd>
-              <Redacted width={132} />
-            </dd>
-            <dt className="text-small text-ink-3">Email</dt>
-            <dd>
-              <Redacted width={176} />
-            </dd>
-          </dl>
-          <p className="mt-4 text-label text-ink-3" suppressHydrationWarning>
-            Asked {timeAgo(intro.requestedAt)}
-          </p>
+          <Pill>
+            <IconClock className="-ml-0.5 size-3.5" />
+            Waiting for them
+          </Pill>
         </div>
+        <p className="mt-3 text-small text-ink-2">{intro.candidate.headline}</p>
 
-        {intro.candidate.why.length || intro.founderNote ? (
-          <div className="border-t border-hairline p-5 sm:px-6 lg:border-l lg:border-t-0">
-            {intro.candidate.why.length ? (
-              <>
-                <p className="text-small font-semibold text-ink">Why Patron sent them</p>
-                <ul className="mt-2.5 space-y-2">
-                  {intro.candidate.why.map((w, n) => (
-                    <li key={n} className="flex gap-2.5 text-small text-ink-2">
-                      <span className="mt-[7px] size-1 shrink-0 rounded-full bg-ink-4" />
-                      <span>{w.text}</span>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ) : null}
+        <dl className="mt-4 grid grid-cols-[auto_1fr] items-center gap-x-6 gap-y-2">
+          <dt className="text-small text-ink-3">Name</dt>
+          <dd>
+            <Redacted width={132} />
+          </dd>
+          <dt className="text-small text-ink-3">Email</dt>
+          <dd>
+            <Redacted width={176} />
+          </dd>
+        </dl>
+        <p className="mt-4 text-label text-ink-3" suppressHydrationWarning>
+          Asked {timeAgo(intro.requestedAt)}
+        </p>
+      </div>
 
-            {intro.founderNote ? (
-              <Well className={cx("px-3.5 py-3", intro.candidate.why.length ? "mt-4" : undefined)}>
-                <p className="text-label font-medium text-ink-3">Your note to them</p>
-                <p className="mt-1 text-small text-ink-2">{intro.founderNote}</p>
-              </Well>
-            ) : null}
-          </div>
-        ) : null}
-      </Raised>
-    </motion.div>
+      {intro.candidate.why.length || intro.founderNote ? (
+        <div className="border-t border-hairline p-5 sm:px-6 lg:border-l lg:border-t-0">
+          {intro.candidate.why.length ? (
+            <>
+              <p className="text-small font-semibold text-ink">Why Patron sent them</p>
+              <ul className="mt-2.5 space-y-2">
+                {intro.candidate.why.map((w, n) => (
+                  <li key={n} className="flex gap-2.5 text-small text-ink-2">
+                    <span className="mt-[7px] size-1 shrink-0 rounded-full bg-ink-4" />
+                    <span>{w.text}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+
+          {intro.founderNote ? (
+            <Well className={cx("px-3.5 py-3", intro.candidate.why.length ? "mt-4" : undefined)}>
+              <p className="text-label font-medium text-ink-3">Your note to them</p>
+              <p className="mt-1 text-small text-ink-2">{intro.founderNote}</p>
+            </Well>
+          ) : null}
+        </div>
+      ) : null}
+    </Raised>
   );
 }
 
@@ -184,83 +180,83 @@ function IntroducedCard({ intro, startupId, primary, order, requirements }: { in
   const firstName = who?.name.split(/\s+/)[0] ?? "them";
 
   return (
-    <motion.div variants={rise}>
-      {/* One row per person on a wide screen: who they are, how the first conversation went, and where it stands. */}
-      <Raised as="article" className="grid grid-cols-[minmax(0,1fr)] xl:grid-cols-[minmax(0,5fr)_minmax(0,4fr)_minmax(0,5fr)]">
-        <div className="p-5 sm:px-6">
-          <div className="flex min-w-0 items-start gap-3.5">
-            <span className="mt-1">
-              <RevealFace locked={locked || !who} name={who?.name ?? ""} photo={who?.photo} size={40} />
-            </span>
-            <div className="min-w-0">
-              <p className="text-label text-ink-3">
-                {intro.candidate.alias} for {intro.role.title}
-              </p>
-              <p className="mt-1 text-heading font-semibold text-ink">
-                {who ? (
-                  <Reveal locked={locked} width={150} delay={0}>
-                    {who.name}
-                  </Reveal>
-                ) : (
-                  <Redacted width={150} />
-                )}
-              </p>
-              <p className="mt-0.5 text-small text-ink-2">
-                {who ? (
-                  <Reveal locked={locked} width={190} delay={delay}>
-                    <a href={`mailto:${who.email}`} className="underline decoration-line underline-offset-2 hover:text-ink">
-                      {who.email}
-                    </a>
-                  </Reveal>
-                ) : (
-                  <Redacted width={190} />
-                )}
-              </p>
+    <Raised as="article" className="grid grid-cols-[minmax(0,1fr)] xl:grid-cols-[minmax(0,5fr)_minmax(0,4fr)_minmax(0,5fr)]">
+      <div className="p-5 sm:px-6">
+        <div className="flex min-w-0 items-start gap-3.5">
+          <span className="mt-1">
+            <RevealFace locked={locked || !who} name={who?.name ?? ""} photo={who?.photo} size={40} />
+          </span>
+          <div className="min-w-0">
+            <p className="text-label text-ink-3">
+              {intro.candidate.alias} for {intro.role.title}
+            </p>
+            <p className="mt-1 text-heading font-semibold text-ink">
               {who ? (
-                <p className="mt-1 text-small text-ink-3">
-                  <Reveal locked={locked} width={170} delay={delay * 2}>
-                    {[who.classYear ? `Class of ${who.classYear}` : null, who.major].filter(Boolean).join(", ")}
-                  </Reveal>
-                </p>
-              ) : null}
-              <p className="mt-1.5 flex items-center gap-1.5 text-small font-medium text-moss-ink">
-                <IconCheck className="size-3.5 shrink-0" />
-                <span suppressHydrationWarning>Said yes {timeAgo(intro.respondedAt)}</span>
-              </p>
-            </div>
-          </div>
-
-          <p className="mt-4 max-w-[720px] text-small text-ink-2">{intro.candidate.headline}</p>
-          {intro.unavailable ? <Well className="mt-3 max-w-[720px] px-3.5 py-2.5 text-small text-ink-2">{intro.unavailable}</Well> : null}
-          {intro.sourceNote && !intro.unavailable ? <Well className="mt-3 max-w-[720px] px-3.5 py-2.5 text-small text-ink-2">{intro.sourceNote}</Well> : null}
-
-          <div className="mt-4 flex flex-wrap items-center gap-2">
+                <Reveal locked={locked} width={150} delay={0}>
+                  {who.name}
+                </Reveal>
+              ) : (
+                <Redacted width={150} />
+              )}
+            </p>
+            <p className="mt-0.5 text-small text-ink-2">
+              {who ? (
+                <Reveal locked={locked} width={190} delay={delay}>
+                  <a href={`mailto:${who.email}`} className="underline decoration-line underline-offset-2 hover:text-ink">
+                    {who.email}
+                  </a>
+                </Reveal>
+              ) : (
+                <Redacted width={190} />
+              )}
+            </p>
             {who ? (
-              <a href={`mailto:${who.email}`} className={buttonClass(primary ? "primary" : "secondary")}>
-                <IconMail className="size-3.5" />
-                Email {firstName}
-              </a>
+              <p className="mt-1 text-small text-ink-3">
+                <Reveal locked={locked} width={170} delay={delay * 2}>
+                  {[who.classYear ? `Class of ${who.classYear}` : null, who.major].filter(Boolean).join(", ")}
+                </Reveal>
+              </p>
             ) : null}
-            {intro.canViewProfile ? (
-              <LinkButton href={`/startup/${startupId}/intros/${intro.id}`} variant={primary ? "secondary" : "quiet"}>
-                <IconPerson className="size-3.5" />
-                See full profile
-              </LinkButton>
-            ) : null}
+            <p className="mt-1.5 flex items-center gap-1.5 text-small font-medium text-moss-ink">
+              <IconCheck className="size-3.5 shrink-0" />
+              <span suppressHydrationWarning>Said yes {timeAgo(intro.respondedAt)}</span>
+            </p>
           </div>
         </div>
 
-        {/* Under the person below a wide screen, side by side from a tablet up. On a wide screen each is a column of the card's own grid. */}
-        <div className="grid grid-cols-[minmax(0,1fr)] border-t border-hairline md:grid-cols-2 xl:contents">
-          <div className="p-5 sm:px-6 xl:border-l xl:border-hairline">
-            <CheckIn intro={intro} />
-          </div>
-          <div className="border-t border-hairline p-5 sm:px-6 md:border-l md:border-t-0">
-            <Track intro={intro} requirements={requirements} />
-          </div>
+        <p className="mt-4 max-w-[720px] text-small text-ink-2">{intro.candidate.headline}</p>
+        {intro.unavailable || intro.sourceNote ? (
+          <Well className="mt-3 max-w-[720px] px-3.5 py-2.5">
+            <p className="text-small text-ink-2">{intro.unavailable || intro.sourceNote}</p>
+          </Well>
+        ) : null}
+
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          {who ? (
+            <a href={`mailto:${who.email}`} className={buttonClass(primary ? "primary" : "secondary", "md", "max-w-full")}>
+              <IconMail className="size-3.5 shrink-0" />
+              <span className="truncate">Email {firstName}</span>
+            </a>
+          ) : null}
+          {intro.canViewProfile ? (
+            <LinkButton href={`/startup/${startupId}/intros/${intro.id}`} variant={primary ? "secondary" : "quiet"}>
+              <IconPerson className="size-3.5" />
+              See full profile
+            </LinkButton>
+          ) : null}
         </div>
-      </Raised>
-    </motion.div>
+      </div>
+
+      {/* Under the person below a wide screen, side by side from a tablet up. On a wide screen each is a column of the card's own grid. */}
+      <div className="grid grid-cols-[minmax(0,1fr)] border-t border-hairline md:grid-cols-2 xl:contents">
+        <div className="p-5 sm:px-6 xl:border-l xl:border-hairline">
+          <CheckIn intro={intro} />
+        </div>
+        <div className="border-t border-hairline p-5 sm:px-6 md:border-l md:border-t-0">
+          <Track intro={intro} requirements={requirements} />
+        </div>
+      </div>
+    </Raised>
   );
 }
 
@@ -369,9 +365,9 @@ function Track({ intro, requirements }: { intro: FounderIntro; requirements: Req
         })}
       </ol>
       {confirmHire ? (
-        <div className="mt-4 rounded-control border border-line bg-raised p-3">
+        <div className="mt-4 rounded-control border border-line bg-surface p-3">
           <p className="text-small text-ink">Did they accept and join? Marking a hire closes the intro.</p>
-          <div className="mt-2 flex gap-1.5">
+          <div className="mt-2 flex flex-wrap gap-1.5">
             <Button size="sm" variant="secondary" disabled={busy} onClick={() => record("hired")}>
               Yes, they joined
             </Button>
@@ -420,7 +416,7 @@ function EndPanel({ intro, requirements, onCancel }: { intro: FounderIntro; requ
   const [reason, setReason] = useState("");
   const [about, setAbout] = useState("");
   return (
-    <div className="mt-4 rounded-control border border-line bg-raised p-3.5">
+    <div className="mt-4 rounded-control border border-line bg-surface p-3.5">
       <p className="text-small font-semibold text-ink">What happened?</p>
       <div className="mt-2.5 flex flex-wrap gap-1.5">
         {ENDINGS.map((e) => (
@@ -429,7 +425,7 @@ function EndPanel({ intro, requirements, onCancel }: { intro: FounderIntro; requ
             type="button"
             aria-pressed={by === e.value}
             onClick={() => setBy(e.value)}
-            className={cx("h-8 rounded-full border px-3 text-small font-medium transition-colors", by === e.value ? "border-ink bg-ink text-on-ink" : "border-line bg-raised text-ink hover:border-ink-3")}
+            className={cx("min-h-8 rounded-full border px-3 py-1 text-small font-medium transition-colors", by === e.value ? "border-ink bg-ink text-on-ink" : "border-line bg-raised text-ink hover:border-ink-3")}
           >
             {e.label}
           </button>
@@ -466,7 +462,7 @@ function AboutSelect({ id, value, onChange, requirements }: { id: string; value:
       <label className="mt-2.5 block text-label text-ink-3" htmlFor={id}>
         Which part of the role was it about?
       </label>
-      <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className="mt-1 h-8 w-full max-w-[360px] truncate rounded-full border border-line bg-surface px-3 text-small text-ink-2 focus:border-ink focus:outline-none">
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className="mt-1 h-8 w-full max-w-[360px] truncate rounded-full border border-line bg-raised px-3 text-small text-ink-2 focus:border-ink">
         <option value="">Not about one requirement</option>
         {requirements.map((r) => (
           <option key={r.id} value={r.id}>
@@ -502,7 +498,7 @@ function ReasonForm({
   const save = (text: string) => act(() => (kind === "ended" ? endIntroAction(intro.id, "startup", text, about) : saveHireReasonAction(intro.id, text, about)), onDone);
   const fieldId = `${kind}-${intro.id}`;
   return (
-    <div className="mt-2.5 rounded-control border border-line bg-raised p-3">
+    <div className="mt-2.5 rounded-control border border-line bg-surface p-3">
       <label className="text-small text-ink" htmlFor={fieldId}>
         {kind === "ended" ? "What was missing in their work?" : "What made them the right person? One line is enough."}
       </label>
@@ -560,31 +556,51 @@ function EarlierRow({ intro, requirements }: { intro: FounderIntro; requirements
   const asking = editing ?? (hire && !hire.asked ? "hired" : null);
 
   return (
-    <motion.div variants={rise} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3.5">
-      <div className="min-w-0 flex-1 basis-72">
-        <p className="flex min-w-0 items-center gap-2 text-small font-medium text-ink">
-          {who ? <Avatar name={who.name} photo={who.photo} size={20} /> : null}
-          <span className="truncate">
-            {who ? who.name : intro.candidate.alias}
-            <span className="font-normal text-ink-3"> for {intro.role.title}</span>
-          </span>
-        </p>
-        <p className="text-small text-ink-2">
-          {line}
-          {hired || ended ? (
-            <>
-              {" "}
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => act(() => (ended ? undoEndingAction(intro.id) : undoOutcomeAction(intro.id, intro.stage, intro.stageOutcomeId)))}
-                className="rounded-sm text-ink-3 underline decoration-line underline-offset-2 transition-colors hover:text-ink disabled:opacity-50"
-              >
-                Undo
-              </button>
-            </>
+    <div className="px-5 py-3 sm:px-6">
+      <div className="flex flex-wrap items-start gap-x-4 gap-y-1">
+        <div className="min-w-0 max-w-[760px] flex-1 basis-72">
+          <p className="flex min-h-6 min-w-0 items-center gap-2 text-small font-medium text-ink">
+            {who ? <Avatar name={who.name} photo={who.photo} size={20} /> : null}
+            <span className="min-w-0">
+              {who ? who.name : intro.candidate.alias}
+              <span className="font-normal text-ink-3"> for {intro.role.title}</span>
+            </span>
+          </p>
+          <p className="text-small text-ink-2">
+            {line}
+            {hired || ended ? (
+              <>
+                {" "}
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => act(() => (ended ? undoEndingAction(intro.id) : undoOutcomeAction(intro.id, intro.stage, intro.stageOutcomeId)))}
+                  className="rounded-sm text-ink-3 underline decoration-line underline-offset-2 transition-colors hover:text-ink disabled:opacity-50"
+                >
+                  Undo
+                </button>
+              </>
+            ) : null}
+          </p>
+        </div>
+        <div className="flex min-h-6 min-w-0 max-w-full flex-wrap items-center gap-x-4 gap-y-1 sm:ml-auto">
+          {intro.stage === "hired" ? (
+            <Pill tone="moss">
+              <IconCheck className="-ml-0.5 size-3.5" />
+              Hired
+            </Pill>
+          ) : intro.status === "declined" ? (
+            <Pill>Declined</Pill>
           ) : null}
-        </p>
+          {who ? (
+            <a href={`mailto:${who.email}`} className="text-small text-ink-3 underline decoration-line underline-offset-2 hover:text-ink">
+              {who.email}
+            </a>
+          ) : null}
+          <span className="text-label text-ink-3" suppressHydrationWarning>{timeAgo(when)}</span>
+        </div>
+      </div>
+      <div className="max-w-[760px]">
         {asking ? (
           <ReasonForm
             intro={intro}
@@ -601,21 +617,7 @@ function EarlierRow({ intro, requirements }: { intro: FounderIntro; requirements
         )}
         <ErrorNote>{error}</ErrorNote>
       </div>
-      {intro.stage === "hired" ? (
-        <Pill tone="moss">
-          <IconCheck className="-ml-0.5 size-3.5" />
-          Hired
-        </Pill>
-      ) : intro.status === "declined" ? (
-        <Pill>Declined</Pill>
-      ) : null}
-      {who ? (
-        <a href={`mailto:${who.email}`} className="text-small text-ink-3 underline decoration-line underline-offset-2 hover:text-ink">
-          {who.email}
-        </a>
-      ) : null}
-      <span className="text-label text-ink-3" suppressHydrationWarning>{timeAgo(when)}</span>
-    </motion.div>
+    </div>
   );
 }
 

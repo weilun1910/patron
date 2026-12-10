@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import type { FounderIntro } from "@/match/views";
-import { EmptyState, LinkButton, Title } from "@/components/ui";
+import { Board, Head } from "@/components/kit/tool";
+import { EmptyState, LinkButton } from "@/components/ui";
 import { IntrosList } from "@/components/startup/intros-list";
 import { getIntrosForStartup, getStartup } from "@/server/startups";
 import { startupPage } from "@/server/ownership";
@@ -19,11 +20,12 @@ export default async function StartupIntros({ params }: { params: Promise<{ id: 
   }
 
   return (
-    <div>
-      <Title>People you asked to meet</Title>
-      <p className="mt-1.5 max-w-[640px] text-ink-2">Each person here saw who you are and which of their work caught your eye. Names and emails open only after they say yes.</p>
-
-      <div className="mt-8">
+    <main>
+      <Board>
+        <Head
+          title="People you asked to meet"
+          line="Each person here saw who you are and which of their work caught your eye. Names and emails open only after they say yes."
+        />
         {failed ? (
           <EmptyState title="Patron couldn't load your intros">Reload the page in a moment.</EmptyState>
         ) : intros.length ? (
@@ -33,7 +35,7 @@ export default async function StartupIntros({ params }: { params: Promise<{ id: 
             When someone on a shortlist looks right, ask to meet them from their card. They see who you are and what caught your eye, then decide.
           </EmptyState>
         )}
-      </div>
-    </div>
+      </Board>
+    </main>
   );
 }
