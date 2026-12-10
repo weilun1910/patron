@@ -7,7 +7,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createStudentAction } from "@/app/actions";
-import { Button, Card, Field, TextInput, cx } from "../ui";
+import { CardFoot, raisedClass } from "../kit";
+import { Button, Field, TextInput, cx } from "../ui";
 import { ErrorNote, Segmented, useAct } from "../ui-client";
 
 type Year = "2027" | "2028";
@@ -45,8 +46,8 @@ export function OnboardingForm() {
   };
 
   return (
-    <Card className="p-6">
-      <form onSubmit={submit} noValidate className="space-y-5">
+    <form onSubmit={submit} noValidate className={raisedClass()}>
+      <div className="space-y-4 p-5 sm:p-6">
         <Field label="Full name">
           <TextInput value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" autoFocus aria-invalid={!!problems.name} className={cx(problems.name && "border-rust")} />
           <FieldProblem>{problems.name}</FieldProblem>
@@ -83,15 +84,14 @@ export function OnboardingForm() {
           <TextInput value={major} onChange={(e) => setMajor(e.target.value)} placeholder="Computer Science, Economics, History of Art" aria-invalid={!!problems.major} className={cx(problems.major && "border-rust")} />
           <FieldProblem>{problems.major}</FieldProblem>
         </Field>
-
-        <div className="pt-1">
-          <Button type="submit" variant="primary" size="lg" disabled={pending}>
-            {pending ? "Setting up your profile" : "Continue to linking your work"}
-          </Button>
-          <ErrorNote>{error}</ErrorNote>
-        </div>
-      </form>
-    </Card>
+      </div>
+      <CardFoot className="px-5 py-3.5 sm:px-6">
+        <Button type="submit" variant="primary" size="lg" disabled={pending}>
+          {pending ? "Setting up your profile" : "Continue to linking your work"}
+        </Button>
+        <ErrorNote>{error}</ErrorNote>
+      </CardFoot>
+    </form>
   );
 }
 
