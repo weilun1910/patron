@@ -453,6 +453,10 @@ async function startupsForRoles(roleIds: string[]): Promise<Map<string, AccessSt
 }
 
 const guardCache = new Map<string, { at: number; terms: GuardTerms }>();
+/** Drops the cached identity terms for a student whose name, email or photo just changed, so the next view checks the new ones. */
+export function forgetGuardTerms(studentId: string): void {
+  guardCache.delete(studentId);
+}
 async function identityGuardStrings(studentId: string): Promise<GuardTerms> {
   const hit = guardCache.get(studentId);
   if (hit && Date.now() - hit.at < 30_000) return hit.terms;

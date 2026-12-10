@@ -21,6 +21,17 @@ const PERSONAS: Array<{ key: Persona; label: string; short?: string }> = [
 ];
 const LAST = (p: Persona) => `patron.last.${p}`;
 
+/** Sent when a student's name or photo changes on the page, so the student picker asks for the list again. */
+const STUDENTS_CHANGED = "patron:students-changed";
+export function studentsChanged(): void {
+  window.dispatchEvent(new Event(STUDENTS_CHANGED));
+}
+
+/** Forgets a student who deleted their profile, so the Student tab stops leading to them. */
+export function forgetLastStudent(studentId: string): void {
+  if (window.localStorage.getItem(LAST("student")) === studentId) window.localStorage.removeItem(LAST("student"));
+}
+
 export function Logo() {
   return (
     <Link href="/" className="flex items-center gap-2" aria-label="Patron home">
@@ -86,6 +97,13 @@ function Bar({ startups, tone }: { startups: DirectoryEntry[]; tone: BarTone }) 
   // True once the list has really arrived. A failed fetch leaves an empty list and this false, so a
   // remembered student is only forgotten when the list says they are gone.
   const [listed, setListed] = useState(false);
+  // Asked for again when a name or photo changes on the page (studentsChanged).
+  const [asked, setAsked] = useState(0);
+  useEffect(() => {
+    const again = () => setAsked((n) => n + 1);
+    window.addEventListener(STUDENTS_CHANGED, again);
+    return () => window.removeEventListener(STUDENTS_CHANGED, again);
+  }, []);
   // Asked for again on each student page, so a profile made a moment ago is in the list.
   useEffect(() => {
     if (persona !== "student") return;
@@ -98,7 +116,7 @@ function Bar({ startups, tone }: { startups: DirectoryEntry[]; tone: BarTone }) 
     return () => {
       cancelled = true;
     };
-  }, [persona, pathname]);
+  }, [persona, pathname, asked]);
 
   const loading = persona === "student" && students === null;
   const list = persona === "student" ? (students ?? []) : persona === "startup" ? startups : [];

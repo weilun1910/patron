@@ -17,6 +17,7 @@ import { type Failed, isFailed, publicMessage } from "@/lib/action-result";
 import * as students from "@/server/students";
 import * as startups from "@/server/startups";
 import * as owner from "@/server/ownership";
+import * as details from "@/server/student-details";
 import * as github from "@/server/private-repos";
 import { sitePassed } from "@/server/site-pass";
 
@@ -39,6 +40,13 @@ export async function createStudentAction(input: { name: string; email: string; 
     const s = await students.createStudent(input);
     await owner.grantOwnership("student", s.id);
     return s;
+  });
+}
+/* Your details (src/server/student-details.ts). It checks the owner itself. */
+export async function updateStudentAction(studentId: string, patch: { name?: string; email?: string; classYear?: number; major?: string }) {
+  return guard(async () => {
+    const s = await details.updateStudent(String(studentId ?? ""), { name: patch?.name, email: patch?.email, classYear: patch?.classYear, major: patch?.major });
+    return { name: s.name, email: s.email, classYear: s.classYear, major: s.major };
   });
 }
 const PUBLIC_SOURCE_KINDS = ["github_repo", "url", "pdf", "text"] as const;

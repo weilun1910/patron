@@ -55,7 +55,7 @@ export class NotOwnerError extends Error {
 
 const NOT_YOURS_STUDENT = "Only the student who made this profile can change it.";
 const NOT_YOURS_STUDENT_READ = "Only the student who made this profile can see this.";
-const SAMPLE_STUDENT = "Sample profiles can't be changed here. Make your own profile to try this.";
+export const SAMPLE_STUDENT = "Sample profiles can't be changed here. Make your own profile to try this.";
 const NOT_YOURS_STARTUP = "Only the person who added this startup can change it.";
 const SAMPLE_STARTUP = "Sample startups can't be changed here. Open it from the list of startups to work in your own copy.";
 
