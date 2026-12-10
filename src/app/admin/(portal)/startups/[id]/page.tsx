@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Pill, Title, plural, roleTypeWord, stageWord } from "@/components/ui";
-import { AdminHistory, BackLink, Counts, Facts, Lines, RemovedNote, Section, Status } from "@/components/admin/detail";
-import { KindTag, day, startupName } from "@/components/admin/rows";
+import { Board, Subject } from "@/components/kit/tool";
+import { Pill, plural, roleTypeWord, stageWord } from "@/components/ui";
+import { AdminHistory, BackLink, Facts, Lines, Record, RemovedNote, Status } from "@/components/admin/detail";
+import { KindTag, day, nameLink, startupName } from "@/components/admin/rows";
 import { Avatar, StartupLogo } from "@/components/faces";
 import { OpenWorkspaceButton, PutBackButton, RemoveButton } from "@/components/admin/subject-buttons";
 import { adminStartup, deletePreview } from "@/server/admin";
@@ -23,52 +24,51 @@ export default async function AdminStartup({ params }: { params: Promise<{ id: s
   const words = s.removedAt ? deleteWords(await deletePreview("startup", s.id)) : null;
 
   return (
-    <>
+    <Board>
       <BackLink href={s.removedAt ? "/admin/removed" : "/admin/startups"}>{s.removedAt ? "Removed" : "All startups"}</BackLink>
-      <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <StartupLogo name={s.name} logo={s.logo} size={40} className="mr-0.5" />
-            <Title className="min-w-0 break-words">{startupName(s)}</Title>
+      {s.removedAt ? <RemovedNote at={s.removedAt} what="startup" /> : null}
+      {/* Which startup this is, what you can do to it, and its counts along the foot. */}
+      <Subject
+        mark={<StartupLogo name={s.name} logo={s.logo} size={40} />}
+        name={startupName(s)}
+        tags={
+          <span className="inline-flex flex-wrap items-center gap-2">
             <KindTag isSample={s.isSample || !!s.sampleOf} />
             {s.removedAt ? <Pill tone="rust">Removed</Pill> : s.sampleOf ? null : s.verified ? <Pill tone="moss" dot>Verified</Pill> : <Pill>Not verified</Pill>}
-          </div>
-          <Facts items={[s.domain, stageWord(s.stage), s.industry, s.headcount ? `${s.headcount} people` : null, `${s.sampleOf ? "Made" : "Added"} ${day(s.createdAt)}`]} />
-          {s.sampleOf ? (
-            <p className="mt-1 max-w-[680px] text-small text-ink-2">
-              A visitor opened the sample{" "}
-              <Link href={`/admin/startups/${s.sampleOf}`} className="font-medium text-ink hover:underline hover:decoration-ink-4 hover:underline-offset-4">
-                {s.name}
-              </Link>{" "}
-              and got this copy to try Patron in. Only their browser can open it. Nothing done in it reaches the sample, other visitors, or the career office numbers anyone else sees.
-            </p>
-          ) : s.oneLiner ? (
-            <p className="mt-1 max-w-[680px] text-small text-ink-3">{s.oneLiner}</p>
-          ) : null}
-        </div>
-        <div className="flex flex-wrap items-start gap-2">
-          {s.removedAt ? (
+          </span>
+        }
+        facts={<Facts items={[s.domain, stageWord(s.stage), s.industry, s.headcount ? `${s.headcount} people` : null, `${s.sampleOf ? "Made" : "Added"} ${day(s.createdAt)}`]} />}
+        actions={
+          s.removedAt ? (
             <PutBackButton id={s.id} name={startupName(s, false)} size="md" />
           ) : (
             <>
               <OpenWorkspaceButton id={s.id} label="Open the workspace" />
               <RemoveButton id={s.id} name={startupName(s, false)} size="md" />
             </>
-          )}
-        </div>
-      </div>
-      {s.removedAt ? <RemovedNote at={s.removedAt} what="startup" /> : null}
-
-      <Counts
-        items={[
+          )
+        }
+        stats={[
           { value: s.roles, label: s.roles === 1 ? "role" : "roles" },
           { value: s.searches, label: s.searches === 1 ? "search" : "searches" },
           { value: s.intros, label: s.intros === 1 ? "intro" : "intros" },
         ]}
-      />
+      >
+        {s.sampleOf ? (
+          <p className="mt-1.5 max-w-[680px] text-small text-ink-2">
+            A visitor opened the sample{" "}
+            <Link href={`/admin/startups/${s.sampleOf}`} className={nameLink}>
+              {s.name}
+            </Link>{" "}
+            and got this copy to try Patron in. Only their browser can open it. Nothing done in it reaches the sample, other visitors, or the career office numbers anyone else sees.
+          </p>
+        ) : s.oneLiner ? (
+          <p className="mt-1 max-w-[680px] text-small text-ink-3">{s.oneLiner}</p>
+        ) : null}
+      </Subject>
 
-      <div className="mt-8 grid grid-cols-[minmax(0,1fr)] items-start gap-3 lg:grid-cols-2">
-        <Section title="Roles" hint="What the startup posted, with how its latest search went.">
+      <div className="mt-4 grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-2">
+        <Record i={1} title="Roles" hint="What the startup posted, with how its latest search went.">
           <Lines
             empty="No roles posted yet."
             items={s.roleList.map((r) => ({
@@ -85,8 +85,8 @@ export default async function AdminStartup({ params }: { params: Promise<{ id: s
                   : `Posted ${day(r.createdAt)}, searched ${r.searches === 1 ? "once" : `${r.searches} times`}${r.lastShortlisted != null ? `, ${r.lastShortlisted} on the latest shortlist` : ""}`,
             }))}
           />
-        </Section>
-        <Section title="Intros" hint="The students this startup asked to meet.">
+        </Record>
+        <Record i={2} title="Intros" hint="The students this startup asked to meet.">
           <Lines
             empty="No intros yet."
             items={s.introList.map((i) => ({
@@ -95,7 +95,7 @@ export default async function AdminStartup({ params }: { params: Promise<{ id: s
                 <span className="flex items-center gap-2">
                   <Avatar name={i.studentName} photo={i.studentPhoto} size={20} />
                   <span className="min-w-0">
-                    <Link href={`/admin/students/${i.studentId}`} className="font-medium hover:underline hover:decoration-ink-4 hover:underline-offset-4">
+                    <Link href={`/admin/students/${i.studentId}`} className={nameLink}>
                       {i.studentName}
                     </Link>{" "}
                     <span className="text-ink-3">for {i.roleTitle}</span>
@@ -106,9 +106,9 @@ export default async function AdminStartup({ params }: { params: Promise<{ id: s
               sub: `Requested ${day(i.at)}`,
             }))}
           />
-        </Section>
+        </Record>
         {s.isSample ? (
-          <Section title="Visitors' copies" hint="Each visitor who opens this sample works in their own copy of it.">
+          <Record i={3} title="Visitors' copies" hint="Each visitor who opens this sample works in their own copy of it.">
             <Lines
               empty="No visitor has opened this sample yet."
               items={s.copyList.map((c) => ({
@@ -116,7 +116,7 @@ export default async function AdminStartup({ params }: { params: Promise<{ id: s
                 main: (
                   <span className="flex items-center gap-2">
                     <StartupLogo name={c.name} logo={c.logo} size={20} />
-                    <Link href={`/admin/startups/${c.id}`} className="font-medium hover:underline hover:decoration-ink-4 hover:underline-offset-4">
+                    <Link href={`/admin/startups/${c.id}`} className={nameLink}>
                       {startupName(c)}
                     </Link>
                   </span>
@@ -125,15 +125,16 @@ export default async function AdminStartup({ params }: { params: Promise<{ id: s
                 sub: `${plural(c.roles, "role")}, ${plural(c.searches, "search", "searches")}, ${plural(c.intros, "intro")}`,
               }))}
             />
-          </Section>
+          </Record>
         ) : null}
-        <AdminHistory actions={s.actions} />
-        {words ? (
-          <div className="lg:col-span-2">
-            <DeleteForGood id={s.id} name={s.name} goes={words.goes} stays={words.stays} reseed={words.reseed} />
-          </div>
-        ) : null}
+        <AdminHistory actions={s.actions} i={s.isSample ? 4 : 3} />
       </div>
-    </>
+
+      {words ? (
+        <div className="mt-4">
+          <DeleteForGood id={s.id} name={s.name} goes={words.goes} stays={words.stays} reseed={words.reseed} />
+        </div>
+      ) : null}
+    </Board>
   );
 }

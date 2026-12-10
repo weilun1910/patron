@@ -1,38 +1,35 @@
 /** Pieces of the admin page's detail views. Server-safe. */
-import Link from "next/link";
-import { IconArrowLeft } from "@/components/icons";
-import { Card, Heading, Pill, cx } from "@/components/ui";
+import { Arrive, BackLink as KitBackLink } from "@/components/kit";
+import { Panel } from "@/components/kit/tool";
+import { Pill } from "@/components/ui";
 import type { AdminActionRow } from "@/server/admin";
 import { day, when } from "./rows";
 
+/** The way back to the list, on the sheet above the name. The same link the student and startup pages use. */
 export function BackLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <Link href={href} className="inline-flex items-center gap-1.5 text-small font-medium text-ink-2 hover:text-ink">
-      <IconArrowLeft className="size-3.5" />
-      {children}
-    </Link>
+    <Arrive className="mb-1.5">
+      <KitBackLink href={href}>{children}</KitBackLink>
+    </Arrive>
   );
 }
 
-export function Section({ title, hint, children, className }: { title: string; hint?: string; children: React.ReactNode; className?: string }) {
+/** One panel of records about a student or a startup. `i` is its place in the order the panels come in. */
+export function Record({ title, hint, children, i = 0 }: { title: string; hint?: string; children: React.ReactNode; i?: number }) {
   return (
-    <Card as="section" className={cx("overflow-hidden", className)}>
-      <div className="px-5 pb-3 pt-5">
-        <Heading>{title}</Heading>
-        {hint ? <p className="text-small text-ink-3">{hint}</p> : null}
-      </div>
+    <Panel flush title={title} hint={hint} i={i}>
       {children}
-    </Card>
+    </Panel>
   );
 }
 
-/** A plain list inside a Section. Each item is one line that wraps on a phone. */
+/** A plain list inside a Record. Each item is one line that wraps on a phone. */
 export function Lines({ items, empty }: { items: Array<{ key: string; main: React.ReactNode; side?: React.ReactNode; sub?: React.ReactNode }>; empty: string }) {
-  if (!items.length) return <p className="px-5 pb-5 text-small text-ink-2">{empty}</p>;
+  if (!items.length) return <p className="px-5 pb-5 text-small text-ink-2 sm:px-6">{empty}</p>;
   return (
     <ul className="divide-y divide-hairline border-t border-hairline">
       {items.map((it) => (
-        <li key={it.key} className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 px-5 py-2.5 text-small">
+        <li key={it.key} className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 px-5 py-2.5 text-small sm:px-6">
           <span className="min-w-0 flex-1 text-ink">{it.main}</span>
           {it.side ? <span className="shrink-0 text-label tabular-nums text-ink-3">{it.side}</span> : null}
           {it.sub ? <span className="w-full text-label text-ink-3">{it.sub}</span> : null}
@@ -42,44 +39,34 @@ export function Lines({ items, empty }: { items: Array<{ key: string; main: Reac
   );
 }
 
+/** The facts under a name: email, class, major. They wrap as whole facts. */
 export function Facts({ items }: { items: Array<string | null | undefined | false> }) {
   return (
-    <p className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-ink-2">
+    <>
       {items.filter(Boolean).map((t, i) => (
-        <span key={i}>{t}</span>
+        <span key={i} className="min-w-0 break-words">
+          {t}
+        </span>
       ))}
-    </p>
-  );
-}
-
-export function Counts({ items }: { items: Array<{ value: number; label: string }> }) {
-  return (
-    <div className="mt-6 flex flex-wrap gap-x-10 gap-y-4">
-      {items.map((c) => (
-        <div key={c.label}>
-          <p className="text-heading font-semibold tabular-nums text-ink">{c.value}</p>
-          <p className="text-small text-ink-2">{c.label}</p>
-        </div>
-      ))}
-    </div>
+    </>
   );
 }
 
 export function RemovedNote({ at, what }: { at: string; what: "profile" | "startup" }) {
   return (
-    <p className="mt-5 rounded-control bg-rust-soft px-4 py-3 text-small text-rust">
+    <Arrive as="p" className="mb-4 rounded-control bg-rust-soft px-4 py-3 text-small text-rust">
       {what === "profile"
         ? `You removed this profile on ${day(at)}. Nobody can see, pick or search it until you put it back.`
         : `You removed this startup on ${day(at)}. Nobody can see or pick it, and its roles can't be searched until you put it back.`}
-    </p>
+    </Arrive>
   );
 }
 
 const ACTION_WORD: Record<string, string> = { remove: "Removed", put_back: "Put back", delete: "Deleted for good", open_workspace: "Opened the workspace" };
 
-export function AdminHistory({ actions }: { actions: AdminActionRow[] }) {
+export function AdminHistory({ actions, i }: { actions: AdminActionRow[]; i?: number }) {
   return (
-    <Section title="What you did here">
+    <Record title="What you did here" i={i}>
       <Lines
         empty="You haven't changed anything here yet."
         items={actions.map((a) => ({
@@ -95,7 +82,7 @@ export function AdminHistory({ actions }: { actions: AdminActionRow[] }) {
           side: when(a.at),
         }))}
       />
-    </Section>
+    </Record>
   );
 }
 
