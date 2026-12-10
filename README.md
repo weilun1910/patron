@@ -18,7 +18,7 @@ Scroll down to follow Maya's clinic scheduler through seven steps, from linking 
 
 ## What your work shows
 
-Add a GitHub repo, a portfolio link, a PDF or a few lines about work you can't link. Patron groups what it finds into projects. Open one and you can read the exact words behind each claim. Work you describe yourself is labeled so a founder knows how much Patron could check.
+Add a GitHub repo, a portfolio link, a PDF or a few lines about work you can't link. Patron groups what it finds into projects. Open one and you can read the exact words behind each claim. Work you describe yourself is labeled so a founder knows how much Patron could check. If a link changes, you can edit that source and have Patron read just that one again.
 
 ![Omar's sample profile connects his sources to projects, including a syllabus-to-calendar app, and shows which skills each project supports.](docs/screenshots/student-work.png)
 
@@ -28,7 +28,7 @@ You choose which projects count and which startups can see you. Before publishin
 
 ## Who a founder gets back
 
-Paste a job post and Patron turns it into requirements you can edit. It sets aside requests about grades, school prestige or culture fit. Each shortlisted person comes with reasons tied to their work and a list of things Patron couldn't verify. If nobody meets the requirements, the shortlist is empty.
+Paste a job post and Patron turns it into requirements you can edit. It sets aside requests about grades, school prestige or culture fit. Each shortlisted person comes with reasons tied to their work and a list of things Patron couldn't verify. If nobody meets the requirements, the shortlist is empty. When the role is filled, the founder closes it, and anyone who hadn't answered yet is told.
 
 ![A sample hardware role at Phinity Labs. Patron started from 12 published profiles and sent the founder two people, with a note under each step saying why.](docs/screenshots/shortlist.png)
 
