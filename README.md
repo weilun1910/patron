@@ -14,7 +14,7 @@ Scroll down to follow Maya's clinic scheduler through seven steps, from linking 
 
 "Watch Patron do the reading" plays back a real profile build and a real startup search, both recorded on sample data.
 
-![A recorded run draws quotes from three sources into two projects on a sample student's profile.](docs/screenshots/home-runs.png)
+![A recorded run draws quotes from three sources into the projects on a sample student's profile.](docs/screenshots/home-runs.png)
 
 ## What your work shows
 
