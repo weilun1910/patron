@@ -338,19 +338,25 @@ export function RunPlayer({ recording: rec, hideNames = true, autoplay = true, e
     return (
       <div ref={root} role="region" aria-label={label} tabIndex={0} onKeyDown={keys} className={cx("w-full outline-none", calm)}>
         {picture}
+        {/*
+          On a phone the words sit over the control and always have two lines of room, so the band is the same height
+          playing and at rest. Wider, they share one row.
+        */}
         <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
-          {idle ? (
-            <button type="button" onClick={toggle} className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full bg-ink pl-3 pr-4 text-small font-medium text-paper transition-opacity hover:opacity-85">
-              <IconPlay className="size-3.5 translate-x-px" strokeWidth={1.4} />
-              {waiting ? watchLabel : "Watch again"}
-            </button>
-          ) : (
-            <PlayButton playing={isPlaying} onClick={toggle} small />
-          )}
-          <p className={cx("min-w-0 flex-1 text-small text-ink-2", idle ? "max-sm:basis-full" : "truncate")} aria-live="off">
+          <span className="flex h-9 shrink-0 items-center">
+            {idle ? (
+              <button type="button" onClick={toggle} className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full bg-ink pl-3 pr-4 text-small font-medium text-paper transition-opacity hover:opacity-85">
+                <IconPlay className="size-3.5 translate-x-px" strokeWidth={1.4} />
+                {waiting ? watchLabel : "Watch again"}
+              </button>
+            ) : (
+              <PlayButton playing={isPlaying} onClick={toggle} small />
+            )}
+          </span>
+          <p className={cx("min-w-0 flex-1 text-small text-ink-2 max-sm:order-first max-sm:line-clamp-2 max-sm:min-h-10 max-sm:basis-full", !idle && "sm:truncate")} aria-live="off">
             {idle ? (restLine ?? "") : now ? <Masked text={now.text} terms={script.terms} hide={hideNames} /> : ""}
           </p>
-          <p className="hidden shrink-0 text-label text-ink-3 sm:block">
+          <p className="hidden shrink-0 text-label text-ink-2 sm:block">
             <Masked text={corner} terms={script.terms} hide={hideNames} />
           </p>
         </div>
