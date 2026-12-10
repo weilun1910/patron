@@ -1,4 +1,5 @@
-import { EmptyState, Heading, Title } from "@/components/ui";
+import { About, Board } from "@/components/kit/tool";
+import { EmptyState, Heading } from "@/components/ui";
 import { StartupList, StudentList } from "@/components/admin/rows";
 import { adminStartups, adminStudents, type AdminStartupRow, type AdminStudentRow } from "@/server/admin";
 import { adminPage } from "@/server/admin-access";
@@ -15,25 +16,22 @@ export default async function AdminRemoved() {
     console.error("[admin] removed", e);
   }
   return (
-    <>
-      <Title>Removed</Title>
-      <p className="mt-1.5 max-w-[680px] text-ink-2">Nobody can see, pick or search what&apos;s here. Put one back and it returns as it was, with its sources, roles and intros.</p>
+    <Board>
+      <About title="Removed">Nobody can see, pick or search what&apos;s here. Put one back and it returns as it was, with its sources, roles and intros.</About>
       {data ? (
-        <div className="mt-8 grid gap-8">
+        <div className="grid gap-7">
           <section>
-            <Heading className="mb-3">Students</Heading>
+            <Heading className="mb-2.5">Students</Heading>
             <StudentList rows={data.students} empty="No students are removed." />
           </section>
           <section>
-            <Heading className="mb-3">Startups</Heading>
+            <Heading className="mb-2.5">Startups</Heading>
             <StartupList rows={data.startups} empty="No startups are removed." />
           </section>
         </div>
       ) : (
-        <EmptyState className="mt-8" title="Patron couldn't load what you removed">
-          Reload the page in a moment.
-        </EmptyState>
+        <EmptyState title="Patron couldn't load what you removed">Reload the page in a moment.</EmptyState>
       )}
-    </>
+    </Board>
   );
 }
