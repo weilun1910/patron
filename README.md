@@ -34,7 +34,7 @@ Paste a job post and Patron turns it into requirements you can edit. It sets asi
 
 In the demo, a founder tells Patron that a student project only counts as shipped if someone outside the course used it. Patron remembers that for this company's searches. The founder can edit the note or switch it off.
 
-![A sample founder note about who used a project appears above a proposed role requirement that the founder can accept or dismiss.](docs/screenshots/learned.png)
+![A sample founder note about who used a project sits beside a proposed role requirement that the founder can add or dismiss.](docs/screenshots/learned.png)
 
 ## What the career office sees
 
