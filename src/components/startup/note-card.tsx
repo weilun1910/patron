@@ -33,7 +33,7 @@ export function NoteCard({ note: n, page = false, wrote, roleHref }: { note: Fou
   const off = reading && n.status === "off";
 
   return (
-    <div className={cx("rounded-control border border-hairline bg-raised px-3.5 py-3", off && "opacity-70")}>
+    <div className={cx(page ? "px-5 py-3.5 wrap-anywhere sm:px-6" : "rounded-control border border-hairline bg-raised px-3.5 py-3", off && "opacity-70")}>
       <div className="flex items-start gap-2.5">
         <IconLightbulb className="mt-[3px] size-3.5 shrink-0 text-ink-3" />
         <div className="min-w-0 flex-1">

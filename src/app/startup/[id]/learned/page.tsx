@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
-import { EmptyState, Title } from "@/components/ui";
+import { Board, Head } from "@/components/kit/tool";
+import { EmptyState } from "@/components/ui";
 import { LearnedList } from "@/components/startup/learned-list";
 import type { Learned } from "@/learning/learned";
 import { getLearned, getStartup } from "@/server/startups";
@@ -17,12 +18,12 @@ export default async function StartupLearned({ params }: { params: Promise<{ id:
   const empty = learned && !learned.on.length && !learned.off.length && !learned.suggestions.length && !learned.unread.length;
 
   return (
-    <div>
-      <Title>What Patron learned from you</Title>
-      <p className="mt-1.5 max-w-[640px] text-ink-2">
-        Each note came from a reason you gave about someone&apos;s work. Patron uses them in every search for your roles. Edit one if it&apos;s not quite right, or switch it off and your next search won&apos;t use it.
-      </p>
-      <div className="mt-8">
+    <main>
+      <Board>
+        <Head
+          title="What Patron learned from you"
+          line="Each note came from a reason you gave about someone's work. Patron uses them in every search for your roles. Edit one if it's not quite right, or switch it off and your next search won't use it."
+        />
         {!learned ? (
           <EmptyState title="Patron couldn't load what it learned">Reload the page in a moment.</EmptyState>
         ) : empty ? (
@@ -30,7 +31,7 @@ export default async function StartupLearned({ params }: { params: Promise<{ id:
         ) : (
           <LearnedList learned={learned} startupId={id} />
         )}
-      </div>
-    </div>
+      </Board>
+    </main>
   );
 }
