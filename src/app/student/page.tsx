@@ -56,7 +56,7 @@ export default async function ChooseStudent() {
                 <RaisedLink href={`/student/${s.id}`} className="h-full">
                   <div className="flex h-full flex-col">
                     <div className="flex items-center gap-3.5 px-5 pb-4 pt-5">
-                      <Avatar name={s.name} photo={photoOf(s.id)} size={40} />
+                      <Avatar name={s.name} photo={photoOf(s)} size={40} />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-heading font-semibold text-ink">{s.name}</p>
                         <p className="truncate text-small text-ink-3">
