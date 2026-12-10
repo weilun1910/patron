@@ -1,4 +1,4 @@
-import { Page } from "@/components/ui";
+import { Strip } from "@/components/kit/tool";
 import { SubNav } from "@/components/ui-client";
 import { adminPage } from "@/server/admin-access";
 
@@ -11,20 +11,24 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   // Each page checks again: a layout alone isn't enough to keep a page private.
   await adminPage();
   return (
-    <Page>
-      <p className="text-small font-medium text-ink-3">Admin</p>
-      <div className="mt-2">
-        <SubNav
-          items={[
-            { href: "/admin/students", label: "Students" },
-            { href: "/admin/startups", label: "Startups" },
-            { href: "/admin/removed", label: "Removed" },
-            { href: "/admin/activity", label: "Activity" },
-            { href: "/admin/live", label: "Live" },
-          ]}
-        />
-      </div>
-      <div className="mt-8">{children}</div>
-    </Page>
+    <main>
+      {/* The night strip says this is admin and holds the tabs. Each page under it is a board that starts on the sheet. */}
+      <Strip
+        part="section"
+        title="Admin"
+        nav={
+          <SubNav
+            items={[
+              { href: "/admin/students", label: "Students" },
+              { href: "/admin/startups", label: "Startups" },
+              { href: "/admin/removed", label: "Removed" },
+              { href: "/admin/activity", label: "Activity" },
+              { href: "/admin/live", label: "Live" },
+            ]}
+          />
+        }
+      />
+      {children}
+    </main>
   );
 }
