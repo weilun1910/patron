@@ -224,6 +224,13 @@ export async function verifyStartupAction(startupId: string, email: string) {
     return startups.verifyStartup(startupId, email);
   });
 }
+export async function updateStartupAction(startupId: string, patch: Parameters<typeof startups.updateStartup>[1]) {
+  return guard(async () => {
+    await owner.requireStartupEdit(startupId);
+    const startup = await startups.updateStartup(startupId, patch);
+    return { id: startup.id };
+  });
+}
 export async function draftRoleAction(startupId: string, input: { url?: string; text?: string }) {
   return guard(async () => {
     await owner.requireStartupEdit(startupId);
@@ -236,6 +243,20 @@ export async function updateRoleAction(roleId: string, patch: Partial<Pick<Role,
     await owner.requireRoleEdit(roleId);
     const role = await startups.updateRole(roleId, patch);
     return { id: role.id };
+  });
+}
+export async function closeRoleAction(roleId: string) {
+  return guard(async () => {
+    await owner.requireRoleEdit(roleId);
+    const role = await startups.closeRole(roleId);
+    return { id: role.id, status: role.status };
+  });
+}
+export async function reopenRoleAction(roleId: string) {
+  return guard(async () => {
+    await owner.requireRoleEdit(roleId);
+    const role = await startups.reopenRole(roleId);
+    return { id: role.id, status: role.status };
   });
 }
 export async function findPeopleAction(roleId: string) {

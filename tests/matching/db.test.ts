@@ -140,6 +140,113 @@ describe.skipIf(!ok)("database flows (test database)", () => {
     return id;
   }
 
+  it("restores the exact status across duplicate close and reopen calls, including drafts", async () => {
+    const { startupId, roleId } = await seedStartup("restore", true);
+    await m.db.update(m.s.startups).set({ isSample: false }).where(m.eq(m.s.startups.id, startupId));
+    for (const status of ["draft", "open", "matched"] as const) {
+      await m.db.update(m.s.roles).set({ status }).where(m.eq(m.s.roles.id, roleId));
+      const closed = await Promise.all([m.startups.closeRole(roleId), m.startups.closeRole(roleId)]);
+      expect(closed.map((r) => r.status)).toEqual(["closed", "closed"]);
+      const reopened = await Promise.all([m.startups.reopenRole(roleId), m.startups.reopenRole(roleId)]);
+      expect(reopened.map((r) => r.status)).toEqual([status, status]);
+    }
+    // A pre-feature closed role can still reopen.
+    await m.db.update(m.s.roles).set({ status: "closed", statusBeforeClose: null }).where(m.eq(m.s.roles.id, roleId));
+    expect((await m.startups.reopenRole(roleId)).status).toBe("open");
+    await m.db.insert(m.s.matchRuns).values({ id: P + "restore_done", roleId, status: "done" });
+    await m.db.update(m.s.roles).set({ status: "closed" }).where(m.eq(m.s.roles.id, roleId));
+    expect((await m.startups.reopenRole(roleId)).status).toBe("matched");
+  });
+
+  it("keeps the shortlist and approved intros, withdraws only this role's unanswered requests, and never reveals their students", async () => {
+    const { db, s, eq, intros, startups, run } = m;
+    const { startupId, roleId } = await seedStartup("close", true);
+    await db.update(s.startups).set({ isSample: false }).where(eq(s.startups.id, startupId));
+    await db.update(s.roles).set({ status: "matched" }).where(eq(s.roles.id, roleId));
+    const waiting = await seedStudent("closewaiting");
+    const met = await seedStudent("closemet");
+    const metCard = await seedCard(roleId, met, P + "close_old_run");
+    const lastRun = P + "close_done";
+    const waitingCard = await seedCard(roleId, waiting, lastRun);
+    const pending = await intros.requestIntro(waitingCard);
+    const approved = await intros.requestIntro(metCard);
+    await intros.respondToIntro(approved.id, true);
+    const other = await seedStartup("unrelated", true);
+    const otherRequest = await intros.requestIntro(await seedCard(other.roleId, waiting, P + "unrelated_run"));
+    const unfinished = P + "close_running";
+    await db.insert(s.matchRuns).values({ id: unfinished, roleId, status: "running" });
+
+    await startups.closeRole(roleId);
+    expect(await startups.getShortlist(roleId)).toMatchObject({
+      run: { id: unfinished, status: "failed", note: "This search stopped when the role closed." },
+      shortlistRun: { id: lastRun, status: "done" }, candidates: [{ id: waitingCard, revealed: null }],
+    });
+    await expect(run.startMatch(roleId)).rejects.toThrow("Reopen this role before searching for people.");
+    await expect(intros.requestIntro(waitingCard)).rejects.toThrow("Reopen this role before requesting an intro.");
+    await expect(intros.respondToIntro(pending.id, true)).rejects.toThrow("The startup closed this role before you answered.");
+    const founders = await startups.getIntrosForStartup(startupId);
+    expect(founders.find((row) => row.id === pending.id)).toMatchObject({ status: "withdrawn", revealed: null, canViewProfile: false, closedNote: "You closed the role before they answered." });
+    expect(founders.find((row) => row.id === approved.id)).toMatchObject({ status: "approved", revealed: { email: "quinn.closemet@example.edu" } });
+    await expect(startups.getRevealedProfile(pending.id)).rejects.toThrow();
+    const inbox = await startups.getIntrosForStudent(waiting);
+    const ended = inbox.find((row) => row.id === pending.id)!;
+    const { studentEndingLine } = await import("../../src/intros/lines");
+    expect(ended).toMatchObject({ status: "closed", canApprove: false, respondedAt: null });
+    expect(studentEndingLine(ended.startup.name, ended.ending!)).toBe("Ledgerline close closed the role before you answered");
+    expect(inbox.find((row) => row.id === otherRequest.id)?.status).toBe("requested");
+
+    expect((await startups.reopenRole(roleId)).status).toBe("matched");
+    const [saved] = await db.select().from(s.intros).where(eq(s.intros.id, pending.id));
+    expect(saved).toMatchObject({ status: "withdrawn", respondedAt: null, closedReason: "role closed" });
+    const fresh = await seedStudent("closereopened");
+    const freshCard = await seedCard(roleId, fresh, P + "close_reopened");
+    expect((await intros.requestIntro(freshCard)).status).toBe("requested");
+  });
+
+  it("serializes a close with a request and an answer from stale tabs", async () => {
+    const { db, s, eq, intros, startups } = m;
+    const { startupId, roleId } = await seedStartup("closingrace", true);
+    await db.update(s.startups).set({ isSample: false }).where(eq(s.startups.id, startupId));
+    const requested = await intros.requestIntro(await seedCard(roleId, await seedStudent("raceanswer"), P + "run_raceanswer"));
+    const card = await seedCard(roleId, await seedStudent("racerequest"), P + "run_racerequest");
+    const [close, ask, answer] = await Promise.allSettled([
+      startups.closeRole(roleId), intros.requestIntro(card), intros.respondToIntro(requested.id, true),
+    ]);
+    expect(close.status).toBe("fulfilled");
+    const rows = await db.select().from(s.intros).where(eq(s.intros.roleId, roleId));
+    expect(rows.find((row) => row.id === requested.id)?.status).toBe(answer.status === "fulfilled" ? "approved" : "withdrawn");
+    expect(rows.filter((row) => row.candidateId === card).map((row) => row.status)).toEqual(ask.status === "fulfilled" ? ["withdrawn"] : []);
+    if (ask.status === "rejected") expect(ask.reason.message).toBe("Reopen this role before requesting an intro.");
+    if (answer.status === "rejected") expect(answer.reason.message).toBe("The startup closed this role before you answered.");
+  });
+
+  it("discards a late search result even after the role reopens", async () => {
+    const { db, s, eq, startups, run } = m;
+    const { startupId, roleId } = await seedStartup("latematch", true);
+    await db.update(s.startups).set({ isSample: false }).where(eq(s.startups.id, startupId));
+    const scanning = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const pool = vi.spyOn(await import("../../src/match/store"), "loadPool").mockImplementation(async () => {
+      scanning.resolve();
+      await release.promise;
+      return [];
+    });
+    const ai = { embed: async () => [], json: async () => { throw new Error("Unexpected model call"); } };
+    const worker = run.runMatch(roleId, { ai, emit: async () => {}, flush: async () => {} });
+    try {
+      await Promise.race([scanning.promise, worker.then(() => { throw new Error("Search finished early"); })]);
+      await startups.closeRole(roleId);
+      expect((await startups.reopenRole(roleId)).status).toBe("open");
+      release.resolve();
+      expect(await worker).toMatchObject({ status: "failed", note: "This search stopped when the role closed." });
+      expect((await startups.getStartup(startupId)).roles[0].status).toBe("open");
+      expect((await startups.getShortlist(roleId)).shortlistRun).toBeNull();
+    } finally {
+      release.resolve();
+      pool.mockRestore();
+    }
+  });
+
   it("4: refuses to search for an unverified startup, and a second click returns the running search", async () => {
     const a = await seedStartup("unver", false);
     await expect(m.run.startMatch(a.roleId)).rejects.toThrow("Verify your work email before searching.");

@@ -5,6 +5,8 @@ import type { RequirementResult, RoleSpec } from "../../core/types";
 export const startups = pgTable("startups", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
+  /** Previous names still match a student's company block. */
+  previousNames: text("previous_names").array().notNull().default([]),
   domain: text("domain").notNull(),
   website: text("website"),
   oneLiner: text("one_liner").notNull(),
@@ -40,6 +42,7 @@ export const roles = pgTable(
     spec: jsonb("spec").notNull().$type<RoleSpec>(),
     shortlistSize: integer("shortlist_size").notNull().default(3),
     status: text("status").notNull().default("draft"), // draft | open | matched | closed
+    statusBeforeClose: text("status_before_close").$type<"draft" | "open" | "matched">(),
     /** Hash of the greatLooksLike answers already folded into the requirements. */
     foldedHash: text("folded_hash"),
     fixtureKey: text("fixture_key"),

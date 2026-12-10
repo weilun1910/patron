@@ -33,7 +33,8 @@ export function founderEndingLine(e: IntroEnding): string {
 }
 
 /** The student's line in "Earlier", in the same style as their other lines there (no full stop). */
-export function studentEndingLine(startupName: string, e: IntroEnding): string {
+export function studentEndingLine(startupName: string, e: IntroEnding & { beforeAnswer?: true }): string {
+  if (e.beforeAnswer) return `${startupName} closed the role before you answered`;
   if (e.endedBy === "role_closed") return `${startupName} filled or closed the role`;
   if (e.endedBy === "student") return `${startupName} says you decided not to go ahead ${WHEN[e.stage]}`;
   return `${startupName} didn't take it further ${WHEN[e.stage]}`;

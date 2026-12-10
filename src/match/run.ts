@@ -17,6 +17,7 @@ import type { Shortfall } from "./score";
 import { loadPool } from "./store";
 import { keepAlive } from "../core/keep-alive";
 import { leased, leaseWorker, openLease } from "../server/run-lease";
+import { CLOSED_SEARCH } from "../roles/lifecycle";
 
 type Jobs = Map<string, Promise<MatchRunRecord>>;
 const g = globalThis as unknown as { __patronMatchJobs?: Jobs };
@@ -101,8 +102,9 @@ async function createRun(
   await ready();
   return db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"match:" + roleId}))`);
-    const [role] = await tx.select().from(roles).where(eq(roles.id, roleId));
+    const [role] = await tx.select().from(roles).where(eq(roles.id, roleId)).for("update");
     if (!role) throw new Error("Role not found");
+    if (role.status === "closed") throw new Error(CLOSED_SEARCH);
     if (role.status !== "open" && role.status !== "matched") throw new Error("Open the role before matching");
     const [startup] = await tx.select().from(startups).where(eq(startups.id, role.startupId));
     if (!startup) throw new Error("Startup not found");
@@ -149,7 +151,7 @@ async function execute(runId: string, role: typeof roles.$inferSelect, startup: 
         {
           runId,
           role: { id: role.id, title: role.title, type: role.type as "internship" | "full_time", spec: role.spec as RoleSpec, shortlistSize: role.shortlistSize },
-          startup: { id: startup.id, name: startup.name, domain: startup.domain, website: startup.website, stage: startup.stage as never, industry: startup.industry, oneLiner: startup.oneLiner },
+          startup: { id: startup.id, name: startup.name, previousNames: startup.previousNames, domain: startup.domain, website: startup.website, stage: startup.stage as never, industry: startup.industry, oneLiner: startup.oneLiner },
           pool,
           feedback: inputs.feedback,
           companyNotes: inputs.companyNotes,
@@ -232,6 +234,8 @@ async function saveJudgement(runId: string, roleId: string, j: LiveJudgement): P
  */
 async function persist(runId: string, role: typeof roles.$inferSelect, startupId: string, r: MatchOutcome, costUsd: number, ms: number, noteIds: string[] = []): Promise<boolean> {
   return db.transaction(async (db) => {
+    // Closing takes these same locks, role first. Either the result lands before closure or it is discarded.
+    await db.select({ id: roles.id }).from(roles).where(eq(roles.id, role.id)).for("update");
     if (!await lockRunningPass(db, runId)) return false;
     // Replace the live rows atomically with exactly this pass's complete result. This also clears rows
     // for students who left the pool between passes, even when the resumed search has no candidates.
@@ -304,7 +308,7 @@ async function persist(runId: string, role: typeof roles.$inferSelect, startupId
         },
       })
       .where(and(eq(matchRuns.id, runId), eq(matchRuns.status, "running")));
-    if (role.status === "open") await db.update(roles).set({ status: "matched" }).where(eq(roles.id, role.id));
+    await db.update(roles).set({ status: "matched" }).where(and(eq(roles.id, role.id), eq(roles.status, "open")));
     return true;
   });
 }
@@ -356,6 +360,7 @@ export async function resumeMatch(runId: string, worker: string, d: RunDeps = {}
     const [role] = run ? await db.select().from(roles).where(eq(roles.id, run.roleId)) : [];
     const [startup] = role ? await db.select().from(startups).where(eq(startups.id, role.startupId)) : [];
     if (!run || !role || !startup) throw new Error(`Search ${runId} can't be resumed: its role or startup is gone`);
+    if (run.status !== "running") return toMatchRun(run);
     return execute(runId, role, startup, d);
   }).finally(() => {
     if (jobs.get(runId) === p) jobs.delete(runId);

@@ -59,6 +59,15 @@ describe("career office numbers without removed rows", () => {
     expect(s.funnel.introsRequested).toBe(1);
   });
 
+  it("takes a closed role out of the live counts and keeps its approved intro in the funnel", () => {
+    const data = rows({});
+    data.ro[0].status = "closed";
+    const stats = computeOcsStats(withoutRemoved(data));
+    expect(stats.roles).toEqual({ open: 0, matched: 1 });
+    expect(stats.startups.active).toBe(1);
+    expect(stats.funnel.approved).toBe(1);
+  });
+
   it("leaves out a removed startup, its roles, searches, cards, intros, check-ins and outcomes", () => {
     const s = computeOcsStats(withoutRemoved(rows({ startup: true })));
     expect(s.startups.verified).toBe(0);

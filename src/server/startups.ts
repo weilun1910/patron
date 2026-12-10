@@ -3,9 +3,10 @@
  * Founder-facing results never contain a student id, name, email, handle or source URL before approval.
  */
 import { createHash } from "node:crypto";
-import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { ai as realAi, type Ai } from "../ai/gemini";
 import { id as newId } from "../core/ids";
+import { startupDetails, startupDetailPatch, type StartupDetailPatch } from "../core/startup-details";
 import type { CheckIn, Intro, LogoRef, ProfileGraph, Role, RoleSpec, Startup, ViewLog } from "../core/types";
 import { db, ready } from "../db/client";
 import { candidates, intros, learningNotes, matchRuns, roles, startups } from "../db/schema/matching";
@@ -32,6 +33,8 @@ import { answerSuggestion, deleteNote as learnDelete, editNote as learnEdit, lea
 import { learnedFor, roleNotesFor, roleSuggestionsFor, type Learned, type RoleNote } from "../learning/learned";
 import type { FounderNoteView, NoteResult } from "../learning/lines";
 import type { Seer } from "../intros/sandbox";
+import { ENDED_REASON } from "../intros/lines";
+import { CLOSED_SEARCH, SEARCH_STOPPED } from "../roles/lifecycle";
 import { hostOf } from "../match/eligibility";
 import { latestRun, startMatch as start, toMatchRun, type MatchRunRecord } from "../match/run";
 import type { FounderCandidate, FounderIntro, StudentIntro } from "../match/views";
@@ -92,14 +95,13 @@ export async function createStartup(input: {
   sourceNote?: string | null;
   fixtureKey?: string | null;
 }): Promise<Startup> {
+  const details = startupDetails({ name: input.name, oneLiner: input.oneLiner, stage: input.stage });
   await ready();
   const row = {
     id: newId("su"),
-    name: input.name.trim(),
+    ...details,
     domain: (hostOf(input.domain) ?? input.domain).trim().toLowerCase(),
     website: input.website ?? null,
-    oneLiner: input.oneLiner.trim(),
-    stage: input.stage,
     headcount: input.headcount ?? null,
     industry: input.industry.trim(),
     verified: false,
@@ -108,8 +110,28 @@ export async function createStartup(input: {
     fixtureKey: input.fixtureKey ?? null,
     sampleOf: null,
   };
-  await db.insert(startups).values(row);
-  return toStartup({ ...row, createdAt: new Date(), removedAt: null });
+  const [saved] = await db.insert(startups).values(row).returning();
+  return toStartup(saved);
+}
+
+function checkEditableStartup(startup: { isSample: boolean; removedAt: Date | null } | undefined) {
+  if (!startup) throw new Error("Startup not found.");
+  if (startup.removedAt) throw new Error("This startup was removed from Patron.");
+  if (startup.isSample) throw new Error("Sample startups can't be changed here.");
+}
+
+export async function updateStartup(startupId: string, patch: StartupDetailPatch): Promise<Startup> {
+  await ready();
+  return db.transaction(async (tx) => {
+    const [startup] = await tx.select().from(startups).where(eq(startups.id, startupId)).for("update");
+    checkEditableStartup(startup);
+    const changes = startupDetailPatch(patch);
+    const previousNames = changes.name && changes.name !== startup.name
+      ? [...new Set([...startup.previousNames, startup.name])]
+      : startup.previousNames;
+    const [saved] = await tx.update(startups).set({ ...changes, previousNames }).where(eq(startups.id, startupId)).returning();
+    return toStartup(saved);
+  });
 }
 
 /** The founder's email domain must match the startup's domain (or a subdomain of it). */
@@ -159,8 +181,8 @@ export async function draftRole(startupId: string, input: { url?: string; text?:
     status: "draft",
     fixtureKey: input.fixtureKey ?? null,
   };
-  await db.insert(roles).values(row);
-  return toRole({ ...row, foldedHash: null, createdAt: new Date() });
+  const [saved] = await db.insert(roles).values(row).returning();
+  return toRole(saved);
 }
 
 /**
@@ -231,6 +253,7 @@ export async function relaxRequirement(
   const role = await db.transaction(async (tx) => {
     const [r] = await tx.select().from(roles).where(eq(roles.id, roleId)).for("update");
     if (!r) throw new Error("Role not found");
+    if (r.status === "closed") throw new Error(CLOSED_SEARCH);
     const spec = r.spec as RoleSpec;
     const target = spec.requirements.find((q) => q.id === requirementId);
     if (!target || (expectedText !== undefined && target.text.trim() !== expectedText.trim())) {
@@ -251,6 +274,7 @@ export async function openRole(roleId: string, mode?: CallMode): Promise<Role> {
   await ready();
   const [r] = await db.select().from(roles).where(eq(roles.id, roleId));
   if (!r) throw new Error("Role not found");
+  if (r.status === "closed") throw new Error(CLOSED_SEARCH);
   const spec = r.spec as RoleSpec;
   const answers = (spec.greatLooksLike ?? []).filter((a) => a.answer.trim()).slice(0, 3);
   const hash = createHash("sha256").update(JSON.stringify(answers)).digest("hex").slice(0, 16);
@@ -267,19 +291,55 @@ export async function openRole(roleId: string, mode?: CallMode): Promise<Role> {
     });
     if (usable.length) next = { ...next, requirements: await foldGreatLooksLike(aiClient, next, usable, live(mode)) };
   }
-  await db
+  const [u] = await db
     .update(roles)
-    .set({ spec: next, status: r.status === "draft" || r.status === "closed" ? "open" : r.status, foldedHash: answers.length ? hash : r.foldedHash })
-    .where(eq(roles.id, roleId));
-  const [u] = await db.select().from(roles).where(eq(roles.id, roleId));
+    .set({ spec: next, status: sql`case when ${roles.status} = 'draft' then 'open' else ${roles.status} end`, foldedHash: answers.length ? hash : r.foldedHash })
+    .where(and(eq(roles.id, roleId), ne(roles.status, "closed")))
+    .returning();
+  if (!u) throw new Error(CLOSED_SEARCH);
   return toRole(u);
+}
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+async function roleForStatusChange(tx: Tx, roleId: string) {
+  const [found] = await tx.select({ role: roles, isSample: startups.isSample, removedAt: startups.removedAt })
+    .from(roles).innerJoin(startups, eq(roles.startupId, startups.id)).where(eq(roles.id, roleId)).for("update");
+  if (!found) throw new Error("Role not found.");
+  checkEditableStartup(found);
+  return found.role;
 }
 
 export async function closeRole(roleId: string): Promise<Role> {
   await ready();
-  await db.update(roles).set({ status: "closed" }).where(eq(roles.id, roleId));
-  const [u] = await db.select().from(roles).where(eq(roles.id, roleId));
-  return toRole(u);
+  return db.transaction(async (tx) => {
+    const role = toRole(await roleForStatusChange(tx, roleId));
+    if (role.status === "closed") return role;
+    const now = new Date();
+    const [saved] = await tx.update(roles).set({ statusBeforeClose: role.status, status: "closed" }).where(eq(roles.id, roleId)).returning();
+    await tx.update(matchRuns).set({ status: "failed", note: SEARCH_STOPPED, finishedAt: now })
+      .where(and(eq(matchRuns.roleId, roleId), eq(matchRuns.status, "running")));
+    await tx.update(intros).set({ status: "withdrawn", closedReason: ENDED_REASON.role_closed, closedAt: now })
+      .where(and(eq(intros.roleId, roleId), eq(intros.status, "requested")));
+    return toRole(saved);
+  });
+}
+
+export async function reopenRole(roleId: string): Promise<Role> {
+  await ready();
+  return db.transaction(async (tx) => {
+    const role = await roleForStatusChange(tx, roleId);
+    if (role.status !== "closed") return toRole(role);
+    let status = role.statusBeforeClose;
+    if (!status) {
+      // Older closed rows recorded no prior status. A completed search proves the role was matched.
+      const [done] = await tx.select({ id: matchRuns.id }).from(matchRuns)
+        .where(and(eq(matchRuns.roleId, roleId), eq(matchRuns.status, "done"))).limit(1);
+      status = done ? "matched" : "open";
+    }
+    const [saved] = await tx.update(roles).set({ status, statusBeforeClose: null }).where(eq(roles.id, roleId)).returning();
+    return toRole(saved);
+  });
 }
 
 export async function startMatch(roleId: string): Promise<{ runId: string }> {
@@ -317,7 +377,7 @@ export async function getShortlist(
   const approved = rows.length
     ? await db.select().from(intros).where(and(inArray(intros.candidateId, rows.map((r) => r.id)), inArray(intros.status, ["approved", "closed"])))
     : [];
-  const keep = await recheckConsent(rows, toStartup(s), new Set(approved.map((i) => i.candidateId)));
+  const keep = await recheckConsent(rows, s, new Set(approved.map((i) => i.candidateId)));
   // `run` is the latest run (it may still be going); `shortlistRun` is the finished run these cards come from,
   // whose `requirements` snapshot is what the levels and notes were judged against.
   return { run: toMatchRun(latest ?? done), shortlistRun: toMatchRun(done), candidates: await founderCandidates(keep) };

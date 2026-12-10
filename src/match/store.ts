@@ -54,17 +54,17 @@ export interface StudentBundle {
   evidence: Array<typeof evidence.$inferSelect>;
 }
 
-export async function loadBundles(studentIds?: string[]): Promise<StudentBundle[]> {
+export async function loadBundles(studentIds?: string[], q: Pick<typeof db, "select"> = db): Promise<StudentBundle[]> {
   // A profile the admin page removed is never matched, and every founder view treats it as gone (src/intros/access.ts).
-  const st = studentIds && !studentIds.length ? [] : await db.select().from(students).where(and(studentIds ? inArray(students.id, studentIds) : undefined, isNull(students.removedAt)));
+  const st = studentIds && !studentIds.length ? [] : await q.select().from(students).where(and(studentIds ? inArray(students.id, studentIds) : undefined, isNull(students.removedAt)));
   if (!st.length) return [];
   const ids = st.map((s) => s.id);
   const [src, art, nodes, edges, ev] = await Promise.all([
-    db.select().from(sources).where(inArray(sources.studentId, ids)),
-    db.select().from(artifacts).where(inArray(artifacts.studentId, ids)),
-    db.select().from(graphNodes).where(inArray(graphNodes.studentId, ids)),
-    db.select().from(graphEdges).where(inArray(graphEdges.studentId, ids)),
-    db.select().from(evidence).where(inArray(evidence.studentId, ids)),
+    q.select().from(sources).where(inArray(sources.studentId, ids)),
+    q.select().from(artifacts).where(inArray(artifacts.studentId, ids)),
+    q.select().from(graphNodes).where(inArray(graphNodes.studentId, ids)),
+    q.select().from(graphEdges).where(inArray(graphEdges.studentId, ids)),
+    q.select().from(evidence).where(inArray(evidence.studentId, ids)),
   ]);
   return st.map((s) => ({
     student: s,

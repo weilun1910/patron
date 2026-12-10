@@ -24,6 +24,7 @@ export const INTRO_CAP = 5;
 export interface EligibilityStartup {
   id: string;
   name: string;
+  previousNames?: string[];
   domain: string;
   website: string | null;
   stage: Stage;
@@ -104,16 +105,15 @@ function sameOrSubdomain(a: string, b: string): boolean {
   return a === b || a.endsWith("." + b) || b.endsWith("." + a);
 }
 
-export function isBlocked(blocked: string[], startup: Pick<EligibilityStartup, "name" | "domain" | "website">): boolean {
+export function isBlocked(blocked: string[], startup: Pick<EligibilityStartup, "name" | "previousNames" | "domain" | "website">): boolean {
   const hosts = [hostOf(startup.domain), hostOf(startup.website)].filter(Boolean) as string[];
-  const name = coreName(startup.name);
-  const fullName = normName(startup.name);
+  const names = [startup.name, ...(startup.previousNames ?? [])];
   for (const raw of blocked) {
     if (!raw || !raw.trim()) continue;
     const h = hostOf(raw);
     if (h && hosts.some((x) => sameOrSubdomain(x, h))) return true;
     const n = normName(raw);
-    if (n && (n === fullName || coreName(raw) === name)) return true;
+    if (n && names.some((name) => n === normName(name) || coreName(raw) === coreName(name))) return true;
   }
   return false;
 }

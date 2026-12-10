@@ -28,7 +28,7 @@ vi.mock("../../src/ai/gemini", async (orig) => {
 vi.mock("../../src/match/store", async (orig) => {
   const real = (await orig()) as typeof import("../../src/match/store");
   const me = "tst_pl_stu";
-  const loadBundles: typeof real.loadBundles = async (ids) => (await real.loadBundles(ids)).map((b) => (b.student.id === me ? { ...b, student: { ...b.student, published: true } } : b));
+  const loadBundles: typeof real.loadBundles = async (ids, q) => (await real.loadBundles(ids, q)).map((b) => (b.student.id === me ? { ...b, student: { ...b.student, published: true } } : b));
   const loadPool: typeof real.loadPool = async (roleId) => {
     if (!roleId.startsWith("tst_pl_")) return real.loadPool(roleId);
     const [b] = await loadBundles([me]);
@@ -289,7 +289,7 @@ describe.skipIf(!ok)("no private quote reaches a founder (test database)", () =>
     // The rest return no student text to a founder (or are the student's own reads).
     const other = [
       "__setAi", "listStartups", "getStartup", "createStartup", "emailMatchesDomain", "verifyStartup", "draftRole", "updateRole", "relaxRequirement",
-      "openRole", "closeRole", "startMatch", "submitFeedback", "getIntrosForStudent", "respondToIntro", "submitCheckIn", "recordOutcome",
+      "updateStartup", "openRole", "closeRole", "reopenRole", "startMatch", "submitFeedback", "getIntrosForStudent", "respondToIntro", "submitCheckIn", "recordOutcome",
       "undoOutcome", "getViewLog", "withdrawFromStartup", "checkRequirementText",
       // Notes are written from the founder's own reasons, not from a student's work.
       "endIntro", "saveHireReason", "getLearned", "getRoleNotes", "learnAgain", "editNote", "setNoteOn", "deleteNote", "applySuggestion",

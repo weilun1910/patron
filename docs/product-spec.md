@@ -44,6 +44,10 @@ No payments are built. Show the pricing in copy only.
 10. **After the first conversation** both sides answer "Was it worth continuing?". Outcome check-ins follow: interviewed, offer and hired, or that it didn't go further and why. The student sees where it ended, never the reason.
 11. **OCS dashboard**: active startups, roles, intros, approvals, interviews, offers, hires.
 
+Founders can edit their company name, one-line description and stage. The work email domain stays fixed. A student who blocked the company under an earlier name still has that block.
+
+A founder can close a role and keep its last finished shortlist. Closing stops searches and withdraws unanswered intro requests. The student sees who closed the role. Approved intros continue. Reopening restores the role to draft, open or matched without sending another request.
+
 ## Design principles (judge every screen and every output by these)
 
 - **A real person, not another list.** Students rejected "another list of jobs". There is no job feed and no apply button on the student side. Startups come to students.

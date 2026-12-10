@@ -330,6 +330,73 @@ describe.skipIf(!ok)("owner keys (test database)", () => {
     expect(failed(await m.actions.verifyStartupAction(sample, "x@sample.example"))).toBe("Sample startups can't be changed here. Open it from the list of startups to work in your own copy.");
   });
 
+  it("guards startup edits and role closure for owners, strangers, samples, copies and removed startups", async () => {
+    const { actions, db, schema: s, orm } = m;
+    const owner = newBrowser();
+    owner.use();
+    const real = await makeStartup("Maple");
+    const role = await insertRole(real);
+    const sample = await makeStartup("Linden");
+    const sampleRole = await insertRole(sample);
+    await db.update(s.startups).set({ isSample: true }).where(orm.eq(s.startups.id, sample));
+    const copyPath = await m.owner.openStartup(sample, sampleRole);
+    const [, , copy, , copyRole] = copyPath!.split("/");
+    made.startups.add(copy);
+    made.roles.add(copyRole);
+
+    async function refusals(startupId: string, roleId: string, message: string) {
+      expect(failed(await actions.updateStartupAction(startupId, { stage: "growth" }))).toContain(message);
+      expect(failed(await actions.closeRoleAction(roleId))).toContain(message);
+      expect(failed(await actions.reopenRoleAction(roleId))).toContain(message);
+    }
+
+    for (const [startupId, roleId] of [[real, role], [copy, copyRole]]) {
+      owner.use();
+      expect(await actions.updateStartupAction(startupId, { stage: "series_a" })).toEqual({ id: startupId });
+      expect(await actions.closeRoleAction(roleId)).toEqual({ id: roleId, status: "closed" });
+      newBrowser().use();
+      await refusals(startupId, roleId, startupId === copy ? "your own copy" : "Only the person");
+      owner.use();
+      expect(await actions.reopenRoleAction(roleId)).toEqual({ id: roleId, status: "open" });
+      const [saved] = await db.select().from(s.startups).where(orm.eq(s.startups.id, startupId));
+      expect(saved.stage).toBe("series_a");
+    }
+    await refusals(sample, sampleRole, "Sample startups can't be changed");
+    const [original] = await db.select().from(s.startups).where(orm.eq(s.startups.id, sample));
+    expect(original.stage).toBe("seed");
+    await db.update(s.startups).set({ removedAt: new Date() }).where(orm.eq(s.startups.id, real));
+    await refusals(real, role, "removed from Patron");
+    vi.stubEnv("PATRON_REQUIRE_OWNER", "0");
+    await refusals(sample, sampleRole, "Sample startups can't be changed");
+    await refusals(real, role, "removed from Patron");
+  });
+
+  it("keeps verification on an edit and gives a plain refusal for search and intro actions on a closed role", async () => {
+    const { actions, db, schema: s, orm } = m;
+    newBrowser().use();
+    const startupId = await makeStartup("Willow");
+    const [before] = await db.select().from(s.startups).where(orm.eq(s.startups.id, startupId));
+    expect(await actions.verifyStartupAction(startupId, "founder@" + before.domain)).toEqual({ ok: true });
+    const renamed = P + "Alder";
+    expect(await actions.updateStartupAction(startupId, { name: " " + renamed + " " })).toEqual({ id: startupId });
+    expect(failed(await actions.updateStartupAction(startupId, { name: " ", stage: "growth" }))).toBe("Add your company's name.");
+    expect(failed(await actions.updateStartupAction(startupId, { domain: "elsewhere.example" } as never))).toContain("Only the name");
+    const [after] = await db.select().from(s.startups).where(orm.eq(s.startups.id, startupId));
+    expect(after).toMatchObject({ ...before, name: renamed, previousNames: [before.name], verified: true });
+
+    const role = await insertRole(startupId);
+    const studentId = "stu_" + P + "willow";
+    await insertStudent(studentId, true);
+    const card = P + "willow_card";
+    await db.insert(s.candidates).values({ id: card, roleId: role, matchRunId: P + "willow_run", studentId, alias: "Candidate A", rank: 1, score: 80, workFit: 80, verdict: "shortlisted" });
+    await actions.closeRoleAction(role);
+    expect(await actions.findPeopleAction(role)).toEqual({ failed: "Reopen this role before searching for people." });
+    expect(await actions.relaxRequirementAction(role, "r1", "")).toEqual({ failed: "Reopen this role before searching for people." });
+    expect(await actions.requestIntroAction(card)).toEqual({ failed: "Reopen this role before requesting an intro." });
+    expect(await db.select().from(s.intros).where(orm.eq(s.intros.roleId, role))).toEqual([]);
+    expect(await db.select().from(s.matchRuns).where(orm.eq(s.matchRuns.roleId, role))).toEqual([]);
+  });
+
   it("the run progress route shows a run only to someone who may watch it", async () => {
     const owner = newBrowser();
     owner.use();

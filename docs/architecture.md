@@ -125,6 +125,10 @@ Founders type free text in a few places: "what great looks like" answers, edits 
 
 ## A search
 
+`updateStartup` accepts the same name, description and stage as the creation form. The verification domain stays fixed. A rename also saves the old name in `startups.previous_names` under the startup's row lock. Eligibility and founder reads check those names against the student's company blocks.
+
+Closing a role saves its status in `roles.status_before_close`, stops running searches and withdraws unanswered requests in one transaction. Creating a run, saving its final shortlist and closing the role all lock the role row first. Late results cannot replace the last finished shortlist. Reopening restores the saved status. For an older closed role with no saved status, a completed search restores matched and any other role reopens as open.
+
 `startMatch` in `src/match/run.ts` creates a `match_runs` row and runs `runPipeline` from `src/match/pipeline.ts` in the background. It first takes a lock for the role and checks two things. An unverified startup gets "Verify your work email before searching." A running search on the same requirement list that has been heard from in the last 5 minutes is returned instead of starting a second one. A silent run, or one judging a list the founder has since changed, is marked failed and replaced. Scripts call `runMatch`, which skips both checks. Each run saves the list it judged in `stats.requirements` and the shortlist size it was asked for, so later edits never relabel its results. When the latest search failed, the role page shows the last one that finished, with a note (`getShortlist` returns both, and `role-workspace.tsx` picks).
 
 **Eligibility** (`src/match/eligibility.ts`) applies fixed rules in both directions. The student's own choices come first: role type, blocked companies, stage and industry preferences, and startups they withdrew from or declined. Patron's rules come next: the intro cap, a founder who already passed on them for this role, an intro that already exists for this role, and no visible work. Each excluded student is counted under one reason from `FILTER_REASONS`.
@@ -175,6 +179,8 @@ Failing lines get up to 2 fix rounds (`PATRON_FIX_ROUNDS`) and are then dropped.
 ## Intros and the access check
 
 A founder requests an intro from a shortlisted card through `requestIntro` in `src/intros/intros.ts`. A second request for the same student and role returns the first one. The student approves or declines, and identity is revealed only after approval.
+
+A request holds a shared lock on the role through its consent check and insert. Once the role closes, it refuses even a repeat request. A pending request that closes this way is stored as withdrawn with the reason "role closed". Only the student's inbox groups it with closed entries so it can show the founder's action in Earlier. The founder still sees an anonymous card. Approved intros keep their status, and the student can continue with them.
 
 A student can have at most 5 active intros (`INTRO_CAP` in `src/match/eligibility.ts`), and active means approved. `respondToIntro` locks the student's row while it counts, so two approvals at the same moment can't pass the cap. An approved intro closes when either side says the first conversation wasn't worth continuing, when the outcome reaches hired, or when the student withdraws from the startup.
 

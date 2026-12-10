@@ -123,7 +123,7 @@ export interface FounderIntro {
   canViewProfile: boolean;
   /** Set when the student can no longer be shown to this startup (withdrew, blocked, unpublished, preferences changed). */
   unavailable?: string | null;
-  /** A line for a closed intro whose closing the founder could not otherwise see (a hire undone at the student's cap). */
+  /** Why an intro stayed closed at the cap, or why an unanswered request was withdrawn when its role closed. */
   closedNote?: string | null;
   /** Set when lines on this intro rested on a private repo the student removed or Patron can't open now. */
   sourceNote?: string | null;
@@ -251,6 +251,7 @@ export function buildFounderIntro(
 
 export interface StudentIntro {
   id: string;
+  /** Inbox grouping. A request the startup withdrew when closing a role also goes under closed here. */
   status: Intro["status"];
   stage: Intro["stage"];
   founderNote: string | null;
@@ -270,7 +271,7 @@ export interface StudentIntro {
   cap: number;
   canApprove: boolean;
   /** Who ended the intro and at which stage, when it ended before a hire. Never the founder's reason. */
-  ending?: IntroEnding | null;
+  ending?: (IntroEnding & { beforeAnswer?: true }) | null;
   /** Sent from a visitor's own copy of a sample startup (src/core/sample-copies.ts). Its owner may answer it for a sample student. */
   fromCopy?: boolean;
 }

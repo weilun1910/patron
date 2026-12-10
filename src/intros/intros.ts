@@ -35,6 +35,7 @@ import { isCopy } from "../core/sample-copies";
 import { logoOf } from "../core/logos";
 import { photoOf } from "../core/photos";
 import { activeIntrosFor, introsSeen, seerForStartup, type Seer } from "./sandbox";
+import { CLOSED_REQUEST } from "../roles/lifecycle";
 
 type CandidateRow = typeof candidates.$inferSelect;
 type IntroRow = typeof intros.$inferSelect;
@@ -78,12 +79,14 @@ export function toIntro(i: IntroRow): Intro {
 /* ---------- consent re-check ---------- */
 
 type AccessStartup = EligibilityStartup;
-const accessStartup = (s: Pick<Startup, "id" | "name" | "domain" | "website" | "stage" | "industry" | "oneLiner">): AccessStartup => ({
+type StartupForConsent = Omit<AccessStartup, "stage"> & { stage: string };
+const accessStartup = (s: StartupForConsent): AccessStartup => ({
   id: s.id,
   name: s.name,
+  previousNames: s.previousNames,
   domain: s.domain,
   website: s.website,
-  stage: s.stage,
+  stage: s.stage as Startup["stage"],
   industry: s.industry,
   oneLiner: s.oneLiner,
 });
@@ -104,13 +107,13 @@ export const DECLINED_BEFORE = "Student declined an introduction with this start
  * intro of its own is unavailable once the student has declined this startup on another role (matching's
  * "declined_before" rule), so an older card cannot bring the startup back. Intros that already exist are untouched.
  */
-async function accessFor(studentIds: string[], startup: AccessStartup, roleTypes: Map<string, RoleType>) {
+async function accessFor(studentIds: string[], startup: AccessStartup, roleTypes: Map<string, RoleType>, q: typeof db | Tx = db) {
   const ids = [...new Set(studentIds)];
   const [bundles, wd, ins] = ids.length
     ? await Promise.all([
-        loadBundles(ids),
-        db.select().from(withdrawals).where(and(inArray(withdrawals.studentId, ids), eq(withdrawals.startupId, startup.id))),
-        db.select({ studentId: intros.studentId, roleId: intros.roleId, status: intros.status }).from(intros).where(and(inArray(intros.studentId, ids), eq(intros.startupId, startup.id))),
+        loadBundles(ids, q),
+        q.select().from(withdrawals).where(and(inArray(withdrawals.studentId, ids), eq(withdrawals.startupId, startup.id))),
+        q.select({ studentId: intros.studentId, roleId: intros.roleId, status: intros.status }).from(intros).where(and(inArray(intros.studentId, ids), eq(intros.startupId, startup.id))),
       ])
     : [[], [], []];
   const byStudent = new Map(bundles.map((b) => [b.student.id, b]));
@@ -129,9 +132,9 @@ async function accessFor(studentIds: string[], startup: AccessStartup, roleTypes
   };
 }
 
-async function roleTypesFor(roleIds: string[]): Promise<Map<string, RoleType>> {
+async function roleTypesFor(roleIds: string[], q: typeof db | Tx = db): Promise<Map<string, RoleType>> {
   const ids = [...new Set(roleIds)];
-  const rows = ids.length ? await db.select({ id: roles.id, type: roles.type }).from(roles).where(inArray(roles.id, ids)) : [];
+  const rows = ids.length ? await q.select({ id: roles.id, type: roles.type }).from(roles).where(inArray(roles.id, ids)) : [];
   return new Map(rows.map((r) => [r.id, r.type as RoleType]));
 }
 
@@ -142,9 +145,9 @@ async function roleTypesFor(roleIds: string[]): Promise<Map<string, RoleType>> {
  * preferences changed, cited work hidden) are applied at read time only, so a student who republishes or shows the
  * work again comes back, and a profile rebuild that briefly re-points evidence at new work nodes cannot retire cards.
  */
-export async function recheckConsent(rows: CandidateRow[], startup: Startup, protectedIds: Set<string> = new Set()): Promise<CandidateRow[]> {
+export async function recheckConsent(rows: CandidateRow[], startup: StartupForConsent, protectedIds: Set<string> = new Set(), q: typeof db | Tx = db): Promise<CandidateRow[]> {
   if (!rows.length) return [];
-  const acc = await accessFor(rows.map((r) => r.studentId), accessStartup(startup), await roleTypesFor(rows.map((r) => r.roleId)));
+  const acc = await accessFor(rows.map((r) => r.studentId), accessStartup(startup), await roleTypesFor(rows.map((r) => r.roleId), q), q);
   const keep: CandidateRow[] = [];
   for (const r of rows) {
     const a = acc.access(r.studentId, r.roleId);
@@ -154,7 +157,7 @@ export async function recheckConsent(rows: CandidateRow[], startup: Startup, pro
     }
     const problem = consentProblem(toRecord(r), a);
     if (!problem) keep.push(r);
-    else if (a.barred) await db.update(candidates).set({ verdict: "withdrawn", filterReason: problem, withdrawnAt: new Date() }).where(eq(candidates.id, r.id));
+    else if (a.barred) await q.update(candidates).set({ verdict: "withdrawn", filterReason: problem, withdrawnAt: new Date() }).where(eq(candidates.id, r.id));
   }
   return keep;
 }
@@ -437,6 +440,7 @@ export function introViewFor(
   // Closed intros keep the contact details the student consented to; the profile button is for approved ones.
   if (r.status === "closed" && showIdentity) view.revealed = identityOf(b!);
   view.closedNote = r.status === "closed" && !a.barred && (r.closedReason === HIRE_UNDONE_AT_CAP || r.closedReason === ENDING_UNDONE_AT_CAP) ? HIRE_UNDONE_AT_CAP_LINE : null;
+  if (r.status === "withdrawn" && r.closedReason === ENDED_REASON.role_closed) view.closedNote = "You closed the role before they answered.";
   view.sourceNote = dropped.note;
   return view;
 }
@@ -445,7 +449,7 @@ async function startupsForRoles(roleIds: string[]): Promise<Map<string, AccessSt
   const ids = [...new Set(roleIds)];
   if (!ids.length) return new Map();
   const rows = await db.select({ roleId: roles.id, s: startups }).from(roles).innerJoin(startups, eq(startups.id, roles.startupId)).where(inArray(roles.id, ids));
-  return new Map(rows.map((r) => [r.roleId, accessStartup(toStartup(r.s))]));
+  return new Map(rows.map((r) => [r.roleId, accessStartup(r.s)]));
 }
 
 const guardCache = new Map<string, { at: number; terms: GuardTerms }>();
@@ -511,14 +515,6 @@ export async function submitFeedback(
 
 /* ---------- intros ---------- */
 
-async function roleAndStartup(roleId: string) {
-  const [role] = await db.select().from(roles).where(eq(roles.id, roleId));
-  if (!role) throw new Error("Role not found");
-  const [startup] = await db.select().from(startups).where(eq(startups.id, role.startupId));
-  if (!startup) throw new Error("Startup not found");
-  return { role, startup: toStartup(startup) };
-}
-
 export function toStartup(s: typeof startups.$inferSelect): Startup {
   return {
     id: s.id,
@@ -541,25 +537,25 @@ export async function requestIntro(candidateId: string, founderNote?: string | n
   await ready();
   const [c] = await db.select().from(candidates).where(eq(candidates.id, candidateId));
   if (!c) throw new Error("Candidate not found");
-  const { role, startup } = await roleAndStartup(c.roleId);
-  // Idempotent per student + role.
-  const [existing] = await db.select().from(intros).where(and(eq(intros.studentId, c.studentId), eq(intros.roleId, c.roleId)));
-  if (existing) return (await founderIntroViews([existing]))[0] ?? minimalIntroView(existing, { id: role.id, title: role.title }, c);
-  if (c.verdict !== "shortlisted") throw new Error("Only shortlisted candidates can be introduced");
-  // The final availability check and the insert run under the student row lock that respondToIntro takes, so a
-  // decline on another role cannot commit between the check (declined_before) and the insert.
-  await db.transaction(async (tx) => {
+  const role = await db.transaction(async (tx) => {
+    const [found] = await tx.select({ role: roles, startup: startups }).from(roles)
+      .innerJoin(startups, eq(roles.startupId, startups.id)).where(eq(roles.id, c.roleId)).for("share");
+    if (!found) throw new Error("Role not found.");
+    if (found.role.status === "closed") throw new Error(CLOSED_REQUEST);
+    // Serialize requests with the student's answers and the role closing, including duplicate clicks.
     await tx.execute(sql`select id from students where id = ${c.studentId} for update`);
     const [again] = await tx.select({ id: intros.id }).from(intros).where(and(eq(intros.studentId, c.studentId), eq(intros.roleId, c.roleId)));
-    if (again) return;
-    // Read after the lock: a decline committed before it is visible, one that waits for it comes after the insert.
-    const ok = await recheckConsent([c], startup);
-    if (!ok.length) throw new Error("This candidate is no longer available");
+    if (again) return found.role;
+    if (c.verdict !== "shortlisted") throw new Error("Only shortlisted candidates can be introduced");
+    const ok = await recheckConsent([c], found.startup, new Set(), tx);
+    if (!ok.length) return null;
     await tx
       .insert(intros)
-      .values({ id: newId("intro"), candidateId, roleId: c.roleId, startupId: startup.id, studentId: c.studentId, status: "requested", founderNote: founderNote?.trim() || null })
+      .values({ id: newId("intro"), candidateId, roleId: c.roleId, startupId: found.startup.id, studentId: c.studentId, status: "requested", founderNote: founderNote?.trim() || null })
       .onConflictDoNothing();
+    return found.role;
   });
+  if (!role) throw new Error("This candidate is no longer available");
   const [saved] = await db.select().from(intros).where(and(eq(intros.studentId, c.studentId), eq(intros.roleId, c.roleId)));
   return (await founderIntroViews([saved]))[0] ?? minimalIntroView(saved, { id: role.id, title: role.title }, c);
 }
@@ -574,7 +570,8 @@ export async function respondToIntro(introId: string, approve: boolean): Promise
     const [pre] = await tx.select().from(intros).where(eq(intros.id, introId));
     if (!pre) throw new Error("Intro not found");
     await tx.execute(sql`select id from students where id = ${pre.studentId} for update`);
-    const [i] = await tx.select().from(intros).where(eq(intros.id, introId));
+    const i = await lockIntro(tx, introId);
+    if (i.status === "withdrawn" && i.closedReason === ENDED_REASON.role_closed) throw new Error("The startup closed this role before you answered.");
     if (i.status !== "requested") {
       if ((approve && i.status === "approved") || (!approve && i.status === "declined")) return i;
       throw new Error(`This introduction is already ${i.status}`);
@@ -1053,7 +1050,7 @@ export async function barredStudents(startupId: string, studentIds: string[]): P
   if (!ids.length) return new Set();
   const [s] = await db.select().from(startups).where(eq(startups.id, startupId));
   if (!s) return new Set(ids);
-  const acc = await accessFor(ids, accessStartup(toStartup(s)), new Map());
+  const acc = await accessFor(ids, accessStartup(s), new Map());
   return new Set(ids.filter((id) => !!acc.access(id, null).barred));
 }
 
@@ -1092,10 +1089,13 @@ export async function getIntrosForStudent(studentId: string, seer: Seer = null):
     const spec = role.spec as RoleSpec;
     const mine = chk.find((x) => x.introId === r.id && x.side === "student");
     const theirs = chk.find((x) => x.introId === r.id && x.side === "startup");
+    const roleClosedRequest = r.status === "withdrawn" && r.closedReason === ENDED_REASON.role_closed;
     return [
       {
         id: r.id,
-        status: r.status as Intro["status"],
+        // Only the student inbox groups this under closed, so its earlier row shows the company's ending.
+        // The stored and founder-facing status stays withdrawn: the student never consented.
+        status: roleClosedRequest ? "closed" : r.status as Intro["status"],
         stage: r.stage as Intro["stage"],
         founderNote: r.founderNote,
         requestedAt: r.requestedAt.toISOString(),
@@ -1120,7 +1120,7 @@ export async function getIntrosForStudent(studentId: string, seer: Seer = null):
         cap: INTRO_CAP,
         canApprove: r.status === "requested" && active < INTRO_CAP,
         // Who ended it and at which stage, never the founder's reason, which only that founder reads.
-        ending: ends.has(r.id) ? publicEnding(ends.get(r.id)!) : null,
+        ending: roleClosedRequest ? { endedBy: "role_closed", stage: "none", beforeAnswer: true } : ends.has(r.id) ? publicEnding(ends.get(r.id)!) : null,
       },
     ];
   });
