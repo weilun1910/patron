@@ -169,7 +169,7 @@ export function PanelHead({ title, hint, aside, wide, as: As = "h2" }: { title: 
     <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-2">
       <div className={cx("min-w-0", aside ? "flex-1 basis-[16rem]" : undefined)}>
         <As className="font-serif text-statement text-ink">{title}</As>
-        {hint ? <p className={cx("mt-0.5 text-small text-ink-3", wide ? "max-w-[124ch]" : "max-w-[88ch]")}>{hint}</p> : null}
+        {hint ? <p className={cx("mt-0.5 text-pretty text-small text-ink-3", wide ? "max-w-[124ch]" : "max-w-[88ch]")}>{hint}</p> : null}
       </div>
       {aside ? <div className="shrink-0">{aside}</div> : null}
     </div>
