@@ -254,11 +254,11 @@ export function SampleTag({ className }: { className?: string }) {
   );
 }
 
-export function EmptyState({ title, children, action, icon, className }: { title: string; children?: React.ReactNode; action?: React.ReactNode; icon?: React.ReactNode; className?: string }) {
+export function EmptyState({ title, titleAs: Title = "p", children, action, icon, className }: { title: string; titleAs?: "p" | "h1"; children?: React.ReactNode; action?: React.ReactNode; icon?: React.ReactNode; className?: string }) {
   return (
     <div className={cx("rounded-card border border-dashed border-line px-6 py-10 text-center", className)}>
       {icon ? <div className="mb-3 flex justify-center text-ink-3">{icon}</div> : null}
-      <p className="text-heading font-medium text-ink">{title}</p>
+      <Title className="text-heading font-medium text-ink">{title}</Title>
       {children ? <div className="mx-auto mt-1 max-w-[440px] text-ink-2">{children}</div> : null}
       {action ? <div className="mt-5 flex justify-center">{action}</div> : null}
     </div>
