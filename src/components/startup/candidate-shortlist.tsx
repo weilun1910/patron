@@ -43,8 +43,8 @@ export function CandidateShortlist({
   const reading = useRef<HTMLDivElement>(null);
   const current = candidates.find((c) => c.id === selected) ?? candidates[0];
   if (!current) return null;
-  // The section's heading is 0 and its lead is 1.
-  const first = fresh ? 4 : 2;
+  // The panel's heading comes first.
+  const first = fresh ? 3 : 1;
 
   const pick = (id: string) => {
     setSelected(id);
@@ -57,7 +57,7 @@ export function CandidateShortlist({
   };
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-6 lg:grid-cols-[320px_minmax(0,1fr)]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-x-5 gap-y-5 lg:grid-cols-[320px_minmax(0,1fr)]">
       <ul className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:sticky lg:top-20 lg:self-start">
         {candidates.map((c, i) => {
           const on = c.id === current.id;

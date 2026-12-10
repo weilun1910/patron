@@ -5,15 +5,19 @@
  * Every student is a dot. A dot moves on a step each time it passes one, so the founder can see
  * that most people were never a candidate and why.
  *
- * It has two looks. `card` is a small bordered panel with a row per step, for showing the search inside something
- * else (the home page's walkthrough). `ledger` is the role page's own section: no box, the four counts as large
- * serif numerals standing on a rule, the dots under them. Both read the same state and say the same words.
+ * It has two looks. `card` is a bordered panel with a row per step and the dots, for watching a search run and for
+ * showing one inside something else (the home page's walkthrough). `strip` is a finished search at a glance: a row
+ * of four stat tiles (the kit's <Tile>), each a count, what it counts, and the one line that says why. On a phone
+ * it is one card of four short rows. It has no dots and does not move. Both read the same state and say the same
+ * words.
  */
 import { useMemo } from "react";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
 import type { RunEvent } from "@/core/types";
 import { cx, plural } from "../ui";
-import { arrive, settle } from "../ui-client";
+import { Raised } from "../kit";
+import { Tile } from "../kit/tool";
+import { arrive } from "../ui-client";
 
 export interface FunnelState {
   phase: "preparing" | "starting" | "filtering" | "choosing" | "reading" | "writing" | "done" | "failed";
@@ -170,8 +174,6 @@ function seeded(seed: string) {
 }
 
 const letter = (alias: string) => alias.replace(/^Candidate\s+/i, "");
-/** An entrance's place in its block's order (globals.css, data-arrive). */
-const order = (i: number) => ({ "--i": i }) as React.CSSProperties;
 
 export function MatchFunnel({
   id,
@@ -185,7 +187,7 @@ export function MatchFunnel({
   requirements: number;
   /** People cleared the bar, but none could be sent. */
   held?: boolean;
-  look?: "card" | "ledger";
+  look?: "card" | "strip";
 }) {
   const reduce = useReducedMotion();
   const pool = state.pool ?? 0;
@@ -267,7 +269,7 @@ export function MatchFunnel({
     );
   };
 
-  const steps: Array<{ label: string; hint: string; count: number | null; note?: React.ReactNode }> = [
+  const steps: Array<{ label: string; hint: string; count: number | null; note?: string | null }> = [
     {
       label: "Published profiles",
       hint: "Students who chose to be visible",
@@ -306,95 +308,32 @@ export function MatchFunnel({
     },
   ];
 
-  if (look === "ledger") {
-    const failed = state.phase === "failed";
-    // A search that stopped before it counted anyone has no steps worth drawing: the reason stands alone.
-    const bare = failed && state.pool === null;
+  if (look === "strip") {
     return (
-      <LayoutGroup id={id}>
-        <div>
-          {/* The line that says what Patron is doing right now. It folds away when the search ends. */}
-          <AnimatePresence initial={false}>
-            {status ? (
-              <motion.div key="status" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={arrive} className="overflow-hidden">
-                <div className={bare ? undefined : "pb-9"}>
-                  {failed ? (
-                    <p className="max-w-[720px] rounded-control bg-rust-soft px-4 py-3 font-medium text-rust">{status}</p>
-                  ) : (
-                    <div className="flex items-start gap-3">
-                      <span className="pulse-dot mt-[9px] size-2 shrink-0 rounded-full bg-ember" />
-                      {/* Two lines are held on a phone, where the longer lines wrap, so the counts below don't jump. */}
-                      <div className="relative min-h-[2lh] min-w-0 flex-1 text-lead md:min-h-0">
-                        <AnimatePresence mode="popLayout" initial={false}>
-                          <motion.p key={status} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={{ duration: 0.2 }} className="w-full font-medium text-ink">
-                            {status}
-                          </motion.p>
-                        </AnimatePresence>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </motion.div>
-            ) : null}
-          </AnimatePresence>
-          {/* A row per step on a phone, with the count beside what it counts. Four columns from a laptop up. */}
-          <ol className={cx("grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 lg:grid-cols-4 lg:gap-x-10", bare && "hidden")}>
-            {steps.map((step, row) => {
-              const reached = step.count !== null;
-              const share = reached && pool > 0 ? Math.max(0, Math.min(1, (step.count ?? 0) / pool)) : 0;
-              const hot = row === 3 && (step.count ?? 0) > 0;
-              return (
-                <li key={step.label} className={cx("col-span-2 grid grid-cols-subgrid items-start lg:col-span-1 lg:block", row > 0 && "border-t border-hairline pt-5 lg:border-t-0 lg:pt-0", row < 3 && "pb-5 lg:pb-0")}>
-                  <div data-arrive="lift" style={order(row)} className="relative grid min-w-[3.5rem] lg:min-w-0">
-                    {/* Holds the line's height before the count is known. */}
-                    <span aria-hidden className="invisible col-start-1 row-start-1 block font-serif text-numeral lg:text-numeral-lg">
-                      0
-                    </span>
-                    <AnimatePresence mode="popLayout" initial={false}>
-                      {reached ? (
-                        <motion.span
-                          key={step.count}
-                          initial={{ opacity: 0, y: 14 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, y: -14 }}
-                          transition={arrive}
-                          className={cx("col-start-1 row-start-1 block font-serif tabular-nums lining-nums text-numeral lg:text-numeral-lg", hot ? "text-ember" : "text-ink")}
-                        >
-                          {step.count}
-                        </motion.span>
-                      ) : null}
-                    </AnimatePresence>
-                  </div>
-                  <div className="min-w-0 pt-1 lg:pt-0">
-                    {/* The rule the count stands on, inked in as far as its share of everyone Patron started from. */}
-                    <span aria-hidden data-arrive="draw" style={order(row)} className="mt-2 hidden h-px w-full bg-hairline lg:block">
-                      <motion.span initial={false} animate={{ scaleX: share }} transition={reduce ? { duration: 0 } : settle} className={cx("block h-px origin-left", hot ? "bg-ember" : "bg-ink")} />
-                    </span>
-                    <div data-arrive="rise" style={order(row + 1)} className="lg:mt-3.5">
-                      <div className={cx("transition-opacity duration-300", !reached && "opacity-45")}>
-                        <p className="font-medium text-ink">{step.label}</p>
-                        <p className="text-small text-ink-3">{step.hint}</p>
-                      </div>
-                      <div className={cx("mt-3 flex min-h-6 flex-wrap items-center", row === 3 ? "gap-2" : "gap-1.5")}>{rows[row as 0 | 1 | 2 | 3].map((d) => dot(d, row))}</div>
-                      <AnimatePresence initial={false}>
-                        {step.note ? (
-                          <motion.p key="note" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} transition={arrive} className="overflow-hidden text-small text-ink-2">
-                            <span className="block max-w-[44ch] pt-2">{step.note}</span>
-                          </motion.p>
-                        ) : null}
-                      </AnimatePresence>
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-          {per > 1 ? <p className="mt-8 text-small text-ink-3">Each dot stands for about {Math.round(per)} students.</p> : null}
+      <>
+        <div className="hidden grid-cols-2 gap-3 sm:grid lg:grid-cols-4">
+          {steps.map((step, row) => (
+            // The line under the count is the reason it is what it is, when there is one. Otherwise what the step is.
+            <Tile key={step.label} i={row + 1} title={step.label} stats={[{ value: step.count ?? 0, label: step.note ?? step.hint, accent: row === 3 && (step.count ?? 0) > 0 }]} />
+          ))}
         </div>
-      </LayoutGroup>
+        {/* On a phone four tiles would be a screen of their own, so the counts are four short rows of one card. */}
+        <Raised className="sm:hidden">
+          <dl className="divide-y divide-hairline px-4">
+            {steps.map((step, row) => (
+              <div key={step.label} className="flex min-h-10 items-center justify-between gap-4 py-2">
+                <dt className="text-small text-ink-2">{step.label}</dt>
+                <dd className={cx("font-semibold tabular-nums", row === 3 && (step.count ?? 0) > 0 ? "text-ember" : "text-ink")}>{(step.count ?? 0).toLocaleString("en-US")}</dd>
+              </div>
+            ))}
+          </dl>
+        </Raised>
+      </>
     );
   }
 
+  // A search that stopped before it counted anyone has no steps worth drawing: the reason stands alone.
+  const bare = state.phase === "failed" && state.pool === null;
   return (
     <LayoutGroup id={id}>
       <div className="overflow-hidden rounded-card border border-hairline bg-surface">
@@ -403,13 +342,13 @@ export function MatchFunnel({
         <AnimatePresence initial={false}>
           {status ? (
             <motion.div key="status" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={arrive} className="overflow-hidden">
-              <div className={cx("flex items-center gap-2.5 border-b border-hairline px-5 py-3", state.phase === "failed" && "bg-rust-soft")}>
+              <div className={cx("flex items-center gap-2.5 px-5 py-3", !bare && "border-b border-hairline", state.phase === "failed" && "bg-rust-soft")}>
                 {state.phase === "failed" ? null : <span className="pulse-dot size-1.5 shrink-0 rounded-full bg-ember" />}
                 {/* The next line fades in as the last one fades out. Waiting for one to leave first left the
                     row blank for a moment on every change, and the line changes often. */}
                 <div className="relative min-w-0 flex-1">
                   <AnimatePresence mode="popLayout" initial={false}>
-                    <motion.p key={status} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={{ duration: 0.2 }} className={cx("w-full truncate text-small font-medium", state.phase === "failed" ? "text-rust" : "text-ink")}>
+                    <motion.p key={status} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={{ duration: 0.2 }} className={cx("w-full text-small font-medium", state.phase === "failed" ? "text-rust" : "truncate text-ink")}>
                       {status}
                     </motion.p>
                   </AnimatePresence>
@@ -418,7 +357,7 @@ export function MatchFunnel({
             </motion.div>
           ) : null}
         </AnimatePresence>
-        {steps.map((step, row) => {
+        {(bare ? [] : steps).map((step, row) => {
           const reached = step.count !== null;
           return (
             <div key={step.label} className={cx("grid grid-cols-[minmax(0,1fr)_40px] items-start gap-x-5 gap-y-2.5 px-5 py-4 md:grid-cols-[minmax(150px,220px)_40px_minmax(0,1fr)]", row > 0 && "border-t border-hairline")}>

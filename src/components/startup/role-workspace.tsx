@@ -7,17 +7,17 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { IconMapPin } from "../icons";
+import { IconChevronRight, IconMapPin } from "../icons";
 import type { LogoRef, Requirement, Role } from "@/core/types";
 import type { FounderCandidate } from "@/match/views";
 import type { MatchRunView } from "@/server/startups";
 import { findPeopleAction, relaxRequirementAction, setNoteOnAction, updateRoleAction } from "@/app/actions";
 import type { RoleNote } from "@/learning/learned";
 import type { FounderNoteView } from "@/learning/lines";
-import { Button, Card, Pill, SampleTag, cx, plural, roleTypeWord, timeAgo } from "../ui";
-import { ErrorNote, arrive, useAct, leave } from "../ui-client";
-import { StartupLogo } from "../faces";
-import { Arrive, BackLink, Opening, Raised, Section, SectionHeading, Well } from "../kit";
+import { Button, Card, Pill, cx, plural, roleTypeWord, timeAgo } from "../ui";
+import { ErrorNote, arrive, fade, useAct, leave } from "../ui-client";
+import { Arrive, Raised, Well } from "../kit";
+import { Board, Head, PanelHead } from "../kit/tool";
 import { useRun } from "../use-run";
 import { CandidateShortlist } from "./candidate-shortlist";
 import { asideCounts, EMPTY_FUNNEL, type FunnelState, MATCH_PACE, MatchFunnel, reduceMatch, settledFunnel } from "./match-funnel";
@@ -26,10 +26,6 @@ import { type RoleDraft, RoleEditor } from "./role-editor";
 const fingerprint = (reqs: Requirement[]) => reqs.map((r) => `${r.id}|${r.kind}|${r.weight}|${r.text.trim()}`).join("\n");
 
 const PREPARING: FunnelState = { ...EMPTY_FUNNEL, phase: "preparing" };
-
-/** A shortlist is one to three people, so the count is always a word. */
-const countWord = (n: number) => (n === 1 ? "one" : n === 2 ? "two" : n === 3 ? "three" : String(n));
-
 
 export function RoleWorkspace({
   startup,
@@ -73,6 +69,8 @@ export function RoleWorkspace({
   const [kept, setKept] = useState<RoleDraft | null>(null);
   // Results that arrived while the founder watched come in one after another; saved ones are just there.
   const fresh = !!following;
+  // "How the search went" is open: the whole funnel in place of the strip.
+  const [detail, setDetail] = useState(false);
 
   const { events } = useRun(following, {
     owner: role.id,
@@ -247,7 +245,7 @@ export function RoleWorkspace({
   };
   const usedNotes = shownRun?.status === "done" ? (shownRun.noteIds?.length ?? 0) : 0;
   const notesLine = usedNotes ? (
-    <p className="mt-3 max-w-[720px] text-small text-ink-3">
+    <p className="text-small text-ink-3">
       {usedNotes === 1 ? "This search used one note from your feedback." : `This search used ${usedNotes} notes from your feedback.`}{" "}
       <Link href={`/startup/${startup.id}/learned`} className="rounded-sm font-medium text-ink-2 underline decoration-line underline-offset-2 hover:text-ink">
         See them
@@ -257,39 +255,54 @@ export function RoleWorkspace({
 
   const failed = funnel?.phase === "failed" && !searching;
   const settledRun = !searching && !failed && shownRun?.status === "done";
-  // The search's own count, so the heading agrees with the last numeral under it even if someone has since withdrawn.
-  const sentWord = countWord(Math.max(funnel?.shortlisted ?? 0, candidates.length));
-  const searchTitle = searching ? "Finding people" : failed ? "The search stopped" : showShortlist ? `How Patron got to ${sentWord}` : "How the search went";
+  // The sentence that says why the list is shorter than what was asked for. It sits behind "How the search went".
+  const shortLine =
+    showShortlist && !lost && shortfall && candidates.length < (asked ?? role.shortlistSize)
+      ? `${asked ? `You asked for up to ${asked === 2 ? "two" : "three"}. ` : ""}Patron read ${plural(shortfall.read, "person", "people")} closely and ${shortfall.cleared === 1 ? "one" : shortfall.cleared} cleared the bar.${
+          blocker && blockerText ? ` The must have people missed most was "${blockerText}", and ${blocker.missed} of ${blocker.of} didn't show it.` : ""
+        }`
+      : null;
+  // A finished search is four tiles. The whole funnel, dots and reasons, is one click behind them.
+  const whole = searching || failed || detail;
 
   return (
     <MotionConfig reducedMotion="user">
       <main>
-        <Opening
-          eyebrow={
-            <BackLink href={`/startup/${startup.id}`}>
-              <StartupLogo name={startup.name} logo={startup.logo} size={20} />
-              Roles at {startup.name}
-            </BackLink>
-          }
-          title={role.title}
-          tag={startup.isSample ? <SampleTag /> : undefined}
-        >
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Pill>{roleTypeWord(role.type)}</Pill>
-            {role.location ? (
-              <Pill>
-                <IconMapPin className="-ml-0.5 size-3.5" />
-                {role.location}
-              </Pill>
-            ) : null}
-            {view === "match" && !searching ? <Pill>{plural(requirements.length, "requirement")}</Pill> : null}
-          </div>
-        </Opening>
+        <Board>
+          <Head
+            back={{ href: `/startup/${startup.id}`, label: "All roles" }}
+            title={role.title}
+            aside={
+              view === "match" && !searching ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button variant={failed ? "secondary" : "quiet"} onClick={() => setView("edit")}>
+                    Edit what you&apos;re looking for
+                  </Button>
+                  {failed ? null : (
+                    <Button variant="secondary" disabled={busy || !startup.verified} onClick={() => start(null)}>
+                      Search again
+                    </Button>
+                  )}
+                </div>
+              ) : undefined
+            }
+          >
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Pill>{roleTypeWord(role.type)}</Pill>
+              {role.location ? (
+                <Pill>
+                  <IconMapPin className="-ml-0.5 size-3.5" />
+                  {role.location}
+                </Pill>
+              ) : null}
+              {view === "match" && !searching ? <Pill>{plural(requirements.length, "requirement")}</Pill> : null}
+            </div>
+          </Head>
 
         <AnimatePresence mode="wait" initial={false}>
           {view === "edit" ? (
             <motion.div key="edit" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4, transition: leave }} transition={arrive}>
-              <Section>
+              <>
                 <RoleEditor
                   key={JSON.stringify([role.title, role.type, role.location, role.shortlistSize, role.spec])}
                   role={role}
@@ -318,55 +331,56 @@ export function RoleWorkspace({
                       : undefined
                   }
                 />
-              </Section>
+              </>
             </motion.div>
           ) : (
             <motion.div key="match" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4, transition: leave }} transition={arrive}>
-              {/* The search: a record of how the pool narrowed, on paper. */}
-              <Section tight>
-                <SectionHeading
-                  key={searchTitle}
-                  lead={settledRun ? "Patron started from every published profile. Each step left fewer people, and the note under it says why." : undefined}
-                  aside={
-                    searching ? undefined : (
-                      <div className="flex flex-wrap items-center gap-2">
-                        {/* Standing alone it is a pill, so its edge lines up with the column's. */}
-                        <Button variant={failed ? "secondary" : "quiet"} onClick={() => setView("edit")}>
-                          Edit what you&apos;re looking for
-                        </Button>
-                        {failed ? null : (
-                          <Button variant="secondary" disabled={busy || !startup.verified} onClick={() => start(null)}>
-                            Search again
-                          </Button>
-                        )}
-                      </div>
-                    )
-                  }
-                >
-                  {searchTitle}
-                </SectionHeading>
-
+              <>
                 {failureNote && shownRun ? (
-                  <Card className="mt-8 max-w-[720px] px-4 py-3 text-small text-ink-2">
+                  <Card className="mb-3 px-4 py-2.5 text-small text-ink-2">
                     Your latest search didn&apos;t finish. {failureNote} Below is the last search that did{shownRun.finishedAt ? `, from ${timeAgo(shownRun.finishedAt)}` : ""}.
                   </Card>
                 ) : null}
                 {editedSince && (showShortlist || nobody) ? (
-                  <Card className={cx(failureNote && shownRun ? "mt-3" : "mt-8", "max-w-[720px] px-4 py-3 text-small text-ink-2")}>
-                    You&apos;ve changed what you&apos;re looking for since this search, which used your earlier list. Search again to use the new one.
-                  </Card>
+                  <Card className="mb-3 px-4 py-2.5 text-small text-ink-2">You&apos;ve changed what you&apos;re looking for since this search, which used your earlier list. Search again to use the new one.</Card>
                 ) : null}
 
+                {/* The search. While it runs (or when it stopped) it is the whole funnel. Once it is done it is a row of four counts, and the funnel is one click away. */}
                 {funnel ? (
-                  <div className="mt-10">
-                    <MatchFunnel look="ledger" id={following ?? shownRun?.id ?? "search"} state={funnel} requirements={requirements.length} held={heldBack} />
-                  </div>
+                  <section aria-label="How the search went">
+                    {searching || failed ? (
+                      <div className="mb-3">
+                        <PanelHead title={searching ? "Finding people" : "The search stopped"} />
+                      </div>
+                    ) : null}
+                    {/* The switch sits above what it changes, so it stays under the pointer when the funnel opens. */}
+                    {settledRun ? (
+                      <div className="mb-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 px-1">
+                        <button
+                          type="button"
+                          aria-expanded={detail}
+                          onClick={() => setDetail((v) => !v)}
+                          className="group -ml-1 inline-flex items-center gap-1 rounded-sm text-small font-medium text-ink-2 transition-colors hover:text-ink"
+                        >
+                          <IconChevronRight className={cx("size-3.5 text-ink-3 transition-transform duration-200 ease-out-soft group-hover:text-ink motion-reduce:transition-none", detail && "rotate-90")} />
+                          How the search went
+                        </button>
+                        {showShortlist ? notesLine : null}
+                      </div>
+                    ) : null}
+                    <AnimatePresence mode="wait" initial={false}>
+                      <motion.div key={whole ? "whole" : "strip"} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: leave }} transition={fade}>
+                        <MatchFunnel look={whole ? "card" : "strip"} id={following ?? shownRun?.id ?? "search"} state={funnel} requirements={requirements.length} held={heldBack} />
+                        {settledRun && detail && shortLine ? <p className="mt-3 max-w-[90ch] px-1 text-small text-ink-2">{shortLine}</p> : null}
+                      </motion.div>
+                    </AnimatePresence>
+                  </section>
                 ) : null}
 
                 {!searching ? <ErrorNote>{error}</ErrorNote> : null}
 
                 {failed ? (
-                  <div className="mt-8 flex flex-wrap items-center gap-2">
+                  <div className="mt-5 flex flex-wrap items-center gap-2">
                     <Button variant="primary" disabled={busy || !startup.verified} onClick={() => start(null)}>
                       Try the search again
                     </Button>
@@ -378,46 +392,35 @@ export function RoleWorkspace({
                   </div>
                 ) : null}
 
-                {showShortlist && ((!lost && shortfall && candidates.length < (asked ?? role.shortlistSize)) || notesLine) ? (
-                  <Arrive i={6} className="mt-10 border-t border-hairline pt-5">
-                    {!lost && shortfall && candidates.length < (asked ?? role.shortlistSize) ? (
-                      <p className="max-w-[720px] text-small text-ink-2">
-                        {asked ? `You asked for up to ${asked === 2 ? "two" : "three"}. ` : ""}Patron read {plural(shortfall.read, "person", "people")} closely and {shortfall.cleared === 1 ? "one" : shortfall.cleared} cleared the bar.
-                        {blocker && blockerText ? ` The must have people missed most was "${blockerText}", and ${blocker.missed} of ${blocker.of} didn't show it.` : ""}
-                      </p>
-                    ) : null}
-                    {notesLine}
-                  </Arrive>
+                {/* The people: what the founder came for, so they start on the first screen. */}
+                {showShortlist ? (
+                  <section className="mt-7">
+                    <PanelHead
+                      wide
+                      title={candidates.length === 1 ? "One person worth meeting" : `${candidates.length === 2 ? "Two" : "Three"} people worth meeting`}
+                      hint={
+                        <>
+                          {candidates.length === 1 ? "They cleared your must haves." : "Closest match first, and everyone here cleared your must haves."}
+                          {/* Once everyone here has said yes, there is no hidden name left to explain. */}
+                          {candidates.every((c) => c.revealed) ? "" : candidates.length === 1 ? " Their name stays hidden until they approve your intro." : " Names stay hidden until each person approves your intro."}
+                          {lost ? ` ${plural(lost, "person", "people")} from this search ${lost === 1 ? "is" : "are"} no longer available.` : ""}
+                        </>
+                      }
+                    />
+                    <div className="mt-4">
+                      <CandidateShortlist candidates={candidates} requirements={shown} startupId={startup.id} fresh={fresh} />
+                    </div>
+                  </section>
                 ) : null}
-              </Section>
 
-              {/* The people: what the founder acts on, raised on the floor. */}
-              {showShortlist ? (
-                <Section tone="floor">
-                  <SectionHeading
-                    lead={
-                      <>
-                        {candidates.length === 1 ? "They cleared your must haves." : "Closest match first, and everyone here cleared your must haves."}
-                        {/* Once everyone here has said yes, there is no hidden name left to explain. */}
-                        {candidates.every((c) => c.revealed) ? "" : candidates.length === 1 ? " Their name stays hidden until they approve your intro." : " Names stay hidden until each person approves your intro."}
-                        {lost ? ` ${plural(lost, "person", "people")} from this search ${lost === 1 ? "is" : "are"} no longer available.` : ""}
-                      </>
-                    }
-                  >
-                    {candidates.length === 1 ? "One person worth meeting" : `${candidates.length === 2 ? "Two" : "Three"} people worth meeting`}
-                  </SectionHeading>
-                  <div className="mt-10">
-                    <CandidateShortlist candidates={candidates} requirements={shown} startupId={startup.id} fresh={fresh} />
-                  </div>
-                </Section>
-              ) : null}
-
-              {/* Nobody was sent: say why, and offer the quickest way to a search that finds someone. */}
-              {nobody ? (
-                <Section tone="floor">
-                  <SectionHeading
-                    lead={
-                      lost
+                {/* Nobody was sent: say why, and offer the quickest way to a search that finds someone. */}
+                {nobody ? (
+                  <Arrive as="section" i={2} className="mt-7 max-w-[760px]">
+                    <PanelHead
+                      title={lost ? "Nobody from this search is available any more" : noneOpen ? (nonePublished ? "No student has published a profile yet" : asideOther ? "Nobody is available for this role right now" : "Nobody is open to a role like this right now") : heldBack ? "Nobody to send this time" : "Nobody cleared the bar this time"}
+                    />
+                    <p className="mt-1.5 max-w-[72ch] text-ink-2">
+                      {lost
                         ? "The people Patron sent have since changed what they share or who they are open to. Search again to see who fits now."
                         : noneOpen
                           ? nonePublished
@@ -427,14 +430,10 @@ export function RoleWorkspace({
                               : "Every published student was set aside before Patron read any work, because what they asked for doesn't fit this role or a company like yours. Patron doesn't override a student's preferences."
                           : heldBack
                             ? `${shortfall?.cleared === 1 ? "One person" : `${shortfall?.cleared} people`} cleared the bar, but Patron couldn't write a summary of ${shortfall?.cleared === 1 ? "them" : "any of them"} that held up against the evidence, so it sent no one. Searching again usually fixes this.`
-                            : `Patron read ${plural(shownRun?.judged ?? 0, "person", "people")} closely and none showed enough of what this role needs in work it could check. So Patron didn't send anyone, because it only sends people who clear the bar.`
-                    }
-                  >
-                    {lost ? "Nobody from this search is available any more" : noneOpen ? (nonePublished ? "No student has published a profile yet" : asideOther ? "Nobody is available for this role right now" : "Nobody is open to a role like this right now") : heldBack ? "Nobody to send this time" : "Nobody cleared the bar this time"}
-                  </SectionHeading>
-                  <Arrive i={2} className="max-w-[720px]">
+                            : `Patron read ${plural(shownRun?.judged ?? 0, "person", "people")} closely and none showed enough of what this role needs in work it could check. So Patron didn't send anyone, because it only sends people who clear the bar.`}
+                    </p>
                     {heldBack ? (
-                      <div className="mt-8 flex flex-wrap gap-2">
+                      <div className="mt-5 flex flex-wrap gap-2">
                         <Button variant="primary" disabled={busy || !startup.verified} onClick={() => start(null)}>
                           Search again
                         </Button>
@@ -450,26 +449,27 @@ export function RoleWorkspace({
                     ) : (
                       <>
                         {!lost ? (
-                          <p className="mt-6 max-w-[62ch] text-ink-2">
+                          <p className="mt-3 max-w-[72ch] text-ink-2">
                             {noneOpen
                               ? "This can change as more students publish. If the role could also be an internship or full-time, changing that in the title and details widens who is open to it."
                               : "Two things usually help. You can turn a must have into a nice to have, or rewrite a requirement as something a student could have done already."}
                           </p>
                         ) : null}
-                        <div className="mt-6 flex gap-2">
+                        <div className="mt-5 flex gap-2">
                           <Button variant="primary" onClick={() => setView("edit")}>
                             Edit what you&apos;re looking for
                           </Button>
                         </div>
                       </>
                     )}
-                    {notesLine}
+                    {notesLine ? <div className="mt-4">{notesLine}</div> : null}
                   </Arrive>
-                </Section>
-              ) : null}
+                ) : null}
+              </>
             </motion.div>
           )}
         </AnimatePresence>
+        </Board>
       </main>
     </MotionConfig>
   );
@@ -494,7 +494,7 @@ export function BlockerPanel({
   const everyone = blocker.missed >= blocker.of;
   const most = blocker.missed * 2 > blocker.of;
   return (
-    <Raised className="mt-8 p-5 md:p-6">
+    <Raised className="mt-5 p-5 md:p-6">
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-small font-medium text-ink-3">{everyone ? "What stopped everyone" : most ? "What stopped most of them" : "The most common gap"}</p>
         <Pill>Must have</Pill>
