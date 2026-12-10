@@ -7,7 +7,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { IconAlert, IconCheck, IconLightbulb, IconMinus, IconPlus, IconRefresh, IconUpload } from "../icons";
+import { IconAlert, IconCheck, IconLightbulb, IconMinus, IconPlus, IconQuote, IconRefresh, IconUpload } from "../icons";
 import type { GraphEdge, GraphNode, ProfileGraph, RunEvent, Suggestion } from "@/core/types";
 import {
   addSourceAction,
@@ -22,6 +22,9 @@ import {
   updateNodeAction,
 } from "@/app/actions";
 import { Button, Card, Pill, TextArea, TextInput, Title, cx, plural } from "../ui";
+import { Raised, raisedClass } from "../kit";
+import { Tile } from "../kit/tool";
+import { IconTile, Slot, StatusLine, slotClass } from "../kit/student";
 import { ErrorNote, Segmented, Working, arrive, useAct } from "../ui-client";
 import { useRun } from "../use-run";
 import { EvidenceDrawer } from "./evidence-drawer";
@@ -149,12 +152,14 @@ function reduceRun(events: RunEvent[]) {
 }
 
 /** `readOnly`: a sample profile on a shared copy of Patron. Everything shows, and nothing can be changed or started. */
+/** `theirs`: someone else's real profile on a shared copy, read by a visitor, so the heading talks about the student. */
 /** `running`: a build or re-check the server says is still going, for a visit that has no memory of starting it. */
 export function StudentWorkspace({
   graph,
   suggestions,
   tips,
   readOnly = false,
+  theirs = false,
   running = null,
   privateRepos = null,
   githubNotice = null,
@@ -163,6 +168,7 @@ export function StudentWorkspace({
   suggestions: Suggestion[];
   tips: Tip[];
   readOnly?: boolean;
+  theirs?: boolean;
   running?: { id: string; kind: "build" | "recheck" } | null;
   /** Whether private repos are on here, and the student's GitHub connection. Null on a read-only profile. */
   privateRepos?: PrivateRepoStatus | null;
@@ -287,49 +293,74 @@ export function StudentWorkspace({
   const published = graph.student.published;
   const shownWork = model.work.length - hidden.size;
 
+  const sourcesRead = graph.sources.filter((s) => s.status === "read").length;
+  // While a build plays, the counts in the header follow what it has read and found so far.
+  const liveRead = building && live ? [...live.sources.values()].filter((s) => s.state === "done").length : null;
+  const read = liveRead ?? sourcesRead;
+
+  const status = hasWork ? (
+    <Pill tone={published ? "moss" : "neutral"} dot>
+      {published ? "Matching anonymously" : "Not matching yet"}
+    </Pill>
+  ) : null;
+  const actions = run ? null : readOnly ? (
+    status
+  ) : hasWork ? (
+    <>
+      {/* Below a laptop there is no room for the three side by side, so the pill takes a line and the buttons sit under it. */}
+      <span className="flex basis-full lg:basis-auto">{status}</span>
+      {/* There the buttons are pulled left, so the first one's words line up with the page. */}
+      <div className="-ml-4 flex items-center gap-2 lg:ml-0">
+        <Button variant="quiet" disabled={busy || !readable} onClick={() => begin("recheck")} title="Look at each source again and suggest what changed">
+          <IconRefresh className="size-3.5" />
+          Check for updates
+        </Button>
+        {published ? (
+          <Button variant="quiet" disabled={busy} onClick={() => act(() => setPublishedAction(studentId, false))}>
+            Unpublish
+          </Button>
+        ) : (
+          <Button variant="primary" disabled={busy || shownWork === 0} onClick={() => act(() => setPublishedAction(studentId, true))}>
+            Publish to startups
+          </Button>
+        )}
+      </div>
+    </>
+  ) : (
+    <Button variant="primary" size="lg" disabled={busy || !readable} onClick={() => begin("build")}>
+      Read my work
+    </Button>
+  );
+
   return (
     <div>
-      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-        <div className="max-w-[640px]">
-          <Title>{hasWork || building ? "What your work shows" : "Link your work once"}</Title>
-          <p className="mt-1.5 text-ink-2">
-            {hasWork && !building
-              ? `Patron read ${plural(graph.sources.filter((s) => s.status === "read").length, "source")} and found ${plural(model.work.length, "piece", "pieces")} of work, backed by ${plural(model.evidenceCount, "quote")}. Patron matches you on the work you leave visible.`
-              : "Add links to your work and Patron will read them. It pulls out what you did and quotes the exact line behind each claim, so you can check every one."}
+      {/* The page's head: its title, one line and the actions, with the counts in a tile beside them. */}
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-10 gap-y-5 md:grid-cols-[minmax(0,1fr)_auto]">
+        <div>
+          <Title>{theirs ? "What their work shows" : hasWork || building ? "What your work shows" : "Link your work once"}</Title>
+          <p className="mt-1.5 max-w-[600px] text-ink-2">
+            {theirs
+              ? hasWork
+                ? "Patron matches them on the work they leave visible."
+                : "Patron hasn't read this profile's sources yet."
+              : hasWork && !building
+                ? "Patron matches you on the work you leave visible."
+                : "Add links to your work and Patron will read them. It pulls out what you did and quotes the exact line behind each claim, so you can check every one."}
           </p>
+          {actions ? <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-3">{actions}</div> : null}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {run ? null : readOnly ? (
-            hasWork ? (
-              <Pill tone={published ? "moss" : "neutral"} dot>
-                {published ? "Matching anonymously" : "Not matching yet"}
-              </Pill>
-            ) : null
-          ) : hasWork ? (
-            <>
-              <Pill tone={published ? "moss" : "neutral"} dot>
-                {published ? "Matching anonymously" : "Not matching yet"}
-              </Pill>
-              <Button variant="quiet" disabled={busy || !readable} onClick={() => begin("recheck")} title="Look at each source again and suggest what changed">
-                <IconRefresh className="size-3.5" />
-                Check for updates
-              </Button>
-              {published ? (
-                <Button variant="quiet" disabled={busy} onClick={() => act(() => setPublishedAction(studentId, false))}>
-                  Unpublish
-                </Button>
-              ) : (
-                <Button variant="primary" disabled={busy || shownWork === 0} onClick={() => act(() => setPublishedAction(studentId, true))}>
-                  Publish to startups
-                </Button>
-              )}
-            </>
-          ) : (
-            <Button variant="primary" size="lg" disabled={busy || !readable} onClick={() => begin("build")}>
-              Read my work
-            </Button>
-          )}
-        </div>
+        {hasWork || building ? (
+          <Tile
+            className="md:mt-1 md:w-[392px]"
+            title={building ? "Found so far" : "What Patron found"}
+            icon={<IconQuote className="size-4" />}
+            stats={[
+              { value: read, label: read === 1 ? "source read" : "sources read" },
+              { value: model.work.length, label: model.work.length === 1 ? "piece of work" : "pieces of work" },
+              { value: model.evidenceCount, label: model.evidenceCount === 1 ? "quote" : "quotes" },
+            ]}
+          />
+        ) : null}
       </div>
       <ErrorNote>{error}</ErrorNote>
 
@@ -338,18 +369,16 @@ export function StudentWorkspace({
       <AnimatePresence initial={false}>
         {!run && !readOnly && suggestions.length ? (
           <motion.section key="suggestions" className="mt-6" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={arrive}>
-            <p className="mb-2 text-small font-semibold text-ink">
-              Patron noticed {plural(suggestions.length, "change")} in your sources
-              {graph.student.autoApplyUpdates ? "" : ". Nothing changes until you say so."}
-            </p>
-            <div className="grid gap-2.5 md:grid-cols-2">
+            <h2 className="text-small font-semibold text-ink">Patron noticed {plural(suggestions.length, "change")} in your sources</h2>
+            {graph.student.autoApplyUpdates ? null : <p className="text-label text-ink-3">Nothing changes until you say so.</p>}
+            <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
               <AnimatePresence initial={false}>
                 {suggestions.map((s) => (
                   <motion.div key={s.id} layout exit={{ opacity: 0, scale: 0.98 }} transition={arrive}>
-                    <Card className="flex h-full items-start gap-3 p-3.5">
-                      <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-ember-soft text-ember-ink">
+                    <Raised className="flex h-full items-start gap-3 p-3.5">
+                      <IconTile sm tone="ember">
                         {s.kind === "stale_work" ? <IconMinus className="size-3.5" /> : s.kind === "changed_work" ? <IconRefresh className="size-3.5" /> : <IconPlus className="size-3.5" />}
-                      </span>
+                      </IconTile>
                       <div className="min-w-0 flex-1">
                         <p className="text-small font-medium text-ink">{s.title}</p>
                         <p className="mt-0.5 text-small text-ink-2">{s.detail}</p>
@@ -363,7 +392,7 @@ export function StudentWorkspace({
                           </Button>
                         </div>
                       </div>
-                    </Card>
+                    </Raised>
                   </motion.div>
                 ))}
               </AnimatePresence>
@@ -372,7 +401,8 @@ export function StudentWorkspace({
         ) : null}
       </AnimatePresence>
 
-      <div className="no-scrollbar -mx-6 mt-8 overflow-x-auto px-6 lg:mx-0 lg:overflow-visible lg:px-0">
+      {/* Between a phone and a laptop the three columns scroll sideways. The room around them keeps the cards' shadows whole. */}
+      <div className="no-scrollbar -mx-6 -mb-4 mt-4 overflow-x-auto px-6 py-4 lg:m-0 lg:mt-8 lg:overflow-visible lg:p-0">
         <ProfileFlow
           model={model}
           hidden={hidden}
@@ -399,33 +429,36 @@ export function StudentWorkspace({
             )
           }
           emptyWork={
-            <div className="rounded-card border border-dashed border-line px-5 py-8">
+            <Slot className="px-5 py-8">
               <p className="font-medium text-ink">Nothing read yet</p>
               <p className="mt-1 text-small text-ink-2">
                 {readOnly ? "Patron hasn't read this profile's sources yet." : sources.length ? "Press Read my work. It takes about a minute, and you can watch it happen." : "Add a repo, a portfolio link or a paper on the left to start."}
               </p>
-            </div>
+            </Slot>
           }
         />
       </div>
 
       {!run && tips.length ? (
-        <section className="mt-12">
-          <p className="flex items-center gap-1.5 text-small font-semibold text-ink">
-            <IconLightbulb className="size-4 text-ember" />
-            Worth backing up
-          </p>
-          <p className="text-label text-ink-3">For now these only come from your own description. Adding one link or file that Patron can open would make each one count for more.</p>
-          <div className="mt-3 grid gap-2.5 md:grid-cols-2 lg:grid-cols-3">
-            {tips.slice(0, 6).map((t) => (
-              <Card key={t.nodeId} className="p-3.5">
-                <p className="text-small font-medium text-ink">{t.label}</p>
-                <p className="mt-0.5 text-small text-ink-2">{t.reason}</p>
-                <p className="mt-2 border-l-2 border-ember pl-2.5 text-small text-ink">{t.ask}</p>
-              </Card>
-            ))}
+        // What would count for more with something to open: one panel under the map, a row each.
+        <Card as="section" className="mt-10">
+          <div className="px-5 pb-3.5 pt-4">
+            <h2 className="flex items-center gap-1.5 font-semibold text-ink">
+              <IconLightbulb className="size-4 text-ember" />
+              Worth backing up
+            </h2>
+            <p className="mt-0.5 text-small text-ink-3">For now these only come from your own description. Adding one link or file that Patron can open would make each one count for more.</p>
           </div>
-        </section>
+          <ul className="divide-y divide-hairline border-t border-hairline">
+            {tips.slice(0, 6).map((t) => (
+              <li key={t.nodeId} className="grid gap-x-8 gap-y-0.5 px-5 py-3 text-small md:grid-cols-[minmax(0,3fr)_minmax(0,6fr)_minmax(0,7fr)] md:items-baseline">
+                <p className="font-medium text-ink">{t.label}</p>
+                <p className="text-ink-2">{t.reason}</p>
+                <p className="text-ink">{t.ask}</p>
+              </li>
+            ))}
+          </ul>
+        </Card>
       ) : null}
 
       <EvidenceDrawer
@@ -472,26 +505,27 @@ function RunBanner({ kind, live, onDismiss }: { kind: RunKind; live: ReturnType<
 
   return (
     <motion.div initial={{ opacity: 0, y: -6, height: 0 }} animate={{ opacity: 1, y: 0, height: "auto" }} exit={{ opacity: 0, height: 0 }} transition={arrive} className="overflow-hidden">
-      <div className={cx("mt-6 flex items-center gap-4 rounded-card border px-4 py-3", failed ? "border-rust/30 bg-rust-soft" : done ? "border-moss/30 bg-moss-soft" : "border-hairline bg-surface")}>
+      {/* Cut in while Patron is still going. Moss once it is done, rust if it stopped. */}
+      <StatusLine tone={failed ? "rust" : done ? "moss" : "plain"} className="mt-6 flex min-h-12 items-center gap-4 px-4 py-3">
         {done ? (
-          <span className="grid size-5 shrink-0 place-items-center rounded-full bg-moss text-white">
+          <span className="grid size-5 shrink-0 place-items-center rounded-full bg-moss text-on-moss">
             <IconCheck className="size-3" strokeWidth={2.6} />
           </span>
         ) : failed ? (
-          <IconAlert className="size-5 shrink-0 text-rust" />
+          <IconAlert className="size-5 shrink-0" />
         ) : (
           <Working>{null}</Working>
         )}
         {/* The next line fades in as the last one fades out, so the row is never blank between updates. */}
         <div className="relative min-w-0 flex-1">
           <AnimatePresence mode="popLayout" initial={false}>
-            <motion.p key={String(line)} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={{ duration: 0.2 }} className={cx("w-full truncate text-small font-medium", failed ? "text-rust" : done ? "text-moss-ink" : "text-ink")}>
+            <motion.p key={String(line)} initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={{ duration: 0.2 }} className={cx("w-full text-small font-medium", done || failed ? "" : "truncate text-ink")}>
               {line}
             </motion.p>
           </AnimatePresence>
         </div>
         {!done && !failed && total ? (
-          <span className="shrink-0 text-label tabular-nums text-ink-3">
+          <span className="hidden shrink-0 text-label tabular-nums text-ink-3 sm:inline">
             {read} of {total} sources, {plural(live.evidence.length, "quote")} so far
           </span>
         ) : null}
@@ -500,7 +534,7 @@ function RunBanner({ kind, live, onDismiss }: { kind: RunKind; live: ReturnType<
             Close
           </Button>
         ) : null}
-      </div>
+      </StatusLine>
     </motion.div>
   );
 }
@@ -569,15 +603,17 @@ function SourceComposer({ studentId, empty, privateRepos, onPrivate }: { student
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="flex h-11 w-full items-center gap-2 rounded-card border border-dashed border-line px-3 text-small font-medium text-ink-2 transition-colors hover:border-ink-3 hover:text-ink">
-        <IconPlus className="size-4" />
+      <button type="button" onClick={() => setOpen(true)} className={slotClass({ press: true, extra: "flex h-11 w-full items-center gap-2.5 px-3 text-small font-medium" })}>
+        <span className="grid size-7 shrink-0 place-items-center">
+          <IconPlus className="size-4" />
+        </span>
         Add a source
       </button>
     );
   }
 
   return (
-    <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={arrive} className="rounded-card border border-line bg-raised p-3">
+    <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={arrive} className={raisedClass({ extra: "p-3" })}>
       <Segmented
         size="sm"
         value={kind}
@@ -624,7 +660,8 @@ function SourceComposer({ studentId, empty, privateRepos, onPrivate }: { student
       </div>
       <ErrorNote>{localError ?? error}</ErrorNote>
       <div className="mt-2.5 flex items-center gap-1.5">
-        <Button variant="primary" size="sm" disabled={busy || uploading} onClick={submit}>
+        {/* The page's black button is Read my work or Publish, so this one is outlined. */}
+        <Button variant="secondary" size="sm" disabled={busy || uploading} onClick={submit}>
           {uploading ? "Uploading" : busy ? "Adding" : "Add"}
         </Button>
         {!empty ? (

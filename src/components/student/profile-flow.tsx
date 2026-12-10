@@ -11,6 +11,8 @@ import type { GraphNode, Source } from "@/core/types";
 import { TrustDot, cx, timeAgo } from "../ui";
 import { PRIVATE_WORK_TAG } from "@/core/private-copy";
 import { Toggle, arrive } from "../ui-client";
+import { CardFoot, Raised, raisedClass } from "../kit";
+import { IconTile, Slot, slotClass } from "../kit/student";
 import { type FlowModel, SIGNAL_WORD, WORK_WORD, connected, linkKey, supported } from "./profile-model";
 
 export interface LiveSource {
@@ -54,6 +56,12 @@ function sourceIcon(source: Source, model: FlowModel): IconComponent {
 }
 const WORK_ICON = { project: IconFolder, experience: IconBriefcase, writing: IconPen, course: IconBook } as const;
 const SKILL_LIMIT = 14;
+
+type WorkMeta = { timeframe?: string; role?: string; overflow?: boolean; privateOnly?: boolean };
+
+/** What Patron may use is a raised card. What is switched off lies flat as a dashed slot, so the two read apart at a glance. */
+const raisedCard = (extra?: string) => raisedClass({ lift: true, extra });
+const flatCard = (extra?: string) => slotClass({ extra: cx("transition-colors duration-200 hover:border-ink-3", extra) });
 
 export function ProfileFlow({
   model,
@@ -110,6 +118,14 @@ export function ProfileFlow({
     return [...fresh, ...known];
   }, [model.work, opened]);
   const firstWork = work.find((n) => !hidden.has(n.id))?.id ?? null;
+  // Patron leads with the strongest work and leaves the rest off to start. Those get one heading that says why, in
+  // place of the same sentence on every card. Which pieces sit under it is fixed when the page opens, like the order,
+  // so turning one on doesn't move it.
+  const [offAtOpen] = useState(() => new Set(model.work.filter((n) => hidden.has(n.id)).map((n) => n.id)));
+  const startsOff = (n: GraphNode) => Boolean((n.meta as WorkMeta).overflow) && (opened.has(n.id) ? offAtOpen.has(n.id) : true);
+  const grouped = work.filter(startsOff).length >= 2;
+  const lead = grouped ? work.filter((n) => !startsOff(n)) : work;
+  const rest = grouped ? work.filter(startsOff) : [];
   useEffect(() => {
     if (toured.current || building || reduce || !firstWork) return;
     const on = setTimeout(() => {
@@ -224,6 +240,68 @@ export function ProfileFlow({
   const evidenceCount = (n: GraphNode) => new Set((model.outOf.get(n.id) ?? []).flatMap((e) => e.evidenceIds)).size;
   const hasWork = model.work.length > 0;
 
+  const workCard = (n: GraphNode, compact: boolean) => {
+    const isHidden = hidden.has(n.id);
+    const Icon = WORK_ICON[n.type as keyof typeof WORK_ICON] ?? IconFolder;
+    // privateOnly: set on a founder's view of work that rests only on a private repo (src/intros/intros.ts).
+    const meta = n.meta as WorkMeta;
+    const count = evidenceCount(n);
+    const trust = model.bestTrust.get(n.id);
+    const toggle = !readOnly ? <Toggle size="sm" on={!isHidden} onChange={(v) => onToggleWork?.(n.id, v)} label={isHidden ? "Hidden from matching. Turn on to show it." : "Used for matching. Turn off to hide it."} /> : null;
+    return (
+      <div key={n.id} ref={reg(n.id)} className={cx("transition-opacity duration-200", dim(n.id) && "opacity-35")} {...hover(n.id)}>
+        <motion.div initial={reduce ? { opacity: 0 } : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={arrive}>
+          {isHidden && compact ? (
+            // One of the pieces Patron left off to start: its name and its switch, under the heading that says why.
+            <div {...open({ kind: "work", id: n.id })} className={flatCard("flex h-11 cursor-pointer items-center gap-2.5 px-4")}>
+              <Icon className="size-3.5 shrink-0 text-ink-4" />
+              <p className="min-w-0 flex-1 truncate text-small font-medium text-ink-2">{n.label}</p>
+              {toggle}
+            </div>
+          ) : (
+            <div {...open({ kind: "work", id: n.id })} className={isHidden ? flatCard("group cursor-pointer") : raisedCard("group cursor-pointer")}>
+              <div className="flex items-start gap-3 px-4 pt-3">
+                <div className={cx("min-w-0 flex-1 transition-opacity duration-200", isHidden && "opacity-50")}>
+                  <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-label text-ink-3">
+                    <Icon className="size-3.5" />
+                    {WORK_WORD[n.type] ?? "Work"}
+                    {meta.timeframe ? <span>{meta.timeframe}</span> : null}
+                    {meta.privateOnly ? (
+                      <span className="inline-flex items-center gap-1">
+                        <IconLock className="size-3" />
+                        {PRIVATE_WORK_TAG}
+                      </span>
+                    ) : null}
+                  </p>
+                  <p className="mt-1 font-medium leading-snug text-ink">{n.label}</p>
+                  {n.summary ? <p className="mt-0.5 line-clamp-2 text-small text-ink-2">{n.summary}</p> : null}
+                </div>
+                {toggle}
+              </div>
+              {isHidden ? (
+                <p className="px-4 pb-3 pt-3.5 text-label text-ink-3">
+                  {meta.overflow
+                    ? // Patron shows the strongest work and leaves the rest off, so the student didn't hide this one.
+                      "Off to start, because Patron leads with your strongest work. Turn it on to count it."
+                    : "Hidden. Startups can't see it, and Patron won't match you on it."}
+                </p>
+              ) : (
+                // The card's foot: what is kept behind it. The whole card opens the quotes.
+                <CardFoot className="mt-3">
+                  <p className="flex items-center gap-1.5 px-4 py-2 text-label text-ink-2 transition-colors group-hover:text-ink">
+                    {trust ? <TrustDot trust={trust} /> : null}
+                    <span className="min-w-0 flex-1 truncate">{meta.privateOnly ? "See what Patron checked" : count ? `See the ${count === 1 ? "quote" : `${count} quotes`} behind it` : "See what Patron read"}</span>
+                    <IconChevronRight className="size-3.5 shrink-0 text-ink-3 transition-transform group-hover:translate-x-0.5" />
+                  </p>
+                </CardFoot>
+              )}
+            </div>
+          )}
+        </motion.div>
+      </div>
+    );
+  };
+
   return (
     // On a phone the three columns stack and the lines between them are left out: there is no room to
     // follow a line, and tapping a card opens the same quotes.
@@ -271,6 +349,12 @@ export function ProfileFlow({
             />
           ))}
           {sourcesFooter}
+          {/* A visitor to a profile with nothing linked: say so, so the column is not a heading over a gap. */}
+          {!model.sources.length && !sourcesFooter ? (
+            <Slot as="p" className="px-4 py-3.5 text-small text-ink-3">
+              No sources linked yet.
+            </Slot>
+          ) : null}
         </div>
       </section>
 
@@ -278,65 +362,16 @@ export function ProfileFlow({
       <section>
         <ColumnHead title="Work" hint={readOnly ? "What Patron found in those sources." : "What Patron found. Turn anything off to keep it out of matching."} />
         <div className="space-y-2.5">
-          {work.map((n) => {
-            const isHidden = hidden.has(n.id);
-            const Icon = WORK_ICON[n.type as keyof typeof WORK_ICON] ?? IconFolder;
-            // privateOnly: set on a founder's view of work that rests only on a private repo (src/intros/intros.ts).
-            const meta = n.meta as { timeframe?: string; role?: string; overflow?: boolean; privateOnly?: boolean };
-            const count = evidenceCount(n);
-            const trust = model.bestTrust.get(n.id);
-            return (
-              <div key={n.id} ref={reg(n.id)} className={cx("transition-opacity duration-200", dim(n.id) && "opacity-35")} {...hover(n.id)}>
-                <motion.div
-                  initial={reduce ? { opacity: 0 } : { opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={arrive}
-                  {...open({ kind: "work", id: n.id })}
-                  className={cx(
-                    "group cursor-pointer rounded-card border px-4 py-3 transition-[border-color,background-color] duration-200",
-                    isHidden ? "border-dashed border-line bg-transparent" : "border-hairline bg-surface hover:border-line",
-                  )}
-                >
-                  <div className="flex items-start gap-3">
-                    <div className={cx("min-w-0 flex-1 transition-opacity duration-200", isHidden && "opacity-50")}>
-                      <p className="flex items-center gap-1.5 text-label text-ink-3">
-                        <Icon className="size-3.5" />
-                        {WORK_WORD[n.type] ?? "Work"}
-                        {meta.timeframe ? <span>{meta.timeframe}</span> : null}
-                        {meta.privateOnly ? (
-                          <span className="inline-flex items-center gap-1">
-                            <IconLock className="size-3" />
-                            {PRIVATE_WORK_TAG}
-                          </span>
-                        ) : null}
-                      </p>
-                      <p className="mt-1 font-medium leading-snug text-ink">{n.label}</p>
-                      {n.summary ? <p className="mt-0.5 line-clamp-2 text-small text-ink-2">{n.summary}</p> : null}
-                    </div>
-                    {!readOnly ? <Toggle size="sm" on={!isHidden} onChange={(v) => onToggleWork?.(n.id, v)} label={isHidden ? "Hidden from matching. Turn on to show it." : "Used for matching. Turn off to hide it."} /> : null}
-                  </div>
-                  <p className="mt-2 flex items-center gap-1.5 text-label text-ink-3">
-                    {isHidden ? (
-                      meta.overflow ? (
-                        // Patron shows the strongest work and leaves the rest off, so the student didn't hide this one.
-                        "Off to start, because Patron leads with your strongest work. Turn it on to count it."
-                      ) : (
-                        "Hidden. Startups can't see it, and Patron won't match you on it."
-                      )
-                    ) : (
-                      <>
-                        {trust ? <TrustDot trust={trust} /> : null}
-                        <span className="underline decoration-line underline-offset-2 transition-colors group-hover:text-ink group-hover:decoration-ink-3">
-                          {meta.privateOnly ? "See what Patron checked" : count ? `See the ${count === 1 ? "quote" : `${count} quotes`} behind it` : "See what Patron read"}
-                        </span>
-                        <IconChevronRight className="-ml-1 size-3 transition-transform group-hover:translate-x-0.5" />
-                      </>
-                    )}
-                  </p>
-                </motion.div>
+          {lead.map((n) => workCard(n, false))}
+          {rest.length ? (
+            <>
+              <div className={cx("px-1", lead.length > 0 && "pt-3")}>
+                <p className="text-label font-semibold text-ink-2">Off to start</p>
+                <p className="text-label text-ink-3">{readOnly ? "Patron leads with the strongest work, so these start switched off." : "Patron leads with your strongest work, so these start switched off. Turn one on to count it."}</p>
               </div>
-            );
-          })}
+              {rest.map((n) => workCard(n, true))}
+            </>
+          ) : null}
           {!hasWork ? building ? <ReadingPlaceholder /> : emptyWork : null}
         </div>
       </section>
@@ -348,7 +383,9 @@ export function ProfileFlow({
           building ? (
             <ReadingPlaceholder rows={5} />
           ) : (
-            <p className="rounded-card border border-dashed border-line px-4 py-6 text-small text-ink-3">Nothing yet. Skills appear once Patron has read some work.</p>
+            <Slot as="p" className="px-4 py-6 text-small text-ink-3">
+              Nothing yet. Skills appear once Patron has read some work.
+            </Slot>
           )
         ) : (
           <div className="space-y-3">
@@ -365,7 +402,7 @@ export function ProfileFlow({
                   <ShowsRow key={n.id} node={n} label={n.label} model={model} hidden={hidden} dim={dim(n.id)} refFn={reg(n.id)} hover={hover(n.id)} open={open({ kind: "shows", id: n.id })} />
                 ))}
                 {model.skills.length > SKILL_LIMIT ? (
-                  <button type="button" onClick={() => setAllSkills((v) => !v)} className="h-9 w-full px-3 text-left text-label font-medium text-ink-3 hover:bg-sunken hover:text-ink">
+                  <button type="button" onClick={() => setAllSkills((v) => !v)} className="h-10 w-full px-3.5 text-left text-label font-medium text-ink-3 transition-colors hover:bg-sunken hover:text-ink">
                     {allSkills ? "Show fewer" : `Show all ${model.skills.length} skills`}
                   </button>
                 ) : null}
@@ -374,14 +411,14 @@ export function ProfileFlow({
             {model.interests.length ? (
               <div>
                 <p className="mb-1.5 px-1 text-label font-medium text-ink-3">Keeps coming back to</p>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-2">
                   {model.interests.map((n) => (
                     <button
                       key={n.id}
                       type="button"
                       {...hover(n.id)}
                       onClick={() => onOpen?.({ kind: "shows", id: n.id })}
-                      className={cx("h-7 rounded-full border border-hairline bg-surface px-2.5 text-small text-ink-2 transition-[opacity,border-color] hover:border-line hover:text-ink", dim(n.id) && "opacity-35", !supported(model, n.id, hidden) && "opacity-45")}
+                      className={cx("h-7 rounded-full bg-raised px-2.5 text-small text-ink-2 shadow-raise transition-[opacity,box-shadow,color] duration-200 hover:text-ink hover:shadow-raise-hover", dim(n.id) && "opacity-35", !supported(model, n.id, hidden) && "opacity-45")}
                     >
                       {n.label}
                     </button>
@@ -450,25 +487,24 @@ function SourceRow({
   const title = repo ? repo.split("/").pop() || source.label : source.label;
   if (repo && typeof status === "string" && !failed) status = `${source.access === "private" ? "Private repo" : "GitHub"}, ${status.charAt(0).toLowerCase()}${status.slice(1)}`;
 
+  const off = !source.readAllowed;
+  const wrong = failed && !off;
+  const box = "cursor-pointer overflow-hidden px-3 py-2.5";
+
   return (
     <div ref={refFn} className={cx("transition-opacity duration-200", dim && "opacity-35")} {...hover}>
-      <div
-        {...open}
-        className={cx(
-          "cursor-pointer overflow-hidden rounded-card border bg-surface px-3 py-2.5 transition-[border-color] duration-200",
-          reading ? "reading border-ember/40" : "border-hairline hover:border-line",
-          !source.readAllowed && "border-dashed bg-transparent",
-        )}
-      >
+      {/* While Patron reads it the row carries the sweep and an ember edge. Switched off, it lies flat. */}
+      <div {...open} className={off ? flatCard(box) : raisedCard(cx(box, reading && "reading ring-1 ring-ember/50"))}>
         <div className="flex items-center gap-2.5">
-          <span className={cx("grid size-7 shrink-0 place-items-center rounded-control", reading ? "bg-ember-soft text-ember-ink" : "bg-sunken text-ink-2")}>
+          <IconTile sm tone={off ? "off" : reading ? "ember" : wrong ? "rust" : "plain"}>
             <Icon className="size-3.5" />
-          </span>
-          <div className={cx("min-w-0 flex-1", !source.readAllowed && "opacity-50")}>
+          </IconTile>
+          <div className={cx("min-w-0 flex-1 transition-opacity duration-200", off && "opacity-55")}>
             <p className="truncate text-small font-medium text-ink">{title}</p>
-            <p className={cx("flex items-center gap-1 truncate text-label", failed && source.readAllowed ? "text-rust" : "text-ink-3")} suppressHydrationWarning>
-              {failed && source.readAllowed ? <IconAlert className="size-3 shrink-0" /> : null}
-              <span className="truncate">{status}</span>
+            {/* What went wrong is worth reading whole, so it may run to three lines. */}
+            <p className={cx("flex items-start gap-1 text-label", wrong ? "text-rust" : "text-ink-3")} suppressHydrationWarning>
+              {wrong ? <IconAlert className="mt-0.5 size-3 shrink-0" /> : null}
+              <span className={wrong ? "line-clamp-3" : "truncate"}>{status}</span>
             </p>
           </div>
           {!readOnly ? <Toggle size="sm" on={source.readAllowed} onChange={onToggle} label={source.readAllowed ? "Patron may read this. Turning it off also removes what Patron found in it." : "Patron won't read or use this. Turn it on, then check for updates, to bring it back."} /> : null}
@@ -499,10 +535,10 @@ function SourceRow({
 
 function ShowsGroup({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="overflow-hidden rounded-card border border-hairline bg-surface">
-      <p className="border-b border-hairline px-3 py-2 text-label font-medium text-ink-3">{title}</p>
+    <Raised className="overflow-hidden">
+      <p className="border-b border-hairline px-3.5 py-2 text-label font-medium text-ink-3">{title}</p>
       <div className="divide-y divide-hairline">{children}</div>
-    </div>
+    </Raised>
   );
 }
 
@@ -521,7 +557,7 @@ function ShowsRow({ node, label, model, hidden, dim, refFn, hover, open }: { nod
       {...hover}
       {...open}
       title={ok ? undefined : "Only hidden work shows this, so startups won't see it."}
-      className={cx("flex h-9 cursor-pointer items-center gap-2.5 px-3 transition-[background-color] duration-150 hover:bg-sunken")}
+      className="flex h-10 cursor-pointer items-center gap-2.5 px-3.5 transition-[background-color] duration-150 hover:bg-sunken"
     >
       <span className={cx("flex min-w-0 flex-1 items-center gap-2.5 transition-opacity duration-200", dim ? "opacity-35" : !ok ? "opacity-40" : "")}>
         <TrustDot trust={trust} />
@@ -540,7 +576,7 @@ function ReadingPlaceholder({ rows = 3 }: { rows?: number }) {
   return (
     <div className="space-y-2.5">
       {Array.from({ length: rows }).map((_, i) => (
-        <div key={i} className="reading rounded-card border border-dashed border-line" style={{ height: rows > 3 ? 36 : 84, animationDelay: `${i * 180}ms` }} />
+        <div key={i} className={slotClass({ extra: "reading" })} style={{ height: rows > 3 ? 40 : 84, animationDelay: `${i * 180}ms` }} />
       ))}
       <p className="px-1 text-label text-ink-3">Patron is still reading. This fills in once it has read everything.</p>
     </div>
