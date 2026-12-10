@@ -3,7 +3,8 @@ import { IconArrowRight, IconPlus, IconVerified } from "@/components/icons";
 import type { Startup } from "@/core/types";
 import { EmptyState, SampleTag, stageWord } from "@/components/ui";
 import { StartupLogo } from "@/components/faces";
-import { Arrive, CardFoot, Count, Opening, RaisedLink, Section } from "@/components/kit";
+import { Arrive, CardFoot, RaisedLink } from "@/components/kit";
+import { Board, Strip } from "@/components/kit/tool";
 import { startupLink } from "@/core/sample-copies";
 import { listStartups } from "@/server/startups";
 import { copyBySample, ownerCheckOn, visibleIds } from "@/server/ownership";
@@ -31,34 +32,24 @@ export default async function ChooseStartup() {
 
   return (
     <main>
-      <Opening
-        tall
+      <Strip
         title="Choose a startup"
-        lead={owned ? "There is no login yet, so you pick who you are. You'll see the sample startups here, plus any you added in this browser. Opening a sample gives you your own copy of it, so nobody else sees what you do there." : "There is no login in this build, so you pick who you are. Each startup here can post roles and get a short list of Yale students back."}
+        line={owned ? "There is no login yet, so you pick who you are. You'll see the sample startups here, plus any you added in this browser. Opening a sample gives you your own copy of it, so nobody else sees what you do there." : "There is no login in this build, so you pick who you are. Each startup here can post roles and get a short list of Yale students back."}
         aside={
-          startups.length ? (
-            <Count
-              value={startups.length}
-              label={startups.length === 1 ? "Startup" : "Startups"}
-              hint={
-                allVerified ? (
-                  <span className="mt-1 flex items-center gap-1.5">
-                    <IconVerified className="size-3.5 shrink-0 text-moss" />
-                    All have verified a work email
-                  </span>
-                ) : undefined
-              }
-              i={2}
-            />
+          allVerified ? (
+            // Said once for the list. The count itself is the grid below.
+            <p className="flex items-center gap-1.5 text-small text-ink-2">
+              <IconVerified className="size-3.5 shrink-0 text-moss" />
+              All {startups.length} have verified a work email
+            </p>
           ) : undefined
         }
       />
-
-      <Section>
+      <Board>
         {failed ? (
           <EmptyState title="Patron couldn't load the startups">Reload the page in a moment.</EmptyState>
         ) : (
-          <ul className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {startups.map((s, i) => (
               <Arrive as="li" key={s.id} i={Math.min(i, 8) * 0.5}>
                 <RaisedLink {...startupLink(s, copies, owned)} className="h-full">
@@ -100,7 +91,7 @@ export default async function ChooseStartup() {
             </Arrive>
           </ul>
         )}
-      </Section>
+      </Board>
     </main>
   );
 }
