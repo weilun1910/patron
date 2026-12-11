@@ -114,10 +114,10 @@ function Picture({ glass, active = true }: { glass?: boolean; active?: boolean }
   const step = useSequence(active || !firstView, BEATS, calm && firstView, run);
   const settled = useSettled(step >= BEATS.length, 600, calm && firstView, run);
   const steps = [
-    { Icon: IconLink, line: "You link your work once." },
-    { Icon: IconQuote, line: "Patron turns it into a profile of what you've done, with the exact line behind each claim." },
-    { Icon: IconBuilding, line: "A founder posts a role, and Patron matches it to real work and traits instead of keywords." },
-    { Icon: IconCheck, line: "You say yes, and they get your email to set up a chat." },
+    { Icon: IconLink, line: "You link your work once and tell Patron what opportunities you're open to." },
+    { Icon: IconQuote, line: "Patron builds a profile of your skills and traits, with evidence from your actual work behind every claim." },
+    { Icon: IconBuilding, line: "A founder posts a role and receives up to three anonymous matches, each with an explanation of why they fit." },
+    { Icon: IconCheck, line: "The founder requests an introduction. You decide whether to share your name and contact information." },
   ];
 
   // On the film the panel is only as tall as the steps, centred against the words and doors beside it.
