@@ -62,14 +62,15 @@ export function StepYes({ requirements }: { requirements: Requirement[] }) {
     <Chapter
       n={7}
       who="student"
-      title="You decide who gets your name."
-      lead="An intro request shows you the startup, the role and which of your work caught the founder's eye. Approving shares your name, Yale email and full profile."
+      title="You say yes, and the founder reaches out."
+      lead="An intro request shows you the startup, the role and the work that caught the founder's eye. Say yes and they get your name, Yale email and full profile to set up a chat."
     >
       <div ref={panel}>
         <Panel
           caption="One intro, from both sides"
+          info="Both buttons work. Try one."
           replay={{ ...replay, done: !calm && beat >= AGAIN.length }}
-          action={chosen !== "waiting" ? <Reset label="Start over" onClick={() => decide("waiting")} /> : <span className="hidden text-label text-ink-3 sm:inline">Both buttons work. Try one.</span>}
+          action={chosen !== "waiting" ? <Reset label="Start over" onClick={() => decide("waiting")} /> : null}
         >
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-8 gap-y-6 lg:grid-cols-2">
             <div>
@@ -124,8 +125,6 @@ export function StepYes({ requirements }: { requirements: Requirement[] }) {
                           <Button variant="quiet" onClick={() => decide("declined")}>
                             Decline
                           </Button>
-                          <span className="flex-1" />
-                          <span className="text-label text-ink-3">Up to 5 active intros at a time</span>
                         </div>
                         <p className="mt-2.5 text-label text-ink-3">Approving shares your name, Yale email and full profile with Fernway. Declining shares nothing, and they aren&apos;t told why.</p>
                       </motion.div>

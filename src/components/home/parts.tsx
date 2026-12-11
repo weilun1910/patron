@@ -7,6 +7,7 @@ import { motion, useInView, useScroll, useTransform } from "motion/react";
 import type { FitLevel } from "@/core/types";
 import { type IconComponent, IconArrowRight, IconBuilding, IconPerson, IconRefresh } from "../icons";
 import { LogoMark } from "../logo-mark";
+import { InfoTip } from "../kit/info-tip";
 import { cx, LEVEL_WORD, SampleTag } from "../ui";
 import { arrive } from "../ui-client";
 import { type Replay, useCalm } from "./motion";
@@ -89,11 +90,12 @@ export function Chapter({ n, who, title, lead, children }: { n: number; who: Who
  * the step's own beats start over. Only the contents are swapped. The frame and its header stay where they are,
  * so the button is still under the pointer or the focus.
  */
-export function Panel({ caption, action, children, className, flush, replay }: { caption: string; action?: React.ReactNode; children: React.ReactNode; className?: string; flush?: boolean; replay?: Replay & { done: boolean } }) {
+export function Panel({ caption, info, action, children, className, flush, replay }: { caption: string; info?: string; action?: React.ReactNode; children: React.ReactNode; className?: string; flush?: boolean; replay?: Replay & { done: boolean } }) {
   return (
     <div data-panel className={cx("rounded-[14px] border border-hairline bg-sunken/45", className)}>
       <div className="flex min-h-11 items-center gap-2 border-b border-hairline px-4 sm:px-5">
         <span className="min-w-0 truncate text-label font-medium text-ink-2">{caption}</span>
+        {info && <InfoTip label={`About ${caption}`}>{info}</InfoTip>}
         <SampleTag className="shrink-0" />
         {action || replay ? (
           <span className="ml-auto flex shrink-0 items-center gap-1">
@@ -111,12 +113,12 @@ export function Panel({ caption, action, children, className, flush, replay }: {
 }
 
 /**
- * Plays a piece again from the top. It shows only once the piece has finished playing, and it isn't there at all
+ * Plays a piece again from the top. By default it shows once the piece has finished playing, and it stays hidden
  * for a visitor who asked for less motion, because then nothing played. The icon is 14px in a 32px target.
  */
-export function ReplayButton({ shown, onClick, className, strong }: { shown: boolean; onClick: () => void; className?: string; /** A step darker, for the glass over the film. */ strong?: boolean }) {
+export function ReplayButton({ shown, onClick, className, strong, calmToo }: { shown: boolean; onClick: () => void; className?: string; /** A step darker, for the glass over the film. */ strong?: boolean; /** Keeps replay available for visitors who prefer less motion. */ calmToo?: boolean }) {
   const calm = useCalm();
-  if (calm) return null;
+  if (calm && !calmToo) return null;
   return (
     <button type="button" aria-label="Replay" title="Replay" data-shown={shown} onClick={onClick} className={cx("hv2-replay grid size-8 shrink-0 place-items-center rounded-full hover:bg-sunken hover:text-ink", strong ? "text-ink-2" : "text-ink-3", className)}>
       <IconRefresh className="size-3.5" />

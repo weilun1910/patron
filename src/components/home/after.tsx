@@ -28,16 +28,14 @@ export function After() {
         <p className="max-w-[54ch] text-body text-ink-2 lg:pt-1.5">Its dashboard counts every step from shortlist to hire and names the startups involved.</p>
       </div>
       <div ref={ref} className="mt-8">
-        <Panel caption="The career office dashboard" replay={{ ...replay, done: grown }}>
+        <Panel caption="The career office dashboard" info="Every step after an intro request needs the student's yes. After a first conversation, each side says whether it was worth continuing, and that's how Patron checks its matches work for both of them." replay={{ ...replay, done: grown }}>
           <div className="grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
             <div>
               <p className="text-small font-semibold text-ink">From shortlist to hire</p>
-              <p className="text-label text-ink-3">A founder can ask for an intro. Every step after that needs the student&apos;s yes.</p>
               <div className="mt-4 min-h-[383px] sm:min-h-[238px]">{seen ? <FunnelBars rows={OUTCOMES} /> : null}</div>
             </div>
             <div>
               <p className="text-small font-semibold text-ink">Worth continuing</p>
-              <p className="text-label text-ink-3">After a first conversation, the student and the startup each say whether it was worth continuing.</p>
               <div className="mt-4 min-h-[110px] space-y-4">
                 {seen ? (
                   <>
@@ -46,7 +44,6 @@ export function After() {
                   </>
                 ) : null}
               </div>
-              <p className="mt-4 text-label text-ink-3">Each side answers on its own. These answers are how Patron checks that its matches work for both sides.</p>
             </div>
           </div>
         </Panel>

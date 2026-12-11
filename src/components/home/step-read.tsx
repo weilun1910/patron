@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "motion/react";
 import { IconClose, IconDocument } from "../icons";
+import { InfoTip } from "../kit/info-tip";
 import { cx, Pill, TrustChip } from "../ui";
 import { arrive, Working } from "../ui-client";
 import { useCalm, usePinned, useReplay, useSeen, useSequence, useSettled } from "./motion";
@@ -93,8 +94,8 @@ export function StepRead() {
   return (
     <section ref={outer} data-step={2} data-who="patron" className="hv2-read relative">
       <div className="hv2-read-stage">
-        <ChapterHead n={2} who="patron" title="Patron reads it and keeps the exact words." target={outer}>
-          Every claim on a profile is tied to a quote copied word for word from the student&apos;s own work.
+        <ChapterHead n={2} who="patron" title="Patron reads your work and builds your profile." target={outer}>
+          Patron writes down each thing you did and turns it into a profile of your projects, your skills and the traits your work shows. Every claim keeps the exact line it came from, and Patron reads again when you add something.
         </ChapterHead>
         <div className="mt-6">
           <Panel
@@ -141,7 +142,7 @@ export function StepRead() {
               </svg>
 
               <div>
-                <ColumnHead title="The source" hint="The README in the repo Maya linked." />
+                <ColumnHead title="The source" info="The README in the repo Maya linked." />
                 <div ref={doc} className={cx("rounded-card border bg-surface px-4 py-3.5 transition-[border-color] duration-300", step < LAST ? "border-ember/40" : "border-hairline")}>
                   <div className={cx("-mx-4 -mt-3.5 mb-2.5 flex items-center gap-2 rounded-t-card border-b border-hairline px-4 py-2", step < LAST && "reading")}>
                     <IconDocument className="size-3.5 text-ink-3" />
@@ -166,7 +167,7 @@ export function StepRead() {
               </div>
 
               <div>
-                <ColumnHead title="What Patron kept" hint="Each claim carries the exact words behind it." />
+                <ColumnHead title="What Patron kept" info="Each claim carries the exact words behind it." />
                 <div className="space-y-2">
                   {KEPT.map((k, i) => {
                     const on = step >= i + 1;
@@ -213,11 +214,11 @@ export function StepRead() {
   );
 }
 
-function ColumnHead({ title, hint }: { title: string; hint: string }) {
+function ColumnHead({ title, info }: { title: string; info?: string }) {
   return (
-    <div className="mb-3">
+    <div className="mb-3 flex items-center gap-1.5">
       <p className="text-small font-semibold text-ink">{title}</p>
-      <p className="text-label text-ink-3">{hint}</p>
+      {info && <InfoTip label={`About ${title}`}>{info}</InfoTip>}
     </div>
   );
 }

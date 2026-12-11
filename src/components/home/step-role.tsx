@@ -39,8 +39,8 @@ export function StepRole({ requirements, onEdit, onReset }: { requirements: Requ
     <Chapter
       n={4}
       who="founder"
-      title="A founder pastes a job post."
-      lead="Patron turns the post into requirements that work can prove, and the founder can edit every one. Lines about school, grades or culture fit are set aside, with the reason shown."
+      title="A founder posts a role."
+      lead="Patron turns the post into things a person has done and the traits behind them, and the founder can edit every one. Lines about school, grades or culture fit are set aside, with the reason shown."
     >
       <div ref={ref}>
         <Panel
@@ -61,7 +61,6 @@ export function StepRole({ requirements, onEdit, onReset }: { requirements: Requ
           <div className="grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
             <div>
               <p className="text-small font-semibold text-ink">The job post</p>
-              <p className="text-label text-ink-3">Pasted as it was written.</p>
               <div className="mt-3 rounded-card border border-hairline bg-surface px-4 py-3.5 text-small leading-relaxed text-ink-2">
                 <p className="font-semibold text-ink">{POST_INTRO[0]}</p>
                 <p className="mt-1">{POST_INTRO[1]}</p>
@@ -95,7 +94,6 @@ export function StepRole({ requirements, onEdit, onReset }: { requirements: Requ
                   <IconEyeOff className="size-3.5 text-ink-3" />
                   Left out of matching
                 </p>
-                <p className="mt-0.5 text-label text-ink-3">Patron matches on work a person has done. These lines from the posting are set aside, each with the reason.</p>
                 <ul className="mt-2.5 space-y-2.5">
                   {LEFT_OUT.map((item, i) => (
                     <motion.li key={item.text} initial={false} animate={{ opacity: step >= 5 + i ? 1 : 0 }} transition={{ duration: 0.25, delay: step >= 5 + i && !calm ? 0.35 : 0 }}>
@@ -110,11 +108,7 @@ export function StepRole({ requirements, onEdit, onReset }: { requirements: Requ
             <div>
               <p className="text-small font-semibold text-ink">What the person should have done</p>
               <p className="text-label text-ink-3" aria-live="polite">
-                {needsMust ? (
-                  <span className="font-medium text-ink">Mark at least one requirement as a must have. That is what sets the bar.</span>
-                ) : (
-                  `${musts === 1 ? "1 must have" : `${musts} must haves`}. Change any of these and the search below uses your version.`
-                )}
+                {needsMust ? <span className="font-medium text-ink">Mark at least one requirement as a must have. That is what sets the bar.</span> : null}
               </p>
               <ul className="mt-3 space-y-2">
                 {requirements.map((r, i) => {

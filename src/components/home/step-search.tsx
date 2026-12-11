@@ -11,8 +11,9 @@ import { useMemo, useRef } from "react";
 import { motion } from "motion/react";
 import type { Requirement } from "@/core/types";
 import { IconCheck, IconMinus } from "../icons";
+import { InfoTip } from "../kit/info-tip";
 import { MatchFunnel, reduceMatch } from "../startup/match-funnel";
-import { cx, LevelBar, LEVEL_WORD } from "../ui";
+import { cx, LEVEL_WORD } from "../ui";
 import { arrive } from "../ui-client";
 import { useCalm, useReplay, useSeen, useSequence, useSettled } from "./motion";
 import { Chapter, FillLevel, Panel } from "./parts";
@@ -60,8 +61,8 @@ export function StepSearch({ search, edited }: { search: SampleSearch; edited: b
     <Chapter
       n={5}
       who="patron"
-      title="Patron searches, then checks each person's work against every requirement."
-      lead="Preferences are checked on both sides before anyone's work is read. Then Patron reads each remaining person's evidence against each requirement and gives it a level in words. A person is sent only when every must have comes out Solid or Strong."
+      title="Patron matches on real work and traits instead of keywords."
+      lead="Preferences are checked on both sides first. Then Patron reads each person's work against every requirement, and only sends someone when every must have comes out Solid or Strong."
     >
       <div ref={ref}>
         <Panel caption={edited ? "Fernway's search, with your changes" : "Fernway's search"} replay={{ ...replay, done: settled }}>
@@ -72,8 +73,8 @@ export function StepSearch({ search, edited }: { search: SampleSearch; edited: b
               <div className="flex items-center gap-2.5">
                 <span className="grid size-6 place-items-center rounded-full bg-ink text-[11px] font-semibold text-paper">A</span>
                 <p className="text-small font-semibold text-ink">How Patron read {FIRST.alias}</p>
+                <InfoTip label={`About how Patron read ${FIRST.alias}`}>Each requirement gets a level from the evidence. The level is a judgment, so it&apos;s a word and never a percentage.</InfoTip>
               </div>
-              <p className="mt-1 text-label text-ink-3">Each requirement gets a level from the evidence. The level is a judgment, so it&apos;s a word and never a percentage.</p>
               <ul className="mt-3 divide-y divide-hairline border-y border-hairline">
                 {FIRST.levels.map((l, i) => {
                   const r = search.requirements.find((q) => q.id === l.requirementId)!;
@@ -107,27 +108,8 @@ export function StepSearch({ search, edited }: { search: SampleSearch; edited: b
               </motion.p>
             </div>
           </div>
-
-          <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-3 border-t border-hairline pt-4 sm:grid-cols-2 xl:grid-cols-4">
-            <Level level={0} line="Nothing in the work Patron read." />
-            <Level level={1} line="The most that work a person only describes can reach." />
-            <Level level={2} line="The person did it, and work Patron read shows it. Every must have needs at least this." />
-            <Level level={3} line="Solid, plus a result someone observed, like real users or a number." />
-          </div>
         </Panel>
       </div>
     </Chapter>
-  );
-}
-
-function Level({ level, line }: { level: 0 | 1 | 2 | 3; line: string }) {
-  return (
-    <div>
-      <p className="flex items-center gap-2 text-small font-medium text-ink">
-        <LevelBar level={level} />
-        {LEVEL_WORD[level]}
-      </p>
-      <p className="mt-0.5 text-label text-ink-3">{line}</p>
-    </div>
   );
 }

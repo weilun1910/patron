@@ -299,7 +299,7 @@
 .hv2-on-film {
   text-shadow: 0 1px 14px rgb(0 0 0 / 0.36);
 }
-/* One panel of smoked glass. The picture is one of these with its two cards inside it. */
+/* The four steps share one panel of smoked glass over the film. */
 .hv2-glass {
   border: 1px solid rgb(246 245 239 / 0.14);
   border-radius: 20px;
@@ -313,10 +313,6 @@
   -webkit-backdrop-filter: var(--hv2-glass-blur);
   backdrop-filter: var(--hv2-glass-blur);
   box-shadow: var(--hv2-glass-shadow);
-}
-/* A redaction bar on glass is a light bar, a little under the brightness of the type so it doesn't glare. */
-.hv2-glass span[title^="Hidden"] > span:first-child {
-  opacity: 0.86;
 }
 /* The words, the doors and the picture arrive once when the page opens, one after another. */
 @keyframes hv2-arrive {

@@ -262,3 +262,9 @@ export const IconExpand = icon("expand", <path d="M4.75 9.25v-4.5h4.5m5.5 0h4.5v
 
 /** Leave full screen: four corners pointing in. */
 export const IconShrink = icon("shrink", <path d="M9.25 4.75v4.5h-4.5m14.5 0h-4.5v-4.5m0 14.5v-4.5h4.5m-14.5 0h4.5v4.5" />);
+
+export const IconInfo = icon("info", <>
+    <circle cx="12" cy="12" r="9" />
+    <circle cx="12" cy="8" r="1" fill="currentColor" stroke="none" />
+    <path d="M12 11.5v5" />
+  </>);

@@ -73,6 +73,7 @@ export function StepProfile({ off, hiddenWork, onOff, onHiddenWork }: { off: Set
       <div ref={ref}>
         <Panel
           caption="Maya's profile"
+          info="Try a switch, or open any card to read the quotes."
           replay={{ ...replay, done: drawn }}
           action={
             changed ? (
@@ -83,9 +84,7 @@ export function StepProfile({ off, hiddenWork, onOff, onHiddenWork }: { off: Set
                   onHiddenWork(new Set());
                 }}
               />
-            ) : (
-              <span className="hidden text-label text-ink-3 sm:inline">Try a switch, or open any card to read the quotes</span>
-            )
+            ) : null
           }
         >
           <div className="no-scrollbar -mx-4 overflow-x-auto px-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:overflow-visible lg:px-0">
@@ -101,9 +100,7 @@ export function StepProfile({ off, hiddenWork, onOff, onHiddenWork }: { off: Set
               ) : null}
             </div>
           </div>
-          <p className="mt-5 border-t border-hairline pt-3.5 text-small text-ink-2">
-            {shown === 0 ? "With everything switched off there is nothing to match on, so Maya can't be published." : `Startups would be matched on ${shown} of Maya's ${model.work.length} pieces of work. Her name isn't on any of it.`}
-          </p>
+          {shown === 0 ? <p className="mt-5 border-t border-hairline pt-3.5 text-small text-ink-2">With everything switched off there is nothing to match on, so Maya can&apos;t be published.</p> : null}
         </Panel>
       </div>
       <EvidenceDrawer readOnly target={target} model={model} hidden={hidden} onClose={() => setTarget(null)} />

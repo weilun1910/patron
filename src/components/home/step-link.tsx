@@ -15,13 +15,6 @@ import { LINKED, type LinkKind } from "./sample";
 
 const ICON = { repo: IconRepo, link: IconGlobe, pdf: IconDocument, describe: IconPen } as const;
 
-const KIND_NOTE: Record<LinkKind, string> = {
-  repo: "Paste a public repo, and Patron reads the README, the file tree and your own commit messages.",
-  link: "A portfolio, a live product, a post. Patron reads the text on the page.",
-  pdf: "A paper, a deck or a resume. A resume counts as self-described.",
-  describe: "For work you can't link. Patron has nothing to open here, so this is marked self-described and counts for less.",
-};
-
 // Each source takes two beats: its locator is typed, then it lands in the list.
 const BEATS = [400, 950, 320, 950, 320, 950, 320, 1300] as const;
 
@@ -44,7 +37,6 @@ export function StepLink({ off, onOff }: { off: Set<string>; onOff: (next: Set<s
   const index = done ? LINKED.findIndex((l) => l.kind === (picked?.kind ?? "describe")) : Math.min(LINKED.length - 1, Math.floor(step / 2));
   const current = LINKED[index];
   const showText = done || typing;
-  const on = LINKED.length - off.size;
 
   return (
     <Chapter
@@ -90,12 +82,10 @@ export function StepLink({ off, onOff }: { off: Set<string>; onOff: (next: Set<s
                   )}
                 </AnimatePresence>
               </div>
-              <p className="mt-2 min-h-[38px] max-w-[52ch] text-label text-ink-3">{KIND_NOTE[current.kind]}</p>
             </div>
 
             <div>
               <p className="text-small font-semibold text-ink">Sources</p>
-              <p className="text-label text-ink-3">{landed === LINKED.length ? `Patron may read ${on} of ${LINKED.length}. Each one has its own switch.` : "What you linked. You decide what Patron may read."}</p>
               <ul className="mt-3 min-h-[252px] space-y-2">
                 <AnimatePresence initial={false}>
                   {LINKED.slice(0, landed).map((s) => {

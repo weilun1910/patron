@@ -21,16 +21,16 @@ import { Panel } from "./parts";
 
 type Tab = "profile" | "search";
 
-const TABS: Array<{ id: Tab; label: string; line: string }> = [
+const TABS: Array<{ id: Tab; label: string; info?: string }> = [
   {
     id: "profile",
     label: "A student's profile",
-    line: "This is a sample student's profile, but a real run.",
+    info: "This is a sample student's profile, but a real run.",
   },
   {
     id: "search",
     label: "A startup's search",
-    line: "This is a sample startup's search. A student makes the shortlist when their own work backs up what the role asks for.",
+    info: "This is a sample startup's search. A student makes the shortlist when their own work backs up what the role asks for.",
   },
 ];
 
@@ -95,9 +95,8 @@ export function ReplayTabs({ profile, search, initial = "profile" }: { profile: 
           );
         })}
       </div>
-      <p className="mt-3 max-w-[66ch] text-small text-ink-3">{now.line}</p>
       <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-tab-${tab}`} className="mt-4">
-        <Panel caption={captionOf(tab === "profile" ? profile : search)}>
+        <Panel caption={captionOf(tab === "profile" ? profile : search)} info={now.info}>
           {/* One player at a time, made new for each visit to a tab, so a tab always starts from the top. */}
           {tab === "profile" ? (
             <RunPlayer recording={profile} hideNames={false} key="profile" eager={picked} compact watchLabel="Watch it build" restLine={profile.ms ? `Patron built this profile in ${spokenDuration(profile.ms)}.` : undefined} />

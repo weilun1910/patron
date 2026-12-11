@@ -12,8 +12,9 @@ import { useId, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type { FitLevel, Requirement } from "@/core/types";
 import { IconCheck, IconDashedCircle } from "../icons";
+import { InfoTip } from "../kit/info-tip";
 import { Button, cx, LevelBar, LEVEL_WORD, Pill, Redacted, TrustChip } from "../ui";
-import { arrive, rise, stagger } from "../ui-client";
+import { rise, stagger } from "../ui-client";
 import { useCalm, useMediaQuery, useReplay, useSeen, useSettled } from "./motion";
 import { Chapter, Panel } from "./parts";
 import { CANDIDATES, type SampleCandidate } from "./sample";
@@ -34,29 +35,24 @@ export function StepShortlist({ search, edited, onEdit, onReset }: { search: Sam
   // Playing it again brings the list in from the start, on the candidate the visitor had open.
   const replay = useReplay();
   const listed = useSettled(seen, LISTED, calm, replay.run);
-  const read = search.judged.length;
   const ids = useId();
 
   return (
     <Chapter
       n={6}
       who="founder"
-      title="Up to three people, each reason tied to evidence."
-      lead="The founder sees anonymous candidates. Every reason is tied to evidence, and each piece of evidence is marked by how far Patron could check it. What Patron couldn't confirm is listed too, as questions for a first conversation."
+      title="Each person comes with why they fit, and the work that shows it."
+      lead="Every reason points to the work behind it, marked by how far Patron could check it. Names stay hidden, and what Patron couldn't confirm becomes a question for the first conversation."
     >
       <div ref={ref}>
-        <Panel caption={edited ? "Fernway's shortlist, with your changes" : "Fernway's shortlist"} replay={{ ...replay, done: listed }}>
+        <Panel
+          caption={edited ? "Fernway's shortlist, with your changes" : "Fernway's shortlist"}
+          info={candidate ? (shown.length > 1 ? "Closest match first. Everyone here cleared your must haves." : "They cleared every must have you set.") : undefined}
+          replay={{ ...replay, done: listed }}
+        >
           {candidate ? (
             <>
-              <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-                <p className="text-heading font-semibold text-ink">{NUMBER_WORD[shown.length]} worth meeting</p>
-                <p className="text-small text-ink-3">Names stay hidden until each person approves your intro.</p>
-              </div>
-              {shown.length < 3 ? (
-                <p className="mt-1 text-small text-ink-2">
-                  Fernway asked for up to three. Patron read {read} people closely and {shown.length === 1 ? "one" : "two"} cleared the bar.
-                </p>
-              ) : null}
+              <p className="text-heading font-semibold text-ink">{NUMBER_WORD[shown.length]} worth meeting</p>
               <div className="mt-4 grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
                 <Tabs ids={ids} candidates={shown} selected={candidate.id} onSelect={setSelected} seen={seen} />
                 <AnimatePresence mode="wait" initial={false}>
@@ -82,8 +78,6 @@ export function StepShortlist({ search, edited, onEdit, onReset }: { search: Sam
           )}
         </Panel>
       </div>
-
-      <Shorter />
     </Chapter>
   );
 }
@@ -145,7 +139,6 @@ function Tabs({ ids, candidates, selected, onSelect, seen }: { ids: string; cand
           );
         })}
       </motion.div>
-      <p className="mt-2 text-label text-ink-3">{candidates.length > 1 ? "Closest match first. Everyone here cleared your must haves." : "They cleared every must have you set."}</p>
     </div>
   );
 }
@@ -275,8 +268,7 @@ function Detail({ candidate, requirements }: { candidate: SampleCandidate; requi
         })}
       </ul>
 
-      <SectionLabel>Worth asking about</SectionLabel>
-      <p className="mt-1 max-w-[64ch] text-label text-ink-3">Patron couldn&apos;t confirm these from the work it read. That tells you what to ask in a first conversation, not what they can&apos;t do.</p>
+      <SectionLabel info="Patron couldn't confirm these from the work it read. That tells you what to ask in a first conversation, not what they can't do.">Worth asking about</SectionLabel>
       <ul className="mt-2.5 space-y-2">
         {candidate.gaps.map((g) => (
           <li key={g} className="flex gap-2.5 text-small text-ink-2">
@@ -285,52 +277,16 @@ function Detail({ candidate, requirements }: { candidate: SampleCandidate; requi
           </li>
         ))}
       </ul>
-
-      <p className="mt-5 border-t border-hairline pt-3.5 text-label text-ink-3">The founder can ask for an intro from here. It&apos;s free to ask, and the name stays hidden unless the student says yes.</p>
     </>
   );
 }
 
-function SectionLabel({ children }: { children: React.ReactNode }) {
-  return <p className="mt-5 border-t border-hairline pt-4 text-small font-semibold text-ink">{children}</p>;
-}
-
-/** Three searches that asked for up to three people. The list is only as long as the evidence allows. */
-function Shorter() {
-  const ref = useRef<HTMLDivElement>(null);
-  const seen = useSeen(ref);
-  const outcomes = [
-    { sent: 3, title: "Three people worth meeting", line: "Fernway asked for up to three, and three people cleared the bar." },
-    { sent: 1, title: "One person worth meeting", line: "Fernway asked for up to three. Patron read 6 people closely and one cleared the bar." },
-    { sent: 0, title: "Nobody cleared the bar this time", line: "Patron sends no one and says so. It doesn't fill the list with the nearest misses." },
-  ];
+function SectionLabel({ children, info }: { children: string; info?: string }) {
+  if (!info) return <p className="mt-5 border-t border-hairline pt-4 text-small font-semibold text-ink">{children}</p>;
   return (
-    <div ref={ref} className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-x-16 gap-y-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <div>
-        <h4 className="text-heading font-semibold text-ink">A shortlist is never padded.</h4>
-        <p className="mt-1.5 max-w-[44ch] text-small text-ink-2">A founder picks how many people they want to meet, from one to three. The shortlist can be shorter than that, or empty, if fewer people clear the bar. Here is the same request ending three ways.</p>
-      </div>
-      <motion.ul variants={stagger} initial="hidden" animate={seen ? "show" : "hidden"} className="space-y-2">
-        {outcomes.map((o) => (
-          <motion.li key={o.title} variants={rise} transition={arrive} className="flex items-center gap-4 rounded-card border border-hairline bg-surface px-4 py-3">
-            <span className="flex shrink-0 gap-1" aria-hidden>
-              {[0, 1, 2].map((i) =>
-                i < o.sent ? (
-                  <span key={i} className="grid size-6 place-items-center rounded-full bg-ember text-[11px] font-semibold text-white">
-                    {"ABC"[i]}
-                  </span>
-                ) : (
-                  <span key={i} className="size-6 rounded-full border border-dashed border-line" />
-                ),
-              )}
-            </span>
-            <span>
-              <span className="block text-small font-semibold text-ink">{o.title}</span>
-              <span className="block text-label text-ink-3">{o.line}</span>
-            </span>
-          </motion.li>
-        ))}
-      </motion.ul>
+    <div className="mt-5 flex items-center gap-1.5 border-t border-hairline pt-4">
+      <p className="text-small font-semibold text-ink">{children}</p>
+      <InfoTip label={`About ${children}`}>{info}</InfoTip>
     </div>
   );
 }
