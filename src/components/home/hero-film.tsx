@@ -116,7 +116,7 @@ function Picture({ glass, active = true }: { glass?: boolean; active?: boolean }
   const steps = [
     { Icon: IconLink, line: "You link your work once and tell Patron what opportunities you're open to." },
     { Icon: IconQuote, line: "Patron builds a profile of your skills and traits, with evidence from your actual work behind every claim." },
-    { Icon: IconBuilding, line: "A founder posts a role and receives up to three anonymous matches, each with an explanation of why they fit." },
+    { Icon: IconBuilding, line: "A founder posts a role and receives anonymous matches, each with explanations of why they fit." },
     { Icon: IconCheck, line: "The founder requests an introduction. You decide whether to share your name and contact information." },
   ];
 
