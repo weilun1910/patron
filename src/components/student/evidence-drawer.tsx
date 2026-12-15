@@ -11,11 +11,11 @@ import { useState } from "react";
 import { CHANGED_SOURCE, isPublicSourceKind } from "@/core/source-input";
 import { SourceForm } from "./source-form";
 import { stripMarkup, tidyQuote } from "@/lib/quote";
-import { IconArrowUpRight, IconLock, IconTrash } from "../icons";
+import { IconArrowUpRight, IconLock } from "../icons";
 import { getEvidenceDetailAction, setEvidenceReviewAction } from "@/app/actions";
 import { Button, Pill, TrustChip, cx, plural } from "../ui";
 import { PRIVATE_TRUST_LINE } from "@/core/private-copy";
-import { Drawer, ErrorNote, useAct } from "../ui-client";
+import { Drawer, ErrorNote, Toggle, useAct } from "../ui-client";
 import { Well } from "../kit";
 import { StatusLine } from "../kit/student";
 import type { FlowTarget } from "./profile-flow";
@@ -31,8 +31,9 @@ export function EvidenceDrawer({
   busy,
   error,
   onClose,
-  onRemoveNode,
+  onToggleWork,
   onUpdateNode,
+  onToggleSource,
   onRemoveSource,
   onRereadSource,
 }: {
@@ -43,8 +44,9 @@ export function EvidenceDrawer({
   busy?: boolean;
   error?: string | null;
   onClose: () => void;
-  onRemoveNode?: (id: string) => void;
+  onToggleWork?: (id: string, visible: boolean) => void;
   onUpdateNode?: (id: string, patch: { label?: string; summary?: string }) => void;
+  onToggleSource?: (id: string, allowed: boolean) => void;
   onRemoveSource?: (id: string) => void;
   onRereadSource?: (id: string) => void;
 }) {
@@ -64,20 +66,19 @@ export function EvidenceDrawer({
 
   return (
     <Drawer open={open} onClose={onClose} eyebrow={eyebrow} title={title}>
-      {node && target!.kind === "work" ? <WorkBody key={node.id} model={model} id={node.id} hidden={hidden.has(node.id)} readOnly={readOnly} busy={busy} onRemove={onRemoveNode} onUpdate={onUpdateNode} /> : null}
+      {node && target!.kind === "work" ? <WorkBody key={node.id} model={model} id={node.id} hidden={hidden.has(node.id)} readOnly={readOnly} busy={busy} onToggle={onToggleWork} onUpdate={onUpdateNode} /> : null}
       {node && target!.kind === "shows" ? <ShowsBody model={model} id={node.id} hidden={hidden} readOnly={readOnly} /> : null}
-      {source ? <SourceBody key={source.id} onReread={onRereadSource} model={model} id={source.id} readOnly={readOnly} busy={busy} onRemove={onRemoveSource} /> : null}
+      {source ? <SourceBody key={source.id} onReread={onRereadSource} model={model} id={source.id} readOnly={readOnly} busy={busy} onToggle={onToggleSource} onRemove={onRemoveSource} /> : null}
       <ErrorNote>{error}</ErrorNote>
     </Drawer>
   );
 }
 
-function WorkBody({ model, id, hidden, readOnly, busy, onRemove, onUpdate }: { model: FlowModel; id: string; hidden: boolean; readOnly?: boolean; busy?: boolean; onRemove?: (id: string) => void; onUpdate?: (id: string, patch: { label?: string; summary?: string }) => void }) {
+function WorkBody({ model, id, hidden, readOnly, busy, onToggle, onUpdate }: { model: FlowModel; id: string; hidden: boolean; readOnly?: boolean; busy?: boolean; onToggle?: (id: string, visible: boolean) => void; onUpdate?: (id: string, patch: { label?: string; summary?: string }) => void }) {
   const node = model.nodes.get(id)!;
   const [editing, setEditing] = useState(false);
   const [label, setLabel] = useState(node.label);
   const [summary, setSummary] = useState(node.summary);
-  const [confirm, setConfirm] = useState(false);
   const meta = node.meta as { timeframe?: string; role?: string; url?: string; teamSize?: number };
 
   // One card per quote, with everything that quote supports listed on it.
@@ -126,21 +127,10 @@ function WorkBody({ model, id, hidden, readOnly, busy, onRemove, onUpdate }: { m
               <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
                 Edit the wording
               </Button>
-              {confirm ? (
-                <>
-                  <Button variant="danger" size="sm" disabled={busy} onClick={() => onRemove?.(id)}>
-                    Yes, remove it
-                  </Button>
-                  <Button variant="quiet" size="sm" onClick={() => setConfirm(false)}>
-                    Keep it
-                  </Button>
-                </>
-              ) : (
-                <Button variant="quiet" size="sm" onClick={() => setConfirm(true)}>
-                  <IconTrash className="size-3.5" />
-                  Remove
-                </Button>
-              )}
+              <label className="ml-2 flex items-center gap-2 text-small text-ink-2">
+                <Toggle on={!hidden} disabled={busy} onChange={(v) => onToggle?.(id, v)} label="Include in matching" />
+                Include in matching
+              </label>
             </div>
           ) : null}
         </>
@@ -196,9 +186,9 @@ function ShowsBody({ model, id, hidden, readOnly }: { model: FlowModel; id: stri
   );
 }
 
-function SourceBody({ model, id, readOnly, busy, onRemove, onReread }: { model: FlowModel; id: string; readOnly?: boolean; busy?: boolean; onRemove?: (id: string) => void; onReread?: (id: string) => void }) {
+function SourceBody({ model, id, readOnly, busy, onToggle, onRemove, onReread }: { model: FlowModel; id: string; readOnly?: boolean; busy?: boolean; onToggle?: (id: string, allowed: boolean) => void; onRemove?: (id: string) => void; onReread?: (id: string) => void }) {
   const source = model.sources.find((s) => s.id === id)!;
-  const [confirm, setConfirm] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [editing, setEditing] = useState(false);
   const editable = !readOnly && !!onReread && source.access !== "private" && isPublicSourceKind(source.kind);
   const artifacts = [...model.artifacts.values()].filter((a) => a.sourceId === id);
@@ -228,31 +218,32 @@ function SourceBody({ model, id, readOnly, busy, onRemove, onReread }: { model: 
             <IconArrowUpRight className="size-3.5" />
           </a>
         ) : null}
-        {editable && !editing && !confirm ? (
+        {editable && !editing ? (
           <>
             <Button variant="secondary" size="sm" disabled={busy || !source.readAllowed} onClick={() => onReread?.(id)}>Read it again</Button>
             <Button variant="quiet" size="sm" disabled={busy} onClick={() => setEditing(true)}>Edit</Button>
           </>
         ) : null}
-        {!readOnly && !editing ? (
-          confirm ? (
-            <>
-              <Button variant="danger" size="sm" disabled={busy} onClick={() => onRemove?.(id)}>
-                Yes, remove it
-              </Button>
-              <Button variant="quiet" size="sm" onClick={() => setConfirm(false)}>
-                Keep it
-              </Button>
-            </>
-          ) : (
-            <Button variant="quiet" size="sm" onClick={() => setConfirm(true)}>
-              <IconTrash className="size-3.5" />
-              Remove this source
-            </Button>
-          )
+        {!readOnly && !editing && onToggle ? (
+          <label className="ml-2 flex items-center gap-2 text-small text-ink-2">
+            <Toggle on={source.readAllowed} disabled={busy} onChange={(v) => onToggle(id, v)} label="Allow Patron to read this source" />
+            Allow reading
+          </label>
         ) : null}
       </div>
-      {confirm ? <p className="mt-2 text-small text-ink-3">{source.access === "private" ? "Remove this repo? Patron deletes everything it found in it, and founders stop seeing it." : "Removing a source also removes the work and quotes that only came from it."}</p> : null}
+      {!readOnly && !source.readAllowed ? <p className="mt-2 text-small text-ink-3">Turn reading on and check for updates to read this source again.</p> : null}
+
+      {!readOnly && onRemove && !editing ? (
+        <div className="mt-3">
+          {confirmDelete ? <>
+            <p className="mb-2 text-small text-ink-2">Delete this source and its evidence permanently?</p>
+            <div className="flex gap-2">
+              <Button variant="danger" size="sm" disabled={busy} onClick={() => onRemove(id)}>Delete source</Button>
+              <Button variant="quiet" size="sm" onClick={() => setConfirmDelete(false)}>Cancel</Button>
+            </div>
+          </> : <Button variant="quiet" size="sm" onClick={() => setConfirmDelete(true)}>Delete source permanently</Button>}
+        </div>
+      ) : null}
 
       <SectionLabel>What Patron read here</SectionLabel>
       {artifacts.length ? (

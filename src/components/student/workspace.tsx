@@ -11,7 +11,6 @@ import { IconAlert, IconCheck, IconLightbulb, IconMinus, IconPlus, IconQuote, Ic
 import type { GraphEdge, GraphNode, ProfileGraph, RunEvent, Suggestion } from "@/core/types";
 import {
   rereadSourceAction,
-  removeNodeAction,
   removeSourceAction,
   resolveSuggestionAction,
   setNodeVisibleAction,
@@ -32,7 +31,8 @@ import { SourceForm } from "./source-form";
 import { EvidenceDrawer } from "./evidence-drawer";
 import { type GithubNotice, type PrivateRepoStatus, PrivateRepoPanel, PrivateRepoTabLine, PrivateSourceNote } from "./private-repo-panel";
 import { PrivateReview } from "./private-review";
-import { type FlowTarget, type LiveSource, ProfileFlow } from "./profile-flow";
+import { type FlowTarget, type LiveSource } from "./profile-flow";
+import { ProfileExplorer } from "./profile-explorer";
 import { type ArtifactLite, type EvidenceLite, buildModel } from "./profile-model";
 
 interface Tip {
@@ -409,14 +409,14 @@ export function StudentWorkspace({
         ) : null}
       </AnimatePresence>
 
-      {/* Between a phone and a laptop the three columns scroll sideways. The room around them keeps the cards' shadows whole. */}
-      <div className="no-scrollbar -mx-6 -mb-4 mt-4 overflow-x-auto px-6 py-4 lg:m-0 lg:mt-8 lg:overflow-visible lg:p-0">
-        <ProfileFlow
+      <ProfileExplorer
           model={model}
           hidden={hidden}
+          sourcePermissionNote={!readOnly ? "Turning reading off clears evidence from that source. Turn it on and check for updates to read it again." : undefined}
           readOnly={readOnly}
           live={run ? live?.sources : null}
           building={building}
+          showGraph={!!run}
           onOpen={setTarget}
           onToggleWork={(id, visible) => toggle(id, visible, setWorkOverride, () => setNodeVisibleAction(id, visible))}
           onToggleSource={(id, allowed) => toggle(id, allowed, setSourceOverride, () => setSourceReadAllowedAction(id, allowed))}
@@ -445,7 +445,6 @@ export function StudentWorkspace({
             </Slot>
           }
         />
-      </div>
 
       {!run && tips.length ? (
         // What would count for more with something to open: one panel under the map, a row each.
@@ -479,10 +478,8 @@ export function StudentWorkspace({
         error={target ? error : null}
         onClose={() => setTarget(null)}
         onUpdateNode={(id, patch) => act(() => updateNodeAction(id, patch))}
-        onRemoveNode={(id) => {
-          setTarget(null);
-          act(() => removeNodeAction(id));
-        }}
+        onToggleWork={(id, visible) => toggle(id, visible, setWorkOverride, () => setNodeVisibleAction(id, visible))}
+        onToggleSource={(id, allowed) => toggle(id, allowed, setSourceOverride, () => setSourceReadAllowedAction(id, allowed))}
         onRemoveSource={(id) => {
           setTarget(null);
           act(() => removeSourceAction(id));

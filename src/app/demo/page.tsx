@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { HomePage } from "@/components/home/home-page";
+import { DemoStudentProfile } from "@/components/home/sample-profile-explorer";
 
 const previews = [
   ["student-work", "Student work and evidence"],
@@ -13,6 +14,7 @@ const previews = [
 export default function DemoPage() {
   return (
     <>
+      <DemoStudentProfile />
       <HomePage />
       <section className="mx-auto max-w-[1200px] px-6 py-16" aria-labelledby="previews">
         <h2 id="previews" className="font-serif text-chapter text-ink">Explore the dashboards</h2>

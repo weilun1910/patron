@@ -26,6 +26,8 @@ export type SampleState = {
   requirement: string;
   noteOn: boolean;
   sources: string[];
+  excludedSources: string[];
+  excludedWork: string[];
 };
 
 export const INITIAL_SAMPLE: SampleState = {
@@ -36,4 +38,19 @@ export const INITIAL_SAMPLE: SampleState = {
   requirement: "Has built and shipped a web app that real people use",
   noteOn: true,
   sources: ["clinic-scheduler (GitHub repo)", "Personal site", "Resume.pdf", "Note on a summer job"],
+  excludedSources: [],
+  excludedWork: [],
 };
+
+/** Restore sources removed in older samples as switched-off sources. */
+export function parseSampleState(value: string): SampleState {
+  const saved = JSON.parse(value) as Partial<SampleState>;
+  const state = { ...INITIAL_SAMPLE, ...saved };
+  if (!saved.excludedSources && Array.isArray(saved.sources)) {
+    const defaults = INITIAL_SAMPLE.sources;
+    const extras = saved.sources.filter((source) => !defaults.includes(source));
+    state.sources = [...defaults, ...extras];
+    state.excludedSources = defaults.flatMap((source, index) => saved.sources!.includes(source) ? [] : [`s${index + 1}`]);
+  }
+  return state;
+}

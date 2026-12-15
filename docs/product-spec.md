@@ -4,7 +4,7 @@ Digest of the team's PIVOT doc (Problem, Solution, Launch, Roadmap and "for feli
 
 ## Yale sign-in pilot
 
-The public landing page offers Students, Startups and OCS in that order, with a separate Demo link. Each role has its own email sign-in page. Students and OCS verify an `@yale.edu` inbox. OCS additionally requires approval on the official list. Startups verify a company email and share their domain’s workspace. A verified account opens its existing role dashboard or the appropriate first-time setup. Dashboard data and actions require server-side authorization. The demo retains the original walkthrough and read-only sample screens. See [Pilot sign-in](pilot-sign-in.md) for setup.
+The public landing page offers Students, Startups and OCS in that order, with a separate Demo link. Each role has its own email sign-in page. Students and OCS verify an `@yale.edu` inbox. OCS additionally requires approval on the official list. Startups verify a company email and share their domain’s workspace. A verified account opens its existing role dashboard or the appropriate first-time setup. Dashboard data and actions require server-side authorization. The demo retains the original walkthrough and sample screens. Student profiles open in a simple view with switches to include work in matching. “See how it works” opens the source, work and evidence map. The fictional student sample saves switch choices in the browser. Turning off source reading clears that source’s evidence in a live workspace, and reading it again requires a new check. See [Pilot sign-in](pilot-sign-in.md) for setup.
 
 ## What Patron is
 

@@ -67,6 +67,7 @@ const flatCard = (extra?: string) => slotClass({ extra: cx("transition-colors du
 export function ProfileFlow({
   model,
   hidden,
+  unavailableWork,
   readOnly,
   live,
   building,
@@ -80,6 +81,7 @@ export function ProfileFlow({
 }: {
   model: FlowModel;
   hidden: Set<string>;
+  unavailableWork?: Set<string>;
   readOnly?: boolean;
   /** Per-source progress while a run is playing. */
   live?: Map<string, LiveSource> | null;
@@ -248,7 +250,8 @@ export function ProfileFlow({
     const meta = n.meta as WorkMeta;
     const count = evidenceCount(n);
     const trust = model.bestTrust.get(n.id);
-    const toggle = !readOnly ? <Toggle size="sm" on={!isHidden} onChange={(v) => onToggleWork?.(n.id, v)} label={isHidden ? "Hidden from matching. Turn on to show it." : "Used for matching. Turn off to hide it."} /> : null;
+    const unavailable = unavailableWork?.has(n.id) ?? false;
+    const toggle = !readOnly ? <Toggle size="sm" on={!isHidden} disabled={unavailable} onChange={(v) => onToggleWork?.(n.id, v)} label={unavailable ? "Turn on a source for this work first." : isHidden ? "Hidden from matching. Turn on to show it." : "Used for matching. Turn off to hide it."} /> : null;
     return (
       <div key={n.id} ref={reg(n.id)} className={cx("transition-opacity duration-200", dim(n.id) && "opacity-35")} {...hover(n.id)}>
         <motion.div initial={reduce ? { opacity: 0 } : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={arrive}>
