@@ -13,14 +13,14 @@ import { CANDIDATES, OTHERS, REQUIREMENTS } from "./sample";
 /** What a visitor changed in step 4, by requirement id. */
 export type Edits = Record<string, Partial<Pick<Requirement, "kind" | "weight">>>;
 
-/** The founder asks for up to three, as Fernway does in the sample. */
+/** The founder asks for up to three, as Patron does in the sample. */
 export const SHORTLIST_SIZE = 3;
 
 export function applyEdits(edits: Edits): Requirement[] {
   return REQUIREMENTS.map((r) => ({ ...r, ...edits[r.id] }));
 }
 
-/** True when the requirements differ from the post as Fernway wrote it. */
+/** True when the requirements differ from the post as Patron wrote it. */
 export function isEdited(requirements: Requirement[]): boolean {
   return requirements.some((r, i) => r.kind !== REQUIREMENTS[i].kind || r.weight !== REQUIREMENTS[i].weight);
 }
@@ -66,7 +66,7 @@ export function runSample(requirements: Requirement[]): SampleSearch {
   };
 }
 
-/** The search with Fernway's post as written. */
+/** The search with Patron's post as written. */
 export const ORIGINAL = runSample(REQUIREMENTS);
 
 /**

@@ -44,7 +44,7 @@ export function StepRole({ requirements, onEdit, onReset }: { requirements: Requ
     >
       <div ref={ref}>
         <Panel
-          caption="Fernway's new role"
+          caption="Patron's new role"
           replay={{ ...replay, done: settled }}
           action={
             isEdited(requirements) ? (

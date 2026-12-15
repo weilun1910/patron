@@ -46,7 +46,7 @@ export function StepShortlist({ search, edited, onEdit, onReset }: { search: Sam
     >
       <div ref={ref}>
         <Panel
-          caption={edited ? "Fernway's shortlist, with your changes" : "Fernway's shortlist"}
+          caption={edited ? "Patron's shortlist, with your changes" : "Patron's shortlist"}
           info={candidate ? (shown.length > 1 ? "Closest match first. Everyone here cleared your must haves." : "They cleared every must have you set.") : undefined}
           replay={{ ...replay, done: listed }}
         >
@@ -189,7 +189,7 @@ function Nobody({ search, onEdit, onReset }: { search: SampleSearch; onEdit: (id
             </Button>
           ) : null}
           <Button variant={requirement && musts > 1 ? "quiet" : "secondary"} onClick={onReset}>
-            Put the post back the way Fernway wrote it
+            Put the post back the way Patron wrote it
           </Button>
         </div>
       </div>

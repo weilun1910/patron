@@ -23,7 +23,7 @@ function everyPost(): Requirement[][] {
   return out;
 }
 
-describe("the post as Fernway wrote it", () => {
+describe("the post as Patron wrote it", () => {
   it("sends the three people the page shows, in the order it shows them", () => {
     expect(ORIGINAL.shortlist).toEqual(CANDIDATES.map((c) => c.alias));
     expect(ORIGINAL.shortfall).toBeNull();
