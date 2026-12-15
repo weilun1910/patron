@@ -19,12 +19,12 @@ import * as startups from "@/server/startups";
 import * as owner from "@/server/ownership";
 import * as details from "@/server/student-details";
 import * as github from "@/server/private-repos";
-import { sitePassed } from "@/server/site-pass";
+import { actionRole, createPilotWorkspace } from "@/server/pilot-auth";
 
 async function guard<T>(fn: () => Promise<T>): Promise<T | Failed> {
   // The team passcode, if this copy has one (src/core/site-pass.ts). The proxy checks it too.
-  if (!(await sitePassed())) return { failed: "Type the team passcode first. Reload the page to get to it." };
   try {
+    await actionRole();
     return await fn();
   } catch (e) {
     // The person sees a short sentence. The real error goes to the server log, or it would be lost.
@@ -37,14 +37,14 @@ async function guard<T>(fn: () => Promise<T>): Promise<T | Failed> {
 
 export async function createStudentAction(input: { name: string; email: string; classYear: number; major: string }) {
   return guard(async () => {
-    const s = await students.createStudent(input);
-    await owner.grantOwnership("student", s.id);
-    return s;
+    return createPilotWorkspace("students", (email, writer) => students.createStudent({ ...input, email, isSample: false }, writer));
   });
 }
 /* Your details, photo and Delete my profile (src/server/student-details.ts). Each one checks the owner itself. */
 export async function updateStudentAction(studentId: string, patch: { name?: string; email?: string; classYear?: number; major?: string }) {
   return guard(async () => {
+    const session = await actionRole("students");
+    if (patch?.email !== undefined && patch.email.trim().toLowerCase() !== session.email) throw new Error("Your email must match your verified Yale email.");
     const s = await details.updateStudent(String(studentId ?? ""), { name: patch?.name, email: patch?.email, classYear: patch?.classYear, major: patch?.major });
     return { name: s.name, email: s.email, classYear: s.classYear, major: s.major };
   });
@@ -253,9 +253,7 @@ export async function submitCheckInAction(introId: string, side: "student" | "st
 
 export async function createStartupAction(input: { name: string; domain: string; oneLiner: string; stage: "pre_seed" | "seed" | "series_a" | "series_b" | "growth"; headcount: number | null; industry: string; website?: string }) {
   return guard(async () => {
-    const s = await startups.createStartup(input);
-    await owner.grantOwnership("startup", s.id);
-    return s;
+    return createPilotWorkspace("startups", (_email, writer) => startups.createStartup({ ...input, isSample: false }, writer));
   });
 }
 export async function verifyStartupAction(startupId: string, email: string) {

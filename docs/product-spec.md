@@ -2,6 +2,10 @@
 
 Digest of the team's PIVOT doc (Problem, Solution, Launch, Roadmap and "for felix" tabs, read 8 Dec 2026) plus Felix's calls for the build. When this file and your own instinct disagree, this file wins.
 
+## Yale sign-in pilot
+
+The public landing page offers Students, Startups and OCS in that order, with a separate Demo link. Each role has its own email sign-in page. All roles require control of an `@yale.edu` inbox. Startups and OCS also require an explicit invitation. A verified account opens its existing role dashboard or the appropriate first-time setup. Dashboard data and actions require server-side authorization. The demo retains the original walkthrough and read-only sample screens. See [Pilot sign-in](pilot-sign-in.md) for setup.
+
 ## What Patron is
 
 Patron matches Yale students with early-stage startups based on what students have actually built, not what their resume says. To a founder, each intro should feel as trustworthy as a referral. To a student, it gets them in front of someone who is hiring, which a job list can't do.

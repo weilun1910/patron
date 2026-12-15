@@ -94,7 +94,7 @@ export async function createStartup(input: {
   isSample?: boolean;
   sourceNote?: string | null;
   fixtureKey?: string | null;
-}): Promise<Startup> {
+}, writer: Pick<typeof db, "insert"> = db): Promise<Startup> {
   const details = startupDetails({ name: input.name, oneLiner: input.oneLiner, stage: input.stage });
   await ready();
   const row = {
@@ -110,7 +110,7 @@ export async function createStartup(input: {
     fixtureKey: input.fixtureKey ?? null,
     sampleOf: null,
   };
-  const [saved] = await db.insert(startups).values(row).returning();
+  const [saved] = await writer.insert(startups).values(row).returning();
   return toStartup(saved);
 }
 

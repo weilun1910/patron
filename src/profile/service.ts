@@ -136,7 +136,7 @@ export async function getLatestProfileRun(studentId: string): Promise<{ runId: s
 
 /* ---------------- students and sources ---------------- */
 
-export async function createStudent(input: { name: string; email: string; classYear: number; major: string; isSample?: boolean; id?: string; preferences?: Partial<StudentPreferences> }): Promise<Student> {
+export async function createStudent(input: { name: string; email: string; classYear: number; major: string; isSample?: boolean; id?: string; preferences?: Partial<StudentPreferences> }, writer: Pick<typeof db, "insert"> = db): Promise<Student> {
   await ready();
   const row = {
     id: input.id ?? id("stu"),
@@ -152,7 +152,7 @@ export async function createStudent(input: { name: string; email: string; classY
     anonymizedBullets: [],
     anonymizedEvidence: [],
   };
-  const [r] = await db.insert(students).values(row).returning();
+  const [r] = await writer.insert(students).values(row).returning();
   return toStudent(r);
 }
 

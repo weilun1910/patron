@@ -1,8 +1,12 @@
 import { Arrive, BackLink } from "@/components/kit";
 import { Board, Strip } from "@/components/kit/tool";
 import { AddStartupForm } from "@/components/startup/picker-add-startup";
+import { dashboardPath, pageRole } from "@/server/pilot-auth";
+import { redirect } from "next/navigation";
 
-export default function NewStartup() {
+export default async function NewStartup() {
+  const session = await pageRole("startups");
+  if (session.subjectId) redirect(dashboardPath(session));
   return (
     <main>
       <Strip

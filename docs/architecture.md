@@ -4,6 +4,10 @@ Patron matches Yale juniors and seniors to small startups using evidence of work
 
 Read [product-spec.md](product-spec.md) for the product decisions, [design.md](design.md) for the look, and [running.md](running.md) to start the app. The shared types are in `src/core/types.ts`. They are written as zod schemas, which means each type can also check data at runtime. Add a new field there as optional, so older rows still parse.
 
+## Pilot sign-in
+
+The public landing page links to three role sign-in pages. `src/server/pilot-auth.ts` issues single-use email links, stores only token hashes, and resolves current role and workspace access on the server. A verified session cookie is required for dashboard data and actions. Startup and OCS access require explicit invitations. `/demo` retains the original homepage walkthrough and read-only sample dashboard previews. See [Pilot sign-in](pilot-sign-in.md) for setup. Older sections below describe the previous browser-key and admin flows, which the pilot disables.
+
 ## The stack
 
 - **Next.js 16** with the App Router, TypeScript, Tailwind and `motion` for animation, on Node 26.

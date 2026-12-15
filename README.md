@@ -4,9 +4,11 @@
 
 Patron is our proof of concept for matching Yale juniors and seniors with small startups. A student links their work once. A founder gets up to three people whose work fits the role, and each student decides whether to meet them.
 
-![Patron's homepage has a student entrance and a hiring entrance beside a clinic scheduler excerpt and the anonymous card it supports.](docs/screenshots/home.png)
+The public homepage now offers Students, Startups and OCS sign-in. The previous homepage and sample screens remain at `/demo`. See [Pilot sign-in](docs/pilot-sign-in.md) for invitations and email setup.
 
-The homepage opens with a short film behind two ways in, one for students and one for founders. The card beside them shows what a founder gets: the student's exact words, with the name left off.
+![The original Patron demo homepage has a student entrance and a hiring entrance beside a clinic scheduler excerpt and the anonymous card it supports.](docs/screenshots/home.png)
+
+The demo opens with a short film behind two ways in, one for students and one for founders. The card beside them shows what a founder gets: the student's exact words, with the name left off.
 
 Scroll down to follow Maya's clinic scheduler through seven steps, from linking her work to saying yes to an intro. Each step plays as it comes into view and has its own replay button. You can change the sample founder's requirements and see who makes the shortlist.
 
@@ -42,9 +44,9 @@ Yale's Office of Career Strategy can see which startups have open roles and how 
 
 ![Yale's career office dashboard shows the steps from shortlist to hire, answers after first conversations and activity by startup.](docs/screenshots/ocs.png)
 
-## What your team sees
+## Who can see a profile
 
-On the shared demo, anyone with the team passcode can open a real student's profile by name and read their visible work and anonymous card. The student controls edits. Teammates can't see their email, preferences, intros, hidden work or anything from a private repo. The online privacy page explains this under "What your team sees."
+The pilot requires a verified Yale email. Students manage their own profiles. Invited startups see anonymous work summaries until a student approves an intro. The [privacy page](src/app/privacy/page.tsx) explains how Patron handles data.
 
 ## How it's built
 
@@ -57,4 +59,4 @@ Patron runs on Next.js and Postgres.
 
 ## What's not built yet
 
-The demo uses a "Viewing as" picker. Student and founder accounts, email notifications and payments are still to come. Students check intro requests in Patron, and the founder's email button opens their own mail app.
+The pilot uses verified Yale email sign-in. Email notifications and payments are still to come. Students check intro requests in Patron, and the founder's email button opens their own mail app.

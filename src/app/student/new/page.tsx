@@ -3,6 +3,8 @@ import { Board, PanelHead, Strip } from "@/components/kit/tool";
 import { Card } from "@/components/ui";
 import { ownerCheckOn } from "@/core/owner-keys";
 import { OnboardingForm } from "@/components/student/onboarding-form";
+import { dashboardPath, pageRole } from "@/server/pilot-auth";
+import { redirect } from "next/navigation";
 
 const STEPS = [
   { title: "Link your work", body: "Add repos, a portfolio, papers or a few lines about work you can't link, and choose what Patron may read." },
@@ -10,7 +12,9 @@ const STEPS = [
   { title: "Publish when you're happy", body: "Then startups with a role that fits your work can find you." },
 ];
 
-export default function NewStudent() {
+export default async function NewStudent() {
+  const session = await pageRole("students");
+  if (session.subjectId) redirect(dashboardPath(session));
   return (
     <main>
       <Strip
@@ -21,7 +25,7 @@ export default function NewStudent() {
       <Board>
         <div className="grid max-w-[560px] grid-cols-[minmax(0,1fr)] items-start gap-4 md:max-w-[920px] md:grid-cols-[minmax(0,5fr)_minmax(0,3fr)] md:gap-6">
           <Arrive>
-            <OnboardingForm />
+            <OnboardingForm verifiedEmail={session.email} />
           </Arrive>
           <Arrive as="aside" i={1}>
             <Card className="p-5 sm:p-6">
