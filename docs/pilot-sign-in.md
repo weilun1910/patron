@@ -2,6 +2,10 @@
 
 The homepage opens the Students, Startups and OCS sign-in pages. The separate `/demo` page keeps the original homepage walkthrough and shows read-only sample dashboard screens. Live dashboard workflows require sign-in.
 
+## Try Jane's sample
+
+Enter `jane.doe@yale.edu` on any role sign-in page, or follow the sample link there. Jane opens a fictional dashboard for the selected role without an email provider or database. The sample includes editable role details, profile visibility, introduction responses and OCS activity. Changes stay in the current browser and can be reset from any sample dashboard. The sample never grants access to real dashboard routes or data.
+
 Each sign-in link goes to an exact `@yale.edu` address, expires after 15 minutes and can be used once. Confirming the link creates a seven-day session. The server checks role invitations and workspace ownership on each request. Students can create a profile or open an existing non-sample profile with the same email. Startups and OCS require invitations.
 
 ## Vercel setup

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { appOrigin, newToken, pilotRole, roleAllowed, startupInvite, tokenHash, validToken, yaleEmail } from "../../src/core/pilot-auth";
+import { SAMPLE_EMAIL, sampleEmail, SAMPLE_TABS } from "../../src/core/patron-sample";
 
 describe("pilot sign-in policy", () => {
   const env = {
@@ -32,5 +33,14 @@ describe("pilot sign-in policy", () => {
     expect(appOrigin({ NODE_ENV: "production" })).toBeNull();
     expect(appOrigin({ PATRON_APP_URL: "https://patron.example" })).toBe("https://patron.example");
     expect(appOrigin({ PATRON_APP_URL: "https://patron.example/path" })).toBeNull();
+  });
+
+  it("reserves Jane for the public sample and never grants real role access", () => {
+    expect(sampleEmail(" Jane.Doe@Yale.edu ")).toBe(true);
+    const sampleEnv = { PATRON_STARTUP_INVITES: JSON.stringify({ [SAMPLE_EMAIL]: "new" }), PATRON_OCS_EMAILS: SAMPLE_EMAIL };
+    for (const role of ["students", "startups", "ocs"] as const) {
+      expect(roleAllowed(role, SAMPLE_EMAIL, sampleEnv)).toBe(false);
+      expect(SAMPLE_TABS[role].length).toBeGreaterThan(0);
+    }
   });
 });

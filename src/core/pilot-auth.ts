@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { sampleEmail } from "./patron-sample";
 
 export const PILOT_COOKIE = "patron_pilot";
 export const LINK_MINUTES = 15;
@@ -26,7 +27,7 @@ export function startupInvite(email: string, env: Record<string, string | undefi
 }
 
 export function roleAllowed(role: PilotRole, email: string, env: Record<string, string | undefined> = process.env): boolean {
-  if (yaleEmail(email) !== email) return false;
+  if (yaleEmail(email) !== email || sampleEmail(email)) return false;
   if (role === "students") return true;
   if (role === "startups") return !!startupInvite(email, env);
   return (env.PATRON_OCS_EMAILS || "").split(",").some((e) => yaleEmail(e) === email);

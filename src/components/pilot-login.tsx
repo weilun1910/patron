@@ -1,16 +1,24 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { PilotRole } from "@/core/pilot-auth";
+import { SAMPLE_EMAIL, sampleEmail } from "@/core/patron-sample";
 import { Button, Field, TextInput } from "@/components/ui";
 
 export function PilotLogin({ role }: { role: PilotRole }) {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (sampleEmail(email)) {
+      router.push(`/sample/${role}`);
+      return;
+    }
     setBusy(true);
     setMessage("");
     setSent(false);
@@ -27,8 +35,11 @@ export function PilotLogin({ role }: { role: PilotRole }) {
       <Field label="Yale email">
         <TextInput type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@yale.edu" required />
       </Field>
-      <Button type="submit" variant="primary" size="lg" disabled={busy}>{busy ? "Sending link" : "Sign in with email"}</Button>
+      <Button type="submit" variant="primary" size="lg" disabled={busy}>{busy ? "Sending link" : sampleEmail(email) ? "Open sample dashboard" : "Sign in with email"}</Button>
       {message ? <p role="status" className={sent ? "text-small text-moss-ink" : "text-small text-rust"}>{message}</p> : null}
+      <p className="border-t border-hairline pt-4 text-small text-ink-2">
+        Exploring Patron? <Link href={`/sample/${role}`} className="font-medium text-ink underline">Try {SAMPLE_EMAIL}</Link>. This opens fictional sample data without email.
+      </p>
     </form>
   );
 }
