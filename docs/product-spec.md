@@ -2,6 +2,10 @@
 
 Digest of the team's PIVOT doc (Problem, Solution, Launch, Roadmap and "for felix" tabs, read 8 Dec 2026) plus Felix's calls for the build. When this file and your own instinct disagree, this file wins.
 
+## Yale sign-in pilot
+
+The public landing page offers Students, Startups and OCS in that order, with a separate Demo link. Each role has its own email sign-in page. Students and OCS verify an `@yale.edu` inbox. OCS additionally requires approval on the official list. Startups verify a company email and share their domain’s workspace. A verified account opens its existing role dashboard or the appropriate first-time setup. Dashboard data and actions require server-side authorization. The Demo opens Felix’s film and interactive walkthrough. A “Back to sign-in” link returns to the public landing page from any demo view. Its role switcher opens independent sample workspaces without sign-in. The demo student workspace shows the full source, work and evidence map. Signed-in student profiles open in a simple view with switches to include work in matching. “See how it works” opens the map there. Turning off source reading clears that source’s evidence in a live workspace, and reading it again requires a new check. See [Pilot sign-in](pilot-sign-in.md) for setup.
+
 ## What Patron is
 
 Patron matches Yale students with early-stage startups based on what students have actually built, not what their resume says. To a founder, each intro should feel as trustworthy as a referral. To a student, it gets them in front of someone who is hiring, which a job list can't do.

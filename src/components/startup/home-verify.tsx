@@ -38,7 +38,7 @@ export function VerifyCard({ startupId, name, domain }: { startupId: string; nam
           </Button>
         </div>
         <ErrorNote>{reason ?? error}</ErrorNote>
-        <p className="mt-3 text-label text-ink-3">No email is sent in this build, so any address at {domain} works.</p>
+        <p className="mt-3 text-label text-ink-3">Use the same company email you signed in with.</p>
       </form>
     </Panel>
   );

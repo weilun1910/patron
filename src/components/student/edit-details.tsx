@@ -90,7 +90,7 @@ export function EditDetails({ student, canDelete }: { student: EditableStudent; 
 
 function Panel({ student, canDelete, onDone }: { student: EditableStudent; canDelete: boolean; onDone: () => void }) {
   const [name, setName] = useState(student.name);
-  const [email, setEmail] = useState(student.email);
+  const [email] = useState(student.email);
   const [year, setYear] = useState(String(student.classYear));
   const [major, setMajor] = useState(student.major);
   const [tried, setTried] = useState(false);
@@ -124,8 +124,8 @@ function Panel({ student, canDelete, onDone }: { student: EditableStudent; canDe
           <TextInput value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" aria-invalid={!!problems.name} className={cx(problems.name && "border-rust")} />
           <FieldProblem>{problems.name}</FieldProblem>
         </Field>
-        <Field label="Yale email" hint="Shared only with startups you approve">
-          <TextInput type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" aria-invalid={!!problems.email} className={cx(problems.email && "border-rust")} />
+        <Field label="Yale email" hint="Your verified sign-in email">
+          <TextInput type="email" value={email} readOnly autoComplete="email" aria-invalid={!!problems.email} className={cx(problems.email && "border-rust")} />
           <FieldProblem>{problems.email}</FieldProblem>
         </Field>
         <div>

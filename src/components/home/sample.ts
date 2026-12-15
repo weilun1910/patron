@@ -17,19 +17,19 @@ export const STUDENT = {
 };
 
 export const STARTUP = {
-  name: "Fernway",
+  name: "Patron",
   oneLiner: "Scheduling software for outpatient clinics.",
   stage: "Seed",
   people: "14 people",
   industry: "Healthcare software",
-  message: "Fernway, a seed healthcare software startup, wants to meet you.",
+  message: "Patron, a seed healthcare software startup, wants to meet you.",
 };
 
 export const ROLE = {
   title: "Product Engineer",
   type: "Full-time",
   location: "New York",
-  summary: "Fernway builds scheduling software for outpatient clinics. This role owns features end to end, from time with front-desk staff to the release.",
+  summary: "Patron builds scheduling software for outpatient clinics. This role owns features end to end, from time with front-desk staff to the release.",
 };
 
 /* ---------- step 1: what the student links ---------- */
@@ -157,7 +157,7 @@ export const EDGES: GraphEdge[] = [
 
 /* ---------- step 4: the job post and what Patron makes of it ---------- */
 
-export const POST_INTRO = ["Product Engineer at Fernway", "Seed, 14 people, New York. We build scheduling software for outpatient clinics."];
+export const POST_INTRO = ["Product Engineer at Patron", "Seed, 14 people, New York. We build scheduling software for outpatient clinics."];
 
 /** Each line of the post either becomes a requirement or is set aside. */
 export const POST_LINES: Array<{ text: string; to: { req: string } | { out: number } }> = [
@@ -186,7 +186,7 @@ export const WEIGHT_WORD: Record<number, string> = { 1: "Matters a little", 2: "
 /* ---------- step 5: the search ---------- */
 
 /**
- * Everyone Patron reads closely for Fernway's role, in the order it reads them. Candidates A to C are on the
+ * Everyone Patron reads closely for Patron's role, in the order it reads them. Candidates A to C are on the
  * shortlist below. D to F are never sent, however step 4 is set: none of them is Solid or better on more than two
  * requirements, and that can't average out to the bar at any weights (walkthrough.ts works out who clears it).
  */

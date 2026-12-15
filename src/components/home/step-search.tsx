@@ -65,7 +65,7 @@ export function StepSearch({ search, edited }: { search: SampleSearch; edited: b
       lead="Preferences are checked on both sides first. Then Patron reads each person's work against every requirement, and only sends someone when every must have comes out Solid or Strong."
     >
       <div ref={ref}>
-        <Panel caption={edited ? "Fernway's search, with your changes" : "Fernway's search"} replay={{ ...replay, done: settled }}>
+        <Panel caption={edited ? "Patron's search, with your changes" : "Patron's search"} replay={{ ...replay, done: settled }}>
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-8 gap-y-6 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
             <MatchFunnel key={run} id={`hv2-search-${run}`} state={state} requirements={search.requirements.length} />
 

@@ -96,12 +96,12 @@ export function Closing() {
           <p className="mt-2 max-w-[40ch] text-ink-2">Each step above is a screen in the app. Open the side you&apos;d use.</p>
         </div>
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
-          <Door href="/student" title="I'm a student" icon={IconPerson} line="Link your work once. Decide who gets to meet you." />
-          <Door href="/startup" title="I'm hiring" icon={IconBuilding} line="Paste a job post. See up to three students whose work fits the role." />
-          <Door href="/ocs" title="I'm at the career office" icon={IconLandmark} line="See startups, roles and intros in counts, with no student named." className="sm:col-span-2" />
+          <Door href="/demo/student" title="I'm a student" icon={IconPerson} line="Link your work once. Decide who gets to meet you." />
+          <Door href="/demo/startup" title="I'm hiring" icon={IconBuilding} line="Paste a job post. See up to three students whose work fits the role." />
+          <Door href="/demo/ocs" title="I'm at the career office" icon={IconLandmark} line="See startups, roles and intros in counts, with no student named." className="sm:col-span-2" />
         </div>
       </div>
-      <p className="mt-14 border-t border-hairline pt-5 text-label text-ink-3">Patron is a proof of concept. Maya, Fernway, the job post and the career office&apos;s numbers are made up to show how it works. The two recordings are real runs of Patron, on made-up students and a made-up startup.</p>
+      <p className="mt-14 border-t border-hairline pt-5 text-label text-ink-3">Patron is a proof of concept. Maya, the sample startup, the job post and the career office&apos;s numbers are made up to show how it works. The two recordings are real runs of Patron, on made-up students and a made-up startup.</p>
     </section>
   );
 }

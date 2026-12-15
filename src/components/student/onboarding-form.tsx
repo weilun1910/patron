@@ -24,11 +24,11 @@ function check(v: { name: string; email: string; major: string }): Problem {
   return out;
 }
 
-export function OnboardingForm() {
+export function OnboardingForm({ verifiedEmail }: { verifiedEmail: string }) {
   const router = useRouter();
   const [act, pending, error] = useAct();
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const email = verifiedEmail;
   const [year, setYear] = useState<Year>("2027");
   const [major, setMajor] = useState("");
   const [tried, setTried] = useState(false);
@@ -57,7 +57,7 @@ export function OnboardingForm() {
           <TextInput
             type="email"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            readOnly
             autoComplete="email"
             placeholder="first.last@yale.edu"
             aria-invalid={!!problems.email}

@@ -37,12 +37,12 @@ function cleanWebsite(raw: string): string | null {
   }
 }
 
-export function AddStartupForm() {
+export function AddStartupForm({ verifiedDomain }: { verifiedDomain: string }) {
   const router = useRouter();
   const [act, busy, error] = useAct();
   const [name, setName] = useState("");
   const [website, setWebsite] = useState("");
-  const [domain, setDomain] = useState("");
+  const domain = verifiedDomain;
   const [oneLiner, setOneLiner] = useState("");
   const [stage, setStage] = useState<Stage>("seed");
   const [headcount, setHeadcount] = useState("");
@@ -87,17 +87,14 @@ export function AddStartupForm() {
             <TextInput
               value={website}
               onChange={(e) => setWebsite(e.target.value)}
-              onBlur={() => {
-                if (!domain.trim() && cleanWebsite(website)) setDomain(cleanDomain(website));
-              }}
               placeholder="ledgerline.com"
               inputMode="url"
               aria-invalid={!!problems.website}
             />
             {problem("website")}
           </Field>
-          <Field label="Work email domain" hint="Used to check you work there">
-            <TextInput value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="ledgerline.com" aria-invalid={!!problems.domain} />
+          <Field label="Work email domain" hint="From your verified company email">
+            <TextInput value={domain} readOnly aria-invalid={!!problems.domain} />
             {problem("domain")}
           </Field>
         </div>

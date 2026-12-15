@@ -88,7 +88,7 @@ export function Journey() {
           <StepSearch search={search} edited={edited} />
           <Handoff>{sent === 0 ? "Nobody cleared the bar, so the founder gets no one" : sent === 1 ? "1 person cleared the bar and goes to the founder" : `${sent} people cleared the bar and go to the founder`}</Handoff>
           <StepShortlist search={search} edited={edited} onEdit={edit} onReset={reset} />
-          <Handoff>{mayaSent ? `The founder asks to meet ${MAYA}` : `Your changes left ${MAYA} off the list, so step 7 uses the post as Fernway wrote it`}</Handoff>
+          <Handoff>{mayaSent ? `The founder asks to meet ${MAYA}` : `Your changes left ${MAYA} off the list, so step 7 uses the post as Patron wrote it`}</Handoff>
           <StepYes requirements={mayaSent ? requirements : ORIGINAL.requirements} />
         </div>
       </section>

@@ -8,25 +8,14 @@
 import { useMemo, useRef, useState } from "react";
 import { EvidenceDrawer } from "../student/evidence-drawer";
 import { type FlowTarget, ProfileFlow } from "../student/profile-flow";
-import { buildModel } from "../student/profile-model";
 import { useCalm, useReplay, useSeen, useSettled } from "./motion";
 import { Chapter, Panel, Reset } from "./parts";
-import { ARTIFACTS, EDGES, EVIDENCE, NODES, SOURCES } from "./sample";
-
-/** Which sources each piece of work rests on when everything is switched on. */
-const FULL = buildModel({ sources: SOURCES, nodes: NODES, edges: EDGES, evidence: EVIDENCE, artifacts: ARTIFACTS });
-
-/** A piece of work goes dark when it is switched off, or when every source behind it is. */
-function hiddenOf(off: Set<string>, hiddenWork: Set<string>): Set<string> {
-  const out = new Set(hiddenWork);
-  for (const [workId, sources] of FULL.workSources) if ([...sources].every((s) => off.has(s))) out.add(workId);
-  return out;
-}
+import { FULL_SAMPLE_PROFILE, sampleHidden, sampleProfile } from "./sample-profile-model";
 
 /** How many pieces of work Maya would publish with these switches. */
 export function shownWork(off: Set<string>, hiddenWork: Set<string>): number {
-  const hidden = hiddenOf(off, hiddenWork);
-  return FULL.work.filter((n) => !hidden.has(n.id)).length;
+  const hidden = sampleHidden(off, hiddenWork);
+  return FULL_SAMPLE_PROFILE.work.filter((n) => !hidden.has(n.id)).length;
 }
 
 /** The profile draws itself in, then traces one piece of work for a moment (profile-flow.tsx). This is how long both take. */
@@ -43,16 +32,9 @@ export function StepProfile({ off, hiddenWork, onOff, onHiddenWork }: { off: Set
   const drawn = useSettled(seen, DRAWN, calm, replay.run);
   const [target, setTarget] = useState<FlowTarget | null>(null);
 
-  const hidden = useMemo(() => hiddenOf(off, hiddenWork), [hiddenWork, off]);
+  const hidden = useMemo(() => sampleHidden(off, hiddenWork), [hiddenWork, off]);
 
-  // Switching a source off also takes away the quotes Patron found in it.
-  const model = useMemo(() => {
-    const gone = new Set(ARTIFACTS.filter((a) => off.has(a.sourceId)).map((a) => a.id));
-    const evidence = EVIDENCE.filter((e) => !gone.has(e.artifactId));
-    const kept = new Set(evidence.map((e) => e.id));
-    const edges = EDGES.map((e) => ({ ...e, evidenceIds: e.evidenceIds.filter((id) => kept.has(id)) })).filter((e) => e.evidenceIds.length > 0 || hidden.has(e.from));
-    return buildModel({ sources: SOURCES.map((s) => ({ ...s, readAllowed: !off.has(s.id) })), nodes: NODES, edges, evidence, artifacts: ARTIFACTS });
-  }, [off, hidden]);
+  const model = useMemo(() => sampleProfile(off, hidden), [off, hidden]);
 
   const flip = (set: Set<string>, id: string, on: boolean) => {
     const out = new Set(set);

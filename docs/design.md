@@ -4,24 +4,24 @@ The visual source of truth is the Figma file "Matching System" (page "Design gui
 
 ## The look
 
-Startup-clean, in the family of the YC directory and Granola: a warm paper page, near-black ink, one orange accent, lots of space. Minimal and grown-up. No gradients, no glow, no frosted glass, no emoji, no cartoon shapes.
+A cool paper page, Yale Blue ink, blue accents and generous space. Minimal and grown-up. No gradients, no glow, no frosted glass, no emoji, no cartoon shapes.
 
 Inner pages use "the mix", which Felix chose on 9 Dec 2026. A page opens on the dark ground with its title in white. A paper sheet comes up over it with a round corner. On the paper, the things you can act on are raised cards. The home page has its own look (a film hero) and shares the same tokens.
 
 There are two kinds of page, and the first thing to decide is which one you are building. A page that tells a story (the home page, the privacy page) is grand: each section is its own place with its own ground, a heading large enough to own it and big serif numerals. A page someone works in (everything a student, a founder or the career office opens to get something done) is a tool: a short night header that names where you are, and then a dense working page on the first screen. "Tool pages" below is the rule for those, and most inner pages are tools.
 
 - **Colour** (Tailwind names from `src/app/globals.css`): `paper` is the page, `floor` a step below it, `surface` flat cards, `raised` raised cards, inputs and floating panels, `sunken` wells and hover. `hairline` borders, `line` stronger borders. `ink`, `ink-2`, `ink-3`, `ink-4` for text from strongest to faintest.
-- **Night** (`bg-night`, `#1a1611`) is the one dark ground. It stays slightly warm on purpose. Never define a second dark. Put the class `night` on a dark block and the ink, border and surface tokens re-point to their light-on-dark values, so the same classes work inside it. `day` puts them back for something that stays lit on the dark: a menu, a drawer, a sample screen. Text on an ink fill uses `on-ink` (`text-on-ink`) and text on a moss fill uses `on-moss`. Both turn dark on night, where those fills are the light ones. Don't write `text-paper` or `text-white` for them.
-- **Ember** (`ember`, `ember-soft`, `ember-ink`) is the brand and the one highlight on a screen: the count the page led to, the person who is waiting, the mark on a kept quote. Pick one. Never a button colour.
+- **Night** (`bg-night`, `#00356b`) is the one dark ground. It uses Yale Blue. Never define a second dark. Put the class `night` on a dark block and the ink, border and surface tokens re-point to their light-on-dark values, so the same classes work inside it. `day` puts them back for something that stays lit on the dark: a menu, a drawer, a sample screen. Text on an ink fill uses `on-ink` (`text-on-ink`) and text on a moss fill uses `on-moss`. Both turn dark on night, where those fills are the light ones. Don't write `text-paper` or `text-white` for them.
+- **Ember** (`ember`, `ember-soft`, `ember-ink`) is the blue highlight on a screen: the count the page led to, the person who is waiting, the mark on a kept quote. Pick one. Never a button colour.
 - **Moss** means a student's yes, or evidence Patron read itself. Don't spend it on a status every row shares. If every startup in a list is verified, say so once for the list and mark only the one that isn't. **Slate** means an uploaded document. A **dashed grey outline** means self-described. **Rust** means decline, remove or an error.
 - **Shape**: cards `rounded-card` (12), controls `rounded-control` (8), buttons and chips are pills, and the sheet's corner is `rounded-t-sheet` (28).
-- **Buttons**: the primary button is a black pill, and a screen has one. On night it is the same pill in light, with dark type. Everything else is `secondary` (outlined) or `quiet`. `approve` (moss) is only for a student saying yes. `danger` (rust text) is for remove and decline.
+- **Buttons**: the primary button is a Yale Blue pill, and a screen has one. On night it is the same pill in light, with dark type. Everything else is `secondary` (outlined) or `quiet`. `approve` (moss) is only for a student saying yes. `danger` (rust text) is for remove and decline.
 
 ## Type
 
-Hanken Grotesk for everything, except the three things below. JetBrains Mono (`font-mono`) only for raw data like file paths.
+Mallory is the preferred sans serif. Arial is the fallback when Mallory is unavailable. JetBrains Mono (`font-mono`) is used for raw data like file paths.
 
-Newsreader (`font-serif`, weight 400, never italic) is for the page title, section and panel headings, and the numerals of a page that tells a story. They come from the kit (`<Opening>`, `<SectionHeading>`, `<Numeral>`, `<Count>`, and on a tool page `<Strip>`, `<Head>`, `<Panel>` and `<PanelHead>`), so a page never writes `font-serif` itself. Card titles, names in a list, buttons, quotes and the numbers in a stat tile stay in the sans.
+Yale 2024 or YaleNew (`font-serif`, weight 400, never italic) is for the page title, section and panel headings, and the numerals of a page that tells a story. They come from the kit (`<Opening>`, `<SectionHeading>`, `<Numeral>`, `<Count>`, and on a tool page `<Strip>`, `<Head>`, `<Panel>` and `<PanelHead>`), so a page never writes `font-serif` itself. Card titles, names in a list, buttons, quotes and the numbers in a stat tile stay in the sans.
 
 | Class | Size / line | On a phone | Used for |
 | --- | --- | --- | --- |
@@ -226,3 +226,7 @@ Before a student approves an intro, a founder sees an alias ("Candidate A"), an 
 - Writes go through the server actions in `src/app/server-actions.ts`. Client components import them from `src/app/actions.ts` and call them with `useAct`. A server action returns a problem as a value instead of throwing, because a production build hides the message of a thrown error; `actions.ts` turns it back into an error so `useAct` can show it. A new action needs a line in both files.
 - `params` is a Promise in this version of Next.js: `const { id } = await params`.
 - There is no login. The top bar's switcher and "Viewing as" picker stand in for one.
+
+## Yale typography and color
+
+The shared palette uses Yale Blue (#00356b). Yale 2024 and Mallory are selected when installed on the device. Georgia and Arial are the Yale-recommended fallbacks. For consistent web typography, obtain the appropriate licensed web fonts and add their @font-face declarations to globals.css. Yale’s font download requires university sign-in. See https://yaleidentity.yale.edu/guidelines/websites and https://yaleidentity.yale.edu/assets-and-templates.

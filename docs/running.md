@@ -47,7 +47,7 @@ The seed also gives a few made-up founder reasons about sample students, so "Wha
 
 ## Who am I?
 
-There is no login. Pick a side in the top bar (Student, Startup, Yale OCS), then pick who you are in "Viewing as". The app remembers your choice in the browser. The online copy works a little differently, and "What changes online" below explains how.
+Choose Students, Startups or OCS on the homepage and sign in with a verified Yale or company email. OCS also needs approval on the official list. Follow [Pilot sign-in](pilot-sign-in.md) to configure email and invitations locally or on Vercel. The older browser-key and admin instructions below describe the pre-pilot deployment.
 
 ## The model key and its limits
 
@@ -96,7 +96,7 @@ http://localhost:3000/dev replays a recorded search and a recorded profile build
 
 The team's copy runs on **Vercel**, a service that runs Next.js apps. Next to the app, it uses two Vercel storage add-ons. **Neon** is a hosted Postgres, the same kind of database `npm run db` runs on a laptop. A **Blob store** holds the PDFs people upload. If you only use the site, all you need is the link. The rest of this section is for whoever sets it up.
 
-### What changes online
+### Previous deployment behavior
 
 The online copy is shared, so it keeps people's things apart. On a laptop none of this happens, because the settings below are left unset.
 

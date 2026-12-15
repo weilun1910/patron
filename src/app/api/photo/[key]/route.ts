@@ -1,5 +1,5 @@
 import { photoForRequest } from "@/server/student-details";
-import { sitePassed } from "@/server/site-pass";
+import { pilotSession } from "@/server/pilot-auth";
 
 /**
  * A student's uploaded photo, by its random file name (src/core/photo-keys.ts). The file name never comes from the
@@ -10,7 +10,7 @@ import { sitePassed } from "@/server/site-pass";
  */
 export async function GET(_request: Request, ctx: { params: Promise<{ key: string }> }) {
   const { key } = await ctx.params;
-  if (!(await sitePassed())) return gone();
+  if (!(await pilotSession())) return gone();
   const photo = await photoForRequest(String(key ?? ""));
   if (!photo) return gone();
   return new Response(new Uint8Array(photo.bytes), {

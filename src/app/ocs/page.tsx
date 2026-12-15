@@ -6,11 +6,13 @@ import { Card, EmptyState, cx } from "@/components/ui";
 import { getOcsStats } from "@/server/ocs";
 import { listStartups } from "@/server/startups";
 import { introSeer } from "@/server/ownership";
+import { pageRole } from "@/server/pilot-auth";
 
 // Reads live data on every request. Without this the production build freezes the page at build time.
 export const dynamic = "force-dynamic";
 
 export default async function OcsDashboard() {
+  await pageRole("ocs");
   let stats: OcsStats | null = null;
   let samples = new Set<string>();
   let logos = new Map<string, LogoRef | null>();

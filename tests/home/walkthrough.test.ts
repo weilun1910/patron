@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import type { Requirement } from "@/core/types";
 import { qualification } from "@/match/score";
-import { CANDIDATES, OTHERS, REQUIREMENTS } from "@/components/home/sample";
+import { CANDIDATES, OTHERS, POST_INTRO, REQUIREMENTS, ROLE, STARTUP } from "@/components/home/sample";
 import { applyEdits, isEdited, ORIGINAL, READ, runSample, searchEvents, SEARCH_WAITS, SHORTLIST_SIZE } from "@/components/home/walkthrough";
 import { reduceMatch } from "@/components/startup/match-funnel";
 
@@ -23,7 +23,16 @@ function everyPost(): Requirement[][] {
   return out;
 }
 
-describe("the post as Fernway wrote it", () => {
+describe("the demo startup", () => {
+  it("uses the Patron name throughout the walkthrough", () => {
+    expect(STARTUP.name).toBe("Patron");
+    expect(STARTUP.message).toContain(STARTUP.name);
+    expect(ROLE.summary).toContain(STARTUP.name);
+    expect(POST_INTRO[0]).toContain(STARTUP.name);
+  });
+});
+
+describe("the post as Patron wrote it", () => {
   it("sends the three people the page shows, in the order it shows them", () => {
     expect(ORIGINAL.shortlist).toEqual(CANDIDATES.map((c) => c.alias));
     expect(ORIGINAL.shortfall).toBeNull();

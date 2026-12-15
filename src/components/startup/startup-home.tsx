@@ -21,7 +21,10 @@ export interface RoleRow {
   run: MatchRunView | null;
 }
 
-export function StartupHome({ startup, rows, mine }: { startup: Startup & { roles: Role[] }; rows: RoleRow[]; mine: boolean }) {
+export function StartupHome({ startup, rows, mine, roleHref, postHref }: {
+  startup: Startup & { roles: Role[] }; rows: RoleRow[]; mine: boolean;
+  roleHref?: (id: string) => string; postHref?: string;
+}) {
   const website = startup.website ? startup.website.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/$/, "") : null;
   const facts: Array<{ label: string; value: React.ReactNode }> = [
     { label: "Stage", value: stageWord(startup.stage) },
@@ -72,7 +75,7 @@ export function StartupHome({ startup, rows, mine }: { startup: Startup & { role
               hint="Each role gets a short list of up to three people, with reasons tied to their real work."
               aside={
                 startup.verified ? (
-                  <LinkButton href={`/startup/${startup.id}/roles/new`} variant="primary">
+                  <LinkButton href={postHref ?? `/startup/${startup.id}/roles/new`} variant="primary">
                     <IconPlus className="size-4" />
                     Post a role
                   </LinkButton>
@@ -90,7 +93,7 @@ export function StartupHome({ startup, rows, mine }: { startup: Startup & { role
                 <ul className="divide-y divide-hairline border-t border-hairline">
                   {rows.map((r) => (
                     <li key={r.role.id}>
-                      <RoleLine startupId={startup.id} row={r} />
+                      <RoleLine startupId={startup.id} row={r} href={roleHref?.(r.role.id)} />
                     </li>
                   ))}
                 </ul>
@@ -126,7 +129,7 @@ export function StartupHome({ startup, rows, mine }: { startup: Startup & { role
 }
 
 /** One role, a row of the panel: what it is on the left, where its search stands on the right. The whole row opens it. */
-function RoleLine({ startupId, row }: { startupId: string; row: RoleRow }) {
+function RoleLine({ startupId, row, href }: { startupId: string; row: RoleRow; href?: string }) {
   const { role, shortlisted, run } = row;
   const running = run?.status === "running";
   let status: React.ReactNode;
@@ -154,7 +157,7 @@ function RoleLine({ startupId, row }: { startupId: string; row: RoleRow }) {
   return (
     // On a phone the title keeps the first line with the arrow, and where the search stands goes under it.
     <Link
-      href={`/startup/${startupId}/roles/${role.id}`}
+      href={href ?? `/startup/${startupId}/roles/${role.id}`}
       className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-2 px-5 py-3 transition-colors duration-150 hover:bg-sunken/50 focus-visible:-outline-offset-2! sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:px-6"
     >
       <div className="min-w-0">

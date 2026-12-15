@@ -1,0 +1,72 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import type { PilotRole } from "@/core/pilot-auth";
+import { SAMPLE_EMAILS, sampleRole } from "@/core/patron-sample";
+import { Button, Field, TextInput } from "@/components/ui";
+
+export function PilotLogin({ role }: { role: PilotRole }) {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [message, setMessage] = useState("");
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const sample = sampleRole(email);
+    if (sample) {
+      if (sample !== role) {
+        setSent(false);
+        setMessage("This sample belongs to a different role. Use the sample shown below.");
+        return;
+      }
+      router.push(`/sample/${role}`);
+      return;
+    }
+    setBusy(true);
+    setMessage("");
+    setSent(false);
+    try {
+      const res = await fetch("/api/auth/request", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, role }) });
+      const data = await res.json();
+      setMessage(data.message || "Sign-in is temporarily unavailable.");
+      setSent(res.ok);
+    } catch { setMessage("Sign-in is temporarily unavailable. Try again later."); }
+    finally { setBusy(false); }
+  }
+  return (
+    <form onSubmit={submit} className="space-y-5" noValidate>
+      <Field label={role === "startups" ? "Company email" : "Yale email"}>
+        <TextInput type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={role === "startups" ? "name@company.com" : "name@yale.edu"} required />
+      </Field>
+      <Button type="submit" variant="primary" size="lg" disabled={busy}>{busy ? "Sending link" : sampleRole(email) === role ? "Open sample dashboard" : "Sign in with email"}</Button>
+      {message ? <p role="status" className={sent ? "text-small text-moss-ink" : "text-small text-rust"}>{message}</p> : null}
+      <p className="border-t border-hairline pt-4 text-small text-ink-2">
+        Exploring Patron? <Link href={`/sample/${role}`} className="font-medium text-ink underline">Try {SAMPLE_EMAILS[role]}</Link>. This opens fictional sample data without email.
+      </p>
+    </form>
+  );
+}
+
+export function VerifyPilotLink() {
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function verify() {
+    const token = window.location.hash.slice(1);
+    if (!token) { setMessage("This link is missing or expired. Request a new one."); return; }
+    setBusy(true);
+    try {
+      const res = await fetch("/api/auth/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) });
+      const data = await res.json();
+      if (res.ok && typeof data.path === "string" && /^\/(student|startup|ocs)(\/|$)/.test(data.path)) {
+        window.location.replace(data.path);
+        return;
+      }
+      setMessage(data.message || "This link has expired. Request a new one.");
+    } catch { setMessage("Sign-in is temporarily unavailable. Try again later."); }
+    finally { setBusy(false); }
+  }
+  return <div className="space-y-4"><Button type="button" variant="primary" size="lg" disabled={busy} onClick={verify}>{busy ? "Signing in" : "Confirm sign-in"}</Button>{message ? <p role="alert" className="text-small text-rust">{message}</p> : null}</div>;
+}

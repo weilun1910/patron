@@ -30,9 +30,9 @@ export function RoleTag({ who }: { who: Who }) {
 function Badge({ n, target }: { n: number; target: RefObject<HTMLElement | null> }) {
   const calm = useCalm();
   const { scrollYProgress } = useScroll({ target, offset: ["start 0.66", "start 0.52"] });
-  const backgroundColor = useTransform(scrollYProgress, [0, 1], ["#f6f5ef", "#1b1a16"]);
-  const color = useTransform(scrollYProgress, [0, 1], ["#736f66", "#f6f5ef"]);
-  const borderColor = useTransform(scrollYProgress, [0, 1], ["#cbc7b9", "#1b1a16"]);
+  const backgroundColor = useTransform(scrollYProgress, [0, 1], ["#f5f8fc", "#00356b"]);
+  const color = useTransform(scrollYProgress, [0, 1], ["#51657b", "#f5f8fc"]);
+  const borderColor = useTransform(scrollYProgress, [0, 1], ["#b8c7d8", "#00356b"]);
   const shape = "grid size-8 shrink-0 place-items-center rounded-full border text-small font-semibold tabular-nums";
   // With less motion asked for, every badge is simply filled. A separate element, so no scroll-driven colour is left on it.
   if (calm) {
