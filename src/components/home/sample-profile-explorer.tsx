@@ -48,15 +48,3 @@ export function SampleProfileExplorer({
     <EvidenceDrawer readOnly target={target} model={model} hidden={hidden} onClose={() => setTarget(null)} />
   </>;
 }
-
-export function DemoStudentProfile() {
-  const [excludedSources, setExcludedSources] = useState<string[]>([]);
-  const [excludedWork, setExcludedWork] = useState<string[]>([]);
-  return <section id="student-profile" className="mx-auto max-w-[1200px] scroll-mt-16 px-6 py-12 md:py-16" aria-labelledby="student-profile-title">
-    <p className="text-label font-semibold text-ink-3">Interactive sample</p>
-    <h2 id="student-profile-title" className="mt-2 font-serif text-chapter text-ink">Inside a student profile</h2>
-    <p className="mt-2 max-w-2xl text-body text-ink-2">Explore how Patron connects sources, work and evidence. Switch items off to see what is included in matching.</p>
-    <SampleProfileExplorer excludedSources={excludedSources} excludedWork={excludedWork}
-      onExcludedSources={setExcludedSources} onExcludedWork={setExcludedWork} />
-  </section>;
-}

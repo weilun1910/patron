@@ -54,8 +54,8 @@ export function HeroFilm(film: FilmProps) {
                 </p>
               </div>
               <div className="hv2-full-in mt-10 grid max-w-[560px] gap-3 [--i:2] sm:grid-cols-2 lg:max-w-none">
-                <Door href="/student" title="I'm a student" icon={IconPerson} line="Link your work once. Decide who gets to meet you." className="hv2-glass-door" />
-                <Door href="/startup" title="I'm hiring" icon={IconBuilding} line="Paste a job post. See up to three students whose work fits the role." className="hv2-glass-door" />
+                <Door href="/demo/student" title="I'm a student" icon={IconPerson} line="Link your work once. Decide who gets to meet you." className="hv2-glass-door" />
+                <Door href="/demo/startup" title="I'm hiring" icon={IconBuilding} line="Paste a job post. See up to three students whose work fits the role." className="hv2-glass-door" />
               </div>
               <div className="hv2-full-in mt-9 flex min-h-7 flex-wrap items-center gap-x-6 gap-y-2 self-start [--i:3]">
                 <a href="#how" className="hv2-on-film inline-flex items-center gap-1 text-small font-medium text-paper underline decoration-paper/45 underline-offset-[3px] hover:decoration-paper">
@@ -67,7 +67,7 @@ export function HeroFilm(film: FilmProps) {
                   Watch a real run
                   <IconPlay className="size-3.5" />
                 </a>
-                <Link href="/ocs" className="hv2-on-film inline-flex items-center gap-1 text-small font-medium text-paper/85 underline decoration-paper/35 underline-offset-[3px] hover:text-paper hover:decoration-paper">
+                <Link href="/demo/ocs" className="hv2-on-film inline-flex items-center gap-1 text-small font-medium text-paper/85 underline decoration-paper/35 underline-offset-[3px] hover:text-paper hover:decoration-paper">
                   Yale career office dashboard
                   <IconArrowRight className="size-3.5" />
                 </Link>

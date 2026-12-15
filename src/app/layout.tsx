@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { PilotHeader } from "@/components/pilot-header";
+import { AppHeader } from "@/components/app-header";
 import { pilotSession } from "@/server/pilot-auth";
 
 const jetbrains = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin"], display: "swap" });
@@ -16,7 +17,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" className={`${jetbrains.variable} h-full`}>
       <body className="min-h-full bg-paper text-ink">
-        <PilotHeader session={session} />
+        <AppHeader pilot={<PilotHeader session={session} />} />
         {children}
       </body>
     </html>
