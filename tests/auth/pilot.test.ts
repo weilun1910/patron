@@ -1,12 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { appOrigin, newToken, pilotRole, roleAllowed, startupInvite, tokenHash, validToken, yaleEmail } from "../../src/core/pilot-auth";
-import { SAMPLE_EMAIL, sampleEmail, SAMPLE_TABS } from "../../src/core/patron-sample";
+import { appOrigin, newToken, pilotRole, roleAllowed, tokenHash, validToken, yaleEmail, companyEmail } from "../../src/core/pilot-auth";
+import { SAMPLE_EMAILS, sampleRole, SAMPLE_TABS } from "../../src/core/patron-sample";
 
 describe("pilot sign-in policy", () => {
-  const env = {
-    PATRON_STARTUP_INVITES: JSON.stringify({ "founder@yale.edu": "su_example", "new@yale.edu": "new" }),
-    PATRON_OCS_EMAILS: "office@yale.edu, other@yale.edu",
-  };
+  const env = { PATRON_OCS_EMAILS: "office@yale.edu, other@yale.edu" };
 
   it("accepts only the exact Yale domain and known roles", () => {
     expect(yaleEmail(" Student@Yale.edu ")).toBe("student@yale.edu");
@@ -15,14 +12,22 @@ describe("pilot sign-in policy", () => {
     expect(pilotRole("admin")).toBeNull();
   });
 
-  it("requires separate invitations for startups and OCS", () => {
+  it("accepts company domains and rejects personal or malformed addresses", () => {
+    expect(companyEmail(" Founder@Acme.co ")).toBe("founder@acme.co");
+    expect(roleAllowed("startups", "founder@acme.co", env)).toBe(true);
+    for (const email of ["founder@gmail.com", "founder@mail.yahoo.com", "founder@yale.edu", "founder@sub.yale.edu", "a..b@acme.com", "a@-acme.com", "a@acme.com@evil.com", "a b@acme.com"]) {
+      expect(companyEmail(email)).toBeNull();
+      expect(roleAllowed("startups", email, env)).toBe(false);
+    }
+  });
+
+  it("requires Yale for students and an approved Yale address for OCS", () => {
     expect(roleAllowed("students", "student@yale.edu", env)).toBe(true);
-    expect(roleAllowed("startups", "student@yale.edu", env)).toBe(false);
-    expect(roleAllowed("startups", "founder@yale.edu", env)).toBe(true);
-    expect(roleAllowed("ocs", "founder@yale.edu", env)).toBe(false);
+    expect(roleAllowed("students", "student@acme.com", env)).toBe(false);
+    expect(roleAllowed("ocs", "student@yale.edu", env)).toBe(false);
     expect(roleAllowed("ocs", "office@yale.edu", env)).toBe(true);
-    expect(startupInvite("new@yale.edu", env)).toBe("new");
-    expect(roleAllowed("startups", "founder@gmail.com", env)).toBe(false);
+    expect(roleAllowed("ocs", "office@acme.com", { PATRON_OCS_EMAILS: "office@acme.com" })).toBe(false);
+    expect(roleAllowed("ocs", "office@yale.edu", {})).toBe(false);
   });
 
   it("uses random tokens and a configured safe origin", () => {
@@ -35,11 +40,14 @@ describe("pilot sign-in policy", () => {
     expect(appOrigin({ PATRON_APP_URL: "https://patron.example/path" })).toBeNull();
   });
 
-  it("reserves Jane for the public sample and never grants real role access", () => {
-    expect(sampleEmail(" Jane.Doe@Yale.edu ")).toBe(true);
-    const sampleEnv = { PATRON_STARTUP_INVITES: JSON.stringify({ [SAMPLE_EMAIL]: "new" }), PATRON_OCS_EMAILS: SAMPLE_EMAIL };
+  it("reserves each fictional sample for its own public view", () => {
+    expect(sampleRole(" Jane.Doe@Yale.edu ")).toBe("students");
+    const sampleEnv = { PATRON_OCS_EMAILS: SAMPLE_EMAILS.ocs };
     for (const role of ["students", "startups", "ocs"] as const) {
-      expect(roleAllowed(role, SAMPLE_EMAIL, sampleEnv)).toBe(false);
+      expect(sampleRole(SAMPLE_EMAILS[role])).toBe(role);
+      for (const target of ["students", "startups", "ocs"] as const) {
+        expect(roleAllowed(target, SAMPLE_EMAILS[role], sampleEnv)).toBe(false);
+      }
       expect(SAMPLE_TABS[role].length).toBeGreaterThan(0);
     }
   });

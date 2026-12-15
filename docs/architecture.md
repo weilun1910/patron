@@ -6,7 +6,7 @@ Read [product-spec.md](product-spec.md) for the product decisions, [design.md](d
 
 ## Pilot sign-in
 
-The public landing page links to three role sign-in pages. `src/server/pilot-auth.ts` issues single-use email links, stores only token hashes, and resolves current role and workspace access on the server. A verified session cookie is required for dashboard data and actions. Startup and OCS access require explicit invitations. `/demo` retains the original homepage walkthrough and read-only sample dashboard previews. See [Pilot sign-in](pilot-sign-in.md) for setup. Older sections below describe the previous browser-key and admin flows, which the pilot disables.
+The public landing page links to three role sign-in pages. `src/server/pilot-auth.ts` issues single-use email links, stores only token hashes, and resolves current role and workspace access on the server. A verified session cookie is required for dashboard data and actions. Students and OCS use Yale email, with OCS access checked against the approved list. Startup access follows the verified company email domain. The public sample accounts open isolated fictional views and never grant live sessions. `/demo` retains the original homepage walkthrough and read-only sample dashboard previews. See [Pilot sign-in](pilot-sign-in.md) for setup. Older sections below describe the previous browser-key and admin flows, which the pilot disables.
 
 ## The stack
 

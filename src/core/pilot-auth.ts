@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { sampleEmail } from "./patron-sample";
+import { sampleRole } from "./patron-sample";
 
 export const PILOT_COOKIE = "patron_pilot";
 export const LINK_MINUTES = 15;
@@ -11,25 +11,50 @@ export function pilotRole(value: unknown): PilotRole | null {
   return PILOT_ROLES.find((role) => role === value) ?? null;
 }
 
-export function yaleEmail(value: unknown): string | null {
+/** Normalize a mailbox without accepting malformed addresses or embedded whitespace. */
+export function normalizedEmail(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const email = value.trim().toLowerCase();
-  return email.length <= 120 && /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@yale\.edu$/.test(email) ? email : null;
+  const parts = email.split("@");
+  if (email.length > 254 || parts.length !== 2) return null;
+  const [local, domain] = parts;
+  if (!local || local.length > 64 || !/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+$/.test(local)
+    || local.startsWith(".") || local.endsWith(".") || local.includes("..")) return null;
+  const labels = domain.split(".");
+  if (labels.length < 2 || domain.length > 253
+    || labels.some((label) => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))
+    || !/^(?:[a-z]{2,63}|xn--[a-z0-9-]+)$/.test(labels.at(-1) ?? "")) return null;
+  return email;
 }
 
-export function startupInvite(email: string, env: Record<string, string | undefined> = process.env): string | null {
-  try {
-    const invites: unknown = JSON.parse(env.PATRON_STARTUP_INVITES || "{}");
-    if (!invites || typeof invites !== "object" || Array.isArray(invites)) return null;
-    const value = (invites as Record<string, unknown>)[email];
-    return typeof value === "string" && (value === "new" || /^su_[a-z0-9_-]{1,60}$/i.test(value)) ? value : null;
-  } catch { return null; }
+export function yaleEmail(value: unknown): string | null {
+  const email = normalizedEmail(value);
+  return email?.endsWith("@yale.edu") ? email : null;
+}
+
+// Common consumer mailbox providers cannot establish a company domain.
+const PERSONAL_DOMAINS = [
+  "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "msn.com",
+  "yahoo.com", "ymail.com", "rocketmail.com", "icloud.com", "me.com", "mac.com",
+  "aol.com", "proton.me", "protonmail.com", "pm.me", "mail.com", "gmx.com",
+  "gmx.net", "zoho.com", "yandex.com", "fastmail.com", "hey.com", "yale.edu",
+];
+
+export function companyEmail(value: unknown): string | null {
+  const email = normalizedEmail(value);
+  if (!email) return null;
+  const domain = email.split("@")[1];
+  if (PERSONAL_DOMAINS.some((blocked) => domain === blocked || domain.endsWith("." + blocked))) return null;
+  return email;
+}
+
+export function emailForRole(role: PilotRole, value: unknown): string | null {
+  return role === "startups" ? companyEmail(value) : yaleEmail(value);
 }
 
 export function roleAllowed(role: PilotRole, email: string, env: Record<string, string | undefined> = process.env): boolean {
-  if (yaleEmail(email) !== email || sampleEmail(email)) return false;
-  if (role === "students") return true;
-  if (role === "startups") return !!startupInvite(email, env);
+  if (emailForRole(role, email) !== email || sampleRole(email)) return false;
+  if (role !== "ocs") return true;
   return (env.PATRON_OCS_EMAILS || "").split(",").some((e) => yaleEmail(e) === email);
 }
 

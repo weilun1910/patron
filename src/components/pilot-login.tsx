@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { PilotRole } from "@/core/pilot-auth";
-import { SAMPLE_EMAIL, sampleEmail } from "@/core/patron-sample";
+import { SAMPLE_EMAILS, sampleRole } from "@/core/patron-sample";
 import { Button, Field, TextInput } from "@/components/ui";
 
 export function PilotLogin({ role }: { role: PilotRole }) {
@@ -15,7 +15,13 @@ export function PilotLogin({ role }: { role: PilotRole }) {
   const [busy, setBusy] = useState(false);
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (sampleEmail(email)) {
+    const sample = sampleRole(email);
+    if (sample) {
+      if (sample !== role) {
+        setSent(false);
+        setMessage("This sample belongs to a different role. Use the sample shown below.");
+        return;
+      }
       router.push(`/sample/${role}`);
       return;
     }
@@ -32,13 +38,13 @@ export function PilotLogin({ role }: { role: PilotRole }) {
   }
   return (
     <form onSubmit={submit} className="space-y-5" noValidate>
-      <Field label="Yale email">
-        <TextInput type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@yale.edu" required />
+      <Field label={role === "startups" ? "Company email" : "Yale email"}>
+        <TextInput type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={role === "startups" ? "name@company.com" : "name@yale.edu"} required />
       </Field>
-      <Button type="submit" variant="primary" size="lg" disabled={busy}>{busy ? "Sending link" : sampleEmail(email) ? "Open sample dashboard" : "Sign in with email"}</Button>
+      <Button type="submit" variant="primary" size="lg" disabled={busy}>{busy ? "Sending link" : sampleRole(email) === role ? "Open sample dashboard" : "Sign in with email"}</Button>
       {message ? <p role="status" className={sent ? "text-small text-moss-ink" : "text-small text-rust"}>{message}</p> : null}
       <p className="border-t border-hairline pt-4 text-small text-ink-2">
-        Exploring Patron? <Link href={`/sample/${role}`} className="font-medium text-ink underline">Try {SAMPLE_EMAIL}</Link>. This opens fictional sample data without email.
+        Exploring Patron? <Link href={`/sample/${role}`} className="font-medium text-ink underline">Try {SAMPLE_EMAILS[role]}</Link>. This opens fictional sample data without email.
       </p>
     </form>
   );

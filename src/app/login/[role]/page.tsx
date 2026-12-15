@@ -12,7 +12,7 @@ export default async function LoginPage({ params }: { params: Promise<{ role: st
     <main className="mx-auto flex min-h-[calc(100svh-4rem)] max-w-lg flex-col justify-center px-6 pb-16 pt-8">
       <Link href="/" className="mb-6 self-start text-small text-ink-2 hover:underline">Back to home</Link>
       <h1 className="font-serif text-display text-ink">{labels[role]} sign-in</h1>
-      <p className="mb-7 mt-2 text-body text-ink-2">Use your Yale email to receive a secure sign-in link.</p>
+      <p className="mb-7 mt-2 text-body text-ink-2">{role === "startups" ? "Use your company email to receive a secure sign-in link." : role === "ocs" ? "Use your approved Yale email to receive a secure sign-in link." : "Use your Yale email to receive a secure sign-in link."}</p>
       <PilotLogin role={role} />
     </main>
   );

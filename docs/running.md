@@ -47,7 +47,7 @@ The seed also gives a few made-up founder reasons about sample students, so "Wha
 
 ## Who am I?
 
-Choose Students, Startups or OCS on the homepage and sign in with a verified Yale email. Startups and OCS need invitations. Follow [Pilot sign-in](pilot-sign-in.md) to configure email and invitations locally or on Vercel. The older browser-key and admin instructions below describe the pre-pilot deployment.
+Choose Students, Startups or OCS on the homepage and sign in with a verified Yale or company email. OCS also needs approval on the official list. Follow [Pilot sign-in](pilot-sign-in.md) to configure email and invitations locally or on Vercel. The older browser-key and admin instructions below describe the pre-pilot deployment.
 
 ## The model key and its limits
 

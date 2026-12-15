@@ -1,7 +1,16 @@
 import type { PilotRole } from "./pilot-auth";
 
-export const SAMPLE_EMAIL = "jane.doe@yale.edu";
-export const sampleEmail = (value: unknown) => typeof value === "string" && value.trim().toLowerCase() === SAMPLE_EMAIL;
+export const SAMPLE_EMAILS: Record<PilotRole, string> = {
+  students: "jane.doe@yale.edu",
+  startups: "john.doe@patron.com",
+  ocs: "jack.doe@yale.edu",
+};
+
+export function sampleRole(value: unknown): PilotRole | null {
+  if (typeof value !== "string") return null;
+  const email = value.trim().toLowerCase();
+  return (Object.keys(SAMPLE_EMAILS) as PilotRole[]).find((role) => SAMPLE_EMAILS[role] === email) ?? null;
+}
 
 export const SAMPLE_TABS: Record<PilotRole, readonly string[]> = {
   students: ["work", "preview", "intros", "preferences"],
@@ -23,8 +32,8 @@ export const INITIAL_SAMPLE: SampleState = {
   published: true,
   openTo: "Internship",
   intro: "requested",
-  roleTitle: "Product engineering intern",
-  requirement: "Built a web application used by other people",
+  roleTitle: "Product Engineer",
+  requirement: "Has built and shipped a web app that real people use",
   noteOn: true,
-  sources: ["Clinic scheduling app", "Accessibility field study"],
+  sources: ["clinic-scheduler (GitHub repo)", "Personal site", "Resume.pdf", "Note on a summer job"],
 };

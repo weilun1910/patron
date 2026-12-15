@@ -253,13 +253,19 @@ export async function submitCheckInAction(introId: string, side: "student" | "st
 
 export async function createStartupAction(input: { name: string; domain: string; oneLiner: string; stage: "pre_seed" | "seed" | "series_a" | "series_b" | "growth"; headcount: number | null; industry: string; website?: string }) {
   return guard(async () => {
-    return createPilotWorkspace("startups", (_email, writer) => startups.createStartup({ ...input, isSample: false }, writer));
+    return createPilotWorkspace("startups", (email, writer) => {
+      const domain = email.split("@")[1];
+      if (input.domain.trim().toLowerCase() !== domain) throw new Error("Use the domain from your verified company email.");
+      return startups.createStartup({ ...input, domain, isSample: false }, writer);
+    });
   });
 }
 export async function verifyStartupAction(startupId: string, email: string) {
   return guard(async () => {
     await owner.requireStartupEdit(startupId);
-    return startups.verifyStartup(startupId, email);
+    const session = await actionRole("startups");
+    if (email.trim().toLowerCase() !== session.email) throw new Error("Use your signed-in company email.");
+    return startups.verifyStartup(startupId, session.email);
   });
 }
 export async function updateStartupAction(startupId: string, patch: Parameters<typeof startups.updateStartup>[1]) {

@@ -3,8 +3,8 @@ import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { db, ready } from "@/db/client";
-import { pilotChallenges, pilotSessions, pilotStartupAccounts, startups, students } from "@/db/schema";
-import { appOrigin, LINK_MINUTES, newToken, PILOT_COOKIE, pilotRole, roleAllowed, SESSION_SECONDS, startupInvite, tokenHash, validToken, yaleEmail, type PilotRole } from "@/core/pilot-auth";
+import { pilotChallenges, pilotSessions, startups, students } from "@/db/schema";
+import { appOrigin, emailForRole, LINK_MINUTES, newToken, PILOT_COOKIE, pilotRole, roleAllowed, SESSION_SECONDS, tokenHash, validToken, type PilotRole } from "@/core/pilot-auth";
 
 export type PilotSession = { email: string; role: PilotRole; subjectId: string | null };
 
@@ -19,14 +19,12 @@ async function subjectFor(role: PilotRole, email: string, reader: Pick<typeof db
     if (rows.length > 1 || rows[0]?.removedAt) throw new Error("Your profile needs help from the pilot administrator.");
     return rows[0]?.id ?? null;
   }
-  const invite = startupInvite(email);
-  const [binding] = invite === "new" ? await reader.select().from(pilotStartupAccounts).where(eq(pilotStartupAccounts.email, email)).limit(1) : [];
-  const id = invite === "new" ? binding?.startupId : invite;
-  if (!id) return null;
-  const [startup] = await reader.select({ id: startups.id }).from(startups)
-    .where(and(eq(startups.id, id), eq(startups.isSample, false), isNull(startups.sampleOf), isNull(startups.removedAt))).limit(1);
-  if (!startup) throw new Error("This startup invitation needs help from the pilot administrator.");
-  return startup.id;
+  const domain = email.split("@")[1];
+  const rows = await reader.select({ id: startups.id }).from(startups)
+    .where(and(sql`lower(${startups.domain}) = ${domain}`, eq(startups.isSample, false),
+      isNull(startups.sampleOf), isNull(startups.removedAt))).limit(2);
+  if (rows.length > 1) throw new Error("Your startup workspace needs help from the pilot administrator.");
+  return rows[0]?.id ?? null;
 }
 
 export async function pilotSession(): Promise<PilotSession | null> {
@@ -68,10 +66,11 @@ export function dashboardPath(session: Pick<PilotSession, "role" | "subjectId">)
 }
 
 export async function requestPilotLink(emailInput: unknown, roleInput: unknown): Promise<{ status: number; message: string }> {
-  const email = yaleEmail(emailInput);
   const role = pilotRole(roleInput);
-  if (!email) return { status: 400, message: "Use a valid @yale.edu email address." };
-  if (!role || !roleAllowed(role, email)) return { status: 403, message: "This email is not invited for that role. Contact the pilot administrator." };
+  if (!role) return { status: 400, message: "Choose a valid sign-in role." };
+  const email = emailForRole(role, emailInput);
+  if (!email) return { status: 400, message: role === "startups" ? "Use your company email address." : "Use a valid @yale.edu email address." };
+  if (!roleAllowed(role, email)) return { status: 403, message: "This email is not approved for this role. Contact the pilot administrator." };
   const origin = appOrigin();
   const key = process.env.RESEND_API_KEY;
   const from = process.env.PATRON_AUTH_FROM;
@@ -104,7 +103,7 @@ export async function requestPilotLink(emailInput: unknown, roleInput: unknown):
     await db.delete(pilotChallenges).where(eq(pilotChallenges.tokenHash, hash));
     return { status: 503, message: "Patron couldn't send the link. Please try again later." };
   }
-  return { status: 200, message: "Check your Yale inbox for a sign-in link. It expires in 15 minutes." };
+  return { status: 200, message: "Check your inbox for a sign-in link. It expires in 15 minutes." };
 }
 
 export async function consumePilotLink(token: unknown): Promise<{ token: string; path: string } | null> {
@@ -137,14 +136,10 @@ export async function endPilotSession(): Promise<void> {
 export async function createPilotWorkspace<T extends { id: string }>(role: "students" | "startups", create: (email: string, writer: Pick<typeof db, "insert">) => Promise<T>): Promise<T | { id: string }> {
   const session = await actionRole(role);
   return db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`patron-workspace:${role}:${session.email}`}))`);
+    const workspaceKey = role === "startups" ? session.email.split("@")[1] : session.email;
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`patron-workspace:${role}:${workspaceKey}`}))`);
     const existing = await subjectFor(role, session.email, tx);
     if (existing) return { id: existing };
-    const created = await create(session.email, tx);
-    if (role === "startups") {
-      if (startupInvite(session.email) !== "new") throw new Error("This invitation cannot create a startup.");
-      await tx.insert(pilotStartupAccounts).values({ email: session.email, startupId: created.id });
-    }
-    return created;
+    return create(session.email, tx);
   });
 }

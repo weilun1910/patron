@@ -4,7 +4,7 @@ Digest of the team's PIVOT doc (Problem, Solution, Launch, Roadmap and "for feli
 
 ## Yale sign-in pilot
 
-The public landing page offers Students, Startups and OCS in that order, with a separate Demo link. Each role has its own email sign-in page. All roles require control of an `@yale.edu` inbox. Startups and OCS also require an explicit invitation. A verified account opens its existing role dashboard or the appropriate first-time setup. Dashboard data and actions require server-side authorization. The demo retains the original walkthrough and read-only sample screens. See [Pilot sign-in](pilot-sign-in.md) for setup.
+The public landing page offers Students, Startups and OCS in that order, with a separate Demo link. Each role has its own email sign-in page. Students and OCS verify an `@yale.edu` inbox. OCS additionally requires approval on the official list. Startups verify a company email and share their domain’s workspace. A verified account opens its existing role dashboard or the appropriate first-time setup. Dashboard data and actions require server-side authorization. The demo retains the original walkthrough and read-only sample screens. See [Pilot sign-in](pilot-sign-in.md) for setup.
 
 ## What Patron is
 

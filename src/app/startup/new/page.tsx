@@ -16,7 +16,7 @@ export default async function NewStartup() {
       />
       <Board>
         <Arrive i={2} className="max-w-[760px]">
-          <AddStartupForm />
+          <AddStartupForm verifiedDomain={session.email.split("@")[1]} />
         </Arrive>
       </Board>
     </main>
