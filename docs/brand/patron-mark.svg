@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
-  <title id="title">Patron - Broad nib - ember tile</title>
-  <rect width="64" height="64" rx="14" fill="#f1571f"/>
+  <title id="title">Patron - Broad nib - Yale Blue tile</title>
+  <rect width="64" height="64" rx="14" fill="#00356b"/>
   <path transform="translate(7.8 7.9) scale(.76)" fill="#ffffff" fill-rule="evenodd" d="M 7.8,16.3 14.6,13.8
     C 19.1,15.9 21.8,15.8 26.0,12.7
     C 31.1,8.9 35.6,6.6 41.1,6.6

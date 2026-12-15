@@ -1,12 +1,12 @@
 /**
- * The Patron mark: a lowercase p cut like a broad-nib pen stroke, white on the ember tile.
+ * The Patron mark: a lowercase p cut like a broad-nib pen stroke, white on the Yale Blue tile.
  * The same drawing is the favicon and app icon (src/app/icon.png, apple-icon.png, favicon.ico), and the
  * source files are in docs/brand/. Size it with a class, for example `size-6` in the top bar.
  */
 export function LogoMark({ className = "size-6" }: { className?: string }) {
   return (
     <svg viewBox="0 0 64 64" aria-hidden="true" className={className}>
-      <rect width="64" height="64" rx="14" fill="var(--color-ember)" />
+      <rect width="64" height="64" rx="14" fill="#00356b" />
       <path
         transform="translate(7.8 7.9) scale(.76)"
         fill="#fff"

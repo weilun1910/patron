@@ -26,7 +26,7 @@
   border-radius: 3px;
   padding: 1px 2px;
   margin: 0 -2px;
-  background-image: linear-gradient(var(--color-ember-soft, #fce9dc), var(--color-ember-soft, #fce9dc));
+  background-image: linear-gradient(var(--color-ember-soft, #e2efff), var(--color-ember-soft, #e2efff));
   background-repeat: no-repeat;
   background-size: 0% 100%;
   transition: background-size 620ms cubic-bezier(0.22, 1, 0.36, 1), color 200ms ease-out;
@@ -35,12 +35,12 @@
 }
 .hv2-mark[data-on="true"] {
   background-size: 100% 100%;
-  color: var(--color-ink, #1b1a16);
+  color: var(--color-ink, #00356b);
 }
 
 /* A line of a job post that Patron sets aside. The strike draws through it. */
 .hv2-strike {
-  background-image: linear-gradient(var(--color-ink-4, #b4b0a4), var(--color-ink-4, #b4b0a4));
+  background-image: linear-gradient(var(--color-ink-4, #9aacc0), var(--color-ink-4, #9aacc0));
   background-repeat: no-repeat;
   background-position: 0 55%;
   background-size: 0% 1px;
@@ -50,7 +50,7 @@
 }
 .hv2-strike[data-on="true"] {
   background-size: 100% 1px;
-  color: var(--color-ink-3, #736f66);
+  color: var(--color-ink-3, #51657b);
 }
 
 /* The caret in the add-a-source field. */
@@ -70,7 +70,7 @@
   height: 1.05em;
   margin-left: 1px;
   vertical-align: text-bottom;
-  background: var(--color-ink, #1b1a16);
+  background: var(--color-ink, #00356b);
   animation: hv2-caret 1s steps(1) infinite;
 }
 
@@ -105,7 +105,7 @@
   overflow: clip;
   border-radius: 16px;
   /* What the panel holds before any picture arrives. */
-  background: var(--color-sunken, #eeece3);
+  background: var(--color-sunken, #e9eff6);
 }
 /* Holds the still and the videos, under the look. */
 .hv2-film-reel {
@@ -148,7 +148,7 @@
 }
 /* Lifts the blacks a few points instead of leaving them at zero. */
 .hv2-film-lift {
-  background: #2b2118;
+  background: #102b46;
   mix-blend-mode: screen;
   opacity: 0.4;
 }
@@ -207,11 +207,11 @@
   --hv2-bar: 57px;
   margin-top: calc(var(--hv2-bar) * -1);
   /* Every dark surface here is mixed from the one night ground, so the hero follows that token. */
-  --hv2-smoke: color-mix(in srgb, var(--color-night, #1a1611) 82%, black);
+  --hv2-smoke: color-mix(in srgb, var(--color-night, #00356b) 82%, black);
   /* On the film a door is smoked glass, darker than the film behind it. On a plain night band it is the kit's faint lift. */
   --color-raised: color-mix(in srgb, var(--hv2-smoke) 52%, transparent);
   --hv2-glass-blur: blur(22px) saturate(1.25);
-  --hv2-glass-shadow: 0 24px 56px -20px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(246 245 239 / 0.05);
+  --hv2-glass-shadow: 0 24px 56px -20px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(245 248 252 / 0.05);
 }
 /* The headline: the top of the page's type scale. */
 .hv2-headline {
@@ -268,8 +268,8 @@
  * reading as a room and not as brown.
  */
 .hv2-film-dim {
-  background: var(--color-night, #1a1611);
-  --hv2-shade: color-mix(in srgb, var(--color-night, #1a1611) 66%, black);
+  background: var(--color-night, #00356b);
+  --hv2-shade: color-mix(in srgb, var(--color-night, #00356b) 66%, black);
   --hv2-film-shade:
     linear-gradient(to bottom, color-mix(in srgb, var(--hv2-shade) 40%, transparent) 0%, transparent 20%),
     linear-gradient(to top, color-mix(in srgb, var(--hv2-shade) 62%, transparent) 0%, color-mix(in srgb, var(--hv2-shade) 20%, transparent) 34%, transparent 58%),
@@ -301,7 +301,7 @@
 }
 /* The four steps share one panel of smoked glass over the film. */
 .hv2-glass {
-  border: 1px solid rgb(246 245 239 / 0.14);
+  border: 1px solid rgb(245 248 252 / 0.14);
   border-radius: 20px;
   background: color-mix(in srgb, var(--hv2-smoke) 58%, transparent);
   -webkit-backdrop-filter: var(--hv2-glass-blur);
@@ -357,18 +357,18 @@ html:has(.hv2-full) body > header button {
   transition: none;
 }
 html:has(.hv2-full):not([data-bar="page"]) body > header {
-  --color-ink: #f6f5ef;
-  --color-ink-2: rgb(246 245 239 / 0.86);
-  --color-ink-3: rgb(246 245 239 / 0.74);
-  --color-sunken: rgb(246 245 239 / 0.12);
-  --color-raised: rgb(246 245 239 / 0.2);
-  --color-line: rgb(246 245 239 / 0.24);
-  border-bottom-color: rgb(246 245 239 / 0.1);
-  background-color: color-mix(in srgb, var(--color-night, #1a1611) 22%, transparent);
+  --color-ink: #f5f8fc;
+  --color-ink-2: rgb(245 248 252 / 0.86);
+  --color-ink-3: rgb(245 248 252 / 0.74);
+  --color-sunken: rgb(245 248 252 / 0.12);
+  --color-raised: rgb(245 248 252 / 0.2);
+  --color-line: rgb(245 248 252 / 0.24);
+  border-bottom-color: rgb(245 248 252 / 0.1);
+  background-color: color-mix(in srgb, var(--color-night, #00356b) 22%, transparent);
 }
 /* Over a dark band a lit panel scrolls under the bar, so there it is nearly solid. */
 html:has(.hv2-full)[data-bar="night"] body > header {
-  background-color: color-mix(in srgb, var(--color-night, #1a1611) 88%, transparent);
+  background-color: color-mix(in srgb, var(--color-night, #00356b) 88%, transparent);
 }
 
 /* ==========================================================================================================
@@ -389,10 +389,10 @@ html:has(.hv2-full)[data-bar="night"] body > header {
   margin-top: calc(var(--hv2-sheet) * -1);
   border-radius: var(--hv2-sheet) var(--hv2-sheet) 0 0;
   padding: var(--hv2-band-pad) 0 calc(var(--hv2-band-pad) + var(--hv2-sheet));
-  background: var(--color-paper, #f6f5ef);
+  background: var(--color-paper, #f5f8fc);
 }
 .hv2-band-night {
-  background: var(--color-night, #1a1611);
+  background: var(--color-night, #00356b);
 }
 .hv2-band:last-of-type {
   padding-bottom: calc(var(--hv2-band-pad) * 0.6);
@@ -468,26 +468,26 @@ html:has(.hv2-full)[data-bar="night"] body > header {
 }
 /* The chosen tab is a lighter chip on the dark track. */
 .hv2-band-screen [role="tablist"] {
-  --color-raised: rgb(246 245 239 / 0.16);
+  --color-raised: rgb(245 248 252 / 0.16);
 }
 .hv2-band-screen [data-panel] {
-  --color-ink: #1b1a16;
-  --color-ink-2: #56534a;
-  --color-ink-3: #736f66;
-  --color-ink-4: #b4b0a4;
-  --color-hairline: #e2dfd4;
-  --color-line: #cbc7b9;
-  --color-surface: #fdfcf9;
+  --color-ink: #00356b;
+  --color-ink-2: #394f65;
+  --color-ink-3: #51657b;
+  --color-ink-4: #9aacc0;
+  --color-hairline: #d7e1ec;
+  --color-line: #b8c7d8;
+  --color-surface: #fcfdff;
   --color-raised: #ffffff;
-  --color-sunken: #eeece3;
-  --color-ember-soft: #fce9dc;
-  --color-ember-ink: #ae3a0d;
+  --color-sunken: #e9eff6;
+  --color-ember-soft: #e2efff;
+  --color-ember-ink: #195591;
   --color-moss: #55701c;
   --color-moss-soft: #eaf0d9;
   --color-moss-ink: #3b5010;
   color: var(--color-ink);
   border-color: transparent;
-  background-color: #f3f2ea;
+  background-color: #f1f5fa;
   box-shadow: 0 40px 90px -40px rgb(0 0 0 / 0.7);
 }
 /* The closing band: the heading on the left at full size, the doors as faint panels of the night ground. */
@@ -496,11 +496,11 @@ html:has(.hv2-full)[data-bar="night"] body > header {
 }
 /* The page ends on a night band, so whatever is under it (the layout's footer, when there is one) is on night too. */
 html:has(.hv2-page) body {
-  background-color: var(--color-night, #1a1611);
+  background-color: var(--color-night, #00356b);
 }
 html:has(.hv2-page) body > footer {
-  --color-ink: #f6f5ef;
-  color: rgb(246 245 239 / 0.6);
+  --color-ink: #f5f8fc;
+  color: rgb(245 248 252 / 0.6);
 }
 /*
  * Arrivals. bands.tsx marks a section's heading, its supporting line and its panels, and then arms the page. Each
@@ -602,10 +602,10 @@ html:has(.hv2-page) body > footer {
   isolation: isolate;
 }
 .hv2-sides [data-who="patron"] {
-  --hv2-band: var(--color-surface, #fdfcf9);
+  --hv2-band: var(--color-surface, #fcfdff);
 }
 .hv2-sides [data-who="founder"] {
-  --hv2-band: var(--color-sunken, #eeece3);
+  --hv2-band: var(--color-sunken, #e9eff6);
 }
 .hv2-sides [data-who]::before,
 .hv2-sides [data-who] + div::before,
@@ -631,19 +631,19 @@ html:has(.hv2-page) body > footer {
 }
 .hv2-sides [data-who="patron"] + div::before,
 .hv2-sides div:has(+ [data-who="patron"])::after {
-  --hv2-band: var(--color-surface, #fdfcf9);
+  --hv2-band: var(--color-surface, #fcfdff);
 }
 .hv2-sides [data-who="founder"] + div::before,
 .hv2-sides div:has(+ [data-who="founder"])::after {
-  --hv2-band: var(--color-sunken, #eeece3);
+  --hv2-band: var(--color-sunken, #e9eff6);
 }
 /* A sample panel is the sunken tone itself, so on the founder's band it takes the paper's instead and still reads as a panel. */
 .hv2-sides [data-who="founder"] [data-panel] {
-  background-color: var(--color-paper, #f6f5ef);
+  background-color: var(--color-paper, #f5f8fc);
 }
 /* The small label saying whose step it is goes one step darker there, to stay as readable as it is on paper. */
 .hv2-sides [data-who="founder"] [data-role-tag] {
-  color: var(--color-ink-2, #56534a);
+  color: var(--color-ink-2, #394f65);
 }
 
 /*
@@ -669,7 +669,7 @@ html:has(.hv2-page) body > footer {
     font-size: 12px;
     line-height: 21px;
     white-space: pre-wrap;
-    color: var(--color-ink, #1b1a16);
+    color: var(--color-ink, #00356b);
     opacity: 0.2;
   }
   /* Left of the thread. Strongest beside the step, gone at the edge of the window. */

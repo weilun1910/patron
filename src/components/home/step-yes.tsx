@@ -126,19 +126,19 @@ export function StepYes({ requirements }: { requirements: Requirement[] }) {
                             Decline
                           </Button>
                         </div>
-                        <p className="mt-2.5 text-label text-ink-3">Approving shares your name, Yale email and full profile with Patron. Declining shares nothing, and they aren&apos;t told why.</p>
+                        <p className="mt-2.5 text-label text-ink-3">Approving shares your name, Yale email and full profile with the team at Patron. Declining shares nothing, and they aren&apos;t told why.</p>
                       </motion.div>
                     ) : answer === "approved" ? (
                       <motion.div key="approved" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={arrive}>
                         <Pill tone="moss" dot>
                           You&apos;re introduced
                         </Pill>
-                        <p className="mt-2 text-small text-ink-2">Patron now has your name and Yale email, and can open your full profile.</p>
+                        <p className="mt-2 text-small text-ink-2">The team at Patron now has your name and Yale email, and can open your full profile.</p>
                       </motion.div>
                     ) : (
                       <motion.div key="declined" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={arrive}>
                         <Pill>You declined</Pill>
-                        <p className="mt-2 text-small text-ink-2">Nothing about you was shared with Patron, and they weren&apos;t told why.</p>
+                        <p className="mt-2 text-small text-ink-2">Nothing about you was shared with the team at Patron, and they weren&apos;t told why.</p>
                       </motion.div>
                     )}
                   </AnimatePresence>
@@ -217,7 +217,7 @@ export function StepYes({ requirements }: { requirements: Requirement[] }) {
                     <LevelBar level={topLevel} />
                     <span className={cx("text-label font-medium", topLevel >= 2 ? "text-moss-ink" : "text-ink-3")}>{LEVEL_WORD[topLevel]} on the top requirement</span>
                   </span>
-                  <span className="text-label text-ink-3">{answer === "declined" ? "Patron doesn't share why." : answer === "approved" ? "Patron can now open the quotes and links from Maya's public work." : "Free to ask. The name shows only after a yes."}</span>
+                  <span className="text-label text-ink-3">{answer === "declined" ? "Patron doesn't share why." : answer === "approved" ? "The team at Patron can now open the quotes and links from Maya's public work." : "Free to ask. The name shows only after a yes."}</span>
                 </div>
               </div>
             </div>

@@ -101,7 +101,7 @@ export function Closing() {
           <Door href="/ocs" title="I'm at the career office" icon={IconLandmark} line="See startups, roles and intros in counts, with no student named." className="sm:col-span-2" />
         </div>
       </div>
-      <p className="mt-14 border-t border-hairline pt-5 text-label text-ink-3">Patron is a proof of concept. Maya, Patron, the job post and the career office&apos;s numbers are made up to show how it works. The two recordings are real runs of Patron, on made-up students and a made-up startup.</p>
+      <p className="mt-14 border-t border-hairline pt-5 text-label text-ink-3">Patron is a proof of concept. Maya, the sample startup, the job post and the career office&apos;s numbers are made up to show how it works. The two recordings are real runs of Patron, on made-up students and a made-up startup.</p>
     </section>
   );
 }
