@@ -12,11 +12,10 @@ export function PilotHeader({ session }: { session: PilotSession | null }) {
         </Link>
         {session ? (
           <div className="flex items-center gap-4 text-small">
-            <Link href="/demo" className="text-ink-2 hover:text-ink">Demo</Link>
             <Link href={dashboardPath(session)} className="font-medium text-ink hover:underline">Dashboard</Link>
             <form action="/api/auth/logout" method="post"><button className="text-ink-2 hover:text-ink" type="submit">Sign out</button></form>
           </div>
-        ) : <Link href="/demo" className="rounded-full border border-line px-4 py-1.5 text-small font-medium text-ink-2 hover:text-ink">Demo</Link>}
+        ) : null}
       </div>
     </header>
   );
