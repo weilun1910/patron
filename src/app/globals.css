@@ -64,9 +64,9 @@
  */
 @theme static {
   /*
-   * Night: the dark ground, used behind the homepage film and as the ground of a dark band (`bg-night`). Every dark
-   * surface on the homepage is mixed from this one value (the glass, the top bar, the shade on the film), so
-   * changing it here changes them all. See `.night` below for the type and panels that go on it.
+   * Night: the navy dark ground of the dashboards and inner pages, and of a dark band (`bg-night`). The /demo film and
+   * story page don't use it. Their casts, dimming, glass and transitions use the warm charcoal `--color-film`, set in
+   * src/components/home/home.css for that page only. See `.night` below for the type and panels that go on night.
    */
   --color-night: #101b2b;
 
