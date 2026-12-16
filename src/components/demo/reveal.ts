@@ -81,11 +81,11 @@ export function mayaVisible(off: readonly string[], excluded: readonly string[])
 /**
  * The shortlist as a founder may read it. Maya is on it only while she is published and at least one reason still
  * rests on work she left visible. Her card has nothing to open until `revealed`, which is an approved intro for
- * this role. Nobody is added and the order is kept.
+ * this role. Nobody else can say yes, so every other card is the anonymous one. Nobody is added and the order is kept.
  */
 export function founderShortlist(shortlist: SampleCandidate[], published: boolean, seen: Seen, revealed = false): SampleCandidate[] {
   return shortlist.flatMap((candidate) => {
-    if (candidate.id !== MAYA_CARD.id) return [candidate];
+    if (candidate.id !== MAYA_CARD.id) return [anonymousCard(candidate)];
     if (!published) return [];
     const card = onlyVisible(candidate, seen);
     if (!card.why.length) return [];

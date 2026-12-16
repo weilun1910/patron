@@ -19,8 +19,9 @@ import type { FitLevel, Requirement, RequirementResult, RoleType } from "@/core/
 import { eligibility, type EligibilityStartup, type FilterReason } from "@/match/eligibility";
 import { evidenceCeiling } from "@/match/levels";
 import { orderingScore, qualification, rankAndSelect, shortfall as whyShort } from "@/match/score";
-import { ARTIFACTS, CANDIDATES, EDGES, EVIDENCE, OTHERS, REQUIREMENTS, STARTUP, WORK_IDS, type SampleCandidate, type SampleEvidence } from "../home/sample";
+import { ARTIFACTS, CANDIDATES, EDGES, EVIDENCE, OTHERS, REQUIREMENTS, STARTUP, WORK_IDS, type SampleCandidate } from "../home/sample";
 import { SHORTLIST_SIZE, type Edits } from "../home/walkthrough";
+import { founderCard } from "./anonymous";
 
 export type MatchOptions = {
   published: boolean;
@@ -221,10 +222,12 @@ export function candidateCard(switches: Switches): SampleCandidate | null {
   return shown.evidence.size ? cardFor(shown) : null;
 }
 
-/** The card with everything that opens after a yes taken out. */
+/**
+ * The card with everything that opens after a yes taken out: titles, quotes, and every exact count or detail in its
+ * lines, which are swapped for the versions written in ./anonymous.ts. The card it is given is left as it was.
+ */
 export function anonymousCard(card: SampleCandidate): SampleCandidate {
-  const locked = (item: SampleEvidence): SampleEvidence => ({ ...item, title: item.sourceType, quote: null });
-  return { ...card, why: card.why.map((line) => ({ ...line, evidence: line.evidence.map(locked) })) };
+  return founderCard(card);
 }
 
 /* ---------- the founder's note ---------- */
@@ -276,7 +279,7 @@ interface Read {
 function courseRead(written: Level[], noteOn: boolean): Read {
   const levels = written.map((l) => (l.requirementId === NOTE.requirementId && !noteOn ? { ...l, level: COUNTED } : l));
   const note = (l: Level) => (l.requirementId === NOTE.requirementId ? (noteOn ? COURSE.held : COURSE.counted) : l.level > 0 ? COURSE.notes[l.requirementId] ?? "" : NOT_SHOWN);
-  return { alias: COURSE_ALIAS, levels, card: { id: COURSE.id, alias: COURSE_ALIAS, headline: COURSE.headline, why: COURSE.why, levels: levels.map((l) => ({ ...l, note: note(l) })), gaps: COURSE.gaps } };
+  return { alias: COURSE_ALIAS, levels, card: anonymousCard({ id: COURSE.id, alias: COURSE_ALIAS, headline: COURSE.headline, why: COURSE.why, levels: levels.map((l) => ({ ...l, note: note(l) })), gaps: COURSE.gaps }) };
 }
 
 /** Everyone but Candidate A, in the order Patron read them. None of them can say yes, so nothing of theirs opens. */

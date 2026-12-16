@@ -4,6 +4,7 @@
  * published, and a draft isn't searched before its requirements are checked.
  */
 import { describe, expect, it } from "vitest";
+import { founderCard } from "@/components/demo/anonymous";
 import { demoHref, studentEntry } from "@/components/demo/links";
 import { matchDemo } from "@/components/demo/matching";
 import { MAYA_CARD, founderShortlist, mayaVisible, onlyVisible } from "@/components/demo/reveal";
@@ -374,8 +375,9 @@ describe("what a founder may read about Maya", () => {
     const before = JSON.stringify(visible.anonymous);
     for (const line of MAYA_CARD.why) for (const e of line.evidence) expect(before).not.toContain(e.quote!);
     for (const word of [STUDENT.name, STUDENT.first, STUDENT.email, "clinic-scheduler"]) expect(before).not.toContain(word);
-    // The reasons themselves are the same ones, so the founder still reads why.
-    expect(visible.anonymous!.why.map((line) => line.text)).toEqual(MAYA_CARD.why.map((line) => line.text));
+    // The same reasons in the same order, each in the words written for before a yes, so the founder still reads why.
+    expect(visible.anonymous!.why).toHaveLength(MAYA_CARD.why.length);
+    expect(visible.anonymous!.why.map((line) => line.text)).toEqual(founderCard(MAYA_CARD).why.map((line) => line.text));
 
     const listed = (revealed: boolean) => founderShortlist(CANDIDATES, true, visible, revealed)[0].why.flatMap((line) => line.evidence.map((e) => e.quote));
     expect(listed(false)).toEqual([null, null, null]);

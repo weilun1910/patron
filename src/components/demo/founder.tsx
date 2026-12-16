@@ -18,6 +18,7 @@ import { Avatar } from "../faces";
 import { Button, EmptyState, Field, LEVEL_WORD, LevelBar, LinkButton, Pill, Redacted, SampleTag, TextArea, TextInput, cx, roleTypeWord } from "../ui";
 import { ErrorNote, Segmented, Toggle } from "../ui-client";
 import { LEFT_OUT, POST_INTRO, POST_LINES, ROLE, STUDENT, WEIGHT_WORD, type SampleCandidate } from "../home/sample";
+import { founderCard } from "./anonymous";
 import type { DemoPerson } from "./graph";
 import { demoHref } from "./links";
 import { MiniBars, NOT_AVAILABLE, PartLabel, Reasons, TextLink, type Act, type DemoSearch } from "./parts";
@@ -304,10 +305,12 @@ function CandidateTabs({ ids, candidates, selected, onSelect }: { ids: string; c
   );
 }
 
-function Detail({ candidate, requirements, state, role, person, act }: { candidate: SampleCandidate; requirements: Requirement[]; state: DemoState; role: PostedRole; person: DemoPerson; act: Act }) {
-  const asked = candidate.id === MAYA_CARD.id;
+function Detail({ candidate: given, requirements, state, role, person, act }: { candidate: SampleCandidate; requirements: Requirement[]; state: DemoState; role: PostedRole; person: DemoPerson; act: Act }) {
+  const asked = given.id === MAYA_CARD.id;
   const sees: FounderSees = asked ? founderSees(state, role.id) : "nothing";
   const open = sees === "revealed";
+  // Only Candidate A after a yes for this role keeps the full card. Everyone else, D included, gets the written one.
+  const candidate = open ? given : founderCard(given);
   return (
     <>
       <div className="flex items-center justify-between gap-3">

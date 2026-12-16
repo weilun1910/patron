@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { SAMPLE_OPEN_TO, openToCovers, type SampleOpenTo, type SampleRoleState, type SampleState } from "@/core/patron-sample";
+import type { EvidencePreview } from "@/core/types";
 import { IconCheck, IconDocument } from "../icons";
 import { Raised } from "../kit";
 import { InfoTip } from "../kit/info-tip";
@@ -19,7 +20,7 @@ import { Segmented, rise } from "../ui-client";
 import { STARTUP } from "../home/sample";
 import { changeSample } from "./store";
 import {
-  JANE, RESUME_LINES, SOURCE_LABELS, addResume, answerIntro, canApprove, introRoles, janeCard, janeStanding, janeWork, notLinked, resumeImpact,
+  JANE, RESUME_LINES, SOURCE_LABELS, addResume, anonymous, answerIntro, canApprove, introRoles, janeCard, janeStanding, janeWork, notLinked, resumeImpact,
   setExcludedSources, setExcludedWork, setOpenTo, setPublished, type ResumeImpact,
 } from "./workflow";
 
@@ -166,23 +167,30 @@ export function StudentPreview({ state }: { state: SampleState }) {
       </EmptyState>
     );
   }
+  // The words on the card are the ones a founder reads before a yes. The titles, quotes and links behind the reveal
+  // come from Jane's own card, filtered by her switches.
   const card = janeCard(state);
+  const safe = card ? anonymous(card) : null;
   const searched = state.roles.filter((r) => r.searched);
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <PreviewCard
         name={JANE.name}
         email={JANE.email}
-        headline={card?.headline ?? "No work is included in matching right now."}
-        bullets={card?.why.map((line) => line.text) ?? []}
-        evidence={(card?.why ?? []).flatMap((line, i) => line.evidence.map((e, j) => ({
-          evidenceId: `sample-${i}-${j}`,
-          kind: (["shipped", "customer_work", "measured_result"] as const)[i] ?? "built",
-          trust: e.trust,
-          description: e.description,
-          sourceType: e.sourceType,
-          revealed: { title: e.title, url: null, locator: "", quote: e.quote ?? "", claim: line.text },
-        })))}
+        headline={safe?.headline ?? "No work is included in matching right now."}
+        bullets={safe?.why.map((line) => line.text) ?? []}
+        evidence={(card?.why ?? []).flatMap((line, i) => line.evidence.flatMap((e, j): EvidencePreview[] => {
+          // anonymous keeps every reason and piece of evidence in place, so the same position is the same evidence.
+          const shown = safe?.why[i]?.evidence[j];
+          return shown ? [{
+            evidenceId: `sample-${i}-${j}`,
+            kind: (["shipped", "customer_work", "measured_result"] as const)[i] ?? "built",
+            trust: shown.trust,
+            description: shown.description,
+            sourceType: shown.sourceType,
+            revealed: { title: e.title, url: null, locator: "", quote: e.quote ?? "", claim: line.text },
+          }] : [];
+        }))}
         links={(card?.why ?? []).flatMap((line) => line.evidence.map((e) => ({ title: e.title, url: null })))}
         work={janeWork(state).map((w) => ({ ...w, url: null }))}
       />

@@ -52,6 +52,17 @@ describe("sample workflow", () => {
     expect(founderSees(state, SAMPLE_ROLE_ID)).toBe("anonymous");
   });
 
+  it("shows Jane the same words before a yes that a founder reads, with her own card kept for after", () => {
+    for (const state of [INITIAL_SAMPLE, setExcludedSources(INITIAL_SAMPLE, ["s1"])]) {
+      const card = janeCard(state)!;
+      const safe = anonymous(card);
+      const words = JSON.stringify([safe.headline, ...safe.why.flatMap((line) => [line.text, ...line.evidence.map((e) => e.description)])]);
+      for (const exact of ["three clinics", "six shifts", "18%", "300+", "a year"]) expect(words).not.toContain(exact);
+      expect(safe.why.map((line) => line.evidence.length)).toEqual(card.why.map((line) => line.evidence.length));
+      expect(card.why.some((line) => line.evidence.some((e) => e.quote))).toBe(true);
+    }
+  });
+
   it("lets Jane approve only while published, and reveals only what she shows now", () => {
     const hidden = setPublished(requested(), false);
     expect(canApprove(hidden, SAMPLE_ROLE_ID)).toBe(false);

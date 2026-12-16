@@ -48,7 +48,7 @@ export function DemoHeader() {
               {active?.id === role.id && <motion.span layoutId="demo-active-role" className="absolute inset-0 rounded-full bg-raised shadow-lift" transition={settle} />}
               <span className="relative sm:hidden">{role.short}</span><span className="relative hidden sm:inline">{role.label}</span>
               {count ? <span className="relative grid h-[18px] min-w-[18px] place-items-center rounded-full bg-ember px-1 text-[11px] font-semibold text-on-ink">
-                {count}<span className="sr-only"> intro {count === 1 ? "request" : "requests"} waiting for Maya</span>
+                {count}<span className="sr-only"> intro {count === 1 ? "request" : "requests"} waiting for the student</span>
               </span> : null}
             </Link>;
           })}

@@ -143,17 +143,23 @@ function plainPreview(model: FlowModel, hidden: Set<string>): { evidence: Eviden
 
 const MAYA_KINDS = ["shipped", "customer_work", "measured_result"] as const;
 
-/** Maya's card is the one a founder gets as Candidate A, so her preview is built from the same reasons. */
+/**
+ * Maya's card is the one a founder gets as Candidate A, so her preview is built from the same reasons. The words are
+ * the anonymous card's, which is what a founder reads before her yes. The titles stay locked until she switches to after.
+ */
 function mayaPreview(visible: MayaVisible): { evidence: EvidencePreview[]; links: PreviewLink[] } {
   const evidence: EvidencePreview[] = [];
   const links: PreviewLink[] = [];
-  for (const line of visible.reasons) {
+  const safe = visible.anonymous?.why ?? [];
+  visible.reasons.forEach((line, i) => {
     const at = MAYA_CARD.why.findIndex((w) => w.text === line.text);
-    for (const e of line.evidence) {
-      evidence.push({ evidenceId: `demo-${evidence.length}`, kind: MAYA_KINDS[at] ?? "built", trust: e.trust, description: e.description, sourceType: e.sourceType, revealed: null });
+    line.evidence.forEach((e, j) => {
+      const shown = safe[i]?.evidence[j];
+      if (!shown) return;
+      evidence.push({ evidenceId: `demo-${evidence.length}`, kind: MAYA_KINDS[at] ?? "built", trust: shown.trust, description: shown.description, sourceType: shown.sourceType, revealed: null });
       links.push({ title: e.title, url: null });
-    }
-  }
+    });
+  });
   return { evidence, links };
 }
 
@@ -168,8 +174,8 @@ export function StudentPreview({ state, person, name, visible, act }: { state: D
         <PreviewCard
           name={name}
           email={EMAIL[person]}
-          headline={person === "maya" ? visible.headline : "Work and skills backed by evidence from linked sources."}
-          bullets={person === "maya" ? visible.reasons.map((line) => line.text) : model.signals.filter((s) => (model.into.get(s.id) ?? []).some((edge) => !hidden.has(edge.from))).map((s) => s.label)}
+          headline={person === "maya" ? (visible.anonymous?.headline ?? visible.headline) : "Work and skills backed by evidence from linked sources."}
+          bullets={person === "maya" ? (visible.anonymous?.why.map((line) => line.text) ?? []) : model.signals.filter((s) => (model.into.get(s.id) ?? []).some((edge) => !hidden.has(edge.from))).map((s) => s.label)}
           evidence={card.evidence}
           links={card.links}
           work={model.work.filter((w) => !hidden.has(w.id)).map((w) => ({ id: w.id, type: w.type, label: w.label, url: null }))}

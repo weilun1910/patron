@@ -17,6 +17,7 @@ import {
   hasMust, openToCovers, tidyEdits,
   type SampleEdits, type SampleIntroMove, type SampleIntroStatus, type SampleOpenTo, type SampleRoleState, type SampleRoleType, type SampleState,
 } from "@/core/patron-sample";
+import { founderCard } from "../demo/anonymous";
 import { matchDemo, type MatchOptions } from "../demo/matching";
 import { ARTIFACTS, CANDIDATES, EDGES, EVIDENCE, NODES, OTHERS, REQUIREMENTS, SOURCES, STARTUP, type SampleCandidate } from "../home/sample";
 import type { ArtifactLite, EvidenceLite } from "../student/profile-model";
@@ -91,9 +92,12 @@ export function janeWork(state: SampleState): Array<{ id: string; type: string; 
   return NODES.filter((n) => shown.work.has(n.id)).map((n) => ({ id: n.id, type: n.type, label: n.label }));
 }
 
-/** A card with everything that opens after a yes taken out: titles become the kind of source, quotes go. */
+/**
+ * A card with everything that opens after a yes taken out: titles become the kind of source, quotes go, and each
+ * line is the version written for a founder before a yes. The same helper as the demo's.
+ */
 export function anonymous(card: SampleCandidate): SampleCandidate {
-  return { ...card, why: card.why.map((line) => ({ ...line, evidence: line.evidence.map((e) => ({ ...e, title: e.sourceType, quote: null })) })) };
+  return founderCard(card);
 }
 
 /** Jane's sources as her screens name them. */
