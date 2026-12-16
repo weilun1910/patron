@@ -1,14 +1,16 @@
 # Yale pilot sign-in
 
-The homepage opens the Students, Startups and OCS sign-in pages. The separate `/demo` page keeps the original homepage walkthrough and shows read-only sample dashboard screens. Live dashboard workflows require sign-in.
+The homepage opens the Students, Startups and OCS sign-in pages. The separate `/demo` page keeps the original homepage film and walkthrough. Its role pages are a fictional prototype that opens on Maya, with Omar as a separate profile under "Viewing as". Live dashboard workflows require sign-in.
 
 ## Try the samples
 
-Use `jane.doe@yale.edu` for Students, `john.doe@patron.com` for Startups, or `jack.doe@yale.edu` for OCS. Each opens its own fictional sample without sending email. Changes stay in the current browser and can be reset from any sample dashboard. The sample uses the public walkthrough's example work and shortlist. It never grants access to real dashboard routes or data.
+Use `jane.doe@yale.edu` for Students, `john.doe@patron.com` for Startups, or `jack.doe@yale.edu` for OCS. Each opens its own fictional dashboard at `/sample` without sending email. Jane stands in for the walkthrough's Candidate A and can add a prepared resume that Patron read ahead of time. Matching uses only the choices made with controls and prewritten readings of the sample work. Intros are asked for and answered per role, and the OCS counts follow them. Changes stay in the current browser, apart from `/demo`, and Reset on any sample dashboard puts them back to the start. The sample never grants access to real dashboard routes or data.
 
 For live sign-in, Students and OCS need an exact `@yale.edu` address. OCS also requires approval in the configured list. Startups use a company email. Patron rejects common personal mailbox domains and sends a single-use link to verify inbox control. Domain filtering cannot establish whether a domain belongs to a company. Links expire after 15 minutes and create seven-day sessions.
 
 A verified company email opens the non-sample workspace with the same domain or can create one. Everyone with a verified address at that domain shares access. Duplicate workspaces for a domain need administrator cleanup. Existing sample profiles and matching logic are unchanged.
+
+A new student or startup lands on a setup page that shows the signed-in email and a way to sign out and use another one. The top bar shows Dashboard once that account has a dashboard. OCS always has one.
 
 ## Vercel setup
 
