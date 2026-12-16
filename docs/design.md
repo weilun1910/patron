@@ -70,11 +70,25 @@ Choosing between them: if you can act on it or open it, it is raised. If it is q
 The story page at `/demo` (the home page in the rest of this guide) opens on Felix's footage, and the footage is warm. Night is a navy. With night around it the footage looked like it was sitting in a blue frame, and Felix said the two tints "just clash so much". So the story page has a dark of its own, `--color-film` (`#1a1611`), a warm charcoal. It is the film swatch in the "Patron Blue and Copper / Design guide" frame.
 
 - `--color-film` is set in `src/components/home/home.css` on `html:has(.hv2-page)`. Only the story page has `.hv2-page`, so `/demo/student`, `/demo/startup`, `/demo/ocs` and every signed-in page stay on night.
-- Every dark surface on the story page is mixed from it. That means the shade and the lift on the film, the smoked glass of the picture and the two doors, the top bar over the film and over a dark band, the dark bands themselves, and the page's own ground.
-- A cast shadow there is `--hv2-cast`, the same charcoal taken most of the way to black. Use it under a panel and behind white words on the film. Plain black and the ink both read colder than the footage.
+- The dark grounds on the story page are mixed from it. That means the film panel, the top bar over a dark band, the dark bands themselves, and the page's own ground. The film hero has a cool tone of its own, and "The film hero's glass" below covers it.
+- A cast shadow on a band is `--hv2-cast`, the same charcoal taken most of the way to black. Plain black and the ink both read colder than the footage. Inside the film hero the cast is `#06080a`.
 - The greys for type on the film are paper mixed toward the film, at 90, 80 and 70 percent paper for `ink-2`, `ink-3` and `ink-4`. Each is about as light as the night grey it replaces, and the charcoal is a little darker than night, so no text lost contrast.
 - The footage is left as it was. The filter on `.hv2-film-shot` is the grade, and it didn't change. Neither did the film's size or its framing. Only what sits over the footage and around it changed.
-- Copper stays apricot (`#ffb875`) on the film, links and focus rings stay blue, and the logo stays Yale Blue.
+- Copper stays apricot (`#ffb875`) on the film and the logo stays Yale Blue. Links and focus rings stay blue, apart from a role door in the film hero, whose focus ring is copper (see below).
+
+### The film hero's glass
+
+This is a local version to compare against the original. It covers the film hero on `/demo` and nothing else. Felix found saturated blue buttons on the film "too much and too inelegant", and asked for a little blue or copper in the ambiance so the highlighted parts make sense. So the doors stay smoked glass, and the blue is only in small details. The Figma source is the [Patron Film Light demo guide in the Matching System file](https://www.figma.com/design/IhPwYV5PJPMJDdyG6nArpn/Matching-System?node-id=65-383), with the hero at node `65:184` and the role component set at `65:183`.
+
+- The glass is `--hv2-smoke` (`#131820`). It is 52 percent on the two doors, 58 percent on the picture and 48 percent on the top bar while the bar is over the film. A door under the pointer or the keyboard is `#222932` at 60 percent. The blur is the same as before.
+- The detail colour is `--hv2-mineral` (`#a9c0d4`), a pale mineral blue. The edge of the picture and the hairline under the bar use it at 20 percent. A door's edge uses it at 34 percent, and at 78 percent on hover and focus.
+- A door's person or building icon is mineral. Its arrow is mineral at 70 percent, and at full strength on hover and focus. The small arrows on the three links are mineral too. The words stay white.
+- A door with keyboard focus also gets a 2px copper outline (`#ffb875`), 2px away from its edge.
+- The film's shade keeps its three gradients and takes `#0e131a`. The lift on the blacks is `#1c2633` at 24 percent. The grade on the footage, its brightness, saturation and blur are the same as before.
+- The glass casts `#06080a` at 60 percent, and white words on the film cast it at 40 percent. The ivory line inside the top of the glass stays.
+- In the four steps, a finished step has a mineral ring at 78 percent and a full mineral icon, and the rail drawn down from it is mineral at 78 percent. A waiting step has a mineral ring at 34 percent and an icon at 70 percent. Only the step lit right now is copper, so the picture ends with copper on the last step alone. With reduced motion it opens that way.
+- On a phone the picture sits on paper. There a finished step is slate and the lit step is the paper's copper, which both read well on paper.
+- `--color-film` stays `#1a1611`. The dark bands, the bar over a dark band and the page's ground keep it, and no navy comes back.
 
 To check it, open `/demo` and scroll from the hero to the end. Do it again at phone width, and once more with reduced motion on, where the film holds on its still.
 
