@@ -1,4 +1,11 @@
 import Link from "next/link";
+import { IconArrowRight, IconBuilding, IconLandmark, IconPerson } from "@/components/icons";
+
+const roles = [
+  { label: "Students", href: "/login/students", Icon: IconPerson },
+  { label: "Startups", href: "/login/startups", Icon: IconBuilding },
+  { label: "OCS", href: "/login/ocs", Icon: IconLandmark },
+];
 
 export default function Home() {
   return (
@@ -8,14 +15,20 @@ export default function Home() {
         <p className="mt-3 text-lead text-ink-2">Choose how you want to sign in.</p>
       </div>
       <nav aria-label="Sign in by role" className="grid gap-3">
-        {([ ["Students", "/login/students"], ["Startups", "/login/startups"], ["OCS", "/login/ocs"] ] as const).map(([label, href]) => (
-          <Link key={href} href={href} className="rounded-full bg-ink px-6 py-4 text-center text-heading font-semibold text-on-ink transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink">
+        {roles.map(({ label, href, Icon }) => (
+          <Link
+            key={href}
+            href={href}
+            className="group flex items-center gap-4 rounded-card bg-raised px-6 py-4 text-heading font-semibold text-ink shadow-raise transition-colors hover:bg-ember-soft/50 hover:ring-1 hover:ring-ember/50 focus-visible:bg-ember-soft/50 focus-visible:rounded-card! motion-reduce:transition-none"
+          >
+            <Icon className="size-6 text-ember" />
             {label}
+            <IconArrowRight className="ml-auto size-5 text-ink-4 group-hover:text-ember group-focus-visible:text-ember" />
           </Link>
         ))}
       </nav>
       <div className="mt-5 flex justify-center">
-        <Link href="/demo" className="rounded-full border border-line px-5 py-2 text-small font-medium text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink">
+        <Link href="/demo" className="rounded-full border border-line px-5 py-2 text-small font-medium text-ink-2 hover:border-ember hover:text-ember focus-visible:rounded-full!">
           Demo
         </Link>
       </div>

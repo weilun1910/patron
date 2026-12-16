@@ -94,8 +94,8 @@ function WorkBody({ model, id, hidden, readOnly, busy, onToggle, onUpdate }: { m
     <div>
       {editing ? (
         <div className="space-y-2">
-          <input value={label} onChange={(e) => setLabel(e.target.value)} className="h-10 w-full rounded-control border border-line bg-raised px-3 font-medium focus:border-ink focus:outline-none" />
-          <textarea value={summary} onChange={(e) => setSummary(e.target.value)} className="min-h-24 w-full rounded-control border border-line bg-raised px-3 py-2 text-small leading-relaxed focus:border-ink focus:outline-none" />
+          <input value={label} onChange={(e) => setLabel(e.target.value)} className="h-10 w-full rounded-control border border-ink-4/80 bg-raised px-3 font-medium focus:border-ember focus:outline-none" />
+          <textarea value={summary} onChange={(e) => setSummary(e.target.value)} className="min-h-24 w-full rounded-control border border-ink-4/80 bg-raised px-3 py-2 text-small leading-relaxed focus:border-ember focus:outline-none" />
           <div className="flex gap-2">
             <Button
               variant="primary"

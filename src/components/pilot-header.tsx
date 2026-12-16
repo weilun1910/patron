@@ -15,7 +15,7 @@ export function PilotHeader({ session }: { session: PilotSession | null }) {
         </div>
         {session ? (
           <div className="flex items-center gap-4 text-small">
-            <Link href={dashboardPath(session)} className="font-medium text-ink hover:underline">Dashboard</Link>
+            <Link href={dashboardPath(session)} className="font-medium text-ember hover:underline">Dashboard</Link>
             <form action="/api/auth/logout" method="post"><button className="text-ink-2 hover:text-ink" type="submit">Sign out</button></form>
           </div>
         ) : null}

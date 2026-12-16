@@ -30,14 +30,15 @@ export function RoleTag({ who }: { who: Who }) {
 function Badge({ n, target }: { n: number; target: RefObject<HTMLElement | null> }) {
   const calm = useCalm();
   const { scrollYProgress } = useScroll({ target, offset: ["start 0.66", "start 0.52"] });
-  const backgroundColor = useTransform(scrollYProgress, [0, 1], ["#f5f8fc", "#00356b"]);
-  const color = useTransform(scrollYProgress, [0, 1], ["#51657b", "#f5f8fc"]);
-  const borderColor = useTransform(scrollYProgress, [0, 1], ["#b8c7d8", "#00356b"]);
+  // Switch the numeral and its fill together so they never fade through the same grey.
+  const backgroundColor = useTransform(scrollYProgress, (p) => p < 0.5 ? "var(--color-paper)" : "var(--color-ember-ink)");
+  const color = useTransform(scrollYProgress, (p) => p < 0.5 ? "var(--color-ink-3)" : "var(--color-paper)");
+  const borderColor = useTransform(scrollYProgress, (p) => p < 0.5 ? "var(--color-line)" : "var(--color-ember-ink)");
   const shape = "grid size-8 shrink-0 place-items-center rounded-full border text-small font-semibold tabular-nums";
   // With less motion asked for, every badge is simply filled. A separate element, so no scroll-driven colour is left on it.
   if (calm) {
     return (
-      <span aria-hidden className={cx(shape, "border-ink bg-ink text-paper")}>
+      <span aria-hidden className={cx(shape, "border-ember-ink bg-ember-ink text-paper")}>
         {n}
       </span>
     );
@@ -92,7 +93,7 @@ export function Chapter({ n, who, title, lead, children }: { n: number; who: Who
  */
 export function Panel({ caption, info, action, children, className, flush, replay }: { caption: string; info?: string; action?: React.ReactNode; children: React.ReactNode; className?: string; flush?: boolean; replay?: Replay & { done: boolean } }) {
   return (
-    <div data-panel className={cx("rounded-[14px] border border-hairline bg-sunken/45", className)}>
+    <div data-panel className={cx("day rounded-[14px] border border-hairline bg-sunken/45", className)}>
       <div className="flex min-h-11 items-center gap-2 border-b border-hairline px-4 sm:px-5">
         <span className="min-w-0 truncate text-label font-medium text-ink-2">{caption}</span>
         {info && <InfoTip label={`About ${caption}`}>{info}</InfoTip>}
@@ -181,13 +182,13 @@ export function Reset({ onClick, label }: { onClick: () => void; label: string }
 /** A way into one side of the app. */
 export function Door({ href, title, line, icon: Icon, className }: { href: string; title: string; line: string; icon?: IconComponent; className?: string }) {
   return (
-    <Link href={href} className={cx("group block rounded-card border border-line bg-raised p-4 transition-colors hover:border-ink", className)}>
+    <Link href={href} className={cx("group block rounded-card border border-line bg-raised p-4 transition-colors hover:border-ember", className)}>
       <span className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-2 font-semibold text-ink">
           {Icon ? <Icon className="size-4 shrink-0 text-ink-2" /> : null}
           {title}
         </span>
-        <IconArrowRight className="size-4 text-ink-3 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-ink" />
+        <IconArrowRight className="size-4 text-ink-3 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-ember" />
       </span>
       <span className="mt-1 block text-small text-ink-2">{line}</span>
     </Link>

@@ -2,23 +2,23 @@
 
 /* Patron design tokens, using Yale Blue and cool neutral surfaces. */
 @theme {
-  --color-paper: #f5f8fc;
-  --color-surface: #fcfdff;
+  --color-paper: #f6f7f9;
+  --color-surface: #fcfdfe;
   --color-raised: #ffffff;
-  --color-sunken: #e9eff6;
-  --color-hairline: #d7e1ec;
-  --color-line: #b8c7d8;
-  --color-ink: #00356b;
-  --color-ink-2: #394f65;
-  --color-ink-3: #51657b;
-  --color-ink-4: #9aacc0;
+  --color-sunken: #ebeff4;
+  --color-hairline: #dde2e9;
+  --color-line: #b5bfcc;
+  --color-ink: #191e26;
+  --color-ink-2: #475261;
+  --color-ink-3: #596676;
+  --color-ink-4: #667181;
   /* Text on an ink fill (the primary button's label) and on a moss fill (the approve button's). Both fills are
      light on night, so there these turn to the night ground. */
-  --color-on-ink: #f5f8fc;
+  --color-on-ink: var(--color-paper);
   --color-on-moss: #ffffff;
-  --color-ember: #286dc0;
-  --color-ember-soft: #e2efff;
-  --color-ember-ink: #195591;
+  --color-ember: #2463c5;
+  --color-ember-soft: #e4eeff;
+  --color-ember-ink: #00356b;
   --color-moss: #55701c;
   --color-moss-soft: #eaf0d9;
   --color-moss-ink: #3b5010;
@@ -49,8 +49,8 @@
   --radius-control: 8px;
   --radius-card: 12px;
 
-  --shadow-float: 0 1px 2px rgb(0 53 107 / 0.05), 0 12px 32px -4px rgb(0 53 107 / 0.14);
-  --shadow-lift: 0 1px 0 rgb(0 53 107 / 0.03), 0 2px 8px -2px rgb(0 53 107 / 0.08);
+  --shadow-float: 0 1px 2px rgb(25 30 38 / 0.05), 0 12px 32px -4px rgb(25 30 38 / 0.14);
+  --shadow-lift: 0 1px 0 rgb(25 30 38 / 0.03), 0 2px 8px -2px rgb(25 30 38 / 0.08);
 
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -65,7 +65,7 @@
    * surface on the homepage is mixed from this one value (the glass, the top bar, the shade on the film), so
    * changing it here changes them all. See `.night` below for the type and panels that go on it.
    */
-  --color-night: #00356b;
+  --color-night: #101b2b;
 
   /*
    * Display sizes, all set in the serif (`font-serif`, weight 400). A page's or a section's own heading is the
@@ -109,16 +109,16 @@
   --text-numeral-lg--letter-spacing: -0.028em;
 
   /* Floor: a band a step below the paper, where a set of raised cards stands (`bg-floor`). */
-  --color-floor: #efede4;
+  --color-floor: #eff2f5;
 
   /* Raise: a white card you can act on. The shadow does the border's job, so a raised card has no border. */
-  --shadow-raise: 0 0 0 1px rgb(0 53 107 / 0.07), 0 1px 1px rgb(0 53 107 / 0.03), 0 4px 10px -4px rgb(0 53 107 / 0.1);
+  --shadow-raise: 0 0 0 1px rgb(25 30 38 / 0.07), 0 1px 1px rgb(25 30 38 / 0.03), 0 4px 10px -4px rgb(25 30 38 / 0.1);
   /* The same card under the pointer, when clicking it goes somewhere. */
-  --shadow-raise-hover: 0 0 0 1px rgb(0 53 107 / 0.1), 0 2px 4px rgb(0 53 107 / 0.04), 0 14px 28px -10px rgb(0 53 107 / 0.18);
+  --shadow-raise-hover: 0 0 0 1px rgb(25 30 38 / 0.1), 0 2px 4px rgb(25 30 38 / 0.04), 0 14px 28px -10px rgb(25 30 38 / 0.18);
   /* Well: cut into the surface it is on, for evidence and records. Goes with `bg-sunken`. */
-  --shadow-well: inset 0 1px 2px rgb(0 53 107 / 0.08), inset 0 0 0 1px rgb(0 53 107 / 0.04);
+  --shadow-well: inset 0 1px 2px rgb(25 30 38 / 0.08), inset 0 0 0 1px rgb(25 30 38 / 0.04);
   /* The floor's own top and bottom edge. */
-  --shadow-floor: inset 0 1px 0 rgb(0 53 107 / 0.06), inset 0 -1px 0 rgb(0 53 107 / 0.04);
+  --shadow-floor: inset 0 1px 0 rgb(25 30 38 / 0.06), inset 0 -1px 0 rgb(25 30 38 / 0.04);
 
   /* The corner where the paper sheet comes up over the night ground. The same 28px as the home page's bands. */
   --radius-sheet: 28px;
@@ -145,23 +145,24 @@
  *
  * `raised` is a clear step lighter than `sunken`, so the chosen chip shows on its track and a button on a well.
  * `on-ink` and `on-moss` turn dark, because an ink or moss fill is light here. Slate and rust keep their meaning
- * in lighter tints, and rust leans red so it stays apart from ember.
- * Anything that re-points these by hand instead of using `.day` has to list every one of them.
+ * in lighter tints.
  */
-.night {
-  --color-ink: #f5f8fc;
-  --color-ink-2: rgb(245 248 252 / 0.84);
-  --color-ink-3: rgb(245 248 252 / 0.66);
-  --color-ink-4: rgb(245 248 252 / 0.42);
-  --color-hairline: rgb(245 248 252 / 0.12);
-  --color-line: rgb(245 248 252 / 0.22);
+.night,
+html:has(.hv2-full):not([data-bar="page"]) body > header,
+html:has(.hv2-page) body > footer {
+  --color-ink: var(--color-paper);
+  --color-ink-2: #dbe2ec;
+  --color-ink-3: #becada;
+  --color-ink-4: #a6b6cb;
+  --color-hairline: rgb(246 247 249 / 0.12);
+  --color-line: rgb(246 247 249 / 0.22);
   --color-on-ink: var(--color-night);
   --color-on-moss: var(--color-night);
-  --color-surface: rgb(245 248 252 / 0.055);
-  --color-raised: rgb(245 248 252 / 0.12);
-  --color-sunken: rgb(245 248 252 / 0.08);
+  --color-surface: rgb(246 247 249 / 0.055);
+  --color-raised: rgb(246 247 249 / 0.12);
+  --color-sunken: rgb(246 247 249 / 0.08);
   --color-ember: #83bdff;
-  --color-ember-soft: rgb(40 109 192 / 0.36);
+  --color-ember-soft: rgb(36 99 197 / 0.36);
   --color-ember-ink: #a5d0ff;
   --color-moss: #a9c567;
   --color-moss-soft: rgb(169 197 103 / 0.17);
@@ -171,27 +172,29 @@
   --color-rust: #f48e88;
   --color-rust-soft: rgb(244 142 136 / 0.17);
 }
+/* Resolve the light values at build time so a popover inside night gets the same colours as the page. */
 .day {
-  --color-ink: #00356b;
-  --color-ink-2: #394f65;
-  --color-ink-3: #51657b;
-  --color-ink-4: #9aacc0;
-  --color-hairline: #d7e1ec;
-  --color-line: #b8c7d8;
-  --color-on-ink: #f5f8fc;
-  --color-on-moss: #ffffff;
-  --color-surface: #fcfdff;
-  --color-raised: #ffffff;
-  --color-sunken: #e9eff6;
-  --color-ember-soft: #e2efff;
-  --color-ember-ink: #195591;
-  --color-moss: #55701c;
-  --color-moss-soft: #eaf0d9;
-  --color-moss-ink: #3b5010;
-  --color-slate: #4a5b6e;
-  --color-slate-soft: #e5e9ee;
-  --color-rust: #b4432e;
-  --color-rust-soft: #f6e2dc;
+  --color-ink: theme(--color-ink);
+  --color-ink-2: theme(--color-ink-2);
+  --color-ink-3: theme(--color-ink-3);
+  --color-ink-4: theme(--color-ink-4);
+  --color-hairline: theme(--color-hairline);
+  --color-line: theme(--color-line);
+  --color-on-ink: theme(--color-on-ink);
+  --color-on-moss: theme(--color-on-moss);
+  --color-surface: theme(--color-surface);
+  --color-raised: theme(--color-raised);
+  --color-sunken: theme(--color-sunken);
+  --color-ember: theme(--color-ember);
+  --color-ember-soft: theme(--color-ember-soft);
+  --color-ember-ink: theme(--color-ember-ink);
+  --color-moss: theme(--color-moss);
+  --color-moss-soft: theme(--color-moss-soft);
+  --color-moss-ink: theme(--color-moss-ink);
+  --color-slate: theme(--color-slate);
+  --color-slate-soft: theme(--color-slate-soft);
+  --color-rust: theme(--color-rust);
+  --color-rust-soft: theme(--color-rust-soft);
 }
 /* The type takes the scope's ink. In the base layer, so a text colour class on the same element still wins. */
 @layer base {
@@ -220,7 +223,7 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-ink);
+  outline: 2px solid var(--color-ember);
   outline-offset: 2px;
   border-radius: 6px;
 }
@@ -249,7 +252,7 @@ select {
   }
 }
 .reading {
-  background-image: linear-gradient(100deg, transparent 30%, rgb(40 109 192 / 0.13) 50%, transparent 70%);
+  background-image: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--color-ember) 13%, transparent) 50%, transparent 70%);
   background-size: 220% 100%;
   background-repeat: no-repeat;
   animation: patron-read 1.5s linear infinite;

@@ -56,7 +56,7 @@ export function ProfileExplorer({
               <div className="space-y-2">
                 {model.sources.map((source) => <Raised key={source.id} className="p-3.5">
                   <div className="flex items-start justify-between gap-3">
-                    <button type="button" className="min-w-0 text-left font-medium text-ink hover:underline" onClick={() => onOpen({ kind: "source", id: source.id })}>{source.label}</button>
+                    <button type="button" className="min-w-0 text-left font-medium text-ink hover:text-ember hover:underline" onClick={() => onOpen({ kind: "source", id: source.id })}>{source.label}</button>
                     {!readOnly && <Toggle on={source.readAllowed} onChange={(v) => onToggleSource?.(source.id, v)} label={`Allow Patron to read ${source.label}`} />}
                   </div>
                   <p className="mt-1 text-label text-ink-3">{source.readAllowed ? "Reading allowed" : "Reading off"}</p>
@@ -74,14 +74,14 @@ export function ProfileExplorer({
                   <div className="flex items-start justify-between gap-4">
                     <div className="min-w-0">
                       <p className="text-label text-ink-3">{WORK_WORD[work.type] ?? "Work"}</p>
-                      <button type="button" className="mt-1 text-left font-semibold text-ink hover:underline" onClick={() => onOpen({ kind: "work", id: work.id })}>{work.label}</button>
+                      <button type="button" className="mt-1 text-left font-semibold text-ink hover:text-ember hover:underline" onClick={() => onOpen({ kind: "work", id: work.id })}>{work.label}</button>
                     </div>
                     {!readOnly && <Toggle on={!hidden.has(work.id)} disabled={unavailableWork?.has(work.id)} onChange={(v) => onToggleWork?.(work.id, v)} label={`Include ${work.label} in matching`} />}
                   </div>
                   {work.summary && <p className="mt-2 text-small text-ink-2">{work.summary}</p>}
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                     <span className="text-label text-ink-3">{unavailableWork?.has(work.id) ? "Turn on a source to include this work" : hidden.has(work.id) ? "Excluded from matching" : "Included in matching"}</span>
-                    <button type="button" className="text-small font-medium text-ink underline underline-offset-2" onClick={() => onOpen({ kind: "work", id: work.id })}>View evidence</button>
+                    <button type="button" className="text-small font-medium text-ember underline hover:text-ember-ink underline-offset-2" onClick={() => onOpen({ kind: "work", id: work.id })}>View evidence</button>
                   </div>
                 </Raised>)}
                 {!model.work.length && emptyWork}

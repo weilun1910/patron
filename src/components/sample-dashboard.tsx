@@ -81,7 +81,7 @@ export function SampleDashboard({ role, tab }: { role: PilotRole; tab: string })
   try { state = parseSampleState(stored); } catch { /* Use defaults. */ }
   const nav = <nav aria-label="Sample dashboard tabs" className="flex gap-1 overflow-x-auto">
     {SAMPLE_TABS[role].map((item) => <Link key={item} href={`/sample/${role}?tab=${item}`} aria-current={item === tab ? "page" : undefined}
-      className={`shrink-0 border-b-2 px-3 py-3 text-small font-medium ${item === tab ? "border-ink text-ink" : "border-transparent text-ink-3 hover:text-ink"}`}>
+      className={`shrink-0 border-b-2 px-3 py-3 text-small font-medium ${item === tab ? "border-ember text-ember-ink" : "border-transparent text-ink-3 hover:text-ink"}`}>
       {tabNames[item]}
     </Link>)}
   </nav>;
@@ -121,7 +121,7 @@ export function SampleDashboard({ role, tab }: { role: PilotRole; tab: string })
       </Panel>}
       {role === "students" && tab === "preferences" && <Panel title="What you want next">
         <label className="flex flex-col gap-2 text-small font-medium">Open to
-          <select className="rounded-control border border-line bg-raised px-3 py-2" value={state.openTo} onChange={(e) => save({ openTo: e.target.value })}>
+          <select className="rounded-control border border-ink-4/80 bg-raised px-3 py-2" value={state.openTo} onChange={(e) => save({ openTo: e.target.value })}>
             <option>Internship</option><option>Full-time role</option><option>Either</option>
           </select>
         </label>
@@ -182,9 +182,9 @@ export function SampleDashboard({ role, tab }: { role: PilotRole; tab: string })
       </div>}
       <footer className="mt-8 flex flex-wrap items-center gap-4 border-t border-hairline pt-5 text-small">
         <span className="text-ink-3">Sample views</span>
-        {(Object.keys(roleNames) as PilotRole[]).map((r) => <Link key={r} href={`/sample/${r}`} className="font-medium text-ink underline">{roleNames[r]}</Link>)}
+        {(Object.keys(roleNames) as PilotRole[]).map((r) => <Link key={r} href={`/sample/${r}`} className="font-medium text-ember underline hover:text-ember-ink">{roleNames[r]}</Link>)}
         <Button variant="quiet" onClick={() => save({}, true)}>Reset sample</Button>
-        <Link href="/" className="text-ink-2 underline">Home</Link>
+        <Link href="/" className="text-ember underline hover:text-ember-ink">Home</Link>
       </footer>
     </Board>
   </main>;

@@ -247,7 +247,7 @@ export function MatchFunnel({
     const transition = reduce ? { duration: 0 } : { ...arrive, delay: (rank[d.i] % 12) * 0.018 };
     if (row === 3) {
       return (
-        <motion.span key={d.i} layoutId={`${id}-${d.i}`} transition={transition} className="grid size-6 place-items-center rounded-full bg-ember text-[11px] font-semibold leading-none text-white" title={d.alias ?? undefined}>
+        <motion.span key={d.i} layoutId={`${id}-${d.i}`} transition={transition} className="grid size-6 place-items-center rounded-full bg-ember text-[11px] font-semibold leading-none text-on-ink" title={d.alias ?? undefined}>
           {d.alias ? letter(d.alias) : ""}
         </motion.span>
       );

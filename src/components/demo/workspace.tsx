@@ -80,7 +80,7 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
   const search = runSample(requirements);
   const nav = <nav aria-label="Demo dashboard tabs" className="no-scrollbar flex items-center gap-1 overflow-x-auto">
     {tabs[role].map(([id, label]) => <Link key={id} href={href(role, id, person)} aria-current={tab === id ? "page" : undefined}
-      className={cx("shrink-0 border-b-2 px-3 py-2.5 text-small font-medium", tab === id ? "border-ink text-ink" : "border-transparent text-ink-3 hover:text-ink")}>{label}</Link>)}
+      className={cx("shrink-0 border-b-2 px-3 py-2.5 text-small font-medium", tab === id ? "border-ember text-ember-ink" : "border-transparent text-ink-3 hover:text-ink")}>{label}</Link>)}
   </nav>;
   const title = role === "student" ? who.name : role === "startup" ? STARTUP.name : "Yale OCS";
   return <>
@@ -128,7 +128,7 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
       </Panel>}
       {role === "student" && tab === "preferences" && <Panel title="What you want next" hint="Choose the opportunities you are open to.">
         <label className="flex flex-col gap-2 text-small font-medium">Open to
-          <select className="max-w-sm rounded-control border border-line bg-raised px-3 py-2" value={state.openTo} onChange={(e) => update({ ...state, openTo: e.target.value })}>
+          <select className="max-w-sm rounded-control border border-ink-4/80 bg-raised px-3 py-2" value={state.openTo} onChange={(e) => update({ ...state, openTo: e.target.value })}>
             <option>Internship</option><option>Full-time</option><option>Either</option>
           </select>
         </label>
@@ -162,10 +162,10 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
             e.currentTarget.reset();
           }
         }}>
-          <label className="block text-small font-medium">Role title<input name="title" required className="mt-1 block w-full rounded-control border border-line bg-raised px-3 py-2" /></label>
-          <label className="block text-small font-medium">Job post<textarea name="text" required className="mt-1 block min-h-28 w-full rounded-control border border-line bg-raised px-3 py-2" /></label>
+          <label className="block text-small font-medium">Role title<input name="title" required className="mt-1 block w-full rounded-control border border-ink-4/80 bg-raised px-3 py-2" /></label>
+          <label className="block text-small font-medium">Job post<textarea name="text" required className="mt-1 block min-h-28 w-full rounded-control border border-ink-4/80 bg-raised px-3 py-2" /></label>
           <Button type="submit" variant="primary">Save draft</Button>
-          <Link href={href("startup", "roles", person)} className="ml-4 text-small underline">All roles</Link>
+          <Link href={href("startup", "roles", person)} className="ml-4 text-small text-ember underline hover:text-ember-ink">All roles</Link>
         </form>
       </Panel>}
       {role === "startup" && tab === "role" && draft && <Panel title={draft.title} hint="Draft role"><p className="whitespace-pre-wrap text-ink-2">{draft.text}</p></Panel>}
@@ -173,12 +173,12 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
         <Panel title={ROLE.title} hint="Review the requirements and see who clears the bar.">
           <div className="space-y-3">{requirements.map((r) => <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-3">
             <p className="max-w-xl text-body text-ink">{r.text}</p>
-            <select aria-label={`Priority for ${r.text}`} value={r.kind} className="rounded-control border border-line bg-raised px-3 py-2 text-small"
+            <select aria-label={`Priority for ${r.text}`} value={r.kind} className="rounded-control border border-ink-4/80 bg-raised px-3 py-2 text-small"
               onChange={(e) => {
                 if (e.target.value === "nice" && r.kind === "must" && requirements.filter((x) => x.kind === "must").length === 1) return;
                 update({ ...state, edits: { ...state.edits, [r.id]: { ...state.edits[r.id], kind: e.target.value as "must" | "nice" } } });
               }}><option value="must">Must have</option><option value="nice">Nice to have</option></select>
-            <select aria-label={`Weight for ${r.text}`} value={r.weight} className="rounded-control border border-line bg-raised px-3 py-2 text-small"
+            <select aria-label={`Weight for ${r.text}`} value={r.weight} className="rounded-control border border-ink-4/80 bg-raised px-3 py-2 text-small"
               onChange={(e) => update({ ...state, edits: { ...state.edits, [r.id]: { ...state.edits[r.id], weight: Number(e.target.value) } } })}>
               {[1, 2, 3].map((n) => <option key={n} value={n}>{WEIGHT_WORD[n]}</option>)}
             </select>

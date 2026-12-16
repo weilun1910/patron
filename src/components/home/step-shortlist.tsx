@@ -126,10 +126,10 @@ function Tabs({ ids, candidates, selected, onSelect, seen }: { ids: string; cand
               aria-controls={`${ids}-panel`}
               tabIndex={active ? 0 : -1}
               onClick={() => onSelect(c.id)}
-              className={cx("w-[240px] shrink-0 rounded-card border bg-surface p-3.5 text-left transition-colors duration-150 lg:w-full", active ? "border-ink" : "border-hairline hover:border-line")}
+              className={cx("w-[240px] shrink-0 rounded-card border bg-surface p-3.5 text-left transition-colors duration-150 lg:w-full", active ? "border-ember" : "border-hairline hover:border-line")}
             >
               <span className="flex items-center gap-2.5">
-                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-ember text-[11px] font-semibold text-white">{letter(c.alias)}</span>
+                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-ember text-[11px] font-semibold text-on-ink">{letter(c.alias)}</span>
                 <span className="text-small font-semibold text-ink">{c.alias}</span>
                 <span className="flex-1" />
                 <MiniBars levels={c.levels.map((l) => l.level)} />

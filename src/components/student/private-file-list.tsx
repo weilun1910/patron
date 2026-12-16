@@ -62,7 +62,7 @@ export function PrivateFileList({ studentId, repoId, fullName, onDone, onBack }:
               {list.wouldRead.map((path) => (
                 <li key={path}>
                   <label className="flex cursor-pointer items-center gap-2.5 px-3.5 py-2">
-                    <input type="checkbox" checked={!off.has(path)} onChange={() => flip(path)} className="size-4 shrink-0 accent-[#1c1b19]" />
+                    <input type="checkbox" checked={!off.has(path)} onChange={() => flip(path)} className="size-4 shrink-0 accent-ember" />
                     <span className={cx("min-w-0 flex-1 truncate font-mono text-[12px]", off.has(path) ? "text-ink-4 line-through" : "text-ink")}>{path}</span>
                   </label>
                 </li>

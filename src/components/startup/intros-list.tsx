@@ -425,7 +425,7 @@ function EndPanel({ intro, requirements, onCancel }: { intro: FounderIntro; requ
             type="button"
             aria-pressed={by === e.value}
             onClick={() => setBy(e.value)}
-            className={cx("min-h-8 rounded-full border px-3 py-1 text-small font-medium transition-colors", by === e.value ? "border-ink bg-ink text-on-ink" : "border-line bg-raised text-ink hover:border-ink-3")}
+            className={cx("min-h-8 rounded-full border px-3 py-1 text-small font-medium transition-colors", by === e.value ? "border-ember bg-ember-soft text-ember-ink" : "border-line bg-raised text-ink hover:border-ink-3")}
           >
             {e.label}
           </button>
@@ -462,7 +462,7 @@ function AboutSelect({ id, value, onChange, requirements }: { id: string; value:
       <label className="mt-2.5 block text-label text-ink-3" htmlFor={id}>
         Which part of the role was it about?
       </label>
-      <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className="mt-1 h-8 w-full max-w-[360px] truncate rounded-full border border-line bg-raised px-3 text-small text-ink-2 focus:border-ink">
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className="mt-1 h-8 w-full max-w-[360px] truncate rounded-full border border-ink-4/80 bg-raised px-3 text-small text-ink-2 focus:border-ember">
         <option value="">Not about one requirement</option>
         {requirements.map((r) => (
           <option key={r.id} value={r.id}>

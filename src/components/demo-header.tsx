@@ -34,7 +34,7 @@ export function DemoHeader() {
         </Link>
         <nav aria-label="Demo roles" className="order-4 flex h-9 items-center rounded-full bg-sunken p-0.5 sm:order-none">
           {roles.map((role) => <Link key={role.id} href={`/demo/${role.id}?person=${person}`} aria-current={active?.id === role.id ? "page" : undefined}
-            className={cx("relative grid h-8 place-items-center whitespace-nowrap rounded-full px-2 text-small font-medium transition-colors sm:px-3.5", active?.id === role.id ? "text-ink" : "text-ink-3 hover:text-ink-2")}>
+            className={cx("relative grid h-8 place-items-center whitespace-nowrap rounded-full px-2 text-small font-medium transition-colors sm:px-3.5", active?.id === role.id ? "text-ember-ink" : "text-ink-3 hover:text-ink-2")}>
             {active?.id === role.id && <motion.span layoutId="demo-active-role" className="absolute inset-0 rounded-full bg-raised shadow-lift" transition={settle} />}
             <span className="relative sm:hidden">{role.short}</span><span className="relative hidden sm:inline">{role.label}</span>
           </Link>)}
@@ -50,11 +50,11 @@ export function DemoHeader() {
           {(close) => <div className="px-2 py-2">
             <p className="px-2 pb-1 text-label font-medium text-ink-3">{active.id === "student" ? "Students" : "Startups"}</p>
             {active.id === "student" ? DEMO_PEOPLE.map((p) => <Link key={p.id} href={`/demo/student?person=${p.id}`} onClick={close}
-              className={cx("block rounded-control px-3 py-2 text-small font-medium text-ink hover:bg-sunken", p.id === person && "bg-sunken")}>{p.name}</Link>)
-              : <button type="button" onClick={close} className="w-full rounded-control bg-sunken px-3 py-2 text-left text-small font-medium text-ink">{active.name}</button>}
+              className={cx("block rounded-control px-3 py-2 text-small font-medium", p.id === person ? "bg-ember-soft text-ember-ink" : "text-ink hover:bg-sunken")}>{p.name}</Link>)
+              : <button type="button" onClick={close} className="w-full rounded-control bg-ember-soft px-3 py-2 text-left text-small font-medium text-ember-ink">{active.name}</button>}
           </div>}
         </Popover></div>}
-        <Link href="/" className="order-3 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-line px-3 py-1.5 text-small font-medium text-ink hover:bg-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink sm:order-none">
+        <Link href="/" className="order-3 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-line px-3 py-1.5 text-small font-medium text-ink hover:bg-sunken focus-visible:rounded-full! sm:order-none">
           <IconArrowLeft className="size-4" /> Back to sign-in
         </Link>
       </div>

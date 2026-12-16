@@ -62,7 +62,7 @@ export function Mark({ children, i = 3 }: { children: React.ReactNode; i?: numbe
 /** The way one step back, above a title: "All startups" in a layout's header, "All roles" on a page's own header row. */
 export function BackLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <Link href={href} className="group -mx-1.5 inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-sm px-1.5 text-small font-medium text-ink-3 transition-colors hover:text-ink">
+    <Link href={href} className="group -mx-1.5 inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-sm px-1.5 text-small font-medium text-ink-3 transition-colors hover:text-ember">
       <IconArrowLeft className="size-3.5 transition-transform duration-200 ease-out-soft group-hover:-translate-x-0.5 motion-reduce:transform-none" />
       {children}
     </Link>
@@ -287,7 +287,7 @@ export function raisedClass({ lift, on, extra }: { lift?: boolean; on?: boolean;
   return cx(
     // The page's focus ring rounds what it is on to 6px (globals.css). A card keeps its own corner under it.
     "rounded-card bg-raised focus-visible:rounded-card!",
-    on ? "shadow-raise ring-2 ring-ink" : "shadow-raise",
+    on ? "shadow-raise ring-2 ring-ember" : "shadow-raise",
     lift && "transition-[box-shadow,translate] duration-200 ease-out-soft hover:-translate-y-0.5 hover:shadow-raise-hover active:translate-y-0 active:shadow-raise motion-reduce:translate-none motion-reduce:transition-none",
     extra,
   );

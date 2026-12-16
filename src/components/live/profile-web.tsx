@@ -374,7 +374,7 @@ export function ProfileWeb({
             aria-label={focusable ? `${plainText(n.label)}, ${quotes} ${quotes === 1 ? "quote" : "quotes"}` : undefined}
             aria-describedby={isKept && note ? `${noteId}-proof` : undefined}
             className={cx(
-              "group absolute rounded-[10px] border bg-surface outline-none transition-[border-color,box-shadow] duration-300 focus-visible:z-20 focus-visible:ring-2 focus-visible:ring-ink/15",
+              "group absolute rounded-[10px] border bg-surface outline-none transition-[border-color,box-shadow] duration-300 focus-visible:z-20 focus-visible:ring-2 focus-visible:ring-ember",
               // The one card on a brief stage is outlined in ink at rest; anywhere else the kept card gets a quieter edge.
               hot ? "border-ember/60" : isKept && fade > 0.3 ? (brief ? "border-ink" : "border-ink/40") : brief ? "border-line" : "border-hairline",
               focusable && "hover:z-20",

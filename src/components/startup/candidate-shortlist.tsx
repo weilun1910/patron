@@ -64,7 +64,7 @@ export function CandidateShortlist({
           return (
             <Arrive as="li" key={c.id} i={first + i}>
               <button type="button" onClick={() => pick(c.id)} aria-pressed={on} className={raisedClass({ lift: true, extra: "relative block w-full p-4 text-left" })}>
-                {on ? <motion.span layoutId={`shortlist-on-${ring}`} transition={settle} className="pointer-events-none absolute inset-0 rounded-card ring-2 ring-ink" /> : null}
+                {on ? <motion.span layoutId={`shortlist-on-${ring}`} transition={settle} className="pointer-events-none absolute inset-0 rounded-card ring-2 ring-ember" /> : null}
                 <span className="flex items-center gap-3">
                   {c.revealed ? (
                     <Avatar name={c.revealed.name} photo={c.revealed.photo} size={28} />
@@ -484,7 +484,7 @@ function Feedback({ c, requirements }: { c: FounderCandidate; requirements: Requ
               type="button"
               aria-pressed={verdict === value}
               onClick={() => setVerdict(value)}
-              className={cx("h-9 rounded-full border px-4 text-small font-medium transition-colors", verdict === value ? "border-ink bg-ink text-on-ink" : "border-line bg-raised text-ink hover:border-ink-3")}
+              className={cx("h-9 rounded-full border px-4 text-small font-medium transition-colors", verdict === value ? "border-ember bg-ember-soft text-ember-ink" : "border-line bg-raised text-ink hover:border-ink-3")}
             >
               {label}
             </button>
@@ -497,7 +497,7 @@ function Feedback({ c, requirements }: { c: FounderCandidate; requirements: Requ
             <div className="pt-4">
               <TextArea value={reason} maxLength={400} onChange={(e) => setReason(e.target.value)} placeholder={verdict === "not_a_fit" ? "What was missing? One line is enough." : "What stood out? One line is enough."} className="min-h-16 text-small" />
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <select value={about} onChange={(e) => setAbout(e.target.value)} aria-label="Which requirement is this about" className="h-8 max-w-full truncate rounded-full border border-line bg-raised px-3 text-small text-ink-2 focus:border-ink focus:outline-none sm:max-w-[300px]">
+                <select value={about} onChange={(e) => setAbout(e.target.value)} aria-label="Which requirement is this about" className="h-8 max-w-full truncate rounded-full border border-ink-4/80 bg-raised px-3 text-small text-ink-2 focus:border-ember focus:outline-none sm:max-w-[300px]">
                   <option value="">Not about one requirement</option>
                   {requirements.map((r) => (
                     <option key={r.id} value={r.id}>

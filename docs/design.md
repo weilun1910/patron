@@ -1,21 +1,22 @@
 # Patron - design guide for the code
 
-The visual source of truth is the Figma file "Matching System" (page "Design guide"). This is the same guide, written for whoever is building a screen.
+For the Yale pilot, use the colours in the "Patron Blue / Design guide" frame on the "Design guide" page of the "Matching System" Figma file. The frame keeps the original Hanken Grotesk and Newsreader type. The app keeps Mallory and Yale 2024 or YaleNew, with the fallbacks listed below. Both use JetBrains Mono for raw data.
 
 ## The look
 
-A cool paper page, Yale Blue ink, blue accents and generous space. Minimal and grown-up. No gradients, no glow, no frosted glass, no emoji, no cartoon shapes.
+Use charcoal type on cool paper. Keep Yale Blue for the logo and selected details. Minimal and grown-up. No gradients, no glow, no frosted glass, no emoji, no cartoon shapes.
 
-Inner pages use "the mix", which Felix chose on 9 Dec 2026. A page opens on the dark ground with its title in white. A paper sheet comes up over it with a round corner. On the paper, the things you can act on are raised cards. The home page has its own look (a film hero) and shares the same tokens.
+Inner pages use "the mix", which Felix chose on 9 Dec 2026. A page opens on the dark ground with its title in white. A paper sheet comes up over it with a round corner. On the paper, the things you can act on are raised cards. The film at the top of the demo uses the same colours.
 
 There are two kinds of page, and the first thing to decide is which one you are building. A page that tells a story (the home page, the privacy page) is grand: each section is its own place with its own ground, a heading large enough to own it and big serif numerals. A page someone works in (everything a student, a founder or the career office opens to get something done) is a tool: a short night header that names where you are, and then a dense working page on the first screen. "Tool pages" below is the rule for those, and most inner pages are tools.
 
 - **Colour** (Tailwind names from `src/app/globals.css`): `paper` is the page, `floor` a step below it, `surface` flat cards, `raised` raised cards, inputs and floating panels, `sunken` wells and hover. `hairline` borders, `line` stronger borders. `ink`, `ink-2`, `ink-3`, `ink-4` for text from strongest to faintest.
-- **Night** (`bg-night`, `#00356b`) is the one dark ground. It uses Yale Blue. Never define a second dark. Put the class `night` on a dark block and the ink, border and surface tokens re-point to their light-on-dark values, so the same classes work inside it. `day` puts them back for something that stays lit on the dark: a menu, a drawer, a sample screen. Text on an ink fill uses `on-ink` (`text-on-ink`) and text on a moss fill uses `on-moss`. Both turn dark on night, where those fills are the light ones. Don't write `text-paper` or `text-white` for them.
-- **Ember** (`ember`, `ember-soft`, `ember-ink`) is the blue highlight on a screen: the count the page led to, the person who is waiting, the mark on a kept quote. Pick one. Never a button colour.
+- **Night** (`bg-night`, `#101b2b`) is the one dark ground. Never define a second dark. Put the class `night` on a dark block and the ink, border and surface tokens re-point to their light-on-dark values, so the same classes work inside it. `day` puts them back for something that stays lit on the dark: a menu, a drawer, a sample screen. Text on an ink fill uses `on-ink` (`text-on-ink`) and text on a moss fill uses `on-moss`. Both turn dark on night, where those fills are the light ones. Don't write `text-paper` or `text-white` for them.
+- Use **blue** (`ember`, `#2463c5`) for links and focus rings. A switch uses it when on and goes back to `line` when off. Use `ember-soft` (`#e4eeff`) behind a kept quote or a selected name. The darker `ember-ink` (`#00356b`) keeps the words on that background easy to read.
+- The sign-in page gives each role the same white card with a blue icon and a charcoal label. Hovering or focusing on a role brings up a light blue tint. Demo stays separate below the three choices.
 - **Moss** means a student's yes, or evidence Patron read itself. Don't spend it on a status every row shares. If every startup in a list is verified, say so once for the list and mark only the one that isn't. **Slate** means an uploaded document. A **dashed grey outline** means self-described. **Rust** means decline, remove or an error.
 - **Shape**: cards `rounded-card` (12), controls `rounded-control` (8), buttons and chips are pills, and the sheet's corner is `rounded-t-sheet` (28).
-- **Buttons**: the primary button is a Yale Blue pill, and a screen has one. On night it is the same pill in light, with dark type. Everything else is `secondary` (outlined) or `quiet`. `approve` (moss) is only for a student saying yes. `danger` (rust text) is for remove and decline.
+- **Buttons**: the primary button uses charcoal (`ink`, `#191e26`). Keep it to one per screen. On night it is the same pill in light, with dark type. Everything else is `secondary` (outlined) or `quiet`. `approve` (moss) is only for a student saying yes. `danger` (rust text) is for remove and decline.
 
 ## Type
 
@@ -179,7 +180,7 @@ A page is an opening and then a short stack of sections inside one `<main>`. Not
 **Things that trip people up**
 
 - There is no class merging. `className` on a kit piece is for spacing and layout only: never a background, a border, a shadow or a text size. If you need another look, add a variant to the kit.
-- A text field (`inputClass`, `<TextInput>`, `<TextArea>`) is its own focus ring: focused, its border turns ink and thickens to 2px, and the page's ring is off for it. Don't add an outline or a ring to one.
+- A text field (`inputClass`, `<TextInput>`, `<TextArea>`) is its own focus ring: focused, its border turns blue and thickens to 2px, and the page's ring is off for it. Don't add an outline or a ring to one.
 - A field with no border of its own, like a requirement line in the role editor, gives the focus ring to the card it is in: `<Raised on={writing}>`, and `focus-visible:outline-none!` on the field. Otherwise the ring is drawn tight around the words.
 - A note someone only reads, like "You've changed what you're looking for since this search", is a flat `<Card>` on the paper. A `<Well>` is for inside a raised card.
 - The sheet's top edge is drawn once, by the last night block above the paper: the top bar on a page with no opening, a layout's opening for its pages, or the page's own opening. `globals.css` hides the others, so never draw one yourself.
@@ -188,7 +189,7 @@ A page is an opening and then a short stack of sections inside one `<main>`. Not
 **On night**
 
 - Every token has a night value, so `Button`, `Pill`, `TrustChip`, `LevelBar` and `Redacted` need nothing extra there. `raised` is a clear step lighter than `sunken`, so a chosen chip shows on its track.
-- `paper`, `ember` and white stay the same on night. Use `paper` for a ground, never for text on an ink fill (that is `on-ink`, and `on-moss` on moss). White on ember is fine anywhere.
+- `paper` stays light on night. Blue gets lighter too, so use `text-on-ink` on a blue count badge to keep the number legible on either ground.
 - Re-point the tokens with `night` and `day` only. A rule that sets them by hand misses any token added later.
 
 ## Motion
@@ -229,4 +230,4 @@ Before a student approves an intro, a founder sees an alias ("Candidate A"), an 
 
 ## Yale typography and color
 
-The shared palette uses Yale Blue (#00356b). Yale 2024 and Mallory are selected when installed on the device. Georgia and Arial are the Yale-recommended fallbacks. For consistent web typography, obtain the appropriate licensed web fonts and add their @font-face declarations to globals.css. Yale’s font download requires university sign-in. See https://yaleidentity.yale.edu/guidelines/websites and https://yaleidentity.yale.edu/assets-and-templates.
+The logo stays Yale Blue (#00356b) on every background. Yale 2024 and Mallory are selected when installed on the device. Georgia and Arial are the Yale-recommended fallbacks. For consistent web typography, obtain the appropriate licensed web fonts and add their @font-face declarations to globals.css. Yale’s font download requires university sign-in. See https://yaleidentity.yale.edu/guidelines/websites and https://yaleidentity.yale.edu/assets-and-templates.
