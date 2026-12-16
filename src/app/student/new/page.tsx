@@ -2,6 +2,7 @@ import { Arrive } from "@/components/kit";
 import { Board, PanelHead, Strip } from "@/components/kit/tool";
 import { Card } from "@/components/ui";
 import { OnboardingForm } from "@/components/student/onboarding-form";
+import { SignedIn } from "@/components/pilot-header";
 import { dashboardPath, pageRole } from "@/server/pilot-auth";
 import { redirect } from "next/navigation";
 
@@ -49,21 +50,5 @@ export default async function NewStudent() {
         </div>
       </Board>
     </main>
-  );
-}
-
-/** Which verified email this profile will belong to, and a way to switch before making it. */
-function SignedIn({ email }: { email: string }) {
-  return (
-    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <span className="min-w-0 break-all">
-        Signed in as <span className="text-ink-2">{email}</span>
-      </span>
-      <form action="/api/auth/logout" method="post">
-        <button type="submit" className="min-h-8 rounded-sm font-medium text-ember hover:underline">
-          Sign out and use another email
-        </button>
-      </form>
-    </span>
   );
 }

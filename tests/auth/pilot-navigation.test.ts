@@ -5,7 +5,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { isValidElement } from "react";
+import { type ReactNode, isValidElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -35,6 +35,10 @@ vi.mock("@/server/pilot-auth", () => ({
     s.role === "students" ? (s.subjectId ? `/student/${s.subjectId}` : "/student/new") : s.role === "startups" ? (s.subjectId ? `/startup/${s.subjectId}` : "/startup/new") : "/ocs",
   pilotSession: async () => state.session,
 }));
+vi.mock("next/link", async () => {
+  const { createElement } = await import("react");
+  return { default: ({ href, children, ...rest }: { href: string; children?: ReactNode }) => createElement("a", { href, ...rest }, children) };
+});
 vi.mock("@/components/student/onboarding-form", () => ({ OnboardingForm: () => null }));
 vi.mock("@/components/startup/picker-add-startup", () => ({ AddStartupForm: () => null }));
 vi.mock("@/components/student/edit-details", () => ({ EditDetails: () => null }));
@@ -56,9 +60,17 @@ import NewStudent from "../../src/app/student/new/page";
 import NewStartup from "../../src/app/startup/new/page";
 import StudentLayout from "../../src/app/student/[id]/layout";
 import StartupLayout from "../../src/app/startup/[id]/layout";
+import { PilotHeader } from "../../src/components/pilot-header";
 
 const ROOT = path.resolve(__dirname, "../..");
-const FILES = ["src/app/student/new/page.tsx", "src/app/startup/new/page.tsx", "src/app/student/[id]/layout.tsx", "src/app/startup/[id]/layout.tsx"];
+const FILES = ["src/app/student/new/page.tsx", "src/app/startup/new/page.tsx", "src/app/student/[id]/layout.tsx", "src/app/startup/[id]/layout.tsx", "src/components/pilot-header.tsx"];
+const SIGN_OUT = /<form action="\/api\/auth\/logout" method="post">/;
+
+/** How many spans are still open where the first form starts. A form inside a span is invalid HTML. */
+function spansOpenAtForm(html: string): number {
+  const before = html.slice(0, html.indexOf("<form"));
+  return (before.match(/<span\b/g) ?? []).length - (before.match(/<\/span>/g) ?? []).length;
+}
 
 /** Every link and every bit of text in an element tree, without rendering the components in it. */
 type Found = { hrefs: string[]; text: string[]; eyebrows: number };
@@ -99,6 +111,18 @@ describe("first-run setup pages", () => {
     expect(html).toContain("after you approve an intro");
   });
 
+  it("puts the sign out form in a block, never inside a span", async () => {
+    for (const session of [
+      { email: "student@yale.edu", role: "students" as const, subjectId: null },
+      { email: "founder@acme.co", role: "startups" as const, subjectId: null },
+    ]) {
+      state.session = session;
+      const html = renderToStaticMarkup(await (session.role === "students" ? NewStudent() : NewStartup()));
+      expect(html).toMatch(/<div[^>]*><span[^>]*>Signed in as/);
+      expect(spansOpenAtForm(html)).toBe(0);
+    }
+  });
+
   it("sends a student who already has a profile to it", async () => {
     state.session = { email: "student@yale.edu", role: "students", subjectId: "stu_test" };
     await expect(NewStudent()).rejects.toThrow("REDIRECT /student/stu_test");
@@ -118,6 +142,39 @@ describe("first-run setup pages", () => {
   it("sends a founder whose domain already has a workspace to it", async () => {
     state.session = { email: "founder@acme.co", role: "startups", subjectId: "su_test" };
     await expect(NewStartup()).rejects.toThrow("REDIRECT /startup/su_test");
+  });
+});
+
+describe("pilot header", () => {
+  const header = (session: typeof state.session | null) => renderToStaticMarkup(PilotHeader({ session }));
+
+  it.each([
+    { email: "student@yale.edu", role: "students" as const, subjectId: null },
+    { email: "founder@acme.co", role: "startups" as const, subjectId: null },
+  ])("gives a new $role account sign out and no Dashboard link back to setup", (session) => {
+    const html = header(session);
+    expect(html).not.toContain("Dashboard");
+    expect(html).not.toMatch(/href="\/(student|startup)\/new"/);
+    expect(html).toMatch(SIGN_OUT);
+    expect(html).toContain("Sign out");
+    expect(spansOpenAtForm(html)).toBe(0);
+  });
+
+  it.each([
+    [{ email: "student@yale.edu", role: "students" as const, subjectId: "stu_test" }, "/student/stu_test"],
+    [{ email: "founder@acme.co", role: "startups" as const, subjectId: "su_test" }, "/startup/su_test"],
+    [{ email: "ocs@yale.edu", role: "ocs" as const, subjectId: null }, "/ocs"],
+  ])("links an account that has a dashboard to it", (session, href) => {
+    const html = header(session);
+    expect(html).toContain(`href="${href}"`);
+    expect(html).toContain("Dashboard");
+    expect(html).toMatch(SIGN_OUT);
+  });
+
+  it("shows no account controls before sign in", () => {
+    const html = header(null);
+    expect(html).not.toContain("Dashboard");
+    expect(html).not.toMatch(SIGN_OUT);
   });
 });
 
