@@ -237,10 +237,12 @@ export const NOTE = { text: "A shipped project has people using it outside a cou
 
 /**
  * The person the note is about. They built a web app for a course and only classmates used it. With the note on,
- * that use doesn't count as a result, so the requirement stops at Solid, which is the level the walkthrough gives.
- * With the note off it counts, and the level is Strong. They are never sent while the note is on.
+ * shipping needs use outside a course, so the requirement stops at Some sign and the must have isn't met. The
+ * walkthrough's own reading in ../home/sample.ts stays at Solid and isn't changed here. With the note off, use inside
+ * a course counts, and the level is Strong. They are never sent while the note is on.
  */
 const COURSE_ALIAS = "Candidate D";
+const HELD: FitLevel = 1;
 const COUNTED: FitLevel = 3;
 
 const COURSE: Pick<SampleCandidate, "id" | "headline" | "why" | "gaps"> & { held: string; counted: string; notes: Partial<Record<string, string>> } = {
@@ -277,7 +279,7 @@ interface Read {
 }
 
 function courseRead(written: Level[], noteOn: boolean): Read {
-  const levels = written.map((l) => (l.requirementId === NOTE.requirementId && !noteOn ? { ...l, level: COUNTED } : l));
+  const levels = written.map((l) => (l.requirementId === NOTE.requirementId ? { ...l, level: noteOn ? HELD : COUNTED } : l));
   const note = (l: Level) => (l.requirementId === NOTE.requirementId ? (noteOn ? COURSE.held : COURSE.counted) : l.level > 0 ? COURSE.notes[l.requirementId] ?? "" : NOT_SHOWN);
   return { alias: COURSE_ALIAS, levels, card: anonymousCard({ id: COURSE.id, alias: COURSE_ALIAS, headline: COURSE.headline, why: COURSE.why, levels: levels.map((l) => ({ ...l, note: note(l) })), gaps: COURSE.gaps }) };
 }

@@ -154,7 +154,7 @@ describe("unpublishing", () => {
 
   it("says the list is short without saying who left or why", () => {
     expect(run({ published: false }).shortfall).toBe(
-      `Only 2 of the 5 people Patron read closely cleared the bar, so this shortlist is shorter than three. Of those 5, 2 didn't show the must have "${REQUIREMENTS[1].text}" in work Patron could check.`,
+      `Only 2 of the 5 people Patron read closely cleared the bar, so this shortlist is shorter than three. Of those 5, 2 didn't show the must have "${REQUIREMENTS[0].text}" in work Patron could check.`,
     );
   });
 });
@@ -316,9 +316,21 @@ describe("the founder's note", () => {
     expect(REQUIREMENTS.find((r) => r.id === NOTE.requirementId)!.text).toContain("shipped");
   });
 
-  it("while on, keeps the course project at the walkthrough's level and off the list", () => {
+  it("while on, keeps the course project off the list and leaves the walkthrough's own reading as it was", () => {
     expect(written.map((l) => l.level)).toEqual([2, 2, 1, 0]);
     expect(listed()).not.toContain(D);
+  });
+
+  it("while on, reads use inside a course as some sign of shipping, short of the must have", () => {
+    const edits: Edits = { r1: { weight: 1 }, r2: { kind: "nice", weight: 1 }, r3: { kind: "nice", weight: 1 }, r4: { kind: "nice", weight: 1 } };
+    const on = run({ published: false, noteOn: true, edits });
+    expect(on.requirements.map((r) => [r.id, r.kind, r.weight])).toEqual([["r1", "must", 1], ["r2", "nice", 1], ["r3", "nice", 1], ["r4", "nice", 1]]);
+    expect(on.shortlist).toEqual([]);
+    expect(on.shortfall).toBe(`Nobody cleared the bar this time. 2 of the 5 people Patron read closely didn't show the must have "${REQUIREMENTS[0].text}" in work Patron could check.`);
+    // With the note off, the course project meets the must have, so one fewer person misses it.
+    const off = run({ published: false, noteOn: false, edits });
+    expect(off.shortlist).toEqual([]);
+    expect(off.shortfall).toBe(`Nobody cleared the bar this time. 1 of the 5 people Patron read closely didn't show the must have "${REQUIREMENTS[0].text}" in work Patron could check.`);
   });
 
   it("once off, reads the course project as shipped and sends that person", () => {
@@ -378,7 +390,7 @@ describe("editing the requirements", () => {
   it("names the most common gap when weights and a must have stop everyone", () => {
     const result = run({ edits: { r1: { weight: 1 }, r2: { weight: 1 }, r3: { weight: 1 }, r4: { weight: 3 } } });
     expect(result.shortlist).toEqual([]);
-    expect(result.shortfall).toBe(`Nobody cleared the bar this time. 2 of the 6 people Patron read closely didn't show the must have "${REQUIREMENTS[1].text}" in work Patron could check.`);
+    expect(result.shortfall).toBe(`Nobody cleared the bar this time. 2 of the 6 people Patron read closely didn't show the must have "${REQUIREMENTS[0].text}" in work Patron could check.`);
   });
 
   it("puts it down to the weights when there is no must have to name", () => {
