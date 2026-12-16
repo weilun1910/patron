@@ -316,12 +316,12 @@ function PublicEvidenceCard({ ev, model, shows, readOnly }: { ev: EvidenceLite; 
     <article className={ITEM}>
       <p className="font-medium text-ink">{ev.claim}</p>
       {context ? (
-        // The lines around the quote, with the quote itself marked in ember.
+        // The lines around the quote, with the quote itself marked in copper.
         <Well className={cx(QUOTE, "text-ink-3")}>
           {at >= 0 ? (
             <>
               {stripMarkup(context.slice(0, at))}
-              <mark className="rounded-[3px] bg-ember-soft px-0.5 text-ink">{stripMarkup(quote)}</mark>
+              <mark className="rounded-[3px] bg-copper-soft px-0.5 text-copper-ink">{stripMarkup(quote)}</mark>
               {stripMarkup(context.slice(at + quote.length))}
             </>
           ) : (

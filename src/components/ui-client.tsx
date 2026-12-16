@@ -85,7 +85,7 @@ export function Toggle({ on, onChange, label, disabled, size = "md" }: { on: boo
       style={{ width: w, height: h }}
     >
       <motion.span
-        className="absolute left-0.5 top-0.5 rounded-full bg-raised shadow-[0_1px_2px_rgb(25_30_38/0.25)]"
+        className="absolute left-0.5 top-0.5 rounded-full bg-raised shadow-[0_1px_2px_rgb(32_33_37/0.25)]"
         style={{ width: knob, height: knob }}
         animate={{ x: on ? w - knob - 4 : 0 }}
         transition={settle}
@@ -108,7 +108,7 @@ export function Segmented<T extends string>({ value, onChange, options, size = "
             type="button"
             aria-pressed={active}
             onClick={() => onChange(o.value)}
-            className={cx("relative rounded-full px-3 text-small font-medium transition-colors", active ? "text-ember-ink" : "text-ink-3 hover:text-ink-2")}
+            className={cx("relative rounded-full px-3 text-small font-medium transition-colors", active ? "text-copper" : "text-ink-3 hover:text-ink-2")}
           >
             {active ? <motion.span layoutId={`seg-${group}`} className="absolute inset-0 rounded-full bg-raised shadow-lift" transition={settle} /> : null}
             <span className="relative">{o.label}</span>
@@ -132,11 +132,11 @@ export function SubNav({ items }: { items: Array<{ href: string; label: string; 
           <Link
             key={it.href}
             href={it.href}
-            className={cx("relative -mb-px flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-small font-medium transition-colors in-data-[nav-at=foot]:mb-0 focus-visible:-outline-offset-2!", active ? "text-ember-ink" : "text-ink-3 hover:text-ink-2")}
+            className={cx("relative -mb-px flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-small font-medium transition-colors in-data-[nav-at=foot]:mb-0 focus-visible:-outline-offset-2!", active ? "text-copper" : "text-ink-3 hover:text-ink-2")}
           >
             {it.label}
             {it.count ? <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-ember px-1 text-[11px] font-semibold text-on-ink">{it.count}</span> : null}
-            {active ? <motion.span layoutId={`subnav-${group}`} className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-ember" transition={settle} /> : null}
+            {active ? <motion.span layoutId={`subnav-${group}`} className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-copper" transition={settle} /> : null}
           </Link>
         );
       })}

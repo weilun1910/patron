@@ -81,7 +81,7 @@ export function SampleDashboard({ role, tab }: { role: PilotRole; tab: string })
   try { state = parseSampleState(stored); } catch { /* Use defaults. */ }
   const nav = <nav aria-label="Sample dashboard tabs" className="flex gap-1 overflow-x-auto">
     {SAMPLE_TABS[role].map((item) => <Link key={item} href={`/sample/${role}?tab=${item}`} aria-current={item === tab ? "page" : undefined}
-      className={`shrink-0 border-b-2 px-3 py-3 text-small font-medium ${item === tab ? "border-ember text-ember-ink" : "border-transparent text-ink-3 hover:text-ink"}`}>
+      className={`shrink-0 border-b-2 px-3 py-3 text-small font-medium ${item === tab ? "border-copper text-copper" : "border-transparent text-ink-3 hover:text-ink"}`}>
       {tabNames[item]}
     </Link>)}
   </nav>;
@@ -165,7 +165,7 @@ export function SampleDashboard({ role, tab }: { role: PilotRole; tab: string })
         <div className="grid gap-4 md:grid-cols-3">
           <Tile title="Students" stats={[{ label: "Signed up", value: 1 }, { label: "Published", value: Number(state.published) }]} />
           <Tile title="Startups" stats={[{ label: "Active", value: 1 }, { label: "Roles", value: 1 }]} />
-          <Tile title="Intros" stats={[{ label: "Requested", value: 1 }, { label: "Approved", value: Number(state.intro === "approved") }]} />
+          <Tile title="Intros" stats={[{ label: "Requested", value: 1, accent: true }, { label: "Approved", value: Number(state.intro === "approved") }]} />
         </div>
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           <Panel title="From shortlist to hire"><Funnel steps={[

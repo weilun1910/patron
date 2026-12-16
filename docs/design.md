@@ -4,7 +4,7 @@ For the Yale pilot, use the colours in the "Patron Blue / Design guide" frame on
 
 ## The look
 
-Use charcoal type on cool paper. Keep Yale Blue for the logo and selected details. Minimal and grown-up. No gradients, no glow, no frosted glass, no emoji, no cartoon shapes.
+Use charcoal type on warm paper (`#f8f6f1`). Keep the logo Yale Blue and use copper to show which tab is open. Minimal and grown-up. No gradients, no glow, no frosted glass, no emoji, no cartoon shapes.
 
 Inner pages use "the mix", which Felix chose on 9 Dec 2026. A page opens on the dark ground with its title in white. A paper sheet comes up over it with a round corner. On the paper, the things you can act on are raised cards. The film at the top of the demo uses the same colours.
 
@@ -12,11 +12,12 @@ There are two kinds of page, and the first thing to decide is which one you are 
 
 - **Colour** (Tailwind names from `src/app/globals.css`): `paper` is the page, `floor` a step below it, `surface` flat cards, `raised` raised cards, inputs and floating panels, `sunken` wells and hover. `hairline` borders, `line` stronger borders. `ink`, `ink-2`, `ink-3`, `ink-4` for text from strongest to faintest.
 - **Night** (`bg-night`, `#101b2b`) is the one dark ground. Never define a second dark. Put the class `night` on a dark block and the ink, border and surface tokens re-point to their light-on-dark values, so the same classes work inside it. `day` puts them back for something that stays lit on the dark: a menu, a drawer, a sample screen. Text on an ink fill uses `on-ink` (`text-on-ink`) and text on a moss fill uses `on-moss`. Both turn dark on night, where those fills are the light ones. Don't write `text-paper` or `text-white` for them.
-- Use **blue** (`ember`, `#2463c5`) for links and focus rings. A switch uses it when on and goes back to `line` when off. Use `ember-soft` (`#e4eeff`) behind a kept quote or a selected name. The darker `ember-ink` (`#00356b`) keeps the words on that background easy to read.
-- The sign-in page gives each role the same white card with a blue icon and a charcoal label. Hovering or focusing on a role brings up a light blue tint. Demo stays separate below the three choices.
+- Use **blue** (`ember`, `#2463c5`) for links and focus rings. A switch uses it when on and goes back to `line` when off. Use `ember-soft` (`#e4eeff`) behind the selected name in a menu. The darker `ember-ink` (`#00356b`) keeps the words on that background easy to read.
+- **Copper** (`copper`, `#a64e14`) marks the active tab and the current step in the demo. On a dark background it turns apricot (`#ffb875`). Use `copper-soft` (`#f9e8d5`) behind a quote and `copper-ink` (`#824011`) for emphasis on that tint.
+- The sign-in page gives each role a white card with a copper icon and a charcoal label. Hovering or focusing on a role adds a light copper tint. Demo stays separate below the three choices.
 - **Moss** means a student's yes, or evidence Patron read itself. Don't spend it on a status every row shares. If every startup in a list is verified, say so once for the list and mark only the one that isn't. **Slate** means an uploaded document. A **dashed grey outline** means self-described. **Rust** means decline, remove or an error.
 - **Shape**: cards `rounded-card` (12), controls `rounded-control` (8), buttons and chips are pills, and the sheet's corner is `rounded-t-sheet` (28).
-- **Buttons**: the primary button uses charcoal (`ink`, `#191e26`). Keep it to one per screen. On night it is the same pill in light, with dark type. Everything else is `secondary` (outlined) or `quiet`. `approve` (moss) is only for a student saying yes. `danger` (rust text) is for remove and decline.
+- The **primary button** uses charcoal (`ink`, `#202125`). Keep it to one per screen. On night the pill turns light with dark type. Sign-in and confirmation use the copper `signIn` button. Everything else is `secondary` (outlined) or `quiet`. `approve` (moss) is only for a student saying yes. `danger` (rust text) is for remove and decline.
 
 ## Type
 
@@ -85,10 +86,10 @@ What a tool page is:
 - **A night header that names where you are, and no more.** On a page of its own (the choosers, the career office page) it is `<Strip title line aside>`: the title, one line and a short note, about 130px tall. Under a layout (a startup's pages, a student's pages) the layout draws it once for all its pages with `<Opening part="section" navAt="foot">`: the way back in `eyebrow` (`<BackLink>`), the logo or photo and the name, and the tabs at the foot, on the sheet's edge. The startup layout passes `compact`, which sets the logo at 40 and the name at title size.
 - **The work starts on the first screen.** Everything on the sheet goes in one `<Board>`. At 1440 by 900 the thing someone opened the page for (the list, the picker and the top of the first reading, the form) is on screen before any scrolling.
 - **One header row for the page.** Under a layout, the board starts with `<Head title aside>`: the page's title at title size (this is the page's h1), its chips as children, and its actions at the right. `back` is the link one step up, like "All roles". A page whose first panel already names it, like a startup's Roles tab, skips `<Head>` and gives that panel `as="h1"`.
-- **Numbers are stat tiles.** `<Tile title stats>` holds one to three numbers in the sans at title size, each with a label under it. `accent` puts one number in ember. A row of tiles is `grid gap-3` or `gap-4`. `<Stats>` is the same numbers without the card, for the foot of another card. No `<Count>` or `<Numeral>` on a tool page.
+- **Numbers are stat tiles.** `<Tile title stats>` holds one to three numbers in the sans at title size, each with a label under it. `accent` puts one number in copper. A row of tiles is `grid gap-3` or `gap-4`. `<Stats>` is the same numbers without the card, for the foot of another card. No `<Count>` or `<Numeral>` on a tool page.
 - **Sections are panels in a grid.** `<Panel title hint aside>` is a raised card with its heading in the serif at statement size, one line under it, and a count or one action at the right. The words give way first, so the action stays beside the title while there is room. `flush` is for a list or a table that runs to the panel's edges. A part of the board that is not a card, like the shortlist's picker and reading, takes a bare `<PanelHead>` so it is headed the same way. No `<Section>` and no `<SectionHeading>` on a tool page, and never a full-width band per list item.
 - **Dense and legible.** Rows are 40 to 48px for one line and about 56px for two. Use two or three columns, a rail of about 340px for facts, and `lg:sticky` for the thing you pick from while you read. On a phone a row of tiles becomes one card of short rows when four tiles would fill the screen.
-- **Beautiful through craft.** Raised cards and wells, hairlines, one aligned grid, tabular numerals, one ember accent, good hover and focus, and entrances that run once. A tool page is calm, and it is still made on purpose.
+- **Beautiful through craft.** Raised cards and wells, hairlines, one aligned grid, tabular numerals, one count in copper, good hover and focus, and entrances that run once. A tool page is calm, and it is still made on purpose.
 
 A tool whose tabs are its whole header (admin) draws the strip once, in its layout: `<Strip part="section" title="Admin" nav={<SubNav />}>`. The tabs sit at the strip's foot, under the title, so they never move from page to page. Each page under it is a `<Board>` that starts working straight away. A list page opens with `<About title>`: one small line saying what the list is, with its count or its filters at the right. The active tab already names the page, so the `h1` is for screen readers unless the page isn't a tab, where `show` puts it on the sheet. A page about one student or one startup opens with `<Subject>`: the mark, the name as the `h1`, its tags and facts, what you can do to it at the right, and its counts along the foot as `<Stats>`. Lists are one raised table with column headings from 1280px up and stacked rows below that (`src/components/admin/rows.tsx`).
 
@@ -165,15 +166,15 @@ A page is an opening and then a short stack of sections inside one `<main>`. Not
 - `<Count value label>` is a numeral with what it counts under it. `hint` is a second line, and `note` is a reason when the count needs one.
 - `size="lg"` in the section the numbers are the point of, like the search funnel. The default size in an opening's `aside`.
 - `rule` stands the numeral on a hairline. Pass each count's share of the largest in its row and the row reads as a narrowing.
-- `accent` makes it ember. One per screen: the number the rest led to.
+- `accent` puts the result in copper. Use it once per screen.
 - These are for a page that tells a story. On a tool page a count is a `<Tile>`.
 - The search funnel is its own piece, `<MatchFunnel>` in `src/components/startup`. The default, `look="card"`, is the boxed one with a row per step and the dots: the home page's, and the role page's while a search runs. `look="strip"` is a finished search on the role page: four stat tiles in a row, or one card of four short rows on a phone. When a count on a page already has its numeral in a section, leave it out of the opening's `aside`.
 
 **Entrances**
 
 - The kit's headings, leads and numerals already come in. For your own content wrap it in `<Arrive i={n}>`. `i` is its place in the order: the heading is 0, the lead 1, your content from 2. In a grid use `i={2 + index}`, and stop counting at about 6.
-- `<Rule>` is a hairline that draws from the left. `<Mark>` draws the ember wash across a kept quote, once on a screen.
-- On a long page the ember follows what is on screen. On the role page it is the last tile's count at the top, and further down it is the reading's: the "Waiting for their reply" pill, or the wash on the first quote a person has let the founder read. The picker's status words stay quiet so they don't add a second one.
+- `<Rule>` is a hairline that draws from the left. `<Mark>` draws the copper wash across a kept quote, once on a screen.
+- On a role page, use copper for the final count at the top. Further down, highlight the first quote a student has let the founder read. Keep “Waiting for their reply” in blue so it still reads as a status.
 - A `<Section>` below the fold holds its entrances until it scrolls into view. A `<Seen>` does the same for a block that isn't a section.
 - Don't fade server-rendered content in with `motion` and `initial={{ opacity: 0 }}`. It hides the content until the script has run. `motion` is for things that change state after that.
 

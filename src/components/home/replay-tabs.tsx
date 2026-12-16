@@ -87,7 +87,7 @@ export function ReplayTabs({ profile, search, initial = "profile" }: { profile: 
               aria-controls={`${id}-panel`}
               tabIndex={active ? 0 : -1}
               onClick={() => choose(t.id)}
-              className={cx("relative whitespace-nowrap rounded-full px-3.5 text-small font-medium outline-offset-2 transition-colors", active ? "text-ember-ink" : "text-ink-3 hover:text-ink-2")}
+              className={cx("relative whitespace-nowrap rounded-full px-3.5 text-small font-medium outline-offset-2 transition-colors", active ? "text-copper" : "text-ink-3 hover:text-ink-2")}
             >
               {active ? <motion.span layoutId={`replay-tab-${id}`} className="absolute inset-0 rounded-full bg-raised shadow-lift" transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 36 }} /> : null}
               <span className="relative">{t.label}</span>

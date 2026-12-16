@@ -48,7 +48,7 @@ export function Rule({ i = 0, fill, strong, className }: { i?: number; fill?: nu
   );
 }
 
-/** A kept quote, with the ember wash drawn across it once. The words are there from the start. One on a screen. */
+/** A kept quote, with the copper wash drawn across it once. The words are there from the start. One on a screen. */
 export function Mark({ children, i = 3 }: { children: React.ReactNode; i?: number }) {
   return (
     <span data-arrive="mark" style={order(i)}>
@@ -338,11 +338,11 @@ export function Smoked({ children, as: As = "div", className }: { children: Reac
 
 /**
  * A count set as display type. `lg` is for the section a page's numbers are the point of. It comes up from behind
- * its own baseline once. `accent` is the one ember numeral a screen may have: the result the rest led to.
+ * its own baseline once. `accent` is the one copper numeral a screen may have: the result the rest led to.
  */
 export function Numeral({ children, size = "md", i = 0, accent, className }: { children: React.ReactNode; size?: "md" | "lg"; i?: number; accent?: boolean; className?: string }) {
   return (
-    <span data-arrive="lift" style={order(i)} className={cx("block font-serif tabular-nums lining-nums", size === "lg" ? "text-numeral-lg" : "text-numeral", accent ? "text-ember" : "text-ink", className)}>
+    <span data-arrive="lift" style={order(i)} className={cx("block font-serif tabular-nums lining-nums", size === "lg" ? "text-numeral-lg" : "text-numeral", accent ? "text-copper" : "text-ink", className)}>
       {children}
     </span>
   );

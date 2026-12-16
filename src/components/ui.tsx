@@ -40,7 +40,7 @@ export function Hint({ children, className }: { children: React.ReactNode; class
 
 /* ---------- buttons ---------- */
 
-type ButtonVariant = "primary" | "secondary" | "quiet" | "approve" | "danger";
+type ButtonVariant = "primary" | "signIn" | "secondary" | "quiet" | "approve" | "danger";
 type ButtonSize = "sm" | "md" | "lg";
 
 export function buttonClass(variant: ButtonVariant = "secondary", size: ButtonSize = "md", extra?: string) {
@@ -53,6 +53,7 @@ export function buttonClass(variant: ButtonVariant = "secondary", size: ButtonSi
     size === "lg" && "h-11 px-5 text-body",
     // `on-ink`, `on-moss` and the tint of ink on hover follow the ground, so these pills are light on night with dark type.
     variant === "primary" && "bg-ink text-on-ink hover:bg-ink/88",
+    variant === "signIn" && "bg-copper text-on-ink hover:bg-copper-ink",
     variant === "secondary" && "border border-line bg-raised text-ink hover:border-ember",
     variant === "quiet" && "text-ink-2 hover:bg-sunken hover:text-ink",
     variant === "approve" && "bg-moss text-on-moss hover:bg-moss-ink",

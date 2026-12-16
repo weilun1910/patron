@@ -34,7 +34,7 @@ export function DemoHeader() {
         </Link>
         <nav aria-label="Demo roles" className="order-4 flex h-9 items-center rounded-full bg-sunken p-0.5 sm:order-none">
           {roles.map((role) => <Link key={role.id} href={`/demo/${role.id}?person=${person}`} aria-current={active?.id === role.id ? "page" : undefined}
-            className={cx("relative grid h-8 place-items-center whitespace-nowrap rounded-full px-2 text-small font-medium transition-colors sm:px-3.5", active?.id === role.id ? "text-ember-ink" : "text-ink-3 hover:text-ink-2")}>
+            className={cx("relative grid h-8 place-items-center whitespace-nowrap rounded-full px-2 text-small font-medium transition-colors sm:px-3.5", active?.id === role.id ? "text-copper" : "text-ink-3 hover:text-ink-2")}>
             {active?.id === role.id && <motion.span layoutId="demo-active-role" className="absolute inset-0 rounded-full bg-raised shadow-lift" transition={settle} />}
             <span className="relative sm:hidden">{role.short}</span><span className="relative hidden sm:inline">{role.label}</span>
           </Link>)}

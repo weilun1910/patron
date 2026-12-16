@@ -41,7 +41,7 @@ export function PilotLogin({ role }: { role: PilotRole }) {
       <Field label={role === "startups" ? "Company email" : "Yale email"}>
         <TextInput type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={role === "startups" ? "name@company.com" : "name@yale.edu"} required />
       </Field>
-      <Button type="submit" variant="primary" size="lg" disabled={busy}>{busy ? "Sending link" : sampleRole(email) === role ? "Open sample dashboard" : "Sign in with email"}</Button>
+      <Button type="submit" variant="signIn" size="lg" disabled={busy}>{busy ? "Sending link" : sampleRole(email) === role ? "Open sample dashboard" : "Sign in with email"}</Button>
       {message ? <p role="status" className={sent ? "text-small text-moss-ink" : "text-small text-rust"}>{message}</p> : null}
       <p className="border-t border-hairline pt-4 text-small text-ink-2">
         Exploring Patron? <Link href={`/sample/${role}`} className="font-medium text-ember underline hover:text-ember-ink">Try {SAMPLE_EMAILS[role]}</Link>. This opens fictional sample data without email.
@@ -68,5 +68,5 @@ export function VerifyPilotLink() {
     } catch { setMessage("Sign-in is temporarily unavailable. Try again later."); }
     finally { setBusy(false); }
   }
-  return <div className="space-y-4"><Button type="button" variant="primary" size="lg" disabled={busy} onClick={verify}>{busy ? "Signing in" : "Confirm sign-in"}</Button>{message ? <p role="alert" className="text-small text-rust">{message}</p> : null}</div>;
+  return <div className="space-y-4"><Button type="button" variant="signIn" size="lg" disabled={busy} onClick={verify}>{busy ? "Signing in" : "Confirm sign-in"}</Button>{message ? <p role="alert" className="text-small text-rust">{message}</p> : null}</div>;
 }

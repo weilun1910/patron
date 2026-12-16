@@ -80,7 +80,7 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
   const search = runSample(requirements);
   const nav = <nav aria-label="Demo dashboard tabs" className="no-scrollbar flex items-center gap-1 overflow-x-auto">
     {tabs[role].map(([id, label]) => <Link key={id} href={href(role, id, person)} aria-current={tab === id ? "page" : undefined}
-      className={cx("shrink-0 border-b-2 px-3 py-2.5 text-small font-medium", tab === id ? "border-ember text-ember-ink" : "border-transparent text-ink-3 hover:text-ink")}>{label}</Link>)}
+      className={cx("shrink-0 border-b-2 px-3 py-2.5 text-small font-medium", tab === id ? "border-copper text-copper" : "border-transparent text-ink-3 hover:text-ink")}>{label}</Link>)}
   </nav>;
   const title = role === "student" ? who.name : role === "startup" ? STARTUP.name : "Yale OCS";
   return <>
@@ -101,7 +101,7 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
           <Tile title="What Patron found" stats={[
             { value: model.sources.filter((s) => s.readAllowed).length, label: "sources read" },
             { value: model.work.length - hidden.size, label: "pieces of work" },
-            { value: model.evidenceCount, label: "quotes" },
+            { value: model.evidenceCount, label: "quotes", accent: true },
           ]} />
         </div>
         <div className="no-scrollbar -mx-6 mt-6 overflow-x-auto px-6 py-3 lg:mx-0 lg:overflow-visible lg:px-0">
@@ -209,7 +209,7 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
         <div className="grid gap-4 md:grid-cols-3">
           <Tile title="Students" stats={[{ value: 26, label: "Published" }]} />
           <Tile title="Startups" stats={[{ value: 8, label: "Active" }]} />
-          <Tile title="Intros" stats={[{ value: 14, label: "Requested" }, { value: 9, label: "Approved" }]} />
+          <Tile title="Intros" stats={[{ value: 14, label: "Requested", accent: true }, { value: 9, label: "Approved" }]} />
         </div>
         <div className="grid gap-4 lg:grid-cols-2">
           <Panel title="From shortlist to hire"><Funnel steps={OUTCOMES.map((step) => ({ ...step, tone: step.tone === "moss" ? "yes" : undefined }))} /></Panel>

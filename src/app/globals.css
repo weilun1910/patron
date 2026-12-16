@@ -1,17 +1,17 @@
 @import "tailwindcss";
 
-/* Patron design tokens, using Yale Blue and cool neutral surfaces. */
+/* Patron design tokens, using Yale Blue and copper on warm paper. */
 @theme {
-  --color-paper: #f6f7f9;
-  --color-surface: #fcfdfe;
+  --color-paper: #f8f6f1;
+  --color-surface: #fdfcf9;
   --color-raised: #ffffff;
-  --color-sunken: #ebeff4;
-  --color-hairline: #dde2e9;
-  --color-line: #b5bfcc;
-  --color-ink: #191e26;
-  --color-ink-2: #475261;
-  --color-ink-3: #596676;
-  --color-ink-4: #667181;
+  --color-sunken: #eeece6;
+  --color-hairline: #e2ded5;
+  --color-line: #bdb8ae;
+  --color-ink: #202125;
+  --color-ink-2: #4d5057;
+  --color-ink-3: #61636a;
+  --color-ink-4: #68696f;
   /* Text on an ink fill (the primary button's label) and on a moss fill (the approve button's). Both fills are
      light on night, so there these turn to the night ground. */
   --color-on-ink: var(--color-paper);
@@ -19,6 +19,9 @@
   --color-ember: #2463c5;
   --color-ember-soft: #e4eeff;
   --color-ember-ink: #00356b;
+  --color-copper: #a64e14;
+  --color-copper-soft: #f9e8d5;
+  --color-copper-ink: #824011;
   --color-moss: #55701c;
   --color-moss-soft: #eaf0d9;
   --color-moss-ink: #3b5010;
@@ -49,8 +52,8 @@
   --radius-control: 8px;
   --radius-card: 12px;
 
-  --shadow-float: 0 1px 2px rgb(25 30 38 / 0.05), 0 12px 32px -4px rgb(25 30 38 / 0.14);
-  --shadow-lift: 0 1px 0 rgb(25 30 38 / 0.03), 0 2px 8px -2px rgb(25 30 38 / 0.08);
+  --shadow-float: 0 1px 2px rgb(32 33 37 / 0.05), 0 12px 32px -4px rgb(32 33 37 / 0.14);
+  --shadow-lift: 0 1px 0 rgb(32 33 37 / 0.03), 0 2px 8px -2px rgb(32 33 37 / 0.08);
 
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -109,16 +112,16 @@
   --text-numeral-lg--letter-spacing: -0.028em;
 
   /* Floor: a band a step below the paper, where a set of raised cards stands (`bg-floor`). */
-  --color-floor: #eff2f5;
+  --color-floor: #f0ede6;
 
   /* Raise: a white card you can act on. The shadow does the border's job, so a raised card has no border. */
-  --shadow-raise: 0 0 0 1px rgb(25 30 38 / 0.07), 0 1px 1px rgb(25 30 38 / 0.03), 0 4px 10px -4px rgb(25 30 38 / 0.1);
+  --shadow-raise: 0 0 0 1px rgb(32 33 37 / 0.07), 0 1px 1px rgb(32 33 37 / 0.03), 0 4px 10px -4px rgb(32 33 37 / 0.1);
   /* The same card under the pointer, when clicking it goes somewhere. */
-  --shadow-raise-hover: 0 0 0 1px rgb(25 30 38 / 0.1), 0 2px 4px rgb(25 30 38 / 0.04), 0 14px 28px -10px rgb(25 30 38 / 0.18);
+  --shadow-raise-hover: 0 0 0 1px rgb(32 33 37 / 0.1), 0 2px 4px rgb(32 33 37 / 0.04), 0 14px 28px -10px rgb(32 33 37 / 0.18);
   /* Well: cut into the surface it is on, for evidence and records. Goes with `bg-sunken`. */
-  --shadow-well: inset 0 1px 2px rgb(25 30 38 / 0.08), inset 0 0 0 1px rgb(25 30 38 / 0.04);
+  --shadow-well: inset 0 1px 2px rgb(32 33 37 / 0.08), inset 0 0 0 1px rgb(32 33 37 / 0.04);
   /* The floor's own top and bottom edge. */
-  --shadow-floor: inset 0 1px 0 rgb(25 30 38 / 0.06), inset 0 -1px 0 rgb(25 30 38 / 0.04);
+  --shadow-floor: inset 0 1px 0 rgb(32 33 37 / 0.06), inset 0 -1px 0 rgb(32 33 37 / 0.04);
 
   /* The corner where the paper sheet comes up over the night ground. The same 28px as the home page's bands. */
   --radius-sheet: 28px;
@@ -139,7 +142,7 @@
 /*
  * Night. Inside it the kit's colours are their dark-room selves, so anything built from the tokens (type, hairlines,
  * chips, level bars, redaction bars, doors) recolours without a second copy. Put it on a band with `bg-night`.
- * Ember and moss stay the only colour. A panel on night is `bg-surface` or `bg-raised` with a `border-hairline`:
+ * A panel on night is `bg-surface` or `bg-raised` with a `border-hairline`:
  * a faint lift of the ground with a hairline of light around it. A redaction bar is drawn in the colour of the type
  * it hides, so here it is a light bar. `.day` puts the tokens back, for a sample screen that should stay lit.
  *
@@ -154,16 +157,19 @@ html:has(.hv2-page) body > footer {
   --color-ink-2: #dbe2ec;
   --color-ink-3: #becada;
   --color-ink-4: #a6b6cb;
-  --color-hairline: rgb(246 247 249 / 0.12);
-  --color-line: rgb(246 247 249 / 0.22);
+  --color-hairline: rgb(248 246 241 / 0.12);
+  --color-line: rgb(248 246 241 / 0.22);
   --color-on-ink: var(--color-night);
   --color-on-moss: var(--color-night);
-  --color-surface: rgb(246 247 249 / 0.055);
-  --color-raised: rgb(246 247 249 / 0.12);
-  --color-sunken: rgb(246 247 249 / 0.08);
+  --color-surface: rgb(248 246 241 / 0.055);
+  --color-raised: rgb(248 246 241 / 0.12);
+  --color-sunken: rgb(248 246 241 / 0.08);
   --color-ember: #83bdff;
   --color-ember-soft: rgb(36 99 197 / 0.36);
   --color-ember-ink: #a5d0ff;
+  --color-copper: #ffb875;
+  --color-copper-soft: rgb(255 184 117 / 0.16);
+  --color-copper-ink: #ffdab5;
   --color-moss: #a9c567;
   --color-moss-soft: rgb(169 197 103 / 0.17);
   --color-moss-ink: #cbdea2;
@@ -188,6 +194,9 @@ html:has(.hv2-page) body > footer {
   --color-ember: theme(--color-ember);
   --color-ember-soft: theme(--color-ember-soft);
   --color-ember-ink: theme(--color-ember-ink);
+  --color-copper: theme(--color-copper);
+  --color-copper-soft: theme(--color-copper-soft);
+  --color-copper-ink: theme(--color-copper-ink);
   --color-moss: theme(--color-moss);
   --color-moss-soft: theme(--color-moss-soft);
   --color-moss-ink: theme(--color-moss-ink);
@@ -359,7 +368,7 @@ body:has([data-opening="page"]) [data-rise="section"] {
   border-radius: 3px;
   margin: 0 -2px;
   padding: 1px 2px;
-  background-image: linear-gradient(var(--color-ember-soft), var(--color-ember-soft));
+  background-image: linear-gradient(var(--color-copper-soft), var(--color-copper-soft));
   background-repeat: no-repeat;
   background-size: 100% 100%;
   -webkit-box-decoration-break: clone;

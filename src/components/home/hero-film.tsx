@@ -99,7 +99,7 @@ export function HeroPicture({ className }: { className?: string }) {
 
 /**
  * The whole loop in four steps on one thin rail. Every step is there from the first frame, faint, and they light
- * up one after another: the node turns ember, the words come up to full strength and the rail draws down to the
+ * up one after another: the node turns copper, the words come up to full strength and the rail draws down to the
  * next step. On the film it plays once on load, and on paper once it comes into view.
  *
  * A replay button shows on the last step's row once it has played. Under reduced motion nothing plays by itself:
@@ -132,7 +132,7 @@ function Picture({ glass, active = true }: { glass?: boolean; active?: boolean }
                 {i < steps.length - 1 && (
                   <span aria-hidden="true" className="absolute top-7 bottom-0 left-3.5 w-px -translate-x-1/2 bg-line">
                     <span className={cx(
-                      "block h-full origin-top bg-ember transition-[scale,opacity] duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)]",
+                      "block h-full origin-top bg-copper transition-[scale,opacity] duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)]",
                       lit ? "delay-[250ms]" : "motion-safe:scale-y-0",
                       !lit && !firstView && "motion-reduce:opacity-0",
                     )} />
@@ -140,8 +140,8 @@ function Picture({ glass, active = true }: { glass?: boolean; active?: boolean }
                 )}
                 <span aria-hidden="true" className={cx(
                   "grid size-7 shrink-0 place-items-center rounded-full border transition-colors duration-200",
-                  lit ? "border-ember text-ember" : "border-line text-ink-3",
-                  firstView && "motion-reduce:border-ember motion-reduce:text-ember",
+                  lit ? "border-copper text-copper" : "border-line text-ink-3",
+                  firstView && "motion-reduce:border-copper motion-reduce:text-copper",
                 )}>
                   <Icon className="size-3.5" />
                 </span>

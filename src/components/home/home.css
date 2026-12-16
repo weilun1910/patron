@@ -21,12 +21,12 @@
   }
 }
 
-/* A quote Patron kept: the ember wash runs across the words once, left to right, and stays. */
+/* A quote Patron kept: the copper wash runs across the words once, left to right, and stays. */
 .hv2-mark {
   border-radius: 3px;
   padding: 1px 2px;
   margin: 0 -2px;
-  background-image: linear-gradient(var(--color-ember-soft), var(--color-ember-soft));
+  background-image: linear-gradient(var(--color-copper-soft), var(--color-copper-soft));
   background-repeat: no-repeat;
   background-size: 0% 100%;
   transition: background-size 620ms cubic-bezier(0.22, 1, 0.36, 1), color 200ms ease-out;
@@ -211,7 +211,7 @@
   /* On the film a door is smoked glass, darker than the film behind it. On a plain night band it is the kit's faint lift. */
   --color-raised: color-mix(in srgb, var(--hv2-smoke) 52%, transparent);
   --hv2-glass-blur: blur(22px) saturate(1.25);
-  --hv2-glass-shadow: 0 24px 56px -20px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(246 247 249 / 0.05);
+  --hv2-glass-shadow: 0 24px 56px -20px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(248 246 241 / 0.05);
 }
 /* The headline: the top of the page's type scale. */
 .hv2-headline {
@@ -301,7 +301,7 @@
 }
 /* The four steps share one panel of smoked glass over the film. */
 .hv2-glass {
-  border: 1px solid rgb(246 247 249 / 0.14);
+  border: 1px solid rgb(248 246 241 / 0.14);
   border-radius: 20px;
   background: color-mix(in srgb, var(--hv2-smoke) 58%, transparent);
   -webkit-backdrop-filter: var(--hv2-glass-blur);
@@ -430,8 +430,8 @@ html:has(.hv2-full)[data-bar="night"] body > header {
 /* A sample panel gets a soft shadow under it, so it sits a little above its band. */
 .hv2-band [data-panel]:not([data-panel] [data-panel]) {
   box-shadow:
-    0 1px 0 rgb(25 30 38 / 0.03),
-    0 28px 56px -32px rgb(25 30 38 / 0.22);
+    0 1px 0 rgb(32 33 37 / 0.03),
+    0 28px 56px -32px rgb(32 33 37 / 0.22);
 }
 /*
  * A night band that shows a sample screen: the heading, its line and the tabs are centred over it like a title

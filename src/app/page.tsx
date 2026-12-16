@@ -19,11 +19,11 @@ export default function Home() {
           <Link
             key={href}
             href={href}
-            className="group flex items-center gap-4 rounded-card bg-raised px-6 py-4 text-heading font-semibold text-ink shadow-raise transition-colors hover:bg-ember-soft/50 hover:ring-1 hover:ring-ember/50 focus-visible:bg-ember-soft/50 focus-visible:rounded-card! motion-reduce:transition-none"
+            className="group flex items-center gap-4 rounded-card bg-raised px-6 py-4 text-heading font-semibold text-ink shadow-raise transition-colors hover:bg-copper-soft/50 hover:ring-1 hover:ring-copper/50 focus-visible:bg-copper-soft/50 focus-visible:rounded-card! motion-reduce:transition-none"
           >
-            <Icon className="size-6 text-ember" />
+            <Icon className="size-6 text-copper" />
             {label}
-            <IconArrowRight className="ml-auto size-5 text-ink-4 group-hover:text-ember group-focus-visible:text-ember" />
+            <IconArrowRight className="ml-auto size-5 text-ink-4 group-hover:text-copper group-focus-visible:text-ember" />
           </Link>
         ))}
       </nav>
