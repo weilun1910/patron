@@ -1,5 +1,5 @@
 import { SubNav } from "@/components/ui-client";
-import { BackLink, Opening } from "@/components/kit";
+import { Opening } from "@/components/kit";
 import { SampleTag } from "@/components/ui";
 import { Avatar } from "@/components/faces";
 import { photoOf } from "@/core/photos";
@@ -14,14 +14,14 @@ export default async function StudentLayout({ children, params }: { children: Re
   const { id } = await params;
   // With the owner check on (src/server/ownership.ts), someone else's profile shows only its anonymous card.
   const { access, owner } = await studentView(id);
-  const backLink = <BackLink href="/student">All students</BackLink>;
+  // No way back to a list of students: in the pilot /student only sends a student to their own dashboard, which is
+  // where they already are. The tabs below and the top bar's Dashboard and Sign out are the way around.
   if (access === "preview") {
     return (
       <>
         <Opening
           part="section"
           notes={<ViewOnlyNote>This is someone else&apos;s profile, so you see the anonymous card founders get. Only the student who made it can open the rest.</ViewOnlyNote>}
-          eyebrow={backLink}
         />
         <div data-sheet className="mx-auto w-full max-w-[1200px] px-6 pb-24 pt-6">
           {children}
@@ -43,7 +43,6 @@ export default async function StudentLayout({ children, params }: { children: Re
       {/* Whose profile this is, on the night ground above the sheet. Only on the student's own pages, where their name already shows. */}
       <Opening
         part="section"
-        eyebrow={backLink}
         navAt="foot"
         nav={
           <SubNav
