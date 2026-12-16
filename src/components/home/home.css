@@ -1,6 +1,7 @@
 /*
  * The homepage. Every class here starts with hv2- so nothing leaks into the app.
- * The demo shares the colours in globals.css with the rest of Patron.
+ * The demo shares the colours in globals.css with the rest of Patron, except its dark. Beside the film the dark is
+ * the film's own warm charcoal (--color-film, set in the hero film block below). The dashboards keep night.
  */
 
 /* Step 2 pins its stage while the scroll drives the reading, but only in a window with room for it. */
@@ -91,6 +92,41 @@
  * ========================================================================================================== */
 
 /*
+ * The film's dark. The footage is warm, and night (#101b2b, globals.css) is a navy, so beside the footage it reads
+ * as a cold blue cast. On this page every dark thing is the film's own warm charcoal instead: the shade and the
+ * lift on the film, the smoked glass, the top bar, the dark bands, the page's ground and anything a panel or a word
+ * casts. Nothing below reads --color-night. The dashboards keep it.
+ *
+ * It is set on <html> because the top bar and the page's ground sit outside .hv2-page. Only this page has
+ * .hv2-page, so no other page gets it. The value is the film swatch in the "Patron Blue and Copper / Design guide"
+ * frame (docs/design.md, "The film").
+ */
+html:has(.hv2-page) {
+  --color-film: #1a1611;
+  /* A cast shadow: the same charcoal most of the way to black. Never plain black, and never the ink, which leans cool. */
+  --hv2-cast: color-mix(in srgb, var(--color-film) 40%, black);
+}
+/*
+ * Type and fills on the film. Night's three greys lean blue to suit the navy, so here they are the paper mixed
+ * toward the film. Each is about as light as the grey it replaces, so nothing gets harder to read. A dark word on a
+ * light fill takes the film's charcoal. Copper, the blue of a link and a focus ring, moss, slate and rust keep their
+ * night values, and a lit sample (.day) inside puts its own colours back as before.
+ *
+ * Each selector is one step more specific than the rule in globals.css it sits on top of, so it wins whichever of
+ * the two files loads first. Only the page's own dark grounds are matched, so a night block inside a sample screen
+ * would still be the dashboard's navy.
+ */
+.hv2-page > .night,
+html:has(.hv2-page):has(.hv2-full):not([data-bar="page"]) body > header,
+html:has(.hv2-page) body:has(.hv2-page) > footer {
+  --color-ink-2: color-mix(in srgb, var(--color-paper) 90%, var(--color-film));
+  --color-ink-3: color-mix(in srgb, var(--color-paper) 80%, var(--color-film));
+  --color-ink-4: color-mix(in srgb, var(--color-paper) 70%, var(--color-film));
+  --color-on-ink: var(--color-film);
+  --color-on-moss: var(--color-film);
+}
+
+/*
  * The film panel and its look. This block is the only place the look is set, so it is the same for whatever
  * footage is listed in public/film/clips.json. It is a light touch: contrast comes down a little, colour comes
  * down a little, the blacks are lifted a few points toward a warm brown, and there is fine grain on top. It adds
@@ -146,9 +182,9 @@
   z-index: 3;
   pointer-events: none;
 }
-/* Lifts the blacks a few points instead of leaving them at zero. */
+/* Lifts the blacks a few points instead of leaving them at zero. It lifts them toward the film's charcoal, so a shadow in the footage never picks up blue. */
 .hv2-film-lift {
-  background: var(--color-night);
+  background: var(--color-film);
   mix-blend-mode: screen;
   opacity: 0.4;
 }
@@ -206,12 +242,12 @@
 .hv2-full {
   --hv2-bar: 57px;
   margin-top: calc(var(--hv2-bar) * -1);
-  /* Every dark surface here is mixed from the one night ground, so the hero follows that token. */
-  --hv2-smoke: color-mix(in srgb, var(--color-night) 82%, black);
-  /* On the film a door is smoked glass, darker than the film behind it. On a plain night band it is the kit's faint lift. */
+  /* Every dark surface here is mixed from the film's charcoal, so the glass is never colder than the footage behind it. */
+  --hv2-smoke: color-mix(in srgb, var(--color-film) 82%, black);
+  /* On the film a door is smoked glass, darker than the film behind it. On a plain dark band it is the kit's faint lift. */
   --color-raised: color-mix(in srgb, var(--hv2-smoke) 52%, transparent);
   --hv2-glass-blur: blur(22px) saturate(1.25);
-  --hv2-glass-shadow: 0 24px 56px -20px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(248 246 241 / 0.05);
+  --hv2-glass-shadow: 0 24px 56px -20px color-mix(in srgb, var(--hv2-cast) 60%, transparent), inset 0 1px 0 rgb(248 246 241 / 0.05);
 }
 /* The headline: the top of the page's type scale. */
 .hv2-headline {
@@ -266,10 +302,14 @@
  * those three. Contrast goes up a little as brightness comes down and the blacks are left nearly black, so a window
  * and the light it throws on a wall stay the brightest things in the shot. That is what keeps a dark, soft picture
  * reading as a room and not as brown.
+ *
+ * The shade is the film's charcoal taken toward black, so the dark it adds is the footage's own colour. The panel's
+ * ground is the same charcoal, and that is all that shows if a frame arrives late, so a cut never flashes blue.
+ * The filters on the footage below are the grade, and they stay as they were.
  */
 .hv2-film-dim {
-  background: var(--color-night);
-  --hv2-shade: color-mix(in srgb, var(--color-night) 66%, black);
+  background: var(--color-film);
+  --hv2-shade: color-mix(in srgb, var(--color-film) 66%, black);
   --hv2-film-shade:
     linear-gradient(to bottom, color-mix(in srgb, var(--hv2-shade) 40%, transparent) 0%, transparent 20%),
     linear-gradient(to top, color-mix(in srgb, var(--hv2-shade) 62%, transparent) 0%, color-mix(in srgb, var(--hv2-shade) 20%, transparent) 34%, transparent 58%),
@@ -295,9 +335,9 @@
     filter: brightness(0.7) contrast(1.08) saturate(0.88) blur(11px);
   }
 }
-/* White words on the film get a faint shadow of their own, for the frames where the picture behind them is pale. */
+/* White words on the film get a faint shadow of their own, for the frames where the picture behind them is pale. It is the cast charcoal, a touch stronger than the black it replaced, so it darkens a pale frame as much as before. */
 .hv2-on-film {
-  text-shadow: 0 1px 14px rgb(0 0 0 / 0.36);
+  text-shadow: 0 1px 14px color-mix(in srgb, var(--hv2-cast) 40%, transparent);
 }
 /* The four steps share one panel of smoked glass over the film. */
 .hv2-glass {
@@ -352,18 +392,19 @@
  * changed, the labels were light on paper or dark on film. bands.tsx makes the change as the next ground reaches
  * the foot of the bar, before it is under the words.
  */
-/* The bar's buttons fade their colours on hover (150ms). That fade would leave their labels behind the bar's ground. */
-html:has(.hv2-full) body > header button {
+/* The bar's links and buttons fade their colours on hover (150ms). That fade would leave their labels behind the bar's ground. */
+html:has(.hv2-full) body > header :is(a, button) {
   transition: none;
 }
+/* The bar's glass is the film's charcoal, over the film and over a dark band alike, so no navy strip sits across the top of the footage. */
 html:has(.hv2-full):not([data-bar="page"]) body > header {
   color: var(--color-ink);
   border-bottom-color: var(--color-hairline);
-  background-color: color-mix(in srgb, var(--color-night) 48%, transparent);
+  background-color: color-mix(in srgb, var(--color-film) 48%, transparent);
 }
 /* Over a dark band a lit panel scrolls under the bar, so there it is nearly solid. */
 html:has(.hv2-full)[data-bar="night"] body > header {
-  background-color: color-mix(in srgb, var(--color-night) 88%, transparent);
+  background-color: color-mix(in srgb, var(--color-film) 88%, transparent);
 }
 
 /* ==========================================================================================================
@@ -386,8 +427,9 @@ html:has(.hv2-full)[data-bar="night"] body > header {
   padding: var(--hv2-band-pad) 0 calc(var(--hv2-band-pad) + var(--hv2-sheet));
   background: var(--color-paper);
 }
+/* A dark band stands on the film's charcoal, the ground the hero's glass and shade are mixed from, so the page keeps one dark from the film to its last band. */
 .hv2-band-night {
-  background: var(--color-night);
+  background: var(--color-film);
 }
 .hv2-band:last-of-type {
   padding-bottom: calc(var(--hv2-band-pad) * 0.6);
@@ -427,11 +469,11 @@ html:has(.hv2-full)[data-bar="night"] body > header {
   line-height: 1.167;
   letter-spacing: var(--text-chapter--letter-spacing, -0.016em);
 }
-/* A sample panel gets a soft shadow under it, so it sits a little above its band. */
+/* A sample panel gets a soft shadow under it, so it sits a little above its band. The shadow is the cast charcoal, as dark on the paper as the ink shadow it replaced. */
 .hv2-band [data-panel]:not([data-panel] [data-panel]) {
   box-shadow:
-    0 1px 0 rgb(32 33 37 / 0.03),
-    0 28px 56px -32px rgb(32 33 37 / 0.22);
+    0 1px 0 color-mix(in srgb, var(--hv2-cast) 3%, transparent),
+    0 28px 56px -32px color-mix(in srgb, var(--hv2-cast) 20%, transparent);
 }
 /*
  * A night band that shows a sample screen: the heading, its line and the tabs are centred over it like a title
@@ -463,15 +505,19 @@ html:has(.hv2-full)[data-bar="night"] body > header {
 .hv2-band-screen [data-panel] {
   border-color: transparent;
   background-color: var(--color-floor);
-  box-shadow: 0 40px 90px -40px rgb(0 0 0 / 0.7);
+  box-shadow: 0 40px 90px -40px color-mix(in srgb, var(--hv2-cast) 85%, transparent);
 }
 /* The closing band: the heading on the left at full size, the doors as faint panels of the night ground. */
 .hv2-band-night:last-of-type .grid:has(h2) {
   align-items: end;
 }
-/* The page ends on a night band, so whatever is under it (the layout's footer, when there is one) is on night too. */
+/*
+ * The page ends on a dark band, so whatever is under it (the layout's footer, when there is one) is on the film's
+ * charcoal too. The same ground shows behind the top bar wherever the bar is taller than the film reaches up, which
+ * happens on a narrow phone when the bar wraps to two rows. Navy there was a blue strip across the top of the film.
+ */
 html:has(.hv2-page) body {
-  background-color: var(--color-night);
+  background-color: var(--color-film);
 }
 html:has(.hv2-page) body > footer {
   color: var(--color-ink-3);

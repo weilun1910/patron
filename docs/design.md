@@ -1,17 +1,17 @@
 # Patron - design guide for the code
 
-For the Yale pilot, use the colours in the "Patron Blue / Design guide" frame on the "Design guide" page of the "Matching System" Figma file. The frame keeps the original Hanken Grotesk and Newsreader type. The app keeps Mallory and Yale 2024 or YaleNew, with the fallbacks listed below. Both use JetBrains Mono for raw data.
+For the Yale pilot, use the colours in the "Patron Blue and Copper / Design guide" frame in the "Matching System" Figma file. The older "Patron Blue / Design guide" frame on the "Design guide" page is left as it was, and it shows the blue the film used to sit in. The frame keeps the original Hanken Grotesk and Newsreader type. The app keeps Mallory and Yale 2024 or YaleNew, with the fallbacks listed below. Both use JetBrains Mono for raw data.
 
 ## The look
 
 Use charcoal type on warm paper (`#f8f6f1`). Keep the logo Yale Blue and use copper to show which tab is open. Minimal and grown-up. No gradients, no glow, no frosted glass, no emoji, no cartoon shapes.
 
-Inner pages use "the mix", which Felix chose on 9 Dec 2026. A page opens on the dark ground with its title in white. A paper sheet comes up over it with a round corner. On the paper, the things you can act on are raised cards. The film at the top of the demo uses the same colours.
+Inner pages use "the mix", which Felix chose on 9 Dec 2026. A page opens on the dark ground with its title in white. A paper sheet comes up over it with a round corner. On the paper, the things you can act on are raised cards. The film at the top of the demo has a dark of its own, a warm charcoal, and "The film" below says why.
 
 There are two kinds of page, and the first thing to decide is which one you are building. A page that tells a story (the home page, the privacy page) is grand: each section is its own place with its own ground, a heading large enough to own it and big serif numerals. A page someone works in (everything a student, a founder or the career office opens to get something done) is a tool: a short night header that names where you are, and then a dense working page on the first screen. "Tool pages" below is the rule for those, and most inner pages are tools.
 
 - **Colour** (Tailwind names from `src/app/globals.css`): `paper` is the page, `floor` a step below it, `surface` flat cards, `raised` raised cards, inputs and floating panels, `sunken` wells and hover. `hairline` borders, `line` stronger borders. `ink`, `ink-2`, `ink-3`, `ink-4` for text from strongest to faintest.
-- **Night** (`bg-night`, `#101b2b`) is the one dark ground. Never define a second dark. Put the class `night` on a dark block and the ink, border and surface tokens re-point to their light-on-dark values, so the same classes work inside it. `day` puts them back for something that stays lit on the dark: a menu, a drawer, a sample screen. Text on an ink fill uses `on-ink` (`text-on-ink`) and text on a moss fill uses `on-moss`. Both turn dark on night, where those fills are the light ones. Don't write `text-paper` or `text-white` for them.
+- **Night** (`bg-night`, `#101b2b`) is the dark ground of every dashboard and inner page. The story page at `/demo` is the one exception. It stands on the film's warm charcoal (`--color-film`, `#1a1611`), which "The film" below covers. Never define a third dark. Put the class `night` on a dark block and the ink, border and surface tokens re-point to their light-on-dark values, so the same classes work inside it. `day` puts them back for something that stays lit on the dark: a menu, a drawer, a sample screen. Text on an ink fill uses `on-ink` (`text-on-ink`) and text on a moss fill uses `on-moss`. Both turn dark on night, where those fills are the light ones. Don't write `text-paper` or `text-white` for them.
 - Use **blue** (`ember`, `#2463c5`) for links and focus rings. A switch uses it when on and goes back to `line` when off. Use `ember-soft` (`#e4eeff`) behind the selected name in a menu. The darker `ember-ink` (`#00356b`) keeps the words on that background easy to read.
 - **Copper** (`copper`, `#a64e14`) marks the active tab and the current step in the demo. On a dark background it turns apricot (`#ffb875`). Use `copper-soft` (`#f9e8d5`) behind a quote and `copper-ink` (`#824011`) for emphasis on that tint.
 - The sign-in page gives each role a white card with a copper icon and a charcoal label. Hovering or focusing on a role adds a light copper tint. Demo stays separate below the three choices.
@@ -64,6 +64,26 @@ Choosing between them: if you can act on it or open it, it is raised. If it is q
 - **Once more, at most**, on a long page: `<Section tone="night">` for the one thing the page is about. Not as a footer, and not to break up a list. A short page has none.
 - **Not on night**: a form, long reading or a table. Buttons, chips and level bars all work there.
 - **Lit on night**: logos and photos, which keep their own colours anywhere without a wrapper, and every menu and drawer.
+
+## The film
+
+The story page at `/demo` (the home page in the rest of this guide) opens on Felix's footage, and the footage is warm. Night is a navy. With night around it the footage looked like it was sitting in a blue frame, and Felix said the two tints "just clash so much". So the story page has a dark of its own, `--color-film` (`#1a1611`), a warm charcoal. It is the film swatch in the "Patron Blue and Copper / Design guide" frame.
+
+- `--color-film` is set in `src/components/home/home.css` on `html:has(.hv2-page)`. Only the story page has `.hv2-page`, so `/demo/student`, `/demo/startup`, `/demo/ocs` and every signed-in page stay on night.
+- Every dark surface on the story page is mixed from it. That means the shade and the lift on the film, the smoked glass of the picture and the two doors, the top bar over the film and over a dark band, the dark bands themselves, and the page's own ground.
+- A cast shadow there is `--hv2-cast`, the same charcoal taken most of the way to black. Use it under a panel and behind white words on the film. Plain black and the ink both read colder than the footage.
+- The greys for type on the film are paper mixed toward the film, at 90, 80 and 70 percent paper for `ink-2`, `ink-3` and `ink-4`. Each is about as light as the night grey it replaces, and the charcoal is a little darker than night, so no text lost contrast.
+- The footage is left as it was. The filter on `.hv2-film-shot` is the grade, and it didn't change. Neither did the film's size or its framing. Only what sits over the footage and around it changed.
+- Copper stays apricot (`#ffb875`) on the film, links and focus rings stay blue, and the logo stays Yale Blue.
+
+To check it, open `/demo` and scroll from the hero to the end. Do it again at phone width, and once more with reduced motion on, where the film holds on its still.
+
+- There is no navy on the page. Look at the top bar over the film, the glass panel, the two doors, both dark bands and the ground under the last one.
+- There is no blue strip behind the top bar. On a narrow phone the bar wraps to two rows and the page's ground shows behind the top row, so that ground is the charcoal too.
+- Nothing flashes blue when one scene gives way to the next. The film panel's own ground is the charcoal, so a frame that arrives late shows charcoal.
+- The bar takes the tone of the ground under it in the same frame, with no fade on its labels.
+- The white headline, the line under it and the three links stay readable over the brightest frames, like the sky in the campus shot.
+- `/demo/student`, `/demo/startup` and `/demo/ocs` still open on night.
 
 ## The kit
 
@@ -191,7 +211,7 @@ A page is an opening and then a short stack of sections inside one `<main>`. Not
 
 - Every token has a night value, so `Button`, `Pill`, `TrustChip`, `LevelBar` and `Redacted` need nothing extra there. `raised` is a clear step lighter than `sunken`, so a chosen chip shows on its track.
 - `paper` stays light on night. Blue gets lighter too, so use `text-on-ink` on a blue count badge to keep the number legible on either ground.
-- Re-point the tokens with `night` and `day` only. A rule that sets them by hand misses any token added later.
+- Re-point the tokens with `night` and `day` only. A rule that sets them by hand misses any token added later. The film's scope in `home.css` is the one exception. It sits on top of `night` on the story page and re-points only the three greys and the two darks that go on a light fill.
 
 ## Motion
 
