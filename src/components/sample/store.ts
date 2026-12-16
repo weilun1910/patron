@@ -11,9 +11,12 @@ import { INITIAL_SAMPLE, parseSampleState, type SampleState } from "@/core/patro
 
 const KEY = "patron-fictional-sample-v2";
 const EVENT = "patron-sample-change";
+const RESET_KEY = "patron-fictional-sample-resets";
+const RESET_EVENT = "patron-sample-reset";
 const initial = JSON.stringify(INITIAL_SAMPLE);
 /** Used when the browser won't give us local storage, so the sample still works until the tab closes. */
 let fallback = initial;
+let resets = "0";
 
 function snapshot(): string {
   try {
@@ -50,7 +53,37 @@ export function changeSample(change: (state: SampleState) => SampleState): Sampl
   return next;
 }
 
+/** How many times the sample was reset in this browser. A change that waits can check it before it lands. */
+export function sampleResets(): string {
+  try {
+    return window.localStorage.getItem(RESET_KEY) ?? resets;
+  } catch {
+    return resets;
+  }
+}
+
+/** Calls back when the sample is reset, in this tab or another one in the same browser. */
+export function onSampleReset(notify: () => void) {
+  const fromOtherTab = (event: StorageEvent) => {
+    if (event.key === RESET_KEY || event.key === null) notify();
+  };
+  window.addEventListener("storage", fromOtherTab);
+  window.addEventListener(RESET_EVENT, notify);
+  return () => {
+    window.removeEventListener("storage", fromOtherTab);
+    window.removeEventListener(RESET_EVENT, notify);
+  };
+}
+
 export function resetSample() {
+  // The count moves before the state, so a change still waiting in any tab sees the reset and stops.
+  resets = String((Number(sampleResets()) || 0) + 1);
+  try {
+    window.localStorage.setItem(RESET_KEY, resets);
+  } catch {
+    /* Other tabs can't follow without local storage. */
+  }
+  window.dispatchEvent(new Event(RESET_EVENT));
   write(INITIAL_SAMPLE);
 }
 

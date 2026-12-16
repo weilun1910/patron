@@ -18,13 +18,16 @@ import { PreviewCard } from "../student/preview-card";
 import { Button, EmptyState, LEVEL_WORD, Pill, TrustChip, roleTypeWord } from "../ui";
 import { Segmented, rise } from "../ui-client";
 import { STARTUP } from "../home/sample";
-import { changeSample } from "./store";
+import { changeSample, onSampleReset, sampleResets } from "./store";
 import {
-  JANE, RESUME_LINES, SOURCE_LABELS, addResume, anonymous, answerIntro, canApprove, introRoles, janeCard, janeStanding, janeWork, notLinked, resumeImpact,
+  JANE, JANE_CARD, RESUME_LINES, SOURCE_LABELS, addResume, anonymous, answerIntro, canApprove, introRoles, janeCard, janeStanding, janeWork, notLinked, resumeImpact,
   setExcludedSources, setExcludedWork, setOpenTo, setPublished, type ResumeImpact,
 } from "./workflow";
 
 const COUNT_WORD = ["no", "one", "two", "three", "four", "five"];
+const KINDS = ["shipped", "customer_work", "measured_result"] as const;
+/** Each reason keeps the kind of its place on Jane's full card, so switching one off never shifts the others. */
+const evidenceKind = (text: string) => KINDS[JANE_CARD.why.findIndex((line) => line.text === text)] ?? "built";
 const kindOf = (role: SampleRoleState) => (role.roleType === "internship" ? "an internship" : "a full-time role");
 
 function PublishButton({ state }: { state: SampleState }) {
@@ -44,10 +47,17 @@ export function StudentWork({ state }: { state: SampleState }) {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const reduce = useReducedMotion();
   useEffect(() => () => clearTimeout(timer.current), []);
+  // A reset here or in another tab stops a resume that is still being read, so it never lands after the reset.
+  useEffect(() => onSampleReset(() => {
+    clearTimeout(timer.current);
+    setReading((now) => (now === "reading" ? "idle" : now));
+  }), []);
   const unlinked = useMemo(() => notLinked(state), [state]);
 
   const add = () => {
+    const since = sampleResets();
     const finish = () => {
+      if (sampleResets() !== since) return setReading("idle");
       changeSample(addResume);
       setReading("done");
     };
@@ -184,7 +194,7 @@ export function StudentPreview({ state }: { state: SampleState }) {
           const shown = safe?.why[i]?.evidence[j];
           return shown ? [{
             evidenceId: `sample-${i}-${j}`,
-            kind: (["shipped", "customer_work", "measured_result"] as const)[i] ?? "built",
+            kind: evidenceKind(line.text),
             trust: shown.trust,
             description: shown.description,
             sourceType: shown.sourceType,
