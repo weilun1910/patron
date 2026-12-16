@@ -16,9 +16,10 @@
  * Nothing here touches the signed-in pilot, the /sample pages or a server.
  */
 import type { Requirement } from "@/core/types";
-import { REQUIREMENTS, ROLE } from "../home/sample";
+import { CANDIDATES, REQUIREMENTS, ROLE } from "../home/sample";
 import type { Edits } from "../home/walkthrough";
 import type { DemoPerson } from "./graph";
+import { isInteractive, matchDemo } from "./matching";
 
 export type IntroStatus = "idle" | "requested" | "approved" | "declined";
 /** A status an intro can be moved to. Idle is where it starts and is never recorded. */
@@ -294,10 +295,15 @@ export function introOf(state: DemoState, roleId: string): IntroStatus {
   return Object.hasOwn(state.intros, roleId) ? state.intros[roleId] : "idle";
 }
 
-/** A founder can ask once per role, after a search, while Maya is published. */
+/**
+ * A founder can ask once per role, after a search, while Maya is published and Candidate A is on that role's
+ * shortlist right now. The search runs again on the state the request lands on, so a tab left open on an older
+ * list can't ask for someone who has since left it.
+ */
 export function canRequest(state: DemoState, roleId: string): boolean {
   const role = roleOf(state, roleId);
-  return Boolean(role?.searched) && introOf(state, roleId) === "idle" && state.published.maya;
+  if (!role?.searched || introOf(state, roleId) !== "idle" || !state.published.maya) return false;
+  return matchDemo(mayaOptions(state, role)).shortlist.some((c) => c.id === CANDIDATES[0].id && isInteractive(c));
 }
 
 const moved = (state: DemoState, roleId: string, status: IntroMove): DemoState => ({

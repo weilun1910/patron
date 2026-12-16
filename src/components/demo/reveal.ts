@@ -19,7 +19,7 @@ export const MAYA_CARD = CANDIDATES[0];
 export interface MayaVisible {
   /** Her card with the titles and quotes that open after a yes. null when none of her work is visible. */
   card: SampleCandidate | null;
-  /** The same card with nothing to open, which is all a founder gets before she approves. */
+  /** The same card with nothing to open, which is all a founder gets before she approves. null when no reason is left. */
   anonymous: SampleCandidate | null;
   headline: string;
   /** The reasons whose quotes are still in work she left visible. */
@@ -37,24 +37,24 @@ type Seen = Pick<MayaVisible, "quotes" | "work">;
 /** A gap that describes one piece of work only makes sense while that work is visible. */
 const aboutHiddenWork = (gap: string, work: MayaVisible["work"]) => /endowment/i.test(gap) && !work.some((w) => w.id === WORK_IDS.endowment);
 
+/** The search's own plain headline. It counts requirements and says nothing a reason would have to back. */
+const plainHeadline = (levels: SampleCandidate["levels"]) => `Shows ${levels.filter((l) => l.level >= 2).length} of ${levels.length} requirements in work Patron read.`;
+
 /**
- * A second check on Maya's card before anyone reads it. It drops any reason whose quote isn't in her visible work
- * and any gap about work she has hidden. Other candidates have no switches in the demo, so their cards pass through
- * unchanged.
+ * A second check on Maya's card before anyone reads it. A reason stays only when every piece of evidence under it
+ * carries its own quote and that quote is in work she left visible. A card that arrives with its quotes taken off
+ * keeps no reasons. Gaps about work she has hidden go too. Other candidates have no switches in the demo, so their
+ * cards pass through unchanged.
  */
 export function onlyVisible(candidate: SampleCandidate, seen: Seen): SampleCandidate {
   if (candidate.id !== MAYA_CARD.id) return candidate;
-  // A card may arrive with its quotes already taken off. The sample's own wording finds the quote behind each line.
-  const known = new Map(MAYA_CARD.why.flatMap((line) => line.evidence).map((e) => [e.description, e.quote]));
-  const shows = (e: SampleCandidate["why"][number]["evidence"][number]) => {
-    const quote = e.quote ?? known.get(e.description) ?? null;
-    return quote === null || seen.quotes.has(quote);
-  };
-  const why = candidate.why.map((line) => ({ ...line, evidence: line.evidence.filter(shows) })).filter((line) => line.evidence.length > 0);
+  const shows = (e: SampleCandidate["why"][number]["evidence"][number]) => typeof e.quote === "string" && seen.quotes.has(e.quote);
+  const why = candidate.why.filter((line) => line.evidence.length > 0 && line.evidence.every(shows));
   return {
     ...candidate,
-    // A headline can lean on a reason that just left, so it falls back to the first reason still standing.
-    headline: why.length === candidate.why.length ? candidate.headline : (why[0]?.text ?? candidate.headline),
+    // A headline can lean on a reason that just left. It falls back to the first reason still standing, and with
+    // none left to the plain count, so the old headline never comes back on its own.
+    headline: why.length === candidate.why.length ? candidate.headline : (why[0]?.text ?? plainHeadline(candidate.levels)),
     why,
     gaps: candidate.gaps.filter((gap) => !aboutHiddenWork(gap, seen.work)),
   };
@@ -69,7 +69,8 @@ export function mayaVisible(off: readonly string[], excluded: readonly string[])
   const card = written ? onlyVisible(written, { quotes, work }) : null;
   return {
     card,
-    anonymous: card ? anonymousCard(card) : null,
+    // A founder gets no card at all when no reason is left to back it.
+    anonymous: card?.why.length ? anonymousCard(card) : null,
     headline: card?.headline ?? "No work is included in matching right now.",
     reasons: card?.why ?? [],
     gaps: card?.gaps ?? [],

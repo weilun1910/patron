@@ -22,9 +22,10 @@ import { FounderIntros, Learned, PostRole, RolePage, type NoteEffect } from "./f
 import { demoHref, type DemoRole } from "./links";
 import { NOTE, availability, matchDemo, noteEffect } from "./matching";
 import { DemoOcs } from "./ocs";
+import { shortlistPlaces } from "./ocs-counts";
 import type { Act, DemoSearch } from "./parts";
 import { MAYA_CARD, founderShortlist, mayaVisible } from "./reveal";
-import { SAMPLE_ROLE_ID, founderSees, isSampleRole, mayaOptions, ocsFigures, requirementsFor, roleOf, waitingOnMaya, type Reach } from "./state";
+import { SAMPLE_ROLE_ID, founderSees, introOf, isSampleRole, mayaOptions, ocsFigures, requirementsFor, roleOf, waitingOnMaya, type Reach } from "./state";
 import { changeDemo, resetDemo, useDemoReady, useDemoState } from "./store";
 import { StudentIntros, StudentPreferences, StudentPreview, StudentWork } from "./student";
 
@@ -114,6 +115,9 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
   );
 
   const figures = ocsFigures(state);
+  // The career office counts each searched role's list as the founder sees it now. Candidate A keeps their place on a
+  // role they were asked about, even after leaving its list. Only ids are passed, never a name.
+  const places = shortlistPlaces(searched.map((r) => ({ listed: (searches.get(r.id)?.shortlist ?? []).map((c) => c.id), asked: introOf(state, r.id) === "idle" ? null : MAYA_CARD.id })));
   // What the note changes comes from running each search both ways, so the screen never guesses.
   const effects: NoteEffect[] = role === "startup" && tab === "learned" ? searched.map((r) => ({ id: r.id, title: r.title, line: noteEffect(mayaOptions(state, r)) })) : [];
 
@@ -134,7 +138,7 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
         {role === "ocs" ? (
           // Counts and lines only. No name or email is ever handed to the career office view.
           <main>
-            <DemoOcs tab={tab} published={figures.published} requested={figures.requested} approved={figures.approved} activity={figures.activity} />
+            <DemoOcs tab={tab} published={figures.published} requested={figures.requested} approved={figures.approved} roles={searched.length} shortlisted={places} activity={figures.activity} />
           </main>
         ) : role === "startup" && tab === "roles" ? (
           <StartupHome

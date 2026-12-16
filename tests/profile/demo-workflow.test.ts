@@ -391,14 +391,15 @@ describe("what a founder may read about Maya", () => {
     expect(about(mayaVisible(["s3", "s4"], []).gaps)).toHaveLength(0);
   });
 
-  it("is checked again on her shortlist card, even when the card arrives without its quotes", () => {
+  it("is checked again on her shortlist card, and a card that arrives without its quotes keeps no reason", () => {
     const visible = mayaVisible(["s1"], []);
     const card = onlyVisible(MAYA_CARD, visible);
     expect(card.why.map((line) => line.text)).toEqual([MAYA_CARD.why[1].text]);
     expect(card.headline).toBe(MAYA_CARD.why[1].text);
 
     const stripped = { ...MAYA_CARD, why: MAYA_CARD.why.map((line) => ({ ...line, evidence: line.evidence.map((e) => ({ ...e, quote: null })) })) };
-    expect(onlyVisible(stripped, visible).why.map((line) => line.text)).toEqual([MAYA_CARD.why[1].text]);
+    expect(onlyVisible(stripped, visible).why).toEqual([]);
+    expect(onlyVisible(stripped, mayaVisible([], [])).why).toEqual([]);
     expect(onlyVisible(MAYA_CARD, mayaVisible([], []))).toEqual(MAYA_CARD);
   });
 

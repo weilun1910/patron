@@ -2,7 +2,8 @@
 
 /**
  * The demo's career office tabs, Overview and Activity. The counts are made-up history with this visit added on top
- * (./ocs-counts.ts), so they move when the visitor requests an intro or the student says yes, and go back on Reset demo.
+ * (./ocs-counts.ts), so they move when the visitor searches a role, requests an intro or the student says yes, and go
+ * back on Reset demo.
  * The workspace passes in what happened in the demo. Nothing here reads a database or the browser's storage.
  *
  * Counts only. Nothing here takes a student's name, and the activity lines arrive already anonymous.
@@ -12,16 +13,24 @@ import { About, Panel, Tile } from "../kit/tool";
 import { Funnel, Split } from "../ocs/parts";
 import { OCS_HISTORY, ocsCounts, visitLine } from "./ocs-counts";
 
-export function DemoOcs({ tab, published, requested, approved, activity }: { tab: string; published: boolean; requested: number; approved: number; activity: string[] }) {
+/** `roles` and `shortlisted` are the demo's searched roles and their shortlist places now. Left out, the demo's start is used. */
+export function DemoOcs({ tab, published, requested, approved, roles, shortlisted, activity }: { tab: string; published: boolean; requested: number; approved: number; roles?: number; shortlisted?: number; activity: string[] }) {
   if (tab === "activity") return <Activity lines={activity} />;
-  const counts = ocsCounts({ published, requested, approved });
+  const counts = ocsCounts({ published, requested, approved, roles, shortlisted });
   return (
     <div>
       {/* The Overview tab names the page, so its heading is for screen readers. The line under it is what changed. */}
       <About title="Overview">{visitLine(counts)}</About>
       <div className="grid gap-4 md:grid-cols-3">
         <Tile i={1} title="Students" stats={[{ value: counts.published, label: "Published" }]} />
-        <Tile i={2} title="Startups" stats={[{ value: counts.startups, label: "Active" }]} />
+        <Tile
+          i={2}
+          title="Startups"
+          stats={[
+            { value: counts.startups, label: "Active" },
+            { value: counts.roles, label: "Roles searched" },
+          ]}
+        />
         <Tile
           i={3}
           title="Intros"
@@ -37,7 +46,7 @@ export function DemoOcs({ tab, published, requested, approved, activity }: { tab
           title="From shortlist to hire"
           aside={
             <InfoTip label="How to read the funnel">
-              Each row counts students at one step, from a shortlist to a hire. Your visit can add an intro request and the student&apos;s yes. The steps after that are sample history and don&apos;t change.
+              Each row is one step, from a shortlist to a hire. Shortlisted counts each person once for each role, and it includes the roles searched in this demo. A student you requested an intro for stays counted on that role, even after leaving its list. Your visit can also add an intro request and the student&apos;s yes. The steps after that are sample history and don&apos;t change.
             </InfoTip>
           }
         >

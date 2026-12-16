@@ -38,6 +38,7 @@ import {
   requestIntro,
   requirementsFor,
   resetRequirements,
+  roleOf,
   saveDraft,
   searchRole,
   setNote,
@@ -445,12 +446,18 @@ export function PostRole({ state, person, act }: { state: DemoState; person: Dem
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const input = { title, text, roleType };
-    const before = state.roles.length;
-    const next = act((s) => saveDraft(s, input).state);
-    const role = next.roles[next.roles.length - 1];
-    if (next.roles.length <= before || !role) {
+    // The draft is saved against the newest state, which another tab may have changed, so its own answer says what happened.
+    const result: { id: string | null; problem: string | null } = { id: null, problem: null };
+    const next = act((s) => {
+      const out = saveDraft(s, input);
+      result.id = out.id;
+      result.problem = out.problem;
+      return out.state;
+    });
+    const role = result.id ? roleOf(next, result.id) : undefined;
+    if (!role) {
       setSaved(null);
-      setProblem(saveDraft(next, input).problem);
+      setProblem(result.problem);
       return;
     }
     setSaved({ id: role.id, title: role.title });
