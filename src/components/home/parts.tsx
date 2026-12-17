@@ -31,14 +31,15 @@ function Badge({ n, target }: { n: number; target: RefObject<HTMLElement | null>
   const calm = useCalm();
   const { scrollYProgress } = useScroll({ target, offset: ["start 0.66", "start 0.52"] });
   // Switch the numeral and its fill together so they never fade through the same grey.
-  const backgroundColor = useTransform(scrollYProgress, (p) => p < 0.5 ? "var(--color-paper)" : "var(--color-copper)");
-  const color = useTransform(scrollYProgress, (p) => p < 0.5 ? "var(--color-ink-3)" : "var(--color-paper)");
-  const borderColor = useTransform(scrollYProgress, (p) => p < 0.5 ? "var(--color-line)" : "var(--color-copper)");
+  // A page can give the numeral its own colours (home.css, "Mineral paper"). Without them it is the copper disc.
+  const backgroundColor = useTransform(scrollYProgress, (p) => p < 0.5 ? "var(--hv2-num-rest, var(--color-paper))" : "var(--hv2-num-fill, var(--color-copper))");
+  const color = useTransform(scrollYProgress, (p) => p < 0.5 ? "var(--color-ink-3)" : "var(--hv2-num-ink, var(--color-paper))");
+  const borderColor = useTransform(scrollYProgress, (p) => p < 0.5 ? "var(--color-line)" : "var(--hv2-num-edge, var(--color-copper))");
   const shape = "grid size-8 shrink-0 place-items-center rounded-full border text-small font-semibold tabular-nums";
   // With less motion asked for, every badge is simply filled. A separate element, so no scroll-driven colour is left on it.
   if (calm) {
     return (
-      <span aria-hidden className={cx(shape, "border-copper bg-copper text-paper")}>
+      <span aria-hidden data-num="lit" className={cx(shape, "border-copper bg-copper text-paper")}>
         {n}
       </span>
     );

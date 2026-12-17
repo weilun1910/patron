@@ -819,3 +819,159 @@ html:has(.hv2-page) body > footer {
     max-height: 640px;
   }
 }
+
+/* ==========================================================================================================
+ * Mineral paper. The look of everything under the film hero in this variant: cool paper and mist for the light
+ * bands, near-white panels on blue-grey hairlines, and a soft graphite for the two dark bands. The hero and the
+ * bar over the film are not matched by anything here. Colours are from the Figma frame for this variant.
+ *
+ * It works by setting the kit's colour names again for the bands, so type, chips, bars and buttons follow without
+ * a second copy. Each selector is more specific than the .night and .day rules in globals.css it replaces, and this
+ * block is last in the file, so it wins over the rules above where the two are equally specific.
+ * ========================================================================================================== */
+html:has(.hv2-page) {
+  --hv2-graphite: #18232d;
+  --hv2-mist: #e7edf1;
+  --hv2-link: #446785;
+}
+/* The light bands, every lit sample screen inside any band, and the top bar over a light band. */
+.hv2-page > .hv2-band:not(.night),
+.hv2-page .hv2-band .day,
+html:has(.hv2-page)[data-bar="page"] body > header {
+  --color-paper: #f1f4f5;
+  --color-surface: #fafbfb;
+  --color-raised: #ffffff;
+  --color-sunken: var(--hv2-mist);
+  --color-floor: var(--hv2-mist);
+  --color-hairline: #c7d2da;
+  --color-line: #a3b3c0;
+  --color-ink: #192634;
+  --color-ink-2: #415462;
+  --color-ink-3: #54636f;
+  --color-ink-4: #5e6c78;
+  --color-on-ink: #fafbfb;
+  --color-on-moss: #ffffff;
+  /* Links, the chosen card, a switch that is on and the focus ring are the mineral blue, never a bright blue fill. */
+  --color-ember: var(--hv2-link);
+  --color-ember-soft: #e1eaf1;
+  --color-ember-ink: #2f4e69;
+  --color-copper: #974919;
+  --color-copper-soft: #f7eadd;
+  --color-copper-ink: #7a3a12;
+  --color-slate: #485c70;
+  --color-slate-soft: #e3e9ee;
+}
+/* Type with no colour of its own takes the new ink. A lit sample already does (globals.css), below any colour class on it. */
+.hv2-page > .hv2-band:not(.night),
+html:has(.hv2-page)[data-bar="page"] body > header {
+  color: var(--color-ink);
+}
+.hv2-page > .hv2-band {
+  /* What a panel casts: a blue-black, on the light bands and the graphite ones. */
+  --hv2-cast: #0d151c;
+  /* A step's numeral once the page reaches it: copper ink on pale copper, and no solid disc. */
+  --hv2-num-rest: var(--color-surface);
+  --hv2-num-fill: var(--color-copper-soft);
+  --hv2-num-ink: var(--color-copper-ink);
+  --hv2-num-edge: color-mix(in srgb, var(--color-copper) 45%, transparent);
+}
+.hv2-page [data-num="lit"] {
+  border-color: var(--hv2-num-edge);
+  background-color: var(--hv2-num-fill);
+  color: var(--hv2-num-ink);
+}
+/* The career office stands on mist. Its two round icons go a step darker so they still show on it. */
+.hv2-page > #runs + .hv2-band {
+  --color-sunken: #d9e3ea;
+  background: var(--hv2-mist);
+}
+/*
+ * A sample panel is near-white all the way through, so no ground shows through it, and the cards inside it are
+ * white. On the graphite band it is a lit screen with no edge of its own.
+ */
+.hv2-page .hv2-band [data-panel] {
+  --color-surface: #ffffff;
+  border-color: var(--color-hairline);
+  background-color: #fafbfb;
+}
+.hv2-page .hv2-band-screen [data-panel] {
+  border-color: transparent;
+}
+/* The thread down the journey: a fine mineral line on a hairline track. */
+.hv2-page #how > div > div[aria-hidden].w-px {
+  background-color: var(--color-hairline);
+}
+.hv2-page #how > div > div[aria-hidden].w-px.origin-top {
+  background-color: var(--hv2-link);
+}
+/* What one step hands to the next: a white pill, so it reads the same on paper, on surface and on mist. */
+.hv2-page #how > div > div > p.rounded-full {
+  background-color: #ffffff;
+}
+.hv2-page #how > div > div > p.rounded-full > svg {
+  color: var(--hv2-link);
+}
+/* The picture of the four steps on paper, where a phone shows it: done is mineral, and only the lit step is copper. */
+.hv2-band .hv2-steps {
+  --hv2-step-done: var(--hv2-link);
+  --hv2-step-done-edge: var(--hv2-link);
+  --hv2-step-rail: var(--hv2-link);
+}
+
+/* The two dark bands, the bar over them and the footer: soft graphite, with type and lines in a muted mineral. */
+.hv2-page > .hv2-band-night.night,
+html:has(.hv2-page):has(.hv2-full)[data-bar="night"] body > header,
+html:has(.hv2-page) body:has(.hv2-page) > footer {
+  --color-ink: #f1f4f5;
+  --color-ink-2: #d9e3ea;
+  --color-ink-3: #abc4d7;
+  --color-ink-4: #93adc1;
+  --color-hairline: rgb(171 196 215 / 0.16);
+  --color-line: rgb(171 196 215 / 0.3);
+  --color-on-ink: var(--hv2-graphite);
+  --color-on-moss: var(--hv2-graphite);
+  --color-surface: rgb(171 196 215 / 0.06);
+  --color-raised: rgb(171 196 215 / 0.14);
+  --color-sunken: rgb(171 196 215 / 0.09);
+  --color-ember: #abc4d7;
+  --color-ember-soft: rgb(171 196 215 / 0.2);
+  --color-ember-ink: #cfe0ec;
+  --color-copper: #ffb875;
+}
+.hv2-page > .hv2-band-night {
+  background: var(--hv2-graphite);
+}
+html:has(.hv2-full)[data-bar="night"] body > header {
+  background-color: color-mix(in srgb, var(--hv2-graphite) 88%, transparent);
+}
+/* Past the film the page's own ground is graphite too, so nothing warm shows under the last band. Over the film it stays the film's charcoal. */
+html:has(.hv2-page)[data-bar] body {
+  background-color: var(--hv2-graphite);
+}
+/*
+ * The closing doors are the hero's doors on a plain ground: smoked, with a low mineral edge, a mineral icon and
+ * arrow, and a copper ring for the keyboard.
+ */
+.hv2-page > .hv2-band-night a.group {
+  border-color: color-mix(in srgb, var(--hv2-mineral) 34%, transparent);
+  background-color: color-mix(in srgb, var(--hv2-smoke) 52%, transparent);
+}
+.hv2-page > .hv2-band-night a.group:hover,
+.hv2-page > .hv2-band-night a.group:focus-visible {
+  border-color: color-mix(in srgb, var(--hv2-mineral) 78%, transparent);
+  background-color: color-mix(in srgb, #222932 60%, transparent);
+}
+.hv2-page > .hv2-band-night a.group:focus-visible {
+  outline: 2px solid var(--color-copper);
+  outline-offset: 2px;
+}
+.hv2-page > .hv2-band-night a.group > span:first-child > span > svg {
+  color: var(--hv2-mineral);
+}
+.hv2-page > .hv2-band-night a.group > span:first-child > svg {
+  color: color-mix(in srgb, var(--hv2-mineral) 70%, transparent);
+}
+.hv2-page > .hv2-band-night a.group:hover > span:first-child > svg,
+.hv2-page > .hv2-band-night a.group:focus-visible > span:first-child > svg {
+  color: var(--hv2-mineral);
+}
