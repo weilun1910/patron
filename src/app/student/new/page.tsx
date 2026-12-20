@@ -7,9 +7,9 @@ import { dashboardPath, pageRole } from "@/server/pilot-auth";
 import { redirect } from "next/navigation";
 
 const STEPS = [
-  { title: "Link your work", body: "Add repos, a portfolio, papers or a few lines about work you can't link, and choose what Patron may read." },
-  { title: "Watch Patron read it", body: "It pulls out what you did and quotes the exact line behind each claim. Check the result and hide anything you'd rather not show." },
-  { title: "Publish when you're happy", body: "Then startups with a role that fits your work can find you." },
+  { title: "Link your work", body: "Add repos, a portfolio, papers or a few lines about work you can’t link, and choose what Patron may read." },
+  { title: "Watch Patron read it", body: "It pulls out what you did and quotes the exact line behind each claim. Check the result and hide anything you’d rather not show." },
+  { title: "Publish when you’re happy", body: "Then startups with a role that fits your work can find you." },
 ];
 
 export default async function NewStudent() {

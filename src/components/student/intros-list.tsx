@@ -92,7 +92,7 @@ export function IntrosView({ studentId, published, intros, sample = false }: { s
         >
           <p>Startups ask for an intro after reading an anonymized shortlist for one of their roles. Nothing arrives until your profile is published.</p>
           <p className="mt-2 text-small text-ink-3">
-            {published ? "You're published, so a request will show up here as soon as a founder asks." : "You haven't published yet. Do it from Your work when you're happy with what Patron found."}
+            {published ? "You’re published, so a request will show up here as soon as a founder asks." : "You haven’t published yet. Do it from Your work when you’re happy with what Patron found."}
           </p>
         </EmptyState>
       ) : (
@@ -221,7 +221,7 @@ function WaitingCard({ intro }: { intro: StudentIntro }) {
             {role.summary ? <p className="mt-2.5 text-small leading-relaxed text-ink-2">{role.summary}</p> : null}
             {role.outcomes.length ? (
               <>
-                <p className="mt-4 text-label font-medium text-ink-3">What you&apos;d do in the first months</p>
+                <p className="mt-4 text-label font-medium text-ink-3">What you’d do in the first months</p>
                 <ul className="mt-1.5 space-y-1.5">
                   {role.outcomes.slice(0, 5).map((o, k) => (
                     <li key={k} className="flex gap-2.5 text-small text-ink-2">
@@ -292,7 +292,7 @@ function WaitingCard({ intro }: { intro: StudentIntro }) {
             </Button>
           </div>
           <p className="min-w-0 flex-1 basis-[300px] text-label text-ink-3">
-            Approving shares your name, Yale email and full profile with {startup.name}. Declining shares nothing, and they aren&apos;t told why.
+            Approving shares your name, Yale email and full profile with {startup.name}. Declining shares nothing, and they aren’t told why.
           </p>
         </div>
         {!intro.canApprove ? (
@@ -333,7 +333,7 @@ function IntroducedCard({ intro }: { intro: StudentIntro }) {
         <StatusLine as="p" tone="moss" className="mt-4 flex items-start gap-2 px-3 py-2 text-small font-medium">
           <IconCheck className="mt-0.5 size-3.5 shrink-0" strokeWidth={2} />
           <span className="min-w-0">
-            You&apos;re introduced. {startup.name} now has your name and Yale email.
+            You’re introduced. {startup.name} now has your name and Yale email.
           </span>
         </StatusLine>
         <div className="mt-2 flex items-center gap-3 text-label text-ink-3">
@@ -370,10 +370,10 @@ function CheckIn({ intro }: { intro: StudentIntro }) {
           {mine.worthContinuing ? <IconCheck className="size-3" strokeWidth={2.6} /> : <IconClose className="size-3" strokeWidth={2} />}
         </span>
         <div className="min-w-0">
-          <p className="text-small text-ink">You said it {mine.worthContinuing ? "was" : "wasn't"} worth continuing.</p>
+          <p className="text-small text-ink">You said it {mine.worthContinuing ? "was" : "wasn’t"} worth continuing.</p>
           {mine.note ? <p className="mt-1.5 border-l-2 border-line pl-3 text-small text-ink-2">{mine.note}</p> : null}
           <p className="mt-1.5 text-small text-ink-3">
-            {theirs ? `${name} said it ${theirs.worthContinuing ? "was" : "wasn't"} worth continuing.` : `${name} hasn't answered yet.`}
+            {theirs ? `${name} said it ${theirs.worthContinuing ? "was" : "wasn’t"} worth continuing.` : `${name} hasn’t answered yet.`}
           </p>
         </div>
       </div>
@@ -436,8 +436,8 @@ function Choice({ active, onClick, children }: { active: boolean; onClick: () =>
 function whatHappened(i: StudentIntro): string {
   if (i.status === "declined") return "You declined";
   if (i.status === "withdrawn") return "You withdrew before answering";
-  if (i.checkIn.mine && !i.checkIn.mine.worthContinuing) return "You said it wasn't worth continuing";
-  if (i.checkIn.theirs && !i.checkIn.theirs.worthContinuing) return `${i.startup.name} said it wasn't worth continuing`;
+  if (i.checkIn.mine && !i.checkIn.mine.worthContinuing) return "You said it wasn’t worth continuing";
+  if (i.checkIn.theirs && !i.checkIn.theirs.worthContinuing) return `${i.startup.name} said it wasn’t worth continuing`;
   if (i.ending) return studentEndingLine(i.startup.name, i.ending);
   if (i.stage === "hired") return "You were hired";
   return "The intro ended";

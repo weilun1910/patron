@@ -56,8 +56,8 @@ export function AddStartupForm({ verifiedDomain }: { verifiedDomain: string }) {
     const d = cleanDomain(domain);
     const site = cleanWebsite(website);
     const count = headcount.trim() ? Number(headcount) : null;
-    if (!name.trim()) next.name = "Add your company's name.";
-    if (website.trim() && !site) next.website = "That doesn't look like a website.";
+    if (!name.trim()) next.name = "Add your company’s name.";
+    if (website.trim() && !site) next.website = "That doesn’t look like a website.";
     if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d)) next.domain = "Write the part after the @ in your work email, like acme.com.";
     if (oneLiner.trim().length < 8) next.oneLiner = "Say what you do in a few words.";
     if (count !== null && (!Number.isInteger(count) || count < 1 || count > 100000)) next.headcount = "Use a whole number, like 12.";

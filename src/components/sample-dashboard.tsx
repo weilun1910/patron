@@ -152,12 +152,12 @@ export function SampleDashboard({ role, tab }: { role: PilotRole; tab: string })
           <p className="mt-3 text-small text-ink-3">Intro status: {state.intro}</p>
         </Panel>
       </div>}
-      {role === "startups" && tab === "intros" && <Panel title="Introduction requests" hint="The student's name appears after approval.">
+      {role === "startups" && tab === "intros" && <Panel title="Introduction requests" hint="The student’s name appears after approval.">
         <p className="mb-4 text-body">{state.roleTitle} - {state.intro}</p>
         {state.intro === "approved" ? <JaneCard state={state} /> : <JaneCard state={state} anonymousOnly />}
         {state.intro === "declined" && state.published && <div className="mt-4"><Button onClick={() => save({ intro: "requested" })}>Request another sample intro</Button></div>}
       </Panel>}
-      {role === "startups" && tab === "learned" && <Panel title="What Patron learned" hint="Sample feedback applies to this startup's searches.">
+      {role === "startups" && tab === "learned" && <Panel title="What Patron learned" hint="Sample feedback applies to this startup’s searches.">
         <p className="text-body">A shipped project has people using it outside a course.</p>
         <div className="mt-4"><Button onClick={() => save({ noteOn: !state.noteOn })}>{state.noteOn ? "Switch note off" : "Switch note on"}</Button></div>
       </Panel>}

@@ -18,12 +18,12 @@ export function VerifyCard({ startupId, name, domain }: { startupId: string; nam
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const value = email.trim();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value)) return setReason("That doesn't look like an email address.");
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value)) return setReason("That doesn’t look like an email address.");
     setReason(null);
     act(
       () => verifyStartupAction(startupId, value),
       (res) => {
-        if (!res.ok) setReason(res.reason ?? "That email didn't match. Try your work address.");
+        if (!res.ok) setReason(res.reason ?? "That email didn’t match. Try your work address.");
       },
     );
   };

@@ -287,7 +287,7 @@ export function ProfileFlow({
                   {meta.overflow
                     ? // Patron shows the strongest work and leaves the rest off, so the student didn't hide this one.
                       "Off to start, because Patron leads with your strongest work. Turn it on to count it."
-                    : "Hidden. Startups can't see it, and Patron won't match you on it."}
+                    : "Hidden. Startups can’t see it, and Patron won’t match you on it."}
                 </p>
               ) : (
                 // The card's foot: what is kept behind it. The whole card opens the quotes.
@@ -480,10 +480,10 @@ function SourceRow({
   else if (reading) status = "Reading";
   else if (live?.state === "waiting") status = "Next up";
   else if (live?.state === "done") status = live.evidence ? `Found ${live.evidence} ${live.evidence === 1 ? "quote" : "quotes"}` : "Read, nothing to cite";
-  else if (failed) status = live?.message ?? source.error ?? "Couldn't read this";
+  else if (failed) status = live?.message ?? source.error ?? "Couldn’t read this";
   else if (source.status === "read" && waiting) status = "Read, waiting for your check";
   else if (source.status === "read") status = works ? `Read ${timeAgo(source.lastReadAt)}` : "Read, nothing to cite";
-  else if (source.status === "no_access") status = "Can't open it now";
+  else if (source.status === "no_access") status = "Can’t open it now";
   else status = source.status === "changed" ? CHANGED_SOURCE : "Not read yet";
 
   // A repo reads better as its name, with where it lives underneath.
@@ -511,7 +511,7 @@ function SourceRow({
               <span className={wrong ? "line-clamp-3" : "truncate"}>{status}</span>
             </p>
           </div>
-          {!readOnly ? <Toggle size="sm" on={source.readAllowed} onChange={onToggle} label={source.readAllowed ? "Patron may read this. Turning it off also removes what Patron found in it." : "Patron won't read or use this. Turn it on, then check for updates, to bring it back."} /> : null}
+          {!readOnly ? <Toggle size="sm" on={source.readAllowed} onChange={onToggle} label={source.readAllowed ? "Patron may read this. Turning it off also removes what Patron found in it." : "Patron won’t read or use this. Turn it on, then check for updates, to bring it back."} /> : null}
         </div>
         {extra && !reading ? (
           // Buttons in here act on their own: a click doesn't also open the source's drawer.
@@ -560,7 +560,7 @@ function ShowsRow({ node, label, model, hidden, dim, refFn, hover, open }: { nod
       transition={arrive}
       {...hover}
       {...open}
-      title={ok ? undefined : "Only hidden work shows this, so startups won't see it."}
+      title={ok ? undefined : "Only hidden work shows this, so startups won’t see it."}
       className="flex h-10 cursor-pointer items-center gap-2.5 px-3.5 transition-[background-color] duration-150 hover:bg-sunken"
     >
       <span className={cx("flex min-w-0 flex-1 items-center gap-2.5 transition-opacity duration-200", dim ? "opacity-35" : !ok ? "opacity-40" : "")}>

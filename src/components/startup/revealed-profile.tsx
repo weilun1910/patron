@@ -30,7 +30,7 @@ export function RevealedProfile({ graph }: { graph: Pick<ProfileGraph, "sources"
             emptyWork={
               <div className="rounded-card border border-dashed border-line px-5 py-8">
                 <p className="font-medium text-ink">No work to show</p>
-                <p className="mt-1 text-small text-ink-2">They haven&apos;t shared any work with startups yet.</p>
+                <p className="mt-1 text-small text-ink-2">They haven’t shared any work with startups yet.</p>
               </div>
             }
           />

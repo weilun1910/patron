@@ -265,7 +265,7 @@ export function ProfileWeb({
         const failed = isDone && step?.kind === "source.done" && step.failed;
         const unchanged = isDone && step?.kind === "source.done" && step.unchanged;
         const Icon = s.private ? IconLock : (SOURCE_ICON[s.kind] ?? IconDocument);
-        const sub = failed ? "Couldn't read this" : unchanged ? "Nothing new" : isDone ? (quotes ? `${quotes} ${quotes === 1 ? "quote" : "quotes"}` : "Nothing to quote") : isReading ? (quotes ? `Reading, ${quotes} so far` : "Reading") : "Waiting";
+        const sub = failed ? "Couldn’t read this" : unchanged ? "Nothing new" : isDone ? (quotes ? `${quotes} ${quotes === 1 ? "quote" : "quotes"}` : "Nothing to quote") : isReading ? (quotes ? `Reading, ${quotes} so far` : "Reading") : "Waiting";
         const mono = monoTitle(s.kind, s.title);
         const px = mono ? 11.5 : 12.5;
         const room = tall ? b.w - 8 : b.w - (b.compact ? 46 : 40);

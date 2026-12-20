@@ -27,7 +27,7 @@ export default async function StartupIntros({ params }: { params: Promise<{ id: 
           line="Each person here saw who you are and which of their work caught your eye. Names and emails open only after they say yes."
         />
         {failed ? (
-          <EmptyState title="Patron couldn't load your intros">Reload the page in a moment.</EmptyState>
+          <EmptyState title="Patron couldn’t load your intros">Reload the page in a moment.</EmptyState>
         ) : intros.length ? (
           <IntrosList intros={intros} startupId={id} requirements={Object.fromEntries(startup.roles.map((r) => [r.id, r.spec.requirements.map((q) => ({ id: q.id, text: q.text }))]))} />
         ) : (

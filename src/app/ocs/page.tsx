@@ -34,7 +34,7 @@ export default async function OcsDashboard() {
         aside={
           <p className="flex max-w-[40ch] items-start gap-2.5 text-small text-ink-3">
             <IconLock className="mt-[3px] size-3.5 shrink-0" />
-            A student&apos;s name reaches a startup only after they say yes, and never appears on this page.
+            A student’s name reaches a startup only after they say yes, and never appears on this page.
           </p>
         }
       />
@@ -43,7 +43,7 @@ export default async function OcsDashboard() {
           <Dashboard stats={stats} samples={samples} logos={logos} />
         ) : (
           <>
-            <EmptyState title="Patron couldn't load the numbers">Reload the page in a moment.</EmptyState>
+            <EmptyState title="Patron couldn’t load the numbers">Reload the page in a moment.</EmptyState>
             <Pricing className="mt-4" />
           </>
         )}
@@ -111,11 +111,11 @@ function Dashboard({ stats, samples, logos }: { stats: OcsStats; samples: Set<st
       */}
       <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-12 lg:items-start">
         <div className="contents lg:col-span-7 lg:grid lg:grid-cols-[minmax(0,1fr)] lg:gap-4">
-          <Panel i={2} className="order-1" title="From shortlist to hire" hint="A founder can ask for an intro. Every step after that needs the student's yes.">
+          <Panel i={2} className="order-1" title="From shortlist to hire" hint="A founder can ask for an intro. Every step after that needs the student’s yes.">
             {funnelEmpty ? <p className="rounded-control bg-sunken px-4 py-6 text-center text-small text-ink-2">No students shortlisted yet. The first shortlist a startup gets will show up here.</p> : <Funnel steps={funnel} />}
             {f.declined > 0 || ended ? (
               <div className="mt-4 space-y-1 border-t border-hairline pt-3 text-small text-ink-3">
-                {f.declined > 0 ? <p>Students declined {counted(f.declined, "request")}. Patron doesn&apos;t tell the startup why.</p> : null}
+                {f.declined > 0 ? <p>Students declined {counted(f.declined, "request")}. Patron doesn’t tell the startup why.</p> : null}
                 {ended ? <p>{ended}</p> : null}
               </div>
             ) : null}
@@ -169,7 +169,7 @@ function Pricing({ className }: { className?: string }) {
   return (
     <Card className={cx("flex items-start gap-3 px-5 py-4 sm:px-6", className)}>
       <IconCoin className="mt-0.5 size-4 shrink-0 text-ink-3" />
-      <p className="text-small text-ink-2">Students use Patron free. Startups post roles free and pay $1,000 only when they hire. Yale&apos;s license is $5,000 a year.</p>
+      <p className="text-small text-ink-2">Students use Patron free. Startups post roles free and pay $1,000 only when they hire. Yale’s license is $5,000 a year.</p>
     </Card>
   );
 }

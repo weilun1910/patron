@@ -319,7 +319,7 @@ export function RunPlayer({ recording: rec, hideNames = true, autoplay = true, e
     </div>
   );
 
-  const label = `${rec.kind === "search" ? `A search for ${rec.role?.title ?? "a role"}` : `${personName(rec.student, hideNames)}'s ${rec.kind === "recheck" ? "re-check" : "profile build"}`}${live ? ", live" : ", replay"}`;
+  const label = `${rec.kind === "search" ? `A search for ${rec.role?.title ?? "a role"}` : `${personName(rec.student, hideNames)}’s ${rec.kind === "recheck" ? "re-check" : "profile build"}`}${live ? ", live" : ", replay"}`;
   const keys = (e: React.KeyboardEvent) => {
     if (e.target !== e.currentTarget) return;
     if (e.key === " ") {

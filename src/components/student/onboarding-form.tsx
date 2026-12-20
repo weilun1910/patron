@@ -19,8 +19,8 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 function check(v: { name: string; email: string; major: string }): Problem {
   const out: Problem = {};
   if (!v.name.trim()) out.name = "Add your name. Startups only see it after you approve an intro.";
-  if (!EMAIL.test(v.email.trim())) out.email = "That doesn't look like an email address.";
-  if (!v.major.trim()) out.major = "Add your major, or what you're planning to major in.";
+  if (!EMAIL.test(v.email.trim())) out.email = "That doesn’t look like an email address.";
+  if (!v.major.trim()) out.major = "Add your major, or what you’re planning to major in.";
   return out;
 }
 

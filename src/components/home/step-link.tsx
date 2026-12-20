@@ -43,10 +43,10 @@ export function StepLink({ off, onOff }: { off: Set<string>; onOff: (next: Set<s
       n={1}
       who="student"
       title="Link your work once."
-      lead="Add a repo, a link, a PDF, or a few lines about work you can't link. You choose which of them Patron may read."
+      lead="Add a repo, a link, a PDF, or a few lines about work you can’t link. You choose which of them Patron may read."
     >
       <div ref={ref}>
-        <Panel caption="Maya's sources" replay={{ ...replay, done: settled }}>
+        <Panel caption="Maya’s sources" replay={{ ...replay, done: settled }}>
           <div className="grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
             <div>
               <p className="text-small font-semibold text-ink">Add a source</p>
@@ -118,7 +118,7 @@ export function StepLink({ off, onOff }: { off: Set<string>; onOff: (next: Set<s
                               return out;
                             })
                           }
-                          label={allowed ? `Patron may read ${s.title}. Turn off to keep it out.` : `Patron won't read or use ${s.title}. Turn on to let it.`}
+                          label={allowed ? `Patron may read ${s.title}. Turn off to keep it out.` : `Patron won’t read or use ${s.title}. Turn on to let it.`}
                         />
                       </motion.li>
                     );

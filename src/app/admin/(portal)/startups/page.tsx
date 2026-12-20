@@ -27,9 +27,9 @@ export default async function AdminStartups() {
           ) : undefined
         }
       >
-        Every startup on Patron, newest first. When you remove one, it leaves every list and its roles can&apos;t be searched until you put it back.
+        Every startup on Patron, newest first. When you remove one, it leaves every list and its roles can’t be searched until you put it back.
       </About>
-      {rows ? <StartupList rows={rows} empty="No startups have joined yet." /> : <EmptyState title="Patron couldn't load the startups">Reload the page in a moment.</EmptyState>}
+      {rows ? <StartupList rows={rows} empty="No startups have joined yet." /> : <EmptyState title="Patron couldn’t load the startups">Reload the page in a moment.</EmptyState>}
     </Board>
   );
 }

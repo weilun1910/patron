@@ -12,10 +12,10 @@ export default async function EnterPage({ searchParams }: { searchParams: Promis
     <PasscodePage
       title="Patron is open to our team for now"
       lead="Type the passcode you were sent with the link. Your browser remembers it for 90 days."
-      note="It's a student project, not a real hiring service. The sample startups are real companies that aren't involved."
+      note="It’s a student project, not a real hiring service. The sample startups are real companies that aren’t involved."
       action="/api/enter"
       next={next}
-      wrong={wrong ? "That passcode isn't right. Check it with whoever sent you the link." : null}
+      wrong={wrong ? "That passcode isn’t right. Check it with whoever sent you the link." : null}
       submit="Open Patron"
     />
   );

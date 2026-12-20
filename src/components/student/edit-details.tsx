@@ -176,7 +176,7 @@ function PhotoRow({ student, name }: { student: EditableStudent; name: string })
     try {
       blob = await squarePhoto(file);
     } catch {
-      return setProblem("Patron couldn't open that photo. Try another one.");
+      return setProblem("Patron couldn’t open that photo. Try another one.");
     } finally {
       setShrinking(false);
     }

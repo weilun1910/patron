@@ -175,7 +175,7 @@ function CandidateDetail({ c, requirements, startupId }: { c: FounderCandidate; 
 
         {c.unavailable ? (
           <Well className="mt-6 max-w-[66ch] px-3.5 py-2.5 text-small text-ink-2">
-            {c.unavailable} Patron stops showing a student&apos;s work as soon as they change what they share or who they are open to.
+            {c.unavailable} Patron stops showing a student’s work as soon as they change what they share or who they are open to.
           </Well>
         ) : null}
         {c.sourceNote && !c.unavailable ? <Well className="mt-6 max-w-[66ch] px-3.5 py-2.5 text-small text-ink-2">{c.sourceNote}</Well> : null}
@@ -233,7 +233,7 @@ function CandidateDetail({ c, requirements, startupId }: { c: FounderCandidate; 
 
         {c.gaps.length ? (
           <Part title="Worth asking about">
-            <p className="-mt-1 mb-3 max-w-[62ch] text-small text-ink-3">Patron couldn&apos;t confirm these from the work it read, which doesn&apos;t mean they can&apos;t do them. They&apos;re good things to ask about in a first conversation.</p>
+            <p className="-mt-1 mb-3 max-w-[62ch] text-small text-ink-3">Patron couldn’t confirm these from the work it read, which doesn’t mean they can’t do them. They’re good things to ask about in a first conversation.</p>
             <ul className="space-y-2">
               {c.gaps.map((g, i) => (
                 <li key={i} className="flex gap-2.5 text-ink-2">
@@ -391,7 +391,7 @@ function IntroPanel({ c, first, startupId }: { c: FounderCandidate; first: strin
     body = (
       <>
         <Pill>They declined</Pill>
-        <p className="mt-2 text-label text-ink-3">Patron doesn&apos;t share why.</p>
+        <p className="mt-2 text-label text-ink-3">Patron doesn’t share why.</p>
       </>
     );
   } else if (status === "withdrawn" || status === "closed") {
@@ -453,7 +453,7 @@ function Feedback({ c, requirements }: { c: FounderCandidate; requirements: Requ
     return (
       <section>
         <div className="flex flex-wrap items-center gap-2">
-          <Pill tone={f.verdict === "would_interview" ? "moss" : "neutral"}>{f.verdict === "would_interview" ? "You'd interview them" : "You said not a fit"}</Pill>
+          <Pill tone={f.verdict === "would_interview" ? "moss" : "neutral"}>{f.verdict === "would_interview" ? "You’d interview them" : "You said not a fit"}</Pill>
           {f.reason ? <span className="min-w-0 text-small text-ink-2">{f.reason}</span> : null}
           <span className="flex-1" />
           <button type="button" onClick={() => setEditing(true)} className="rounded-sm text-label font-medium text-ink-2 underline decoration-line underline-offset-2 hover:text-ink">
@@ -504,7 +504,7 @@ function Feedback({ c, requirements }: { c: FounderCandidate; requirements: Requ
                       {r.text.length > 60 ? `${r.text.slice(0, 57)}...` : r.text}
                     </option>
                   ))}
-                  <option value="not_listed">Something the role doesn&apos;t list yet</option>
+                  <option value="not_listed">Something the role doesn’t list yet</option>
                 </select>
                 <span className="flex-1" />
                 {c.feedback ? (

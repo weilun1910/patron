@@ -20,7 +20,7 @@ export default async function AdminLiveBand({ searchParams }: { searchParams: Pr
       <About show title="The band">
         How a saved run looks as a full-width band on the homepage. It starts when it scrolls into view and plays again after a pause.
       </About>
-      {recording ? <RunPlayer recording={recording} hideNames={false} autoplay loop compact /> : <p className="text-ink-3">There&apos;s no finished sample profile build to play.</p>}
+      {recording ? <RunPlayer recording={recording} hideNames={false} autoplay loop compact /> : <p className="text-ink-3">There’s no finished sample profile build to play.</p>}
     </Board>
   );
 }

@@ -46,7 +46,7 @@ export default async function AdminLiveGraph({ searchParams }: { searchParams: P
       rec = publicRecording(JSON.parse(await readFile(path.join(FILES, `${q.file}.json`), "utf8")));
       note = `From ${q.file}.json, a public file.`;
     } catch (e) {
-      problem = e instanceof NotPublic ? e.message : "That file isn't a recording.";
+      problem = e instanceof NotPublic ? e.message : "That file isn’t a recording.";
     }
   } else {
     const runId = /^[\w-]{1,80}$/.test(q.run ?? "") ? q.run! : (await recentRuns(120)).find((r) => r.kind === "search" && r.status === "done" && r.startup?.isSample && !r.startup.copy)?.runId;
@@ -56,16 +56,16 @@ export default async function AdminLiveGraph({ searchParams }: { searchParams: P
       try {
         rec = publicRecording(made.rec);
         note = made.removed ? `${made.removed === 1 ? "One real student was" : `${made.removed} real students were`} taken out of this search, so only sample students show.` : "";
-        if (!made.honest) note += " The one taken out was shortlisted, and a sample student who also cleared the bar was left off, so this shortlist isn't what a sample-only search would give.";
+        if (!made.honest) note += " The one taken out was shortlisted, and a sample student who also cleared the bar was left off, so this shortlist isn’t what a sample-only search would give.";
       } catch (e) {
-        problem = e instanceof NotPublic ? e.message : "This search can't be shown.";
+        problem = e instanceof NotPublic ? e.message : "This search can’t be shown.";
       }
     }
   }
   return (
     <Board>
       <About show title="The search graph">
-        How a sample search looks as a graph on the homepage, in the form a visitor&apos;s browser gets. {note}
+        How a sample search looks as a graph on the homepage, in the form a visitor’s browser gets. {note}
       </About>
       {files.length ? (
         <p className="mb-6 flex max-w-[860px] flex-wrap gap-x-3 gap-y-1 text-small text-ink-3">
@@ -77,7 +77,7 @@ export default async function AdminLiveGraph({ searchParams }: { searchParams: P
           ))}
         </p>
       ) : null}
-      {rec ? <GraphCheck key={q.file ?? q.run ?? "latest"} recording={rec} /> : <p className="text-ink-3">{problem || `There's no finished sample search to play${q.run ? " for that run" : ""}.`}</p>}
+      {rec ? <GraphCheck key={q.file ?? q.run ?? "latest"} recording={rec} /> : <p className="text-ink-3">{problem || `There’s no finished sample search to play${q.run ? " for that run" : ""}.`}</p>}
       {rec ? (
         <section className="mt-14 max-w-[1200px] border-t border-hairline pt-8" data-graph-tabs>
           <h2 className="text-small font-medium text-ink-3">As the homepage band, with the profile beside it</h2>

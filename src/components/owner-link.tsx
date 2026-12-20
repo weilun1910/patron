@@ -48,7 +48,7 @@ export function OwnerLink({ subjectId, what }: { subjectId: string; what: "profi
     try {
       setLink((await getOwnerLinkAction(subjectId)).link);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Patron couldn't find your edit link. Reload the page and try again.");
+      setError(e instanceof Error ? e.message : "Patron couldn’t find your edit link. Reload the page and try again.");
     } finally {
       setLoading(false);
     }
@@ -59,7 +59,7 @@ export function OwnerLink({ subjectId, what }: { subjectId: string; what: "profi
       await navigator.clipboard.writeText(link);
       setCopied(true);
     } catch {
-      setError("Your browser didn't let Patron copy it. Select the link and copy it yourself.");
+      setError("Your browser didn’t let Patron copy it. Select the link and copy it yourself.");
     }
   };
   const done = () => {
@@ -89,7 +89,7 @@ export function OwnerLink({ subjectId, what }: { subjectId: string; what: "profi
         Save your edit link
       </p>
       <p className="mt-1 max-w-[680px] text-small text-ink-2">
-        This browser remembers that the {what} is yours. Your edit link opens it in any other browser, and it&apos;s the way back in if you clear your cookies. Anyone with the link can change your {what}, so keep it to yourself.
+        This browser remembers that the {what} is yours. Your edit link opens it in any other browser, and it’s the way back in if you clear your cookies. Anyone with the link can change your {what}, so keep it to yourself.
       </p>
       {link ? (
         <div className="mt-3 flex flex-wrap items-center gap-2">

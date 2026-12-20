@@ -26,7 +26,7 @@ export function PrivateFileList({ studentId, repoId, fullName, onDone, onBack }:
         setList(r);
         setOff(new Set(r.unticked));
       })
-      .catch((e) => live && setLoadError(e instanceof Error ? e.message : "GitHub didn't answer. Try again in a minute."));
+      .catch((e) => live && setLoadError(e instanceof Error ? e.message : "GitHub didn’t answer. Try again in a minute."));
     return () => {
       live = false;
     };
@@ -45,7 +45,7 @@ export function PrivateFileList({ studentId, repoId, fullName, onDone, onBack }:
       <p className="font-medium text-ink">
         Files Patron would read in <span className="font-mono text-[13px]">{fullName}</span>
       </p>
-      <p className="mt-1">Untick anything you&apos;d rather Patron didn&apos;t open. It won&apos;t read or mention a file you untick. It also reads your commit messages and the names of the other files, so it can tell how the project is laid out.</p>
+      <p className="mt-1">Untick anything you’d rather Patron didn’t open. It won’t read or mention a file you untick. It also reads your commit messages and the names of the other files, so it can tell how the project is laid out.</p>
 
       {loadError ? (
         <div className="mt-3">
@@ -69,7 +69,7 @@ export function PrivateFileList({ studentId, repoId, fullName, onDone, onBack }:
               ))}
             </ul>
           ) : (
-            <p className="mt-3 rounded-card border border-dashed border-line px-3.5 py-3">Patron didn&apos;t find a README or code files it would open here, so it would only read your commit messages and the file names.</p>
+            <p className="mt-3 rounded-card border border-dashed border-line px-3.5 py-3">Patron didn’t find a README or code files it would open here, so it would only read your commit messages and the file names.</p>
           )}
 
           {list.skipped.length ? (

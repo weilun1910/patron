@@ -20,8 +20,8 @@ function friendly(error: string | null, mode: Mode): string | null {
   const technical = /fetch failed|ENOTFOUND|ECONN|ETIMEDOUT|EAI_AGAIN|abort|timeout|status \d{3}|\b[45]\d\d\b|Server Components|unexpected|undefined|TypeError|JSON/i.test(error);
   if (!technical && error !== GENERIC && /[.?]$/.test(error.trim())) return error;
   return mode === "url"
-    ? "Patron couldn't open that page. Some job boards block reading from outside, so paste the text of the posting instead."
-    : "Patron couldn't read that posting just now. Try again in a moment.";
+    ? "Patron couldn’t open that page. Some job boards block reading from outside, so paste the text of the posting instead."
+    : "Patron couldn’t read that posting just now. Try again in a moment.";
 }
 
 export function NewRoleForm({ startupId }: { startupId: string }) {
@@ -49,7 +49,7 @@ export function NewRoleForm({ startupId }: { startupId: string }) {
         if (!u.host.includes(".")) throw new Error("no host");
         input = { url: u.toString() };
       } catch {
-        return setProblem("That doesn't look like a link. Paste the whole address of the job post.");
+        return setProblem("That doesn’t look like a link. Paste the whole address of the job post.");
       }
     } else {
       const body = text.trim();
@@ -96,12 +96,12 @@ export function NewRoleForm({ startupId }: { startupId: string }) {
             value={text}
             disabled={working}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Paste the posting: what the role is, what the person will do, and what you're looking for."
+            placeholder="Paste the posting: what the role is, what the person will do, and what you’re looking for."
             aria-label="Text of the job post"
             className="min-h-48 sm:min-h-[280px]"
           />
         )}
-        {mode === "url" ? <p className="mt-2 text-label text-ink-3">Most job boards work, like Ashby, Greenhouse, Lever or your own careers page. If a page won&apos;t open, paste the text instead.</p> : null}
+        {mode === "url" ? <p className="mt-2 text-label text-ink-3">Most job boards work, like Ashby, Greenhouse, Lever or your own careers page. If a page won’t open, paste the text instead.</p> : null}
         <p className="mt-2 text-label text-ink-3">Any role at a tech startup works, like a founding engineer, product designer, growth lead or operations hire.</p>
       </div>
 

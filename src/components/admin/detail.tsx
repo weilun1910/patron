@@ -57,7 +57,7 @@ export function RemovedNote({ at, what }: { at: string; what: "profile" | "start
     <Arrive as="p" className="mb-4 rounded-control bg-rust-soft px-4 py-3 text-small text-rust">
       {what === "profile"
         ? `You removed this profile on ${day(at)}. Nobody can see, pick or search it until you put it back.`
-        : `You removed this startup on ${day(at)}. Nobody can see or pick it, and its roles can't be searched until you put it back.`}
+        : `You removed this startup on ${day(at)}. Nobody can see or pick it, and its roles can’t be searched until you put it back.`}
     </Arrive>
   );
 }
@@ -68,7 +68,7 @@ export function AdminHistory({ actions, i }: { actions: AdminActionRow[]; i?: nu
   return (
     <Record title="What you did here" i={i}>
       <Lines
-        empty="You haven't changed anything here yet."
+        empty="You haven’t changed anything here yet."
         items={actions.map((a) => ({
           key: a.id,
           main: (
@@ -109,7 +109,7 @@ const STATUS_WORD: Record<string, string> = {
   read: "Read",
   reading: "Reading",
   pending: "Waiting",
-  error: "Couldn't read",
+  error: "Couldn’t read",
   done: "Done",
   failed: "Failed",
   running: "Running",

@@ -278,7 +278,7 @@ function CheckIn({ intro }: { intro: FounderIntro }) {
         </p>
         {mine.note ? <p className="mt-1.5 border-l-2 border-line pl-3 text-small text-ink-2">{mine.note}</p> : null}
         <p className="mt-2 text-small text-ink-3">
-          {theirs ? (theirs.worthContinuing ? (mine.worthContinuing ? "They said it was worth continuing too." : "They said it was worth continuing.") : "They said it was not worth continuing.") : "They haven't answered yet."}
+          {theirs ? (theirs.worthContinuing ? (mine.worthContinuing ? "They said it was worth continuing too." : "They said it was worth continuing.") : "They said it was not worth continuing.") : "They haven’t answered yet."}
         </p>
       </div>
     );
@@ -394,7 +394,7 @@ function Track({ intro, requirements }: { intro: FounderIntro; requirements: Req
       {!ending && !confirmHire && intro.status === "approved" && intro.stage !== "hired" ? (
         <p className={cx("text-label text-ink-3", canUndo ? "mt-1.5" : "mt-4")}>
           <button type="button" disabled={busy} onClick={() => setEnding(true)} className="rounded-sm underline decoration-line underline-offset-2 transition-colors hover:text-ink disabled:opacity-50">
-            It didn&apos;t go further
+            It didn’t go further
           </button>
         </p>
       ) : null}
@@ -441,7 +441,7 @@ function EndPanel({ intro, requirements, onCancel }: { intro: FounderIntro; requ
           <p className="mt-2.5 text-label text-ink-3">Patron only learns from reasons about the work. Anything else is saved for you and not used.</p>
         </div>
       ) : null}
-      {by ? <p className="mt-3.5 text-label text-ink-3">{by === "startup" ? "They'll see that it ended. They won't see your reason." : "They'll see that it ended."}</p> : null}
+      {by ? <p className="mt-3.5 text-label text-ink-3">{by === "startup" ? "They’ll see that it ended. They won’t see your reason." : "They’ll see that it ended."}</p> : null}
       <div className="mt-2.5 flex flex-wrap gap-1.5">
         <Button size="sm" variant="secondary" disabled={!by || busy} onClick={() => by && act(() => endIntroAction(intro.id, by, reason.trim(), about))}>
           {busy ? "Ending" : "End the intro"}
@@ -469,7 +469,7 @@ function AboutSelect({ id, value, onChange, requirements }: { id: string; value:
             {r.text.length > 60 ? `${r.text.slice(0, 57)}...` : r.text}
           </option>
         ))}
-        <option value="not_listed">Something the role doesn&apos;t list yet</option>
+        <option value="not_listed">Something the role doesn’t list yet</option>
       </select>
     </>
   );
@@ -507,7 +507,7 @@ function ReasonForm({
         value={reason}
         maxLength={400}
         onChange={(e) => setReason(e.target.value)}
-        placeholder={kind === "ended" ? "One line is enough. Only you see it." : `Like "they'd already run a product with real users". Only you see it.`}
+        placeholder={kind === "ended" ? "One line is enough. Only you see it." : `Like "they’d already run a product with real users". Only you see it.`}
         className="mt-1.5 min-h-14 text-small"
       />
       <AboutSelect id={`${fieldId}-about`} value={about} onChange={setAbout} requirements={requirements} />
@@ -536,12 +536,12 @@ function EarlierRow({ intro, requirements }: { intro: FounderIntro; requirements
   const who = intro.status === "closed" ? intro.revealed : null;
   let line: string;
   if (intro.status === "requested" && intro.unavailable) line = intro.unavailable;
-  else if (intro.status === "declined") line = "They declined. Patron doesn't share why.";
+  else if (intro.status === "declined") line = "They declined. Patron doesn’t share why.";
   else if (intro.status === "withdrawn") line = "They decided not to go ahead before the intro.";
   else if (intro.ending) line = founderEndingLine(intro.ending);
   else if (intro.stage === "hired") line = "You hired them.";
-  else if (intro.checkIns.startup && !intro.checkIns.startup.worthContinuing) line = "You said it wasn't worth continuing.";
-  else if (intro.checkIns.student && !intro.checkIns.student.worthContinuing) line = "They said it wasn't worth continuing.";
+  else if (intro.checkIns.startup && !intro.checkIns.startup.worthContinuing) line = "You said it wasn’t worth continuing.";
+  else if (intro.checkIns.student && !intro.checkIns.student.worthContinuing) line = "They said it wasn’t worth continuing.";
   else line = "This intro has ended.";
   // A hire that was undone after the student filled their intros stays closed, and says why.
   if (intro.closedNote) line = intro.closedNote;

@@ -178,7 +178,7 @@ export function StudentList({ rows, empty }: { rows: AdminStudentRow[]; empty: s
 
 /** A startup's name on the admin page. A visitor's copy of a sample (src/core/sample-copies.ts) says so. */
 export function startupName(s: Pick<AdminStartupRow, "name" | "sampleOf">, start = true): string {
-  return s.sampleOf ? `${start ? "A" : "a"} visitor's copy of ${s.name}` : s.name;
+  return s.sampleOf ? `${start ? "A" : "a"} visitor’s copy of ${s.name}` : s.name;
 }
 
 const STARTUP_COLS = "xl:grid-cols-[minmax(0,1.5fr)_minmax(0,0.8fr)_3.25rem_4.25rem_3.25rem_8rem_6.75rem]";
@@ -210,7 +210,7 @@ export function StartupList({ rows, empty }: { rows: AdminStartupRow[]; empty: s
           { value: s.roles, one: "role", many: "roles" },
           { value: s.searches, one: "search", many: "searches" },
           { value: s.intros, one: "intro", many: "intros" },
-          ...(copies ? [{ value: s.copies, one: "visitor's copy", many: "visitors' copies", quiet: true }] : []),
+          ...(copies ? [{ value: s.copies, one: "visitor’s copy", many: "visitors' copies", quiet: true }] : []),
         ],
         date: s.removedAt ? { word: "Removed", day: day(s.removedAt) } : { word: s.sampleOf ? "Made" : "Added", day: day(s.createdAt) },
         action: s.removedAt ? <PutBackButton id={s.id} name={startupName(s, false)} /> : <RemoveButton id={s.id} name={startupName(s, false)} />,

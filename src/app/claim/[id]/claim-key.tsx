@@ -21,7 +21,7 @@ export function ClaimKey({ subjectId }: { subjectId: string }) {
         const { href } = await claimOwnershipAction(subjectId, key);
         if (!stop) router.replace(href);
       } catch (e) {
-        if (!stop) setProblem(e instanceof Error ? e.message : "This edit link doesn't work.");
+        if (!stop) setProblem(e instanceof Error ? e.message : "This edit link doesn’t work.");
       }
     };
     void go();
@@ -31,5 +31,5 @@ export function ClaimKey({ subjectId }: { subjectId: string }) {
   }, [subjectId, router]);
 
   if (!problem) return <PlainPage title="Opening it for you" lead="Patron is checking your edit link. This takes a second." />;
-  return <PlainPage title="This edit link doesn't work" lead={problem} actions={<LinkButton href="/">Go to the home page</LinkButton>} />;
+  return <PlainPage title="This edit link doesn’t work" lead={problem} actions={<LinkButton href="/">Go to the home page</LinkButton>} />;
 }

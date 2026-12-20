@@ -25,27 +25,27 @@ export default function PrivacyPage() {
           </Part>
           {privateOn ? (
             <Part title="Private repos">
-              You choose them on GitHub, and Patron can only read the ones you pick. It reads the README, your own commits and a few key files, skips files that hold keys, passwords or data, and takes out anything that still looks like a key, a password or a server&apos;s address. It pulls out general skills and ways of working, and you check every line before it goes into your profile. Patron keeps the short quote behind each line and doesn&apos;t keep a copy of your code.
+              You choose them on GitHub, and Patron can only read the ones you pick. It reads the README, your own commits and a few key files, skips files that hold keys, passwords or data, and takes out anything that still looks like a key, a password or a server’s address. It pulls out general skills and ways of working, and you check every line before it goes into your profile. Patron keeps the short quote behind each line and doesn’t keep a copy of your code.
             </Part>
           ) : null}
           <Part title="Where your text goes">
             {billed ? (
               <>
-                Patron uses Google&apos;s Gemini API on a paid account to read your work. Google doesn&apos;t use that text to train its models. It keeps it for up to 55 days to check for misuse, and authorized Google staff can read anything its systems flag.
+                Patron uses Google’s Gemini API on a paid account to read your work. Google doesn’t use that text to train its models. It keeps it for up to 55 days to check for misuse, and authorized Google staff can read anything its systems flag.
               </>
             ) : (
               <>
-                Patron uses Google&apos;s Gemini API to read your work. This copy of Patron isn&apos;t marked as being on a paid account, so Google&apos;s terms for unpaid use apply, and those let Google use the text to improve its products.
+                Patron uses Google’s Gemini API to read your work. This copy of Patron isn’t marked as being on a paid account, so Google’s terms for unpaid use apply, and those let Google use the text to improve its products.
               </>
             )}{" "}
-            Patron&apos;s database and site run on Neon and Vercel in the United States.
+            Patron’s database and site run on Neon and Vercel in the United States.
           </Part>
           <Part title="What founders see">
             Before you say yes to an intro, a founder sees your work described without your name, your school email or anything that would identify you. After you say yes, they see your name, your Yale email and your full profile.
-            {privateOn ? " From a private repo, a founder only ever sees the general line and a label saying it came from a private repo. They never see the code, a quote, a file name, the repo's name or a link." : ""}
+            {privateOn ? " From a private repo, a founder only ever sees the general line and a label saying it came from a private repo. They never see the code, a quote, a file name, the repo’s name or a link." : ""}
           </Part>
           <Part title="Signing in">
-            Patron sends a single-use sign-in link to your Yale email. Your session gives you access to your role&apos;s dashboard. Startup and OCS access requires an invitation. The public demo shows sample screens.
+            Patron sends a single-use sign-in link to your Yale email. Your session gives you access to your role’s dashboard. Startup and OCS access requires an invitation. The public demo shows sample screens.
           </Part>
           <Part title="Taking things back">
             You can remove any source, and Patron deletes everything it found in it.
@@ -63,7 +63,7 @@ export default function PrivacyPage() {
               </>
             ) : (
               <>
-                The contact email for questions isn&apos;t set up yet.
+                The contact email for questions isn’t set up yet.
                 {process.env.NODE_ENV !== "production" ? <span className="mt-2 block font-mono text-label text-ink-3">Set PATRON_PRIVACY_EMAIL to show it here.</span> : null}
               </>
             )}

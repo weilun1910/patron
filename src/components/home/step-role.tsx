@@ -44,7 +44,7 @@ export function StepRole({ requirements, onEdit, onReset }: { requirements: Requ
     >
       <div ref={ref}>
         <Panel
-          caption="Patron's new role"
+          caption="Patron’s new role"
           replay={{ ...replay, done: settled }}
           action={
             isEdited(requirements) ? (
@@ -64,7 +64,7 @@ export function StepRole({ requirements, onEdit, onReset }: { requirements: Requ
               <div className="mt-3 rounded-card border border-hairline bg-surface px-4 py-3.5 text-small leading-relaxed text-ink-2">
                 <p className="font-semibold text-ink">{POST_INTRO[0]}</p>
                 <p className="mt-1">{POST_INTRO[1]}</p>
-                <p className="mt-3 font-medium text-ink">What you&apos;ll do and what we look for</p>
+                <p className="mt-3 font-medium text-ink">What you’ll do and what we look for</p>
                 <ul className="mt-1.5 space-y-1.5">
                   {POST_LINES.map((line, i) => {
                     const out = "out" in line.to;
