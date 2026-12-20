@@ -21,6 +21,8 @@ import { IconPen, IconTrash, IconUpload } from "../icons";
 import { forgetLastStudent, studentsChanged } from "../top-bar";
 import { Button, Field, TextInput, cx } from "../ui";
 import { Drawer, ErrorNote, Segmented, arrive, fade, useAct } from "../ui-client";
+import { classLabel } from "@/core/anon";
+import { YaleMajorList } from "./yale-majors";
 
 export interface EditableStudent {
   id: string;
@@ -99,7 +101,7 @@ function Panel({ student, canDelete, onDone }: { student: EditableStudent; canDe
   const value = cleanDetails({ name, email, classYear: year, major });
   const problems: DetailsProblem = tried ? detailsProblems(value, student.classYear) : {};
   const changed = value.name !== student.name || value.email !== student.email || value.classYear !== student.classYear || value.major !== student.major;
-  const years = [...new Set<number>([...CLASS_YEARS, student.classYear])].sort().map((y) => ({ value: String(y), label: String(y) }));
+  const years = [...new Set<number>([...CLASS_YEARS, student.classYear])].sort().map((y) => ({ value: String(y), label: `${y} (${classLabel(y)})` }));
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -136,7 +138,8 @@ function Panel({ student, canDelete, onDone }: { student: EditableStudent; canDe
           <FieldProblem>{problems.classYear}</FieldProblem>
         </div>
         <Field label="Major">
-          <TextInput value={major} onChange={(e) => setMajor(e.target.value)} aria-invalid={!!problems.major} className={cx(problems.major && "border-rust")} />
+          <TextInput value={major} onChange={(e) => setMajor(e.target.value)} list="yale-majors-edit" autoComplete="off" aria-invalid={!!problems.major} className={cx(problems.major && "border-rust")} />
+          <YaleMajorList id="yale-majors-edit" />
           <FieldProblem>{problems.major}</FieldProblem>
         </Field>
         <div className="flex items-center gap-1.5 pt-1">

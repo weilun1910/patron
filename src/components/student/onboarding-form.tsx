@@ -10,6 +10,8 @@ import { createStudentAction } from "@/app/actions";
 import { CardFoot, raisedClass } from "../kit";
 import { Button, Field, TextInput, cx } from "../ui";
 import { ErrorNote, Segmented, useAct } from "../ui-client";
+import { classLabel } from "@/core/anon";
+import { YaleMajorList } from "./yale-majors";
 
 type Year = "2027" | "2028";
 type Problem = Partial<Record<"name" | "email" | "major", string>>;
@@ -73,15 +75,16 @@ export function OnboardingForm({ verifiedEmail }: { verifiedEmail: string }) {
               value={year}
               onChange={setYear}
               options={[
-                { value: "2027", label: "2027" },
-                { value: "2028", label: "2028" },
+                { value: "2027", label: `2027 (${classLabel(2027)})` },
+                { value: "2028", label: `2028 (${classLabel(2028)})` },
               ]}
             />
           </div>
         </div>
 
         <Field label="Major">
-          <TextInput value={major} onChange={(e) => setMajor(e.target.value)} placeholder="Computer Science, Economics, History of Art" aria-invalid={!!problems.major} className={cx(problems.major && "border-rust")} />
+          <TextInput value={major} onChange={(e) => setMajor(e.target.value)} list="yale-majors" autoComplete="off" placeholder="Computer Science, Economics, History of Art" aria-invalid={!!problems.major} className={cx(problems.major && "border-rust")} />
+          <YaleMajorList id="yale-majors" />
           <FieldProblem>{problems.major}</FieldProblem>
         </Field>
       </div>
