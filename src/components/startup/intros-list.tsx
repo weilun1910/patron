@@ -14,8 +14,7 @@ import { founderEndingLine, type EndedBy } from "@/intros/lines";
 import { Button, LinkButton, Pill, Redacted, TextArea, buttonClass, cx, timeAgo } from "../ui";
 import { ErrorNote, Reveal, useAct } from "../ui-client";
 import { ReasonResult } from "./note-card";
-import { ReasonStarters } from "./reason-starters";
-import { onlyStarter } from "@/learning/starters";
+import { ReasonPicker } from "./reason-picker";
 import { Avatar } from "../faces";
 import { RevealFace } from "../face-reveal";
 import { Arrive, Raised, Well } from "../kit";
@@ -439,25 +438,14 @@ function EndPanel({ intro, requirements, onCancel }: { intro: FounderIntro; requ
             What was missing in their work?
           </label>
           <div className="mt-1.5">
-            <ReasonStarters
-              moment="ended"
-              reason={reason}
-              boxId={`end-${intro.id}`}
-              onPick={(s) => {
-                setReason(s.text);
-                if (s.notListed) setAbout("not_listed");
-              }}
-            />
+            <ReasonPicker id={`end-${intro.id}`} moment="ended" value={reason} onChange={setReason} />
           </div>
-          <TextArea id={`end-${intro.id}`} value={reason} maxLength={400} onChange={(e) => setReason(e.target.value)} placeholder="One line is enough. Only you see it." className="mt-1.5 min-h-16 text-small" />
-          {onlyStarter(reason) ? <p className="mt-1.5 text-label text-ink-2">Finish the sentence with what in their work showed it. That&apos;s the part Patron learns from.</p> : null}
-          <AboutSelect id={`end-about-${intro.id}`} value={about} onChange={setAbout} requirements={requirements} />
-          <p className="mt-2.5 text-label text-ink-3">Patron only learns from reasons about the work. Anything else is saved for you and not used.</p>
+          {reason.trim() ? <AboutSelect id={`end-about-${intro.id}`} value={about} onChange={setAbout} requirements={requirements} /> : null}
         </div>
       ) : null}
       {by ? <p className="mt-3.5 text-label text-ink-3">{by === "startup" ? "They'll see that it ended. They won't see your reason." : "They'll see that it ended."}</p> : null}
       <div className="mt-2.5 flex flex-wrap gap-1.5">
-        <Button size="sm" variant="secondary" disabled={!by || busy} onClick={() => by && act(() => endIntroAction(intro.id, by, reason.trim(), about))}>
+        <Button size="sm" variant="secondary" disabled={!by || busy} onClick={() => by && act(() => endIntroAction(intro.id, by, reason.trim(), reason.trim() ? about : ""))}>
           {busy ? "Ending" : "End the intro"}
         </Button>
         <Button size="sm" variant="quiet" disabled={busy} onClick={onCancel}>
@@ -514,17 +502,12 @@ function ReasonForm({
   return (
     <div className="mt-2.5 rounded-control border border-line bg-surface p-3">
       <label className="text-small text-ink" htmlFor={fieldId}>
-        {kind === "ended" ? "What was missing in their work?" : "What made them the right person? One line is enough."}
+        {kind === "ended" ? "What was missing in their work?" : "What made them the right person?"}
       </label>
-      <TextArea
-        id={fieldId}
-        value={reason}
-        maxLength={400}
-        onChange={(e) => setReason(e.target.value)}
-        placeholder={kind === "ended" ? "One line is enough. Only you see it." : `Like "they'd already run a product with real users". Only you see it.`}
-        className="mt-1.5 min-h-14 text-small"
-      />
-      <AboutSelect id={`${fieldId}-about`} value={about} onChange={setAbout} requirements={requirements} />
+      <div className="mt-1.5">
+        <ReasonPicker id={fieldId} moment={kind} value={reason} onChange={setReason} />
+      </div>
+      {reason.trim() ? <AboutSelect id={`${fieldId}-about`} value={about} onChange={setAbout} requirements={requirements} /> : null}
       <div className="mt-2.5 flex flex-wrap gap-1.5">
         <Button size="sm" variant="secondary" disabled={busy || !reason.trim()} onClick={() => save(reason.trim())}>
           {busy ? "Saving" : "Save"}

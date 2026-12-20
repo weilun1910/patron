@@ -463,7 +463,7 @@ function Activities({ value, suggested, onChange }: { value: Activity[] | undefi
   return (
     <>
       <Heading as="h3">What will this person spend most of their time on?</Heading>
-      <Hint className="mt-1.5 max-w-[62ch]">Pick up to three. Students pick from the same list, so this tells Patron who wants to do this work. It changes the order of people who clear the bar, never who clears it.</Hint>
+      <Hint className="mt-1.5 max-w-[62ch]">Pick up to three. This is only used for ranking, not for who qualifies.</Hint>
       <div className="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="Kinds of work">
         {ACTIVITIES.map((a) => {
           const on = picked.includes(a);

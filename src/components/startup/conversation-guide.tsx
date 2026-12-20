@@ -16,7 +16,7 @@ export function ConversationGuide({ introId }: { introId: string }) {
   const [act, pending, error] = useAct();
   const [questions, setQuestions] = useState<GuideQuestion[] | null>(null);
   return (
-    <Panel className="mt-4" title="Before you talk" hint="Three questions about their work: whether it was theirs, how they decide, and whether it would carry over to this role.">
+    <Panel className="mt-4" title="Before you talk" hint="Three questions you can ask about their work.">
       <AnimatePresence initial={false} mode="wait">
         {questions === null ? (
           <motion.div key="ask" exit={{ opacity: 0 }} transition={arrive}>
@@ -37,7 +37,7 @@ export function ConversationGuide({ introId }: { introId: string }) {
           </motion.ol>
         ) : (
           <motion.p key="none" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-small text-ink-2">
-            Patron couldn&apos;t write questions it was sure about this time. The reasons above are still a good place to start.
+            Patron couldn&apos;t write good questions this time. You can start with the reasons above.
           </motion.p>
         )}
       </AnimatePresence>
