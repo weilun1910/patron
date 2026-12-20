@@ -196,7 +196,7 @@ export function RoleWorkspace({
   if (preparing) funnel = PREPARING;
   else if (following && live) {
     if (settled) funnel = { ...live, phase: "done", message: null, sent, shortlisted: Math.max(live.shortlisted ?? 0, run?.shortlisted ?? 0, sent.length), aliases: [...live.aliases, ...sent.filter((a) => !live.aliases.includes(a))] };
-    else if (stuck) funnel = { ...live, phase: "failed", message: "The search finished, but its results didn't load. Reload the page to see them." };
+    else if (stuck) funnel = { ...live, phase: "failed", message: "The search finished, but its results didn’t load. Reload the page to see them." };
     else funnel = live;
   }
   else if (shownRun && shownRun.status === "done") funnel = settledFunnel(shownRun, sent);
@@ -260,7 +260,7 @@ export function RoleWorkspace({
   const shortLine =
     showShortlist && !lost && shortfall && candidates.length < (asked ?? role.shortlistSize)
       ? `${asked ? `You asked for up to ${asked === 2 ? "two" : "three"}. ` : ""}Patron read ${plural(shortfall.read, "person", "people")} closely and ${shortfall.cleared === 1 ? "one" : shortfall.cleared} cleared the bar.${
-          blocker && blockerText ? ` The must have people missed most was "${blockerText}", and ${blocker.missed} of ${blocker.of} didn't show it.` : ""
+          blocker && blockerText ? ` The must have people missed most was "${blockerText}", and ${blocker.missed} of ${blocker.of} didn’t show it.` : ""
         }`
       : null;
   // A closed role keeps its last shortlist to read, and searching or asking for intros waits until it reopens.
@@ -284,7 +284,7 @@ export function RoleWorkspace({
               ) : view === "match" && !searching ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <Button variant={failed ? "secondary" : "quiet"} onClick={() => setView("edit")}>
-                    Edit what you&apos;re looking for
+                    Edit what you’re looking for
                   </Button>
                   {failed ? null : (
                     <Button variant="secondary" disabled={busy || !startup.verified} onClick={() => start(null)}>
@@ -349,11 +349,11 @@ export function RoleWorkspace({
               <>
                 {failureNote && shownRun ? (
                   <Card className="mb-3 px-4 py-2.5 text-small text-ink-2">
-                    Your latest search didn&apos;t finish. {failureNote} Below is the last search that did{shownRun.finishedAt ? `, from ${timeAgo(shownRun.finishedAt)}` : ""}.
+                    Your latest search didn’t finish. {failureNote} Below is the last search that did{shownRun.finishedAt ? `, from ${timeAgo(shownRun.finishedAt)}` : ""}.
                   </Card>
                 ) : null}
                 {editedSince && (showShortlist || nobody) ? (
-                  <Card className="mb-3 px-4 py-2.5 text-small text-ink-2">You&apos;ve changed what you&apos;re looking for since this search, which used your earlier list. Search again to use the new one.</Card>
+                  <Card className="mb-3 px-4 py-2.5 text-small text-ink-2">You’ve changed what you’re looking for since this search, which used your earlier list. Search again to use the new one.</Card>
                 ) : null}
 
                 {/* The search. While it runs (or when it stopped) it is the whole funnel. Once it is done it is a row of four counts, and the funnel is one click away. */}
@@ -437,11 +437,11 @@ export function RoleWorkspace({
                           ? nonePublished
                             ? "Patron only matches students who chose to be visible, and none have published yet. Search again once they have."
                             : asideOther
-                              ? `Every published student was set aside before Patron read any work. ${asideByChoice ? `${asideByChoice} asked for a different kind of role or company. ` : ""}${asideByChoice ? (asideOther === 1 ? "The other one isn't" : `The other ${asideOther} aren't`) : asideOther === 1 ? "The only one isn't" : `None of the ${asideOther} are`} available for this role right now, for example because they're already in touch with you about it or have all the intros they can take.`
-                              : "Every published student was set aside before Patron read any work, because what they asked for doesn't fit this role or a company like yours. Patron doesn't override a student's preferences."
+                              ? `Every published student was set aside before Patron read any work. ${asideByChoice ? `${asideByChoice} asked for a different kind of role or company. ` : ""}${asideByChoice ? (asideOther === 1 ? "The other one isn’t" : `The other ${asideOther} aren’t`) : asideOther === 1 ? "The only one isn’t" : `None of the ${asideOther} are`} available for this role right now, for example because they’re already in touch with you about it or have all the intros they can take.`
+                              : "Every published student was set aside before Patron read any work, because what they asked for doesn’t fit this role or a company like yours. Patron doesn’t override a student’s preferences."
                           : heldBack
-                            ? `${shortfall?.cleared === 1 ? "One person" : `${shortfall?.cleared} people`} cleared the bar, but Patron couldn't write a summary of ${shortfall?.cleared === 1 ? "them" : "any of them"} that held up against the evidence, so it sent no one. Searching again usually fixes this.`
-                            : `Patron read ${plural(shownRun?.judged ?? 0, "person", "people")} closely and none showed enough of what this role needs in work it could check. So Patron didn't send anyone, because it only sends people who clear the bar.`}
+                            ? `${shortfall?.cleared === 1 ? "One person" : `${shortfall?.cleared} people`} cleared the bar, but Patron couldn’t write a summary of ${shortfall?.cleared === 1 ? "them" : "any of them"} that held up against the evidence, so it sent no one. Searching again usually fixes this.`
+                            : `Patron read ${plural(shownRun?.judged ?? 0, "person", "people")} closely and none showed enough of what this role needs in work it could check. So Patron didn’t send anyone, because it only sends people who clear the bar.`}
                     </p>
                     {heldBack ? (
                       <div className="mt-5 flex flex-wrap gap-2">
@@ -468,7 +468,7 @@ export function RoleWorkspace({
                         ) : null}
                         <div className="mt-5 flex gap-2">
                           <Button variant="primary" onClick={() => setView("edit")}>
-                            Edit what you&apos;re looking for
+                            Edit what you’re looking for
                           </Button>
                         </div>
                       </>
@@ -511,7 +511,7 @@ export function BlockerPanel({
         <Pill>Must have</Pill>
       </div>
       <p className="mt-2.5 max-w-[58ch] text-heading font-semibold text-ink">{text}</p>
-      <p className="mt-1.5 text-ink-2">{everyone ? `None of the ${blocker.of} people Patron read showed this in work it could check.` : `${blocker.missed} of the ${blocker.of} people Patron read didn't show this in work it could check.`}</p>
+      <p className="mt-1.5 text-ink-2">{everyone ? `None of the ${blocker.of} people Patron read showed this in work it could check.` : `${blocker.missed} of the ${blocker.of} people Patron read didn’t show this in work it could check.`}</p>
       {note ? (
         <Well className="mt-4 px-3.5 py-3">
           <p className="text-label text-ink-3">Patron read this requirement with a note from your feedback.</p>
@@ -531,7 +531,7 @@ export function BlockerPanel({
           </Button>
         ) : null}
         <Button variant={onRelax || note ? "quiet" : "primary"} onClick={onEdit}>
-          Edit what you&apos;re looking for
+          Edit what you’re looking for
         </Button>
       </div>
     </Raised>

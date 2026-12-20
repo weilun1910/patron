@@ -19,7 +19,7 @@ export default async function AdminLive({ searchParams }: { searchParams: Promis
   const recording = first ? await recordRun(first) : null;
   return (
     <Board>
-      <About title="Live">Patron reading a student&apos;s work or running a search, step by step, with the real quotes and evidence. When nothing is going on, it replays the latest run.</About>
+      <About title="Live">Patron reading a student’s work or running a search, step by step, with the real quotes and evidence. When nothing is going on, it replays the latest run.</About>
       <LiveRoom initialRuns={runs} initialRecording={recording} pinned={!!asked} />
     </Board>
   );

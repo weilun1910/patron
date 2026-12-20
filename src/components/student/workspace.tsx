@@ -51,7 +51,7 @@ function recheckLine(stats: { suggestions?: number; autoApplied?: boolean; faile
   if (typeof n !== "number") return "Done.";
   const failed = stats?.failedSources ?? 0;
   // Say what Patron couldn't read, so "nothing new" is never taken to cover a source it never reached.
-  const unread = failed ? ` Patron couldn't re-read ${failed === 1 ? "one source" : `${failed} sources`}, so ${failed === 1 ? "it wasn't" : "those weren't"} checked.` : "";
+  const unread = failed ? ` Patron couldn’t re-read ${failed === 1 ? "one source" : `${failed} sources`}, so ${failed === 1 ? "it wasn’t" : "those weren’t"} checked.` : "";
   if (n === 0) return `Done. Nothing new to suggest from what Patron re-read.${unread}`;
   const what = n === 1 ? "one change" : `${n} changes`;
   return (stats?.autoApplied ? `Done. Patron found ${what} and applied ${n === 1 ? "it" : "them"} to your profile.` : `Done. Patron found ${what}, listed below for you to accept or dismiss.`) + unread;
@@ -132,7 +132,7 @@ function reduceRun(events: RunEvent[]) {
       case "source.failed": {
         const row = src(String(d.sourceId));
         row.state = "failed";
-        row.message = String(d.message ?? "Couldn't read this");
+        row.message = String(d.message ?? "Couldn’t read this");
         break;
       }
       case "graph.consolidating":
@@ -362,7 +362,7 @@ export function StudentWorkspace({
             {theirs
               ? hasWork
                 ? "Patron matches them on the work they leave visible."
-                : "Patron hasn't read this profile's sources yet."
+                : "Patron hasn’t read this profile’s sources yet."
               : hasWork && !building
                 ? "Patron matches you on the work you leave visible."
                 : "Add links to your work and Patron will read them. It pulls out what you did and quotes the exact line behind each claim, so you can check every one."}
@@ -454,7 +454,7 @@ export function StudentWorkspace({
             <Slot className="px-5 py-8">
               <p className="font-medium text-ink">Nothing read yet</p>
               <p className="mt-1 text-small text-ink-2">
-                {readOnly ? "Patron hasn't read this profile's sources yet." : sources.length ? "Press Read my work. It takes about a minute, and you can watch it happen." : "Add a repo, a portfolio link or a paper on the left to start."}
+                {readOnly ? "Patron hasn’t read this profile’s sources yet." : sources.length ? "Press Read my work. It takes about a minute, and you can watch it happen." : "Add a repo, a portfolio link or a paper on the left to start."}
               </p>
             </Slot>
           }

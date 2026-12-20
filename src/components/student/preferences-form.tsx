@@ -130,7 +130,7 @@ export function PreferencesForm({ studentId, initial }: { studentId: string; ini
         </Group>
 
         <Group label="Never show me to" icon={<IconEyeOff className="size-3.5" />} hint="These startups never see even your anonymized summary">
-          <TagInput value={prefs.blockedCompanies} onChange={(blockedCompanies) => update({ blockedCompanies })} placeholder="A startup's name or website" />
+          <TagInput value={prefs.blockedCompanies} onChange={(blockedCompanies) => update({ blockedCompanies })} placeholder="A startup’s name or website" />
         </Group>
 
         <PracticePicks
@@ -159,7 +159,7 @@ export function PreferencesForm({ studentId, initial }: { studentId: string; ini
             placeholder="The kind of team, the problems you want to work on, where you want to be next year."
             className="mt-2 min-h-24"
           />
-          <p className="mt-1.5 text-label text-ink-3">Patron compares this with each role to see whether it fits what you want. Startups don&apos;t see it.</p>
+          <p className="mt-1.5 text-label text-ink-3">Patron compares this with each role to see whether it fits what you want. Startups don’t see it.</p>
         </div>
       </div>
 

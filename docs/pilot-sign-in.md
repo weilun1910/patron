@@ -1,4 +1,4 @@
-# Yale pilot sign-in
+# Yale Pilot sign-in
 
 The homepage opens the Students, Startups and OCS sign-in pages. The separate `/demo` page keeps the original homepage walkthrough and shows read-only sample dashboard screens. Live dashboard workflows require sign-in.
 

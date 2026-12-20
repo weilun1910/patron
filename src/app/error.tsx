@@ -15,7 +15,7 @@ export default function PageError({ error, retry }: { error: Error & { digest?: 
   return (
     <PlainPage
       title="Something went wrong on this page"
-      lead="Try the page again. If it keeps happening, the app's database may not be running."
+      lead="Try the page again. If it keeps happening, the app’s database may not be running."
       actions={
         <>
           <Button variant="primary" onClick={() => retry()}>

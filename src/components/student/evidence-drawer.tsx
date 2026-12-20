@@ -160,7 +160,7 @@ function ShowsBody({ model, id, hidden, readOnly }: { model: FlowModel; id: stri
       {node.summary ? <p className="text-ink-2">{node.summary}</p> : null}
       {edges.length > 0 && visibleEdges.length === 0 ? (
         <StatusLine as="p" className="mt-3 px-3.5 py-2.5 text-small">
-          Only hidden work shows this, so startups won&apos;t see it and Patron won&apos;t match you on it.
+          Only hidden work shows this, so startups won’t see it and Patron won’t match you on it.
         </StatusLine>
       ) : null}
       {edges.map((edge) => {
@@ -204,8 +204,8 @@ function SourceBody({ model, id, readOnly, busy, onToggle, onRemove, onReread }:
         <p className="break-all font-mono text-label text-ink-3">{source.kind === "github_repo" ? `github.com/${source.locator.replace(/^https?:\/\/github\.com\//, "")}` : source.locator}</p>
       )}
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
-        <Pill tone={source.readAllowed ? "moss" : "neutral"}>{source.readAllowed ? "Patron may read this" : "Patron won't read this"}</Pill>
-        {source.status === "error" ? <Pill tone="rust">Couldn&apos;t read it</Pill> : null}
+        <Pill tone={source.readAllowed ? "moss" : "neutral"}>{source.readAllowed ? "Patron may read this" : "Patron won’t read this"}</Pill>
+        {source.status === "error" ? <Pill tone="rust">Couldn’t read it</Pill> : null}
       </div>
       {source.status === "error" && source.error ? <p className="mt-2 text-small text-rust">{source.error}</p> : null}
       {editable && editing && isPublicSourceKind(source.kind) ? (
@@ -396,7 +396,7 @@ function PrivateEvidenceCard({ ev, shows, readOnly }: { ev: EvidenceLite; shows?
       <div className={cx("mt-2.5 flex items-center gap-3 text-label text-ink-3", !ev.quote && readOnly && "hidden")}>
         <span className="min-w-0 flex-1">
           {ev.locator ? <span className="font-mono text-[11px]">In {ev.locator}. </span> : null}
-          Patron doesn&apos;t keep a copy of your code, so there&apos;s nothing around this quote to show.
+          Patron doesn’t keep a copy of your code, so there’s nothing around this quote to show.
         </span>
         {!readOnly ? (
           <button type="button" disabled={busy} onClick={() => act(() => setEvidenceReviewAction(ev.id, "hidden"))} className="shrink-0 font-medium text-ink-2 underline decoration-line underline-offset-2 hover:text-ink">

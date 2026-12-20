@@ -34,7 +34,7 @@ function whoOf(run: RunListItem, hideNames: boolean): string {
 
 /** "Replay of Student A's profile build, 2:14 PM", "Live: the search for Product Designer at Magic Patterns". */
 function titleOf(rec: Recording, hideNames: boolean): { lead: string; time: string } {
-  const what = rec.kind === "search" ? `the search for ${rec.role?.title ?? "a role"}${rec.startup ? ` at ${startupName(rec.startup)}` : ""}` : `${personName(rec.student, hideNames, true)}'s ${rec.kind === "recheck" ? "re-check" : "profile build"}`;
+  const what = rec.kind === "search" ? `the search for ${rec.role?.title ?? "a role"}${rec.startup ? ` at ${startupName(rec.startup)}` : ""}` : `${personName(rec.student, hideNames, true)}’s ${rec.kind === "recheck" ? "re-check" : "profile build"}`;
   return rec.status === "running" ? { lead: `Live: ${what}`, time: `started ${when(rec.startedAt)}` } : { lead: `Replay of ${what}`, time: when(rec.startedAt) };
 }
 

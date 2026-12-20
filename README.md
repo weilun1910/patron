@@ -2,13 +2,13 @@
 
 "Built a scheduling app" could mean a weekend prototype or a tool three clinics use for every shift. A founder wants to know which. A student without a warm intro may never get the chance to show them.
 
-Patron is our proof of concept for matching Yale juniors and seniors with small startups. A student links their work once. A founder gets up to three people whose work fits the role, and each student decides whether to meet them.
+Patron is our proof of concept for matching Yale juniors and seniors with early-stage tech startups. A student links their work once. A founder gets up to three people whose work fits the role, and each student decides whether to meet them.
 
 The public homepage now offers Students, Startups and OCS sign-in. The previous homepage and sample screens remain at `/demo`. See [Pilot sign-in](docs/pilot-sign-in.md) for invitations and email setup.
 
 ![The original Patron demo homepage has a student entrance and a hiring entrance beside a clinic scheduler excerpt and the anonymous card it supports.](docs/screenshots/home.png)
 
-The demo opens with a short film behind two ways in, one for students and one for founders. The card beside them shows what a founder gets: the student's exact words, with the name left off.
+The demo opens with a short film behind two ways in, one for students and one for founders. The panel beside them walks through the four steps, from linking work to the student deciding whether a founder learns their name.
 
 Scroll down to follow Maya's clinic scheduler through seven steps, from linking her work to saying yes to an intro. Each step plays as it comes into view and has its own replay button. You can change the sample founder's requirements and see who makes the shortlist.
 

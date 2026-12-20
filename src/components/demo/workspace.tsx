@@ -185,7 +185,7 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
           </div>)}</div>
           <Button variant="quiet" onClick={() => update({ ...state, edits: {} })}>Reset requirements</Button>
         </Panel>
-        <div className="mt-4"><Panel title="Shortlist" hint="The sample search uses Patron's matching rules.">
+        <div className="mt-4"><Panel title="Shortlist" hint="The sample search uses Patron’s matching rules.">
           {search.shortlist.length ? search.shortlist.map((alias) => {
             const candidate = CANDIDATES.find((c) => c.alias === alias);
             return candidate && <details key={alias} className="border-b border-hairline py-3">
@@ -199,9 +199,9 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
       </>}
       {role === "startup" && tab === "intros" && <Panel title="Introduction requests">
         <p className="font-medium text-ink">{ROLE.title} - {state.intro}</p>
-        <p className="mt-2 text-small text-ink-2">{state.intro === "approved" ? "Maya Ferreira approved the intro." : "The student's name stays hidden until they approve."}</p>
+        <p className="mt-2 text-small text-ink-2">{state.intro === "approved" ? "Maya Ferreira approved the intro." : "The student’s name stays hidden until they approve."}</p>
       </Panel>}
-      {role === "startup" && tab === "learned" && <Panel title="What Patron learned" hint="Feedback stays with this startup's searches.">
+      {role === "startup" && tab === "learned" && <Panel title="What Patron learned" hint="Feedback stays with this startup’s searches.">
         <p> A shipped project has people using it outside a course.</p>
         <Button className="mt-3" onClick={() => update({ ...state, noteOn: !state.noteOn })}>{state.noteOn ? "Switch note off" : "Switch note on"}</Button>
       </Panel>}

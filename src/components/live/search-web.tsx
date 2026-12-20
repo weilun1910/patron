@@ -328,11 +328,11 @@ function Reason({ rec, card, layout: L, frame: f, name, terms, hideNames, fade }
           </figure>
         ) : null}
         {isPrivate ? (
-          <p className="text-[12.5px] leading-[1.5] text-ink-3">This came from a private repo, so the words aren&apos;t shown.</p>
+          <p className="text-[12.5px] leading-[1.5] text-ink-3">This came from a private repo, so the words aren’t shown.</p>
         ) : null}
         {note && (twoCols || !text) ? (
           <div className="min-w-0">
-            <p className="text-[10.5px] font-medium leading-tight text-ink-3">{text ? "The judge's note" : "No quote cited. The judge's note"}</p>
+            <p className="text-[10.5px] font-medium leading-tight text-ink-3">{text ? "The judge’s note" : "No quote cited. The judge’s note"}</p>
             <p className={cx("mt-1 text-[12px] leading-[1.45] text-ink-2", text ? "line-clamp-4" : "line-clamp-3")}>
               <Masked text={note} terms={terms} hide={hideNames} />
             </p>

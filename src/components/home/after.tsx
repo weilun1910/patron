@@ -24,11 +24,11 @@ export function After() {
         Career office
       </span>
       <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-x-16 gap-y-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-        <h2 className="max-w-[24ch] text-balance text-[1.625rem] font-semibold leading-[2rem] tracking-[-0.012em] text-ink sm:text-title">Yale&apos;s career office sees how it turns out.</h2>
+        <h2 className="max-w-[24ch] text-balance text-[1.625rem] font-semibold leading-[2rem] tracking-[-0.012em] text-ink sm:text-title">Yale’s career office sees how it turns out.</h2>
         <p className="max-w-[54ch] text-body text-ink-2 lg:pt-1.5">Its dashboard counts every step from shortlist to hire and names the startups involved.</p>
       </div>
       <div ref={ref} className="mt-8">
-        <Panel caption="The career office dashboard" info="Every step after an intro request needs the student's yes. After a first conversation, each side says whether it was worth continuing, and that's how Patron checks its matches work for both of them." replay={{ ...replay, done: grown }}>
+        <Panel caption="The career office dashboard" info="Every step after an intro request needs the student’s yes. After a first conversation, each side says whether it was worth continuing, and that’s how Patron checks its matches work for both of them." replay={{ ...replay, done: grown }}>
           <div className="grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
             <div>
               <p className="text-small font-semibold text-ink">From shortlist to hire</p>
@@ -51,7 +51,7 @@ export function After() {
 
       <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-x-16 gap-y-6 sm:grid-cols-2">
         <Point icon={<IconPerson className="size-4" />} title="Free for students">
-          There&apos;s nothing to pay and nothing to apply to. You link your work and answer the intros you get.
+          There’s nothing to pay and nothing to apply to. You link your work and answer the intros you get.
         </Point>
         <Point icon={<IconCoin className="size-4" />} title="Startups pay when they hire">
           Posting and intros are free. Patron charges $1,000 only when someone a startup met through it joins.
@@ -93,15 +93,15 @@ export function Closing() {
       <div className="grid grid-cols-[minmax(0,1fr)] gap-x-16 gap-y-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         <div>
           <h2 className="text-[1.625rem] font-semibold leading-[2rem] tracking-[-0.012em] text-ink sm:text-title">Start from your side.</h2>
-          <p className="mt-2 max-w-[40ch] text-ink-2">Each step above is a screen in the app. Open the side you&apos;d use.</p>
+          <p className="mt-2 max-w-[40ch] text-ink-2">Each step above is a screen in the app. Open the side you’d use.</p>
         </div>
         <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
-          <Door href="/demo/student" title="I'm a student" icon={IconPerson} line="Link your work once. Decide who gets to meet you." />
-          <Door href="/demo/startup" title="I'm hiring" icon={IconBuilding} line="Paste a job post. See up to three students whose work fits the role." />
-          <Door href="/demo/ocs" title="I'm at the career office" icon={IconLandmark} line="See startups, roles and intros in counts, with no student named." className="sm:col-span-2" />
+          <Door href="/demo/student" title="I’m a student" icon={IconPerson} line="Link your work once. Decide who gets to meet you." />
+          <Door href="/demo/startup" title="I’m hiring" icon={IconBuilding} line="Paste a job post. See up to three students whose work fits the role." />
+          <Door href="/demo/ocs" title="I’m at the career office" icon={IconLandmark} line="See startups, roles and intros in counts, with no student named." className="sm:col-span-2" />
         </div>
       </div>
-      <p className="mt-14 border-t border-hairline pt-5 text-label text-ink-3">Patron is a proof of concept. Maya, the sample startup, the job post and the career office&apos;s numbers are made up to show how it works. The two recordings are real runs of Patron, on made-up students and a made-up startup.</p>
+      <p className="mt-14 border-t border-hairline pt-5 text-label text-ink-3">Patron is a proof of concept. Maya, the sample startup, the job post and the career office’s numbers are made up to show how it works. The two recordings are real runs of Patron, on made-up students and a made-up startup.</p>
     </section>
   );
 }

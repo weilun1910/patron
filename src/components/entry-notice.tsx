@@ -40,7 +40,7 @@ export function EntryNotice() {
     >
       <div className="min-w-0">
         <p className="text-body font-semibold text-ink">Patron is a student project, not a real hiring service.</p>
-        <p className="mt-1 text-small text-ink-2">The sample startups are real companies whose public job posts we used as examples. They aren&apos;t involved, and the sample students are made up.</p>
+        <p className="mt-1 text-small text-ink-2">The sample startups are real companies whose public job posts we used as examples. They aren’t involved, and the sample students are made up.</p>
       </div>
       <Button type="button" variant="primary" onClick={close} className="shrink-0 self-start sm:self-center">
         Got it

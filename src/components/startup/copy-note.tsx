@@ -40,7 +40,7 @@ export function CopyNote({ startupId, name, mine }: { startupId: string; name: s
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <p className="flex min-w-0 items-start gap-2 text-small text-ink-2">
           <IconLayers className="mt-0.5 size-3.5 shrink-0 text-ink-3" />
-          <span>{mine ? `This is your own copy of the sample startup ${name}. Nobody else sees what you do in it.` : `This is a visitor's own copy of the sample startup ${name}. Only they and you can open it.`}</span>
+          <span>{mine ? `This is your own copy of the sample startup ${name}. Nobody else sees what you do in it.` : `This is a visitor’s own copy of the sample startup ${name}. Only they and you can open it.`}</span>
         </p>
         {confirm || !mine ? null : (
           <Button variant="quiet" size="sm" onClick={() => setConfirm(true)}>

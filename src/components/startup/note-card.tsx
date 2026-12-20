@@ -68,10 +68,10 @@ export function NoteCard({ note: n, page = false, wrote, roleHref }: { note: Fou
             <p className="mt-1.5 text-label text-ink-3">
               {reading ? <span className="mr-1.5 font-medium text-ink-2">{n.direction === "broader" ? "Broader" : "Stricter"}</span> : null}
               {noteMeta(n)}
-              {n.timesSaid > 1 ? ` You've said this ${n.timesSaid} times.` : ""}
+              {n.timesSaid > 1 ? ` You’ve said this ${n.timesSaid} times.` : ""}
             </p>
           ) : null}
-          {off && !page ? <p className="mt-1 text-label text-ink-3">Patron isn&apos;t using this note.</p> : null}
+          {off && !page ? <p className="mt-1 text-label text-ink-3">Patron isn’t using this note.</p> : null}
           {!reading && n.status === "applied" ? <p className="mt-1 text-label text-moss-ink">Added to the role.</p> : null}
           {!reading && n.status === "dismissed" ? <p className="mt-1 text-label text-ink-3">You said not now. The role stays as it is.</p> : null}
 
@@ -112,7 +112,7 @@ export function NoteCard({ note: n, page = false, wrote, roleHref }: { note: Fou
                     Edit
                   </button>
                   <button type="button" disabled={busy} onClick={() => act(() => setNoteOnAction(n.id, off))} className={link}>
-                    {off ? (page ? "Switch on" : "Use it again") : page ? "Switch off" : "Don't use this"}
+                    {off ? (page ? "Switch on" : "Use it again") : page ? "Switch off" : "Don’t use this"}
                   </button>
                 </>
               ) : n.status === "open" ? (

@@ -32,15 +32,15 @@ interface PickableRepo {
 
 const PROBLEM: Record<string, string> = {
   cancelled: "You cancelled on GitHub, so nothing was connected.",
-  org: "Patron only reads repos on your personal GitHub account for now, so it can't use an install on an organization. Install it on your own account instead.",
+  org: "Patron only reads repos on your personal GitHub account for now, so it can’t use an install on an organization. Install it on your own account instead.",
   all: "You gave Patron every repo on your account. On GitHub, switch it to Only select repositories and pick the ones you want, so Patron can only see those.",
   request: "That install is waiting for an organization owner to approve it. Patron only reads repos on your personal account for now.",
-  mismatch: "Patron couldn't match that install to the GitHub account you signed in with. Press Connect GitHub to try again.",
-  expired: "That took a little too long, so Patron couldn't finish connecting. Press Connect GitHub to try again.",
-  github_down: "GitHub didn't answer. Try again in a minute.",
+  mismatch: "Patron couldn’t match that install to the GitHub account you signed in with. Press Connect GitHub to try again.",
+  expired: "That took a little too long, so Patron couldn’t finish connecting. Press Connect GitHub to try again.",
+  github_down: "GitHub didn’t answer. Try again in a minute.",
   other_account: "This profile is connected to a different GitHub account. Remove its private repos first if you want to switch.",
   not_owner: "Only the student whose profile this is can connect GitHub to it.",
-  off: "Private repos aren't turned on for this copy of Patron yet.",
+  off: "Private repos aren’t turned on for this copy of Patron yet.",
   consent: "Tick both boxes first, then press Connect GitHub.",
 };
 
@@ -98,21 +98,21 @@ function Consent({ studentId, notice, gone, disconnected, onClose }: { studentId
           ) : null}
         </div>
       ) : null}
-      {gone ? <p className="mb-4 rounded-control bg-sunken px-3 py-2">Patron isn&apos;t on your GitHub account anymore, so connect it again to keep using your private repos.</p> : null}
+      {gone ? <p className="mb-4 rounded-control bg-sunken px-3 py-2">Patron isn’t on your GitHub account anymore, so connect it again to keep using your private repos.</p> : null}
 
       <p className="text-ink">
         Patron can read a private repo you pick on GitHub. It reads it more carefully than a public one, and it only pulls out your skills and how you work, like how you test your code or set up a backend. Founders never find out what the project is.
       </p>
-      <p className="mt-4 font-medium text-ink">Here&apos;s what happens.</p>
+      <p className="mt-4 font-medium text-ink">Here’s what happens.</p>
       <ul className="mt-2 space-y-2">
         {[
-          "You choose the repos on GitHub. Patron can only open the ones you pick, and it can't change anything in them.",
+          "You choose the repos on GitHub. Patron can only open the ones you pick, and it can’t change anything in them.",
           "Patron reads the README, your own commits and a few key files. It skips files that hold keys, passwords or data, and it takes out anything that still looks like a key or a password before a model sees the text.",
-          "To read it, Patron sends that text to Google's Gemini API on Patron's paid account. Google doesn't train its models on it. Google keeps it for up to 55 days to check for misuse, and authorized Google staff can read anything their systems flag.",
-          "You'll see everything Patron found before any of it goes into your profile, and you can leave out whatever you want.",
-          "A founder only sees a general line, like \"Writes integration tests for a payments backend\", with a label saying Patron read it in a private repo. They never see your code, a quote, a file name, the repo's name or a link, even after you say yes to an intro.",
-          "Patron keeps the short quote behind each line so you can check it, but it doesn't keep a copy of your code.",
-          "You can remove a repo here at any time, and Patron deletes everything it found in it. You can also take away Patron's access on GitHub.",
+          "To read it, Patron sends that text to Google’s Gemini API on Patron’s paid account. Google doesn’t train its models on it. Google keeps it for up to 55 days to check for misuse, and authorized Google staff can read anything their systems flag.",
+          "You’ll see everything Patron found before any of it goes into your profile, and you can leave out whatever you want.",
+          "A founder only sees a general line, like \"Writes integration tests for a payments backend\", with a label saying Patron read it in a private repo. They never see your code, a quote, a file name, the repo’s name or a link, even after you say yes to an intro.",
+          "Patron keeps the short quote behind each line so you can check it, but it doesn’t keep a copy of your code.",
+          "You can remove a repo here at any time, and Patron deletes everything it found in it. You can also take away Patron’s access on GitHub.",
         ].map((line) => (
           <li key={line} className="flex gap-2.5">
             <span className="mt-[9px] size-1 shrink-0 rounded-full bg-ink-4" />
@@ -123,14 +123,14 @@ function Consent({ studentId, notice, gone, disconnected, onClose }: { studentId
 
       <div className="mt-5 space-y-2.5 rounded-card border border-hairline bg-surface p-3.5">
         <Check checked={own} onChange={setOwn}>
-          The repos I add are my own work, and I&apos;m allowed to share them. They don&apos;t belong to an employer or a client, and if one is from a class, the course lets me share it.
+          The repos I add are my own work, and I’m allowed to share them. They don’t belong to an employer or a client, and if one is from a class, the course lets me share it.
         </Check>
         <Check checked={adult} onChange={setAdult}>
-          I&apos;m 18 or older.
+          I’m 18 or older.
         </Check>
       </div>
       <p className="mt-3 text-label text-ink-3">
-        For now Patron only reads repos on your personal GitHub account. There&apos;s more on the{" "}
+        For now Patron only reads repos on your personal GitHub account. There’s more on the{" "}
         <Link href="/privacy" className="underline decoration-line underline-offset-2 hover:text-ink">
           privacy page
         </Link>
@@ -176,7 +176,7 @@ function Picker({ studentId, connection, onDisconnected }: { studentId: string; 
     let live = true;
     listPrivateReposAction(studentId)
       .then((r) => live && setRepos(r as PickableRepo[]))
-      .catch((e) => live && setLoadError(e instanceof Error ? e.message : "GitHub didn't answer. Try again in a minute."));
+      .catch((e) => live && setLoadError(e instanceof Error ? e.message : "GitHub didn’t answer. Try again in a minute."));
     return () => {
       live = false;
     };
@@ -201,7 +201,7 @@ function Picker({ studentId, connection, onDisconnected }: { studentId: string; 
     <div className="text-small text-ink-2">
       {paused ? (
         <p className="rounded-control bg-sunken px-3 py-2">
-          Patron is paused on your GitHub account, so it can&apos;t read your private repos. Founders won&apos;t see anything from them until you turn Patron back on.{" "}
+          Patron is paused on your GitHub account, so it can’t read your private repos. Founders won’t see anything from them until you turn Patron back on.{" "}
           <a href={connection.settingsUrl} target="_blank" rel="noreferrer" className="font-medium text-ink underline decoration-line underline-offset-2">
             Open GitHub settings
           </a>
@@ -219,7 +219,7 @@ function Picker({ studentId, connection, onDisconnected }: { studentId: string; 
           <ErrorNote>{loadError}</ErrorNote>
         ) : repos && repos.length === 0 ? (
           <div className="mt-4 rounded-card border border-dashed border-line px-4 py-5">
-            <p>You haven&apos;t given Patron any repos yet. Pick some on GitHub, then come back here.</p>
+            <p>You haven’t given Patron any repos yet. Pick some on GitHub, then come back here.</p>
             <a href={connection.settingsUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex h-8 items-center gap-1 rounded-full border border-line bg-raised px-3 font-medium text-ink hover:border-ink-3">
               Pick repos on GitHub
               <IconArrowUpRight className="size-3.5" />
@@ -247,9 +247,9 @@ function Picker({ studentId, connection, onDisconnected }: { studentId: string; 
                       )
                     ) : null}
                   </div>
-                  {r.state === "fork" ? <p className="mt-1 pl-6 text-label text-ink-3">Patron doesn&apos;t read forks, because most of the code in them is someone else&apos;s.</p> : null}
-                  {r.state === "public" ? <p className="mt-1 pl-6 text-label text-ink-3">This one&apos;s public, so add it in the box above.</p> : null}
-                  {r.state === "not_yours" ? <p className="mt-1 pl-6 text-label text-ink-3">This one isn&apos;t on your personal account, so Patron can&apos;t read it for now.</p> : null}
+                  {r.state === "fork" ? <p className="mt-1 pl-6 text-label text-ink-3">Patron doesn’t read forks, because most of the code in them is someone else’s.</p> : null}
+                  {r.state === "public" ? <p className="mt-1 pl-6 text-label text-ink-3">This one’s public, so add it in the box above.</p> : null}
+                  {r.state === "not_yours" ? <p className="mt-1 pl-6 text-label text-ink-3">This one isn’t on your personal account, so Patron can’t read it for now.</p> : null}
                 </li>
               );
             })}
@@ -315,7 +315,7 @@ export function PrivateSourceNote({
   if (connection?.status === "suspended") {
     body = (
       <>
-        <p>Patron is paused on your GitHub account, so it can&apos;t read this repo. Founders won&apos;t see anything from it until you turn Patron back on.</p>
+        <p>Patron is paused on your GitHub account, so it can’t read this repo. Founders won’t see anything from it until you turn Patron back on.</p>
         <a href={connection.settingsUrl} target="_blank" rel="noreferrer" className={cx("mt-1 inline-flex items-center gap-0.5", quiet)}>
           Open GitHub settings
           <IconArrowUpRight className="size-3" />
@@ -325,7 +325,7 @@ export function PrivateSourceNote({
   } else if (source.status === "no_access") {
     body = (
       <>
-        <p>Patron can&apos;t open this repo anymore. Founders won&apos;t see anything from it until it&apos;s back, or you can remove it.</p>
+        <p>Patron can’t open this repo anymore. Founders won’t see anything from it until it’s back, or you can remove it.</p>
         <div className="mt-1 flex gap-3">
           <button type="button" disabled={busy} onClick={() => act(() => checkPrivateSourceAction(source.id))} className={quiet}>
             {busy ? "Checking" : "Check again"}
@@ -346,7 +346,7 @@ export function PrivateSourceNote({
       </>
     );
   } else if (source.status === "read" && found === 0) {
-    body = <p>Patron couldn&apos;t find anything here it could use without giving away what the project is. You can remove it, or describe the work yourself instead.</p>;
+    body = <p>Patron couldn’t find anything here it could use without giving away what the project is. You can remove it, or describe the work yourself instead.</p>;
   } else if (found > 0) {
     body = (
       <button type="button" onClick={onCheck} className={quiet}>

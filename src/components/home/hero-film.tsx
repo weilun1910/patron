@@ -48,14 +48,14 @@ export function HeroFilm(film: FilmProps) {
           <div className={cx(TWO, "hv2-full-two items-stretch gap-y-10")}>
             <div className="flex flex-col lg:justify-between">
               <div>
-                <h1 className="hv2-headline hv2-full-in hv2-full-lift hv2-on-film text-balance font-serif text-paper">Get hired for the work you&apos;ve already done.</h1>
+                <h1 className="hv2-headline hv2-full-in hv2-full-lift hv2-on-film text-balance font-serif text-paper">Get hired for the work you’ve already done.</h1>
                 <p className="hv2-full-in hv2-on-film mt-6 max-w-[46ch] text-pretty text-heading font-normal leading-[1.65] text-paper/90 [--i:1] lg:max-w-[52ch]">
-                  Patron matches Yale juniors and seniors with small startups. A founder sees evidence from your real work before they see your name, and you decide whether they ever get it.
+                  Patron matches Yale juniors and seniors with early-stage tech startups, for engineering, product, design, growth and operations roles. A founder sees evidence from your real work before they see your name, and you decide whether they ever get it.
                 </p>
               </div>
               <div className="hv2-full-in mt-10 grid max-w-[560px] gap-3 [--i:2] sm:grid-cols-2 lg:max-w-none">
-                <Door href="/demo/student" title="I'm a student" icon={IconPerson} line="Link your work once. Decide who gets to meet you." className="hv2-glass-door" />
-                <Door href="/demo/startup" title="I'm hiring" icon={IconBuilding} line="Paste a job post. See up to three students whose work fits the role." className="hv2-glass-door" />
+                <Door href="/demo/student" title="I’m a student" icon={IconPerson} line="Link your work once. Decide who gets to meet you." className="hv2-glass-door" />
+                <Door href="/demo/startup" title="I’m hiring" icon={IconBuilding} line="Paste a job post from your tech startup. See up to three students whose work fits the role." className="hv2-glass-door" />
               </div>
               <div className="hv2-full-in mt-9 flex min-h-7 flex-wrap items-center gap-x-6 gap-y-2 self-start [--i:3]">
                 <a href="#how" className="hv2-on-film inline-flex items-center gap-1 text-small font-medium text-paper underline decoration-paper/45 underline-offset-[3px] hover:decoration-paper">
@@ -114,7 +114,7 @@ function Picture({ glass, active = true }: { glass?: boolean; active?: boolean }
   const step = useSequence(active || !firstView, BEATS, calm && firstView, run);
   const settled = useSettled(step >= BEATS.length, 600, calm && firstView, run);
   const steps = [
-    { Icon: IconLink, line: "You link your work once and tell Patron what opportunities you're open to." },
+    { Icon: IconLink, line: "You link your work once and tell Patron what opportunities you’re open to." },
     { Icon: IconQuote, line: "Patron builds a profile of your skills and traits, with evidence from your actual work behind every claim." },
     { Icon: IconBuilding, line: "A founder posts a role and receives anonymous matches, each with explanations of why they fit." },
     { Icon: IconCheck, line: "The founder requests an introduction. You decide whether to share your name and contact information." },

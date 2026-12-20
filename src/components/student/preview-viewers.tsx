@@ -62,7 +62,7 @@ export function PreviewViewers({ studentId, published, groups }: { studentId: st
   const sawAll = groups.filter((g) => g.views.some((v) => v.what === "full_profile")).length;
   const notPublished = (
     <>
-      You&apos;re not published, so Patron isn&apos;t matching you or sending your summary to anyone new.{" "}
+      You’re not published, so Patron isn’t matching you or sending your summary to anyone new.{" "}
       <Link href={`/student/${studentId}`} className="font-medium text-ink underline decoration-line underline-offset-2 hover:decoration-ink">
         Publish from Your work
       </Link>
@@ -163,7 +163,7 @@ function ViewerRow({ studentId, group }: { studentId: string; group: ViewerGroup
           </motion.div>
         ) : null}
       </AnimatePresence>
-      {group.withdrawn ? <p className="mt-1.5 text-label text-ink-3">They can&apos;t see you anymore, even anonymously.</p> : null}
+      {group.withdrawn ? <p className="mt-1.5 text-label text-ink-3">They can’t see you anymore, even anonymously.</p> : null}
     </li>
   );
 }

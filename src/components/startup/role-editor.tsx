@@ -17,9 +17,9 @@ import { Arrive, Raised } from "../kit";
 import { PanelHead } from "../kit/tool";
 
 const DEFAULT_QUESTIONS = [
-  "Think of the best person you've worked with in a role like this. What had they already done?",
+  "Think of the best person you’ve worked with in a role like this. What had they already done?",
   "What would make you say yes after one conversation?",
-  "What looks good on paper but doesn't matter here?",
+  "What looks good on paper but doesn’t matter here?",
 ];
 
 const WEIGHT_WORD: Record<number, string> = { 1: "Matters a little", 2: "Matters", 3: "Matters a lot" };
@@ -124,7 +124,7 @@ export function RoleEditor({
     <>
       <PanelHead
         wide
-        title="What you're looking for"
+        title="What you’re looking for"
         hint="Each line is something a person has done, so Patron can check it against real work. Rewrite them until they sound like you."
         aside={
           <Button aria-expanded={details} onClick={() => setDetails((v) => !v)}>
@@ -343,13 +343,13 @@ export function RoleEditor({
 
           <div className="space-y-3.5 px-1 pt-2">
             <How icon={<IconBothSides className="size-3.5" />} title="Both sides are checked first">
-              A student who isn&apos;t open to this kind of role, or to a company like yours, is never shown.
+              A student who isn’t open to this kind of role, or to a company like yours, is never shown.
             </How>
             <How icon={<IconQuote className="size-3.5" />} title="Patron checks claims against real work">
-              Patron checks each requirement against repos, live products, papers and the exact words in them. A line on a resume can&apos;t clear a must have on its own.
+              Patron checks each requirement against repos, live products, papers and the exact words in them. A line on a resume can’t clear a must have on its own.
             </How>
             <How icon={<IconLock className="size-3.5" />} title="Names come after a yes">
-              You see the reasons and the evidence first. A student&apos;s name appears only when they approve your intro.
+              You see the reasons and the evidence first. A student’s name appears only when they approve your intro.
             </How>
           </div>
         </Arrive>
@@ -383,8 +383,8 @@ function Suggestion({
     action === "add"
       ? `Add "${n.suggestion?.text ?? ""}" as a requirement?`
       : action === "must"
-        ? `You passed on people who didn't show "${n.requirementText ?? ""}", which is a nice to have right now.`
-        : `You passed on people who didn't show "${n.requirementText ?? ""}".`;
+        ? `You passed on people who didn’t show "${n.requirementText ?? ""}", which is a nice to have right now.`
+        : `You passed on people who didn’t show "${n.requirementText ?? ""}".`;
   const add = () => {
     if (action === "add") onAdd(n.suggestion?.text ?? "");
     else if (req && action === "must") onChange(req.id, { kind: "must" });

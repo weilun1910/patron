@@ -88,7 +88,7 @@ export default async function AdminStudent({ params }: { params: Promise<{ id: s
         </Record>
         <Record i={2} title="Profile builds" hint="The latest eight times Patron read the sources and built the profile.">
           <Lines
-            empty="The profile hasn't been built yet."
+            empty="The profile hasn’t been built yet."
             items={s.builds.map((b) => ({
               key: b.id,
               main: (
@@ -104,7 +104,7 @@ export default async function AdminStudent({ params }: { params: Promise<{ id: s
             }))}
           />
         </Record>
-        <Record i={3} title="Shortlists" hint="Each role this student was shortlisted for, from that role's latest search.">
+        <Record i={3} title="Shortlists" hint="Each role this student was shortlisted for, from that role’s latest search.">
           <Lines
             empty="No startup has shortlisted this student yet."
             items={s.cards.map((c) => ({ key: c.id, main: `${c.roleTitle} at ${c.startupName}`, side: <Status value={c.verdict} /> }))}

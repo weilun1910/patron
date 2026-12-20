@@ -50,7 +50,7 @@ function Name({ s, mark, atStart }: { s: FeedSubject; mark: boolean; atStart: bo
   );
   return (
     <>
-      {s.copy ? `${atStart ? "A" : "a"} visitor's copy of ` : null}
+      {s.copy ? `${atStart ? "A" : "a"} visitor’s copy of ` : null}
       {name}
       {mark && s.removed ? <span className="ml-1 text-label text-rust">(removed)</span> : null}
     </>

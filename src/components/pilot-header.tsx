@@ -11,7 +11,7 @@ export function PilotHeader({ session }: { session: PilotSession | null }) {
           <Link href="/" className="flex items-center gap-2 text-heading font-semibold text-ink" aria-label="Patron home">
             <LogoMark className="size-6" /> Patron
           </Link>
-          <span className="border-l border-line pl-4 font-serif text-heading text-ink">Yale pilot</span>
+          <span className="border-l border-line pl-4 font-serif text-heading text-ink">Yale Pilot</span>
         </div>
         {session ? (
           <div className="flex items-center gap-4 text-small">

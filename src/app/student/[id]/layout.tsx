@@ -20,7 +20,7 @@ export default async function StudentLayout({ children, params }: { children: Re
       <>
         <Opening
           part="section"
-          notes={<ViewOnlyNote>This is someone else&apos;s profile, so you see the anonymous card founders get. Only the student who made it can open the rest.</ViewOnlyNote>}
+          notes={<ViewOnlyNote>This is someone else’s profile, so you see the anonymous card founders get. Only the student who made it can open the rest.</ViewOnlyNote>}
           eyebrow={backLink}
         />
         <div data-sheet className="mx-auto w-full max-w-[1200px] px-6 pb-24 pt-6">
@@ -63,7 +63,7 @@ export default async function StudentLayout({ children, params }: { children: Re
         notes={
           access === "view" || access === "shown" || owner ? (
             <>
-              {access === "shown" ? <ViewOnlyNote>This is a real student&apos;s profile, built from their own work. You can look around but not change it. Their intros, their preferences and anything they hid stay theirs.</ViewOnlyNote> : null}
+              {access === "shown" ? <ViewOnlyNote>This is a real student’s profile, built from their own work. You can look around but not change it. Their intros, their preferences and anything they hid stay theirs.</ViewOnlyNote> : null}
               {access === "view" ? <ViewOnlyNote>This is a sample profile, so you can look around but not change it. If your copy of a sample startup asks this student for an intro, you can answer that request as them on Intros.</ViewOnlyNote> : null}
             </>
           ) : undefined
