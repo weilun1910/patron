@@ -57,19 +57,22 @@ For each item decide:
 - why: when any part is not usable, one short plain sentence a founder will read, saying what was set aside and why (for example "Age is not a job requirement, so Patron does not match on it."). Empty string otherwise.
 Ordinary job feedback is usable even when blunt ("never shipped anything to production", "too junior for backend work", "wanted more design depth").`;
 
+/** Added for lines about the workplace, which aren't criteria for a person but follow the same rule about who someone is. */
+const WORKPLACE = `These items are not hiring criteria. A founder is telling students what working at the company is like. Mark an item usable when it describes the work, the hours, the place, how decisions get made, or which ways of working someone might find frustrating there ("someone who likes long, predictable projects might find this hard"). Mark it not usable when any part says or hints who a person should be, by the list above, or names or describes a particular person.`;
+
 /** Screens a batch of founder texts. One fast-model call; the pattern veto runs on top. */
 export async function guardFounderText(
   ai: Ai,
   texts: string[],
   purpose = "guard:founder-text",
-  opts: { interactive?: boolean } = {},
+  opts: { interactive?: boolean; about?: "workplace" } = {},
 ): Promise<GuardResult[]> {
   const clean = texts.map((t) => (t ?? "").trim());
   if (!clean.some(Boolean)) return clean.map((t) => ({ text: t, usable: false, workCriterion: "", why: t ? null : "Empty." }));
   let modelItems: z.infer<typeof GuardOut>["items"] = [];
   try {
     const prompt = `Items:\n${clean.map((t, i) => `${i}. ${JSON.stringify(t)}`).join("\n")}\n\nReturn one entry per item, using its index.`;
-    const out = await ai.json({ purpose, tier: "fast", system: SYSTEM, prompt, schema: GuardOut, ...(opts.interactive ? { interactive: true } : {}) });
+    const out = await ai.json({ purpose, tier: "fast", system: opts.about === "workplace" ? `${SYSTEM}\n\n${WORKPLACE}` : SYSTEM, prompt, schema: GuardOut, ...(opts.interactive ? { interactive: true } : {}) });
     modelItems = out.items;
   } catch (e) {
     // A founder waiting on a busy model gets the busy message and retries; nothing is saved half-checked.

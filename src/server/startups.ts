@@ -9,7 +9,7 @@ import { cleanActivities } from "../core/activities";
 import { writeGuide, type GuideQuestion } from "../intros/guide";
 import { id as newId } from "../core/ids";
 import { startupDetails, startupDetailPatch, type StartupDetailPatch } from "../core/startup-details";
-import type { CheckIn, Intro, LogoRef, ProfileGraph, Role, RoleSpec, Startup, ViewLog } from "../core/types";
+import type { CheckIn, Intro, LogoRef, ProfileGraph, Role, RoleSpec, Startup, ViewLog, WorkStyle } from "../core/types";
 import { db, ready } from "../db/client";
 import { candidates, intros, learningNotes, matchRuns, roles, startups } from "../db/schema/matching";
 import {
@@ -42,6 +42,7 @@ import { latestRun, startMatch as start, toMatchRun, type MatchRunRecord } from 
 import type { FounderCandidate, FounderIntro, StudentIntro } from "../match/views";
 import { requirementIssues } from "../roles/clean";
 import { guardFounderText } from "../roles/guard";
+import { checkWorkStyle } from "../roles/work-style";
 import { foldGreatLooksLike, parseRole } from "../roles/parse";
 
 export type { FounderCandidate, FounderIntro, StudentIntro } from "../match/views";
@@ -120,6 +121,21 @@ function checkEditableStartup(startup: { isSample: boolean; removedAt: Date | nu
   if (!startup) throw new Error("Startup not found.");
   if (startup.removedAt) throw new Error("This startup was removed from Patron.");
   if (startup.isSample) throw new Error("Sample startups can't be changed here.");
+}
+
+/** Saves "What it's like here". What the founder wrote is checked first, outside the row lock, since it can take a model call. */
+export async function updateWorkStyle(startupId: string, input: WorkStyle, mode?: CallMode): Promise<Startup> {
+  await ready();
+  const [before] = await db.select().from(startups).where(eq(startups.id, startupId));
+  checkEditableStartup(before);
+  const style = await checkWorkStyle(aiClient, input, before.workStyle, live(mode));
+  return db.transaction(async (tx) => {
+    const [startup] = await tx.select().from(startups).where(eq(startups.id, startupId)).for("update");
+    checkEditableStartup(startup);
+    const workStyle = style.practices.length || style.notFor ? style : null;
+    const [saved] = await tx.update(startups).set({ workStyle }).where(eq(startups.id, startupId)).returning();
+    return toStartup(saved);
+  });
 }
 
 export async function updateStartup(startupId: string, patch: StartupDetailPatch): Promise<Startup> {

@@ -20,6 +20,25 @@ export type RoleType = z.infer<typeof RoleType>;
 export const Activity = z.enum(["building", "infrastructure", "customers", "data", "research", "design", "writing", "selling", "coordinating"]);
 export type Activity = z.infer<typeof Activity>;
 
+/** What working somewhere is like. One list serves both sides. Topics, labels and rules live in src/core/practices.ts. */
+export const Practice = z.enum([
+  "in_person", "hybrid", "remote",
+  "regular_mentoring", "self_directed",
+  "own_projects", "shared_projects",
+  "regular_hours", "extended_hours",
+  "steady_priorities", "changing_priorities",
+  "customer_contact", "little_customer_contact",
+]);
+export type Practice = z.infer<typeof Practice>;
+
+/** What a founder says working at the company is like. Their word for it: Patron hasn't checked any of it. */
+export const WorkStyle = z.object({
+  /** `example` is the last time it happened, "" when they gave none. */
+  practices: z.array(z.object({ id: Practice, status: z.enum(["now", "intended"]), example: z.string().default("") })).max(3),
+  notFor: z.string().default(""), // "something about working here that isn't for everyone"
+});
+export type WorkStyle = z.infer<typeof WorkStyle>;
+
 /** How much Patron can vouch for a piece of evidence. Higher trust counts for more in matching. */
 export const Trust = z.enum([
   "verified", // Patron read the work itself: a repo with the student's commits, a live page, a publication
@@ -39,6 +58,12 @@ export const StudentPreferences = z.object({
   note: z.string().default(""), // in the student's words: what they want next
   /** Up to 3 kinds of work the student wants to do more of. Orders qualified candidates only, never decides who qualifies. */
   activities: z.array(Activity).max(3).optional(),
+  /** What matters most to the student in a workplace, up to 3. Private: shown only to them, never used in scoring or order. */
+  priorities: z.array(Practice).max(3).optional(),
+  /** What they rule out, up to 3. Private. A company that says one is true now is left out of their matches. */
+  dealbreakers: z.array(Practice).max(3).optional(),
+  /** Industries they rule out, in their words ("gambling"). Private. */
+  blockedDomains: z.array(z.string()).optional(),
 });
 export type StudentPreferences = z.infer<typeof StudentPreferences>;
 
@@ -206,6 +231,8 @@ export const Startup = z.object({
   sampleOf: z.string().nullable().optional(),
   /** The sample's logo, for a sample or a visitor's copy of one (src/core/logos.ts). Null for everything else. */
   logo: LogoRef.nullable().optional(),
+  /** Null until the founder fills in "What it's like here". */
+  workStyle: WorkStyle.nullable().optional(),
 });
 export type Startup = z.infer<typeof Startup>;
 

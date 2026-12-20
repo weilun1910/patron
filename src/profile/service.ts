@@ -3,6 +3,7 @@
  * scripts and the matching code may import this file directly.
  */
 import { cleanActivities } from "../core/activities";
+import { cleanPicks } from "../core/practices";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
 import { db, ready } from "../db/client";
 import { artifacts, evidence, graphEdges, graphNodes, llmCache, profilePublications, profileRuns, sources, students, suggestions } from "../db/schema";
@@ -491,7 +492,11 @@ export async function removeNode(nodeId: string): Promise<void> {
 
 export async function updatePreferences(studentId: string, prefs: StudentPreferences): Promise<void> {
   await ready();
-  const clean = { ...prefs, ...(prefs.activities !== undefined ? { activities: cleanActivities(prefs.activities) } : {}) };
+  const clean = {
+    ...prefs,
+    ...(prefs.activities !== undefined ? { activities: cleanActivities(prefs.activities) } : {}),
+    ...(prefs.priorities !== undefined || prefs.dealbreakers !== undefined ? cleanPicks(prefs.priorities, prefs.dealbreakers) : {}),
+  };
   await db.update(students).set({ preferences: StudentPreferences.parse(clean) }).where(eq(students.id, studentId));
 }
 

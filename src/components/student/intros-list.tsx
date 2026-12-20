@@ -16,6 +16,7 @@ import { StartupLogo } from "../faces";
 import { CardFoot, Raised, Well } from "../kit";
 import { Tile } from "../kit/tool";
 import { StatusLine } from "../kit/student";
+import { PracticeList } from "../practice-list";
 
 const STAGE_DONE: Record<string, string> = { conversation: "Talked", interviewed: "Interviewed", offer: "Offer", hired: "Hired" };
 
@@ -273,6 +274,7 @@ function WaitingCard({ intro }: { intro: StudentIntro }) {
             )}
           </div>
         </div>
+        <CompanyPart company={intro.company} name={startup.name} />
       </div>
 
       {/*
@@ -301,6 +303,60 @@ function WaitingCard({ intro }: { intro: StudentIntro }) {
         <ErrorNote>{error}</ErrorNote>
       </CardFoot>
     </Raised>
+  );
+}
+
+/** What the company says about working there, set beside what the student picked. Only the student sees the right side. */
+function CompanyPart({ company, name }: { company: StudentIntro["company"]; name: string }) {
+  const { practices, notFor, interest, mismatches, unknown } = company;
+  return (
+    <div className="mt-7 grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-7 border-t border-hairline pt-6 md:grid-cols-2">
+      <div className="min-w-0">
+        <Eyebrow>What it&apos;s like there</Eyebrow>
+        {practices.length ? (
+          <div className="mt-2">
+            <PracticeList practices={practices} />
+          </div>
+        ) : (
+          <p className="mt-2 text-small text-ink-3">{name} hasn&apos;t said yet.</p>
+        )}
+        {notFor ? (
+          <Well as="figure" className="mt-4 px-3.5 py-3">
+            <figcaption className="text-label text-ink-3">What isn&apos;t for everyone</figcaption>
+            <blockquote className="mt-1 text-small leading-relaxed text-ink">{notFor}</blockquote>
+          </Well>
+        ) : null}
+        {practices.length || notFor ? <p className="mt-3 text-label text-ink-3">This is from the founder. Patron hasn&apos;t checked it.</p> : null}
+      </div>
+      <div className="min-w-0 space-y-5">
+        <CompanyLines title="Why you might be interested" lines={interest} />
+        <CompanyLines title="What might not suit you" lines={mismatches} />
+        {unknown.length ? (
+          <div>
+            <Eyebrow>Still unknown</Eyebrow>
+            <p className="mt-2 text-small text-ink-2">Ask about {unknown.length > 1 ? `${unknown.slice(0, -1).join(", ")} or ${unknown[unknown.length - 1]}` : unknown[0]}.</p>
+          </div>
+        ) : null}
+        <p className="text-label text-ink-3">Only you can see this comparison.</p>
+      </div>
+    </div>
+  );
+}
+
+function CompanyLines({ title, lines }: { title: string; lines: string[] }) {
+  if (!lines.length) return null;
+  return (
+    <div>
+      <Eyebrow>{title}</Eyebrow>
+      <ul className="mt-2 space-y-1.5">
+        {lines.map((l) => (
+          <li key={l} className="flex gap-2.5 text-small text-ink-2">
+            <span className="mt-[8px] size-1 shrink-0 rounded-full bg-ink-4" />
+            <span className="min-w-0">{l}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

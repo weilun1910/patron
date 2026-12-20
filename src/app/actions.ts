@@ -53,6 +53,7 @@ export const submitCheckInAction = unwrap(server.submitCheckInAction);
 export const createStartupAction = unwrap(server.createStartupAction);
 export const verifyStartupAction = unwrap(server.verifyStartupAction);
 export const updateStartupAction = unwrap(server.updateStartupAction);
+export const updateWorkStyleAction = unwrap(server.updateWorkStyleAction);
 export const draftRoleAction = unwrap(server.draftRoleAction);
 export const updateRoleAction = unwrap(server.updateRoleAction);
 export const closeRoleAction = unwrap(server.closeRoleAction);

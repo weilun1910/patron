@@ -2,12 +2,15 @@
  * Step 1 of matching: two-way eligibility. Deterministic rules, one counted reason per excluded student.
  * The student's own exclusions run first (they are the student's choices), then Patron's own rules.
  */
-import type { RoleType, Stage, StudentPreferences } from "../core/types";
+import { brokenDeal } from "../core/practices";
+import type { RoleType, Stage, StudentPreferences, WorkStyle } from "../core/types";
 
 export const FILTER_REASONS = {
   not_published: "Profile not published",
   not_open_to_type: "Not open to this kind of role",
-  blocked_company: "Blocked this startup",
+  // Also a dealbreaker or an industry they rule out. One reason for all three, since the counts reach the founder and
+  // a reason of its own would tell them what a student rules out.
+  blocked_company: "Ruled out this startup",
   declined_before: "Declined this startup before",
   stage_preference: "Startup stage outside their preferences",
   domain_preference: "Startup industry outside their preferences",
@@ -30,6 +33,7 @@ export interface EligibilityStartup {
   stage: Stage;
   industry: string;
   oneLiner: string;
+  workStyle?: WorkStyle | null;
 }
 
 export interface EligibilityStudent {
@@ -60,6 +64,7 @@ export function eligibility(
   const openTo = p.openTo && p.openTo.length ? p.openTo : (["internship", "full_time"] as RoleType[]);
   if (!openTo.includes(role.type)) return { ok: false, reason: "not_open_to_type" };
   if (isBlocked(p.blockedCompanies ?? [], startup)) return { ok: false, reason: "blocked_company" };
+  if (brokenDeal(p.dealbreakers, startup.workStyle) || inBlockedDomain(p.blockedDomains, startup)) return { ok: false, reason: "blocked_company" };
   if ((s.withdrawnStartupIds ?? []).includes(startup.id)) return { ok: false, reason: "withdrew" };
   if (s.declinedStartupIds.includes(startup.id)) return { ok: false, reason: "declined_before" };
   if ((p.stages ?? []).length && !p.stages.includes(startup.stage)) return { ok: false, reason: "stage_preference" };
@@ -149,6 +154,15 @@ function phraseIn(text: string, phrase: string): boolean {
   const p = normName(phrase);
   if (!p) return false;
   return (" " + text + " ").includes(" " + p + " ");
+}
+
+/**
+ * Whether the startup's industry or one-line description names an industry the student rules out. Only the words
+ * themselves count, not the related ones domainMatches accepts: ruling out "dating" shouldn't rule out "food".
+ */
+export function inBlockedDomain(blocked: string[] | undefined, startup: Pick<EligibilityStartup, "industry" | "oneLiner">): boolean {
+  const text = normName(`${startup.industry} ${startup.oneLiner}`);
+  return (blocked ?? []).some((d) => phraseIn(text, d));
 }
 
 export function domainMatches(pref: string, startup: Pick<EligibilityStartup, "industry" | "oneLiner">): boolean {

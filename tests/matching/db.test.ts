@@ -432,6 +432,34 @@ describe.skipIf(!ok)("database flows (test database)", () => {
     expect((await m.startups.getShortlist(su3.roleId)).candidates).toHaveLength(1);
   });
 
+  it("keeps priorities and dealbreakers on the student's side, and shows them against what the company says", async () => {
+    const su = await seedStartup("style", true);
+    const stu = await seedStudent("style");
+    const { updatePreferences } = await import("../../src/profile/service");
+    const base = { openTo: ["internship" as const, "full_time" as const], roleKinds: [], stages: [], domains: [], blockedCompanies: [], note: "" };
+    await updatePreferences(stu, { ...base, priorities: ["remote", "own_projects"], dealbreakers: ["in_person", "remote"], blockedDomains: ["gambling"] });
+    const card = await seedCard(su.roleId, stu, P + "run_style");
+    await m.startups.updateWorkStyle(su.startupId, { practices: [{ id: "in_person", status: "now", example: "" }], notFor: "" }).then(
+      () => { throw new Error("a sample was edited"); },
+      (e: Error) => expect(e.message).toContain("Sample startups"),
+    );
+    await m.db.update(m.s.startups).set({ isSample: false }).where(m.eq(m.s.startups.id, su.startupId));
+    expect((await m.startups.updateWorkStyle(su.startupId, { practices: [{ id: "in_person", status: "now", example: "" }, { id: "own_projects", status: "now", example: "" }], notFor: "" })).workStyle?.practices).toHaveLength(2);
+
+    const shortlist = await m.startups.getShortlist(su.roleId);
+    expect(shortlist.candidates).toHaveLength(1);
+    await m.intros.requestIntro(card);
+    const founderSide = JSON.stringify([shortlist, await m.startups.getIntrosForStartup(su.startupId)]);
+    for (const word of ["dealbreaker", "priorities", "blockedDomains", "gambling", "in_person", "ruled out"]) expect(founderSide).not.toContain(word);
+
+    const [intro] = await m.intros.getIntrosForStudent(stu);
+    expect(intro.company.mismatches).toEqual(["Work environment: they say In person, which you ruled out."]);
+    expect(intro.company.interest).toEqual(["Projects: Your own, which you want."]);
+
+    await m.intros.respondToIntro(intro.id, true);
+    const after = JSON.stringify([await m.startups.getIntrosForStartup(su.startupId), await m.startups.getRevealedProfile(intro.id)]);
+    for (const word of ["dealbreakers", "blockedDomains", "gambling", "in_person"]) expect(after).not.toContain(word);
+  });
   it("2a: a card drops out and cannot be requested once the student's stages exclude the startup", async () => {
     const su = await seedStartup("stg", true);
     const stu = await seedStudent("stg");

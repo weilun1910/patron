@@ -152,7 +152,7 @@ async function execute(runId: string, role: typeof roles.$inferSelect, startup: 
         {
           runId,
           role: { id: role.id, title: role.title, type: role.type as "internship" | "full_time", spec: role.spec as RoleSpec, shortlistSize: role.shortlistSize },
-          startup: { id: startup.id, name: startup.name, previousNames: startup.previousNames, domain: startup.domain, website: startup.website, stage: startup.stage as never, industry: startup.industry, oneLiner: startup.oneLiner },
+          startup: { id: startup.id, name: startup.name, previousNames: startup.previousNames, domain: startup.domain, website: startup.website, stage: startup.stage as never, industry: startup.industry, oneLiner: startup.oneLiner, workStyle: startup.workStyle },
           pool,
           feedback: inputs.feedback,
           companyNotes: inputs.companyNotes,

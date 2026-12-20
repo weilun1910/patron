@@ -5,12 +5,13 @@
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Ai } from "../ai/gemini";
 import { cleanActivities, readSavedWants } from "../core/activities";
+import { companyCard } from "../core/company-card";
 import { id as newId } from "../core/ids";
 import type { Activity, CheckIn, Intro, LogoRef, ProfileGraph, Role, RoleSpec, RoleType, Startup, StudentPreferences, ViewLog } from "../core/types";
 import { db, ready } from "../db/client";
 import { candidates, checkIns, founderFeedback, intros, outcomeReasons, outcomes, roles, startups, viewLogs, withdrawals } from "../db/schema/matching";
 import { students } from "../db/schema/profile";
-import { isBlocked, type EligibilityStartup } from "../match/eligibility";
+import { domainMatches, isBlocked, type EligibilityStartup } from "../match/eligibility";
 import { identityFor, loadBundles, visibleEvidenceIds, WORK_NODE_TYPES, type StudentBundle } from "../match/store";
 import { assertNoPrivate, PRIVATE_SOURCE_TYPE, storedPrivateIdentity } from "../core/private-evidence";
 import { headlinePrefix } from "../match/preview";
@@ -554,6 +555,7 @@ export function toStartup(s: typeof startups.$inferSelect): Startup {
     isSample: s.isSample,
     sourceNote: s.sourceNote,
     sampleOf: s.sampleOf ?? null,
+    workStyle: s.workStyle ?? null,
     logo: logoOf(s),
   };
 }
@@ -1130,6 +1132,12 @@ export async function getIntrosForStudent(studentId: string, seer: Seer = null):
         startup: { id: st.id, name: st.name, oneLiner: st.oneLiner, stage: st.stage as Startup["stage"], industry: st.industry, headcount: st.headcount, website: st.website, isSample: st.isSample || isCopy(st), logo: logoOf(st) },
         fromCopy: isCopy(st),
         role: { id: role.id, title: role.title, type: role.type as Role["type"], location: role.location, summary: spec.summary, outcomes: spec.outcomes ?? [] },
+        company: companyCard({
+          preferences: b?.student.preferences,
+          workStyle: st.workStyle,
+          roleActivities: spec.activities,
+          industries: (b?.student.preferences?.domains ?? []).filter((d) => d.trim() && domainMatches(d, st)),
+        }),
         caughtEye: (c.why ?? []).map((w) => ({
           line: w.text,
           evidence: w.evidenceIds.flatMap((eid) => {

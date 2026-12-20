@@ -8,6 +8,7 @@
  * - `revealed` (name, email, links, quotes) is filled only when the intro status is "approved".
  * - `assertNoIdentity` serializes the finished view and checks it against the student's identifying strings.
  */
+import type { CompanyCard } from "../core/company-card";
 import type { IntroEnding } from "../intros/lines";
 import type { FounderNoteView } from "../learning/lines";
 import type { Activity, CheckIn, EvidenceKind, EvidencePreview, FounderFeedback, Intro, RequirementResult, Role, Startup, Trust, WhyLine } from "../core/types";
@@ -271,6 +272,8 @@ export interface StudentIntro {
   message: string;
   startup: Pick<Startup, "id" | "name" | "oneLiner" | "stage" | "industry" | "headcount" | "website" | "isSample" | "logo">;
   role: { id: string; title: string; type: Role["type"]; location: string; summary: string; outcomes: string[] };
+  /** Why they might be interested, what might not suit them and what's still unknown. Only the student reads it. */
+  company: CompanyCard;
   /** Which of the student's own work caught the founder's eye: the why-lines with their real evidence. */
   caughtEye: Array<{
     line: string;

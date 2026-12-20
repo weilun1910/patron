@@ -312,7 +312,7 @@ describe.skipIf(!ok)("no private quote reaches a founder (test database)", () =>
     // The rest return no student text to a founder (or are the student's own reads).
     const other = [
       "__setAi", "listStartups", "getStartup", "createStartup", "emailMatchesDomain", "verifyStartup", "draftRole", "updateRole", "relaxRequirement",
-      "updateStartup", "openRole", "closeRole", "reopenRole", "startMatch", "submitFeedback", "getIntrosForStudent", "respondToIntro", "submitCheckIn", "recordOutcome",
+      "updateStartup", "updateWorkStyle", "openRole", "closeRole", "reopenRole", "startMatch", "submitFeedback", "getIntrosForStudent", "respondToIntro", "submitCheckIn", "recordOutcome",
       "undoOutcome", "getViewLog", "withdrawFromStartup", "checkRequirementText",
       // Notes are written from the founder's own reasons, not from a student's work.
       "endIntro", "saveHireReason", "getLearned", "getRoleNotes", "learnAgain", "editNote", "setNoteOn", "deleteNote", "applySuggestion",

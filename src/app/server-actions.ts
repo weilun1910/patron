@@ -281,6 +281,13 @@ export async function updateStartupAction(startupId: string, patch: Parameters<t
     return { id: startup.id };
   });
 }
+export async function updateWorkStyleAction(startupId: string, style: Parameters<typeof startups.updateWorkStyle>[1]) {
+  return guard(async () => {
+    await owner.requireStartupEdit(startupId);
+    const startup = await startups.updateWorkStyle(startupId, style);
+    return { id: startup.id };
+  });
+}
 export async function draftRoleAction(startupId: string, input: { url?: string; text?: string }) {
   return guard(async () => {
     await owner.requireStartupEdit(startupId);

@@ -1,6 +1,6 @@
 /** Startup side tables: roles, searches, shortlists, intros and outcomes. Shapes follow src/core/types.ts. */
 import { pgTable, text, integer, boolean, jsonb, timestamp, doublePrecision, index, uniqueIndex } from "drizzle-orm/pg-core";
-import type { RequirementResult, RoleSpec } from "../../core/types";
+import type { RequirementResult, RoleSpec, WorkStyle } from "../../core/types";
 
 export const startups = pgTable("startups", {
   id: text("id").primaryKey(),
@@ -24,6 +24,8 @@ export const startups = pgTable("startups", {
    * src/core/sample-copies.ts holds the rules.
    */
   sampleOf: text("sample_of"),
+  /** What the founder says working there is like (src/core/practices.ts). Null until they say. */
+  workStyle: jsonb("work_style").$type<WorkStyle>(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   /** Set when the admin page removes the startup: it leaves every list and its roles can't be searched until put back. */
   removedAt: timestamp("removed_at", { withTimezone: true }),
