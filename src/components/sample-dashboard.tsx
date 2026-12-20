@@ -40,7 +40,7 @@ function save(patch: Partial<SampleState>, reset = false) {
   window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 
-const roleNames = { students: "Students", startups: "Startups", ocs: "Yale career office" };
+const roleNames = { students: "Students", startups: "Startups", ocs: "OCS" };
 const tabNames: Record<string, string> = {
   work: "Your work", preview: "What startups see", intros: "Intros", preferences: "Preferences",
   roles: "Roles", learned: "What Patron learned", overview: "Overview", activity: "Activity",

@@ -4,7 +4,7 @@
 
 Patron is our proof of concept for matching Yale juniors and seniors with early-stage tech startups. A student links their work once. A founder gets up to three people whose work fits the role, and each student decides whether to meet them.
 
-The public homepage now offers sign-in for students, startups and the Yale career office (OCS). The previous homepage and sample screens remain at `/demo`. See [Pilot sign-in](docs/pilot-sign-in.md) for invitations and email setup.
+The public homepage now offers Students, Startups and OCS sign-in. The previous homepage and sample screens remain at `/demo`. See [Pilot sign-in](docs/pilot-sign-in.md) for invitations and email setup.
 
 ![The original Patron demo homepage has a student entrance and a hiring entrance beside a clinic scheduler excerpt and the anonymous card it supports.](docs/screenshots/home.png)
 
