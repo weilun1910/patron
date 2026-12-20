@@ -14,7 +14,7 @@ export default async function LoginPage({ params }: { params: Promise<{ role: st
       <h1 className="font-serif text-display text-ink">{labels[role]} sign-in</h1>
       <div className="mb-7 mt-2 space-y-3 text-body text-ink-2">
         <p>{role === "startups" ? "For founders and hiring teams at tech startups. Use your company email to receive a secure sign-in link." : role === "ocs" ? "Use your approved Yale email to receive a secure sign-in link." : "Use your Yale email to receive a secure sign-in link."}</p>
-        {role === "students" ? <p>Startups see your work without your name. You decide who learns who you are.</p> : null}
+        {role === "students" ? <p>Startups see your anonymous work, and you decide who accesses your name.</p> : null}
       </div>
       <PilotLogin role={role} />
       <Link href="/privacy" className="mt-6 self-start text-small text-ink-3 underline decoration-line underline-offset-2 hover:text-ink">How Patron handles your data</Link>
