@@ -291,3 +291,36 @@ describe("7: one stall rule", () => {
     expect(guardCard(view2, terms).why).toEqual([]);
   });
 });
+
+describe("what they want to do more of, on a founder's card", () => {
+  const picks = { prefs: { activities: ["customers", "data", "writing"] } };
+  const saved = card({ sharedActivities: ["customers"] });
+  const wants = (b: StudentBundle, c: CandidateRecord, role_: Parameters<typeof cardViewFor>[5]) => cardViewFor(c, studentAccess(b, startup, role, new Set()), b, null, null, role_)!.wants;
+
+  it("names only what the search saved, with no count of the rest", () => {
+    const b = bundle(picks);
+    const v = cardViewFor(saved, studentAccess(b, startup, role, new Set()), b, null, null, ["customers", "building"])!;
+    expect(v.wants).toEqual(["customers"]);
+    expect(JSON.stringify(v)).not.toMatch(/writing|wanted|sharedActivities|asked/);
+  });
+
+  it("shows nothing new when the founder edits the role after the search", () => {
+    expect(wants(bundle(picks), saved, ["customers", "data", "writing"])).toEqual(["customers"]);
+    expect(wants(bundle(picks), saved, ["data", "writing"])).toBeNull();
+  });
+
+  it("drops a pick as soon as the student does", () => {
+    expect(wants(bundle({ prefs: { activities: ["data"] } }), saved, ["customers"])).toBeNull();
+  });
+
+  it("looks the same whether the student picked nothing or picked other things", () => {
+    expect(wants(bundle(), card(), ["data"])).toBeNull();
+    expect(wants(bundle(picks), card({ sharedActivities: [] }), ["building"])).toBeNull();
+  });
+
+  it("goes with the reasons when the student can no longer be shown", () => {
+    const paused = bundle({ published: false, ...picks });
+    const v = cardViewFor(saved, studentAccess(paused, startup, role, new Set()), paused, { id: "intro_1", status: "approved", stage: "none" }, null, ["customers"])!;
+    expect(v.wants).toBeNull();
+  });
+});

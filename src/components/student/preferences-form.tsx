@@ -6,11 +6,14 @@
 import { useId, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { IconCheck, IconEyeOff, IconPlus } from "../icons";
-import type { RoleType, Stage, StudentPreferences } from "@/core/types";
+import type { Activity, Practice, RoleType, Stage, StudentPreferences } from "@/core/types";
+import { ACTIVITIES, ACTIVITY_LABEL, ACTIVITY_MAX } from "@/core/activities";
+import { PRACTICE_MAX, PRACTICES, cleanPicks, practiceLabel } from "@/core/practices";
 import { updatePreferencesAction } from "@/app/actions";
 import { Button, TextArea, cx, stageWord } from "../ui";
 import { ErrorNote, TagInput, fade, useAct } from "../ui-client";
 import { CardFoot, Raised } from "../kit";
+import { PracticeAdd } from "../practice-add";
 
 const ROLE_TYPES: Array<{ value: RoleType; label: string }> = [
   { value: "internship", label: "Internship" },
@@ -28,10 +31,13 @@ function normalize(p: Partial<StudentPreferences> | null | undefined): StudentPr
     domains: [...(p?.domains ?? [])],
     blockedCompanies: [...(p?.blockedCompanies ?? [])],
     note: p?.note ?? "",
+    activities: ACTIVITIES.filter((a) => (p?.activities ?? []).includes(a)),
+    ...cleanPicks(p?.priorities, p?.dealbreakers),
+    blockedDomains: [...(p?.blockedDomains ?? [])],
   };
 }
 
-const keyOf = (p: StudentPreferences) => JSON.stringify({ ...p, note: p.note.trim() });
+const keyOf = (p: StudentPreferences) => JSON.stringify({ ...p, note: p.note.trim(), ...cleanPicks(p.priorities, p.dealbreakers) });
 
 export function PreferencesForm({ studentId, initial }: { studentId: string; initial: StudentPreferences }) {
   const [act, pending, error] = useAct();
@@ -91,6 +97,30 @@ export function PreferencesForm({ studentId, initial }: { studentId: string; ini
           </Group>
         </div>
 
+        <Group label="What do you want to do more of?" hint="Pick up to three">
+          <div className="flex flex-wrap gap-1.5">
+            {ACTIVITIES.map((a) => {
+              const on = (prefs.activities ?? []).includes(a);
+              const full = !on && (prefs.activities ?? []).length >= ACTIVITY_MAX;
+              return (
+                <ChoicePill key={a} checked={on} disabled={full} onToggle={() => update({ activities: toggleIn<Activity>(prefs.activities ?? [], a, ACTIVITIES) })}>
+                  {ACTIVITY_LABEL[a]}
+                </ChoicePill>
+              );
+            })}
+          </div>
+          <p className="mt-2 text-label text-ink-3">Startups only see the ones that are part of their role.</p>
+        </Group>
+
+        <PracticePicks
+          label="What matters most to you in your next role?"
+          hint="Pick up to three"
+          picked={prefs.priorities ?? []}
+          other={prefs.dealbreakers ?? []}
+          onChange={(priorities) => update({ priorities })}
+          note="Only you can see these. They are not used for matching."
+        />
+
         <Group label="Kinds of role" hint="Type one and press Enter, or pick from the list">
           <TagInput value={prefs.roleKinds} onChange={(roleKinds) => update({ roleKinds })} suggestions={ROLE_SUGGESTIONS} placeholder="Product engineer, design, research" />
         </Group>
@@ -101,6 +131,20 @@ export function PreferencesForm({ studentId, initial }: { studentId: string; ini
 
         <Group label="Never show me to" icon={<IconEyeOff className="size-3.5" />} hint="These startups never see even your anonymized summary">
           <TagInput value={prefs.blockedCompanies} onChange={(blockedCompanies) => update({ blockedCompanies })} placeholder="A startup's name or website" />
+        </Group>
+
+        <PracticePicks
+          label="Dealbreakers"
+          icon={<IconEyeOff className="size-3.5" />}
+          hint="Pick up to three"
+          picked={prefs.dealbreakers ?? []}
+          other={prefs.priorities ?? []}
+          onChange={(dealbreakers) => update({ dealbreakers })}
+          note="You won't be matched with startups that say these are true. Startups can't see this."
+        />
+
+        <Group label="Industries you won't work in" icon={<IconEyeOff className="size-3.5" />} hint="Startups can't see this">
+          <TagInput value={prefs.blockedDomains ?? []} onChange={(blockedDomains) => update({ blockedDomains })} placeholder="Gambling, defense" />
         </Group>
 
         <div>
@@ -158,16 +202,37 @@ function Group({ label, hint, icon, children }: { label: string; hint?: string; 
   );
 }
 
-function ChoicePill({ checked, onToggle, children }: { checked: boolean; onToggle: () => void; children: React.ReactNode }) {
+/** Picks from the shared list of practices. What is in the form's other list is left out of this one, since it can't be both. */
+function PracticePicks({ label, hint, icon, picked, other, onChange, note }: { label: string; hint: string; icon?: React.ReactNode; picked: Practice[]; other: Practice[]; onChange: (next: Practice[]) => void; note: string }) {
+  return (
+    <Group label={label} hint={hint} icon={icon}>
+      {picked.length ? (
+        <div className="mb-2 flex flex-wrap gap-1.5">
+          {picked.map((p) => (
+            <ChoicePill key={p} checked onToggle={() => onChange(picked.filter((x) => x !== p))}>
+              {practiceLabel(p)}
+            </ChoicePill>
+          ))}
+        </div>
+      ) : null}
+      <PracticeAdd label={label} full={picked.length >= PRACTICE_MAX} hide={(p) => picked.includes(p) || other.includes(p)} onAdd={(p) => onChange(PRACTICES.filter((x) => x === p || picked.includes(x)))} />
+      <p className="mt-2 text-label text-ink-3">{note}</p>
+    </Group>
+  );
+}
+
+function ChoicePill({ checked, disabled, onToggle, children }: { checked: boolean; disabled?: boolean; onToggle: () => void; children: React.ReactNode }) {
   return (
     <button
       type="button"
       role="checkbox"
       aria-checked={checked}
+      disabled={disabled}
       onClick={onToggle}
       className={cx(
         "inline-flex h-8 items-center gap-1.5 rounded-full border pl-2.5 pr-3.5 text-small font-medium transition-colors duration-150",
         checked ? "border-ink bg-raised text-ink" : "border-line text-ink-3 hover:border-ink-3 hover:text-ink-2",
+        disabled && "cursor-not-allowed opacity-50 hover:border-line hover:text-ink-3",
       )}
     >
       {checked ? <IconCheck className="size-3.5" strokeWidth={2} /> : <IconPlus className="size-3.5" />}

@@ -508,7 +508,7 @@ export async function rebuildGraph(studentId: string, runId: string | null, opts
         // no edges stays hidden either way (nothing to show for it).
         visible: typeof oldMeta.userVisible === "boolean" && !n.meta.noEdges ? oldMeta.userVisible : n.visible ?? true,
         signalKey: n.signalKey,
-        meta: { ...n.meta, ...(edited ? { userEdited: edited } : {}), ...(oldMeta.removed ? { removed: true } : {}), ...(typeof oldMeta.userVisible === "boolean" ? { userVisible: oldMeta.userVisible } : {}) },
+        meta: { ...n.meta, ...(edited ? { userEdited: edited } : {}), ...(oldMeta.removed ? { removed: true } : {}), ...(typeof oldMeta.userVisible === "boolean" ? { userVisible: oldMeta.userVisible } : {}), ...(oldMeta.userPinned === true ? { userPinned: true } : {}) },
         key: n.key,
       };
       if (oldMeta.removed) row.visible = false;
@@ -651,14 +651,20 @@ export async function refreshSummary(studentId: string, opts: { ai?: Ai; log?: (
     return { headline, bullets: [] as string[] };
   }
 
+  // Work the student pinned goes first, in the card's text and in the evidence it previews. With nothing pinned the
+  // order, and so the prompt and its cached answer, is exactly what it was before pins existed.
+  const pinned = new Set(visibleWork.filter((w) => ((w.meta ?? {}) as Record<string, unknown>).userPinned === true).map((w) => w.id));
+  const pinOf = (workId: string | null | undefined) => (workId && pinned.has(workId) ? 1 : 0);
   const works = visibleWork
-    .map((w) => {
+    .map((w) => [pinOf(w.id), w] as const)
+    .map(([pin, w]) => {
       const evs = evRows.filter((e) => e.workNodeId === w.id).sort((a, b) => score(b) - score(a));
       const meta = (w.meta ?? {}) as Record<string, unknown>;
       const wSkills = [...new Set(evs.flatMap((e) => e.skills ?? []))].slice(0, 6);
-      return { label: w.label, type: w.type, summary: w.summary, org: (meta.org as string) ?? null, trust: String(meta.trust ?? "document"), skills: wSkills, evidence: evs.map((e) => ({ claim: e.claim, trust: e.trust as Trust, kind: e.kind as EvidenceKind })), weight: evs.slice(0, 4).reduce((a, e) => a + score(e), 0) };
+      return [pin, { label: w.label, type: w.type, summary: w.summary, org: (meta.org as string) ?? null, trust: String(meta.trust ?? "document"), skills: wSkills, evidence: evs.map((e) => ({ claim: e.claim, trust: e.trust as Trust, kind: e.kind as EvidenceKind })), weight: evs.slice(0, 4).reduce((a, e) => a + score(e), 0) }] as const;
     })
-    .sort((a, b) => b.weight - a.weight);
+    .sort(([pa, a], [pb, b]) => pb - pa || b.weight - a.weight)
+    .map(([, w]) => w);
   const skills = nodes.filter((n) => n.type === "skill" && !(n.meta as Record<string, unknown>)?.unbacked).map((n) => n.label);
   const signals = nodes.filter((n) => n.type === "signal").map((n) => n.label);
 
@@ -666,7 +672,7 @@ export async function refreshSummary(studentId: string, opts: { ai?: Ai; log?: (
   const picked: typeof evRows = [];
   const seenCk = new Set<string>();
   const perWork = new Map<string, number>();
-  for (const e of [...evRows].sort((a, b) => score(b) - score(a))) {
+  for (const e of [...evRows].sort((a, b) => pinOf(b.workNodeId) - pinOf(a.workNodeId) || score(b) - score(a))) {
     const ck = e.claimKey ?? e.id;
     if (seenCk.has(ck) || (perWork.get(e.workNodeId!) ?? 0) >= 2) continue;
     seenCk.add(ck);

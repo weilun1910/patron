@@ -37,7 +37,7 @@ export function sharedGraph(graph: ProfileGraph): ProfileGraph {
       ...graph.student,
       email: "",
       autoApplyUpdates: false,
-      preferences: { ...graph.student.preferences, blockedCompanies: [], note: "" },
+      preferences: { ...graph.student.preferences, blockedCompanies: [], note: "", priorities: undefined, dealbreakers: undefined, blockedDomains: undefined },
     },
     sources,
     nodes,

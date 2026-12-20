@@ -15,11 +15,13 @@ import { IconArrowUpRight, IconCheck, IconClock, IconDashedCircle, IconLock, Ico
 import { PRIVATE_NO_LINK, PRIVATE_TRUST_NOTE } from "@/core/private-copy";
 import type { EvidencePreview, FitLevel, Requirement } from "@/core/types";
 import type { FounderCandidate } from "@/match/views";
+import { wantsLine } from "@/core/activities";
 import { requestIntroAction, submitFeedbackAction } from "@/app/actions";
 import { Button, LEVEL_WORD, LevelBar, Pill, TextArea, TrustChip, buttonClass, cx, plural } from "../ui";
 import { ErrorNote, Reveal, arrive, settle, useAct, leave } from "../ui-client";
 import { Arrive, CardFoot, Mark, Raised, Statement, Well, raisedClass } from "../kit";
 import { ReasonResult } from "./note-card";
+import { ReasonPicker, useReason } from "./reason-picker";
 import { Avatar } from "../faces";
 import { RevealFace } from "../face-reveal";
 
@@ -230,6 +232,13 @@ function CandidateDetail({ c, requirements, startupId }: { c: FounderCandidate; 
             })}
           </ul>
         </Part>
+
+        {c.wants?.length && !c.unavailable ? (
+          <Part title="What they want to do more of">
+            <p className="max-w-[62ch] text-ink-2">{wantsLine(c.wants)}</p>
+            <p className="mt-1.5 max-w-[62ch] text-label text-ink-3">They picked this themselves. It is only used for ranking, not for who qualifies.</p>
+          </Part>
+        ) : null}
 
         {c.gaps.length ? (
           <Part title="Worth asking about">
@@ -445,7 +454,7 @@ function Feedback({ c, requirements }: { c: FounderCandidate; requirements: Requ
   const [act, busy, error] = useAct();
   const [editing, setEditing] = useState(!c.feedback);
   const [verdict, setVerdict] = useState<"would_interview" | "not_a_fit" | null>(c.feedback?.verdict ?? null);
-  const [reason, setReason] = useState(c.feedback?.reason ?? "");
+  const { reason, setReason, dropPicked } = useReason(c.feedback?.reason);
   const [about, setAbout] = useState(c.feedback?.notListed ? "not_listed" : (c.feedback?.requirementId ?? ""));
 
   if (c.feedback && !editing) {
@@ -483,7 +492,10 @@ function Feedback({ c, requirements }: { c: FounderCandidate; requirements: Requ
               key={value}
               type="button"
               aria-pressed={verdict === value}
-              onClick={() => setVerdict(value)}
+              onClick={() => {
+                if (value !== verdict) dropPicked();
+                setVerdict(value);
+              }}
               className={cx("h-9 rounded-full border px-4 text-small font-medium transition-colors", verdict === value ? "border-ink bg-ink text-on-ink" : "border-line bg-raised text-ink hover:border-ink-3")}
             >
               {label}
@@ -495,24 +507,31 @@ function Feedback({ c, requirements }: { c: FounderCandidate; requirements: Requ
         {verdict ? (
           <motion.div key="why" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={arrive} className="overflow-hidden">
             <div className="pt-4">
-              <TextArea value={reason} maxLength={400} onChange={(e) => setReason(e.target.value)} placeholder={verdict === "not_a_fit" ? "What was missing? One line is enough." : "What stood out? One line is enough."} className="min-h-16 text-small" />
+              <label className="text-small text-ink" htmlFor={`reason-${c.id}`}>
+                {verdict === "not_a_fit" ? "What was missing in their work?" : "What stood out in their work?"}
+              </label>
+              <div className="mt-1.5">
+                <ReasonPicker key={verdict} id={`reason-${c.id}`} moment={verdict === "not_a_fit" ? "pass" : "yes"} value={reason} onChange={setReason} />
+              </div>
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <select value={about} onChange={(e) => setAbout(e.target.value)} aria-label="Which requirement is this about" className="h-8 max-w-full truncate rounded-full border border-line bg-raised px-3 text-small text-ink-2 focus:border-ink focus:outline-none sm:max-w-[300px]">
-                  <option value="">Not about one requirement</option>
-                  {requirements.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.text.length > 60 ? `${r.text.slice(0, 57)}...` : r.text}
-                    </option>
-                  ))}
-                  <option value="not_listed">Something the role doesn&apos;t list yet</option>
-                </select>
+                {reason.trim() ? (
+                  <select value={about} onChange={(e) => setAbout(e.target.value)} aria-label="Which part of the role is this about" className="h-8 max-w-full truncate rounded-full border border-line bg-raised px-3 text-small text-ink-2 focus:border-ink focus:outline-none sm:max-w-[300px]">
+                    <option value="">Which part of the role?</option>
+                    {requirements.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.text.length > 60 ? `${r.text.slice(0, 57)}...` : r.text}
+                      </option>
+                    ))}
+                    <option value="not_listed">Something the role doesn&apos;t list yet</option>
+                  </select>
+                ) : null}
                 <span className="flex-1" />
                 {c.feedback ? (
                   <Button variant="quiet" size="sm" onClick={() => setEditing(false)}>
                     Cancel
                   </Button>
                 ) : null}
-                <Button variant="secondary" size="sm" disabled={busy} onClick={() => act(() => submitFeedbackAction(c.id, verdict, reason.trim(), about || undefined), () => setEditing(false))}>
+                <Button variant="secondary" size="sm" disabled={busy} onClick={() => act(() => submitFeedbackAction(c.id, verdict, reason.trim(), (reason.trim() && about) || undefined), () => setEditing(false))}>
                   {busy ? "Saving" : "Save answer"}
                 </Button>
               </div>

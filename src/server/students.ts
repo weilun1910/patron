@@ -15,6 +15,7 @@ export {
   rereadSource,
   startProfileBuild,
   setNodeVisible,
+  setNodePinned,
   updateNode,
   removeNode,
   updatePreferences,

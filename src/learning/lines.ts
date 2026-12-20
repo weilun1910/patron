@@ -3,6 +3,8 @@
  * shortlist, the intros page and the learned page say the same thing, and tests can check the words.
  */
 
+import { isPicked } from "./reasons";
+
 export type NoteKind = "reading" | "missing" | "emphasis";
 export type NoteDirection = "stricter" | "broader";
 export type NoteSourceKind = "feedback" | "ended" | "hired" | "converted" | "seed";
@@ -62,6 +64,7 @@ export function reasonLine(o: { moment: ReasonMoment; reason: string; usedInMatc
     return "Saved. Add what was missing in their work and Patron will learn from it.";
   }
   if (o.why === BUSY_WHY) return BUSY_WHY;
+  if (o.why === VAGUE_WHY && isPicked(o.reason)) return "Saved. Choose which part of the role it was about and Patron can learn from it.";
   if (o.why === VAGUE_WHY)
     return positive
       ? `Saved. Patron couldn't tell which part of their work stood out. Name it, like "they'd run real user interviews", and Patron will learn from it.`

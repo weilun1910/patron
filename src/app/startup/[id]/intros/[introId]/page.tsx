@@ -5,6 +5,7 @@ import type { ProfileGraph } from "@/core/types";
 import type { FounderIntro } from "@/match/views";
 import { EmptyState, LinkButton, Pill, SampleTag, TrustChip, buttonClass } from "@/components/ui";
 import { RevealedProfile } from "@/components/startup/revealed-profile";
+import { ConversationGuide } from "@/components/startup/conversation-guide";
 import { Avatar } from "@/components/faces";
 import { getIntrosForStartup, getRevealedProfile } from "@/server/startups";
 import { startupPage } from "@/server/ownership";
@@ -66,6 +67,7 @@ export default async function RevealedProfilePage({ params }: { params: Promise<
               }
             />
             {intro.candidate.why.length > 0 ? <Reasons intro={intro} /> : null}
+            {intro.status === "approved" && intro.candidate.why.length > 0 && !graph.student.isSample ? <ConversationGuide introId={intro.id} /> : null}
             <section className="mt-6">
               <PanelHead title="Their work" hint="Everything they chose to share. Click anything to read the exact quotes Patron found." />
               <div className="mt-3">
