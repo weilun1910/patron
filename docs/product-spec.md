@@ -38,7 +38,7 @@ No payments are built. Show the pricing in copy only.
 
 1. **Student links work once**: coursework, projects, work experience, GitHub, Substack, design portfolio, papers, and can add private repos they pick on GitHub. Patron opens each link and reads the individual pages. The student chooses which sources Patron may read (read permissions) and can turn individual projects on or off. If a long source comes back with almost nothing, Patron reads it once more.
    The student can rename a source, fix a public link, change a note or replace a PDF. Renaming keeps the quotes. Replacing the content takes its old quotes off the profile. The student can then ask Patron to read just that source again. Private repos stay in their own panel.
-2. **Student states preferences (optional)**: kinds of startups and roles they want. They can limit which startups see even an anonymized summary (by stage or industry) and block specific companies.
+2. **Student states preferences (optional)**: kinds of startups and roles they want, and up to three kinds of work they want to do more of (see "What they want to do"). They can limit which startups see even an anonymized summary (by stage or industry) and block specific companies.
 3. **Student previews the anonymized summary** founders will see.
 4. **Startup verifies** (email domain), **posts a role free** by pasting a job link or text, answers up to three "what great looks like" questions, and **sets shortlist size** (1 to 3, default 3).
 5. **Patron matches in both directions.** The student's work must fit the role. If the student stated preferences, the role must fit them too.
@@ -52,6 +52,27 @@ No payments are built. Show the pricing in copy only.
 Founders can edit their company name, one-line description and stage. The work email domain stays fixed. A student who blocked the company under an earlier name still has that block.
 
 A founder can close a role and keep its last finished shortlist. Closing stops searches and withdraws unanswered intro requests. The student sees who closed the role. Approved intros continue. Reopening restores the role to draft, open or matched without sending another request.
+
+## What they want to do
+
+What someone can do and what they want to do next are different things. Both sides pick from one short list of kinds of work (`src/core/activities.ts`): building products, building infrastructure, talking to customers, analyzing data, research, design, writing, selling and coordinating people.
+
+- A student picks up to three they want to do more of, in preferences. It can differ from what their work shows.
+- A founder picks up to three the hire will spend most of their time on, in the role editor. Patron offers a guess from the posting's outcomes with "Use these", and saves nothing until the founder picks.
+- The overlap joins mutual fit, so it only changes the order of people who already clear the bar, never who clears it. A side that picked nothing counts as neutral.
+- The founder's card says, in words, which of the student's picks the role involves ("Two of the three things they want to do more of are in this role: talking to customers and analyzing data."). It names only the shared ones, reads the student's preferences each time, and goes with the reasons when the student can't be shown.
+
+## Leading the card
+
+A student can lead their anonymous card with up to three pieces of work they include in matching ("Lead your card with this"). Pinned work comes first in what the card is written from and in the evidence it previews. The choice survives rebuilds. Samples can't pin.
+
+## Before the first conversation
+
+On an approved intro, "Before you talk" offers three questions about the work on request: whether it was theirs, how they decide, and whether it would carry over to this role, each with what to listen for. They're written only from the role and the reasons the intro already shows, so they can't tell the founder anything new about the student, and never ask about who someone is.
+
+## Starting a reason
+
+Next to the reason box on the shortlist and when ending an intro, a few chips start the sentence for the founder ("I couldn't tell which part of the work was theirs, because"). The founder still says what in the work showed it. A chip's words alone count as no reason.
 
 ## Design principles (judge every screen and every output by these)
 

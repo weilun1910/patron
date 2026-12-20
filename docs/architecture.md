@@ -184,6 +184,16 @@ Failing lines get up to 2 fix rounds (`PATRON_FIX_ROUNDS`) and are then dropped.
 
 `persist` saves every candidate, the run's counts and a `view_logs` row for each shortlisted student in one transaction. It writes only while the run is still "running", so a replaced run's late results are thrown away. Founder cards refer to evidence through `evidenceRef`, a hash scoped to the role, so two cards for one student on two roles can't be linked.
 
+## Kinds of work, pins, the guide and reason chips
+
+**Kinds of work.** `Activity` in `src/core/types.ts` is one list for both sides. `StudentPreferences.activities` and `RoleSpec.activities` are optional, at most three, and cleaned on save (`cleanActivities` in `src/core/activities.ts`, called from `updatePreferences` and `updateRole`). `suggestActivities` guesses a role's from its outcomes (counted twice), summary and requirements by keyword, with no model call. `mutualFit` in `src/match/score.ts` adds `activityOverlap(...).share`, the part of the student's picks the role covers, as one more part of its average, only when both sides picked some. Prompts read named spec fields, so the new field changes no cached prompt. `cardViewFor` in `src/intros/intros.ts` sets `FounderCandidate.wants` from the student's preferences now and the role's activities (`roleActivitiesFor`), only when there's no consent problem, and `buildFounderCandidate` copies it field by field, null when the card is unavailable.
+
+**Pins.** `setNodePinned` in `src/profile/service.ts` keeps `meta.userPinned` on a visible work node, at most three per student, and schedules the summary rewrite. A rebuild carries `userPinned` over like `userVisible`. `refreshSummary` sorts pinned works first, and pinned works' evidence first, with a comparator that gives the old order when nothing is pinned, so unpinned students keep their cached summary.
+
+**The guide.** `getConversationGuide` in `src/server/startups.ts` loads the founder's own intro view and refuses anything not approved, not revealed or unavailable. `writeGuide` in `src/intros/guide.ts` makes one fast call, purpose `intro:guide`, from the role and the intro's why-lines and gaps only. `questionProblem` checks each question in code (one sentence, a question mark, 6 to 40 words, `NOTE_VETO` and `patternVeto`, plain hyphens), one rewrite names what failed, and what still fails is dropped. The browser imports only `src/intros/guide-lines.ts`. `tests/private/no-leak-to-founder.test.ts` calls it on a private-repo intro.
+
+**Reason chips.** `src/learning/starters.ts` holds the chips and is safe in the browser. A chip fills the box only while it's empty or holds another chip's words. `learnFrom` treats a reason that is only a chip's words like an empty one (`onlyStarter`).
+
 ## Intros and the access check
 
 A founder requests an intro from a shortlisted card through `requestIntro` in `src/intros/intros.ts`. A second request for the same student and role returns the first one. The student approves or declines, and identity is revealed only after approval.
