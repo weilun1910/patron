@@ -403,6 +403,31 @@ export async function setNodeVisible(nodeId: string, visible: boolean): Promise<
   if (WORK_TYPES.has(n.type)) await scheduleSummaryRefresh(n.studentId);
 }
 
+/** A student can pin up to this many works. Pinned work comes first when Patron writes their anonymous card. */
+export const PIN_MAX = 3;
+
+/**
+ * Pin a work to the front of the anonymous card, or unpin it. Only a work shown in matching can be pinned, and only
+ * three at a time. meta.userPinned keeps the choice through rebuilds, like meta.userVisible.
+ */
+export async function setNodePinned(nodeId: string, pinned: boolean): Promise<void> {
+  await ready();
+  const n = await nodeRow(nodeId);
+  if (!WORK_TYPES.has(n.type)) throw new Error("Only a piece of work can be pinned.");
+  const meta = (n.meta ?? {}) as Record<string, unknown>;
+  if (pinned) {
+    if (!n.visible) throw new Error("Include this work in matching before pinning it.");
+    const others = await db.select({ id: graphNodes.id, meta: graphNodes.meta, visible: graphNodes.visible }).from(graphNodes).where(and(eq(graphNodes.studentId, n.studentId), ne(graphNodes.id, nodeId)));
+    if (others.filter((o) => o.visible && (o.meta as Record<string, unknown> | null)?.userPinned === true).length >= PIN_MAX) throw new Error("You can pin three pieces of work. Unpin one first.");
+  }
+  if ((meta.userPinned === true) === pinned) return;
+  const next = { ...meta };
+  if (pinned) next.userPinned = true;
+  else delete next.userPinned;
+  await db.update(graphNodes).set({ meta: next }).where(eq(graphNodes.id, nodeId));
+  await scheduleSummaryRefresh(n.studentId);
+}
+
 export async function updateNode(nodeId: string, patch: { label?: string; summary?: string }): Promise<void> {
   await ready();
   const n = await nodeRow(nodeId);

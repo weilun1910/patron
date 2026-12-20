@@ -184,6 +184,12 @@ export async function setNodeVisibleAction(nodeId: string, visible: boolean) {
     await students.setNodeVisible(nodeId, visible);
   });
 }
+export async function setNodePinnedAction(nodeId: string, pinned: boolean) {
+  return guard(async () => {
+    await owner.requireNodeEdit(nodeId);
+    await students.setNodePinned(nodeId, pinned);
+  });
+}
 export async function updateNodeAction(nodeId: string, patch: { label?: string; summary?: string }) {
   return guard(async () => {
     await owner.requireNodeEdit(nodeId);

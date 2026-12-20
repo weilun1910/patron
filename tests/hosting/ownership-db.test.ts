@@ -199,6 +199,7 @@ describe.skipIf(!ok)("owner keys (test database)", () => {
     expect(failed(await m.actions.setSourceReadAllowedAction(src.id, false))).toBe("Only the student who made this profile can change it.");
     expect(failed(await m.actions.removeSourceAction(src.id))).toBe("Only the student who made this profile can change it.");
     expect(failed(await m.actions.setNodeVisibleAction(`node_${id}`, false))).toBe("Only the student who made this profile can change it.");
+    expect(failed(await m.actions.setNodePinnedAction(`node_${id}`, true))).toBe("Only the student who made this profile can change it.");
     expect(failed(await m.actions.getEvidenceDetailAction(`ev_${id}`))).toBe("Only the student who made this profile can see this.");
 
     owner.use();
