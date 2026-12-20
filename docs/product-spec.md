@@ -65,7 +65,7 @@ What someone can do and what they want to do next are different things. Both sid
 
 ## What it's like there
 
-Most founders would say yes to "do you value mentorship?", so Patron asks what is true and when it last happened. Both sides pick from one list of practices (`src/core/practices.ts`) under six topics with short answers, like "Work environment: In person, Hybrid or Virtual". The others are mentoring, projects, hours, priorities and customer contact. Neither side of a topic is worded as the good one.
+Most founders would say yes to "do you value mentorship?", so Patron asks what is true and when it last happened. Both sides pick from one list of practices (`src/core/practices.ts`) under six topics with three short answers each. Work environment is In person, Hybrid or Virtual. The others are questions with a dropdown: mentoring, projects, hours, how often priorities change, and customer contact. Neither side of a topic is worded as the good one.
 
 - **The founder** fills in "What it's like here" once, on the startup's home: up to three practices, each true now or intended. One that's true now can have a short example of the last time it happened. One more answer, from a short list or in their own words, says what isn't for everyone.
 - What a founder writes is checked before a student can read it. Anything about who a person is ("not for people with kids") is refused, and a line Patron couldn't check isn't saved. The student sees it as what the founder says, not as something Patron checked.

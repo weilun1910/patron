@@ -24,16 +24,16 @@ export const NOT_FOR_OPTIONS = [
 export type Topic = "place" | "mentoring" | "ownership" | "hours" | "change" | "customers";
 
 /**
- * Each topic has practices that can't all be true at once. `unknown` finishes "Ask about ...". `ask` is about
+ * Each topic is a question with one answer. `unknown` finishes "Ask about ...". `ask` is the optional follow-up, about
  * something that happened, since most founders would say yes to "do you value mentorship?".
  */
-export const TOPICS: Array<{ id: Topic; label: string; unknown: string; ask: string; options: Practice[] }> = [
-  { id: "place", label: "Work environment", unknown: "where people work", ask: "Where did the team work last week?", options: ["in_person", "hybrid", "remote"] },
-  { id: "mentoring", label: "Mentoring", unknown: "how new hires get mentored", ask: "How did you bring on your most recent hire?", options: ["regular_mentoring", "self_directed"] },
-  { id: "ownership", label: "Projects", unknown: "how much of a project one person owns", ask: "What did someone last decide without checking with you?", options: ["own_projects", "shared_projects"] },
-  { id: "hours", label: "Hours", unknown: "typical hours", ask: "When did the team last work over a weekend, and why?", options: ["regular_hours", "extended_hours"] },
-  { id: "change", label: "Priorities", unknown: "how often priorities change", ask: "When did your priorities last change, and why?", options: ["steady_priorities", "changing_priorities"] },
-  { id: "customers", label: "Customer contact", unknown: "how much contact there is with customers", ask: "When did customer feedback last change your plans?", options: ["customer_contact", "little_customer_contact"] },
+export const TOPICS: Array<{ id: Topic; label: string; question: string; unknown: string; ask: string; options: Practice[] }> = [
+  { id: "place", label: "Work environment", question: "Where do people work?", unknown: "where people work", ask: "Where did the team work last week?", options: ["in_person", "hybrid", "remote"] },
+  { id: "mentoring", label: "Mentoring", question: "How do new hires learn the job?", unknown: "how new hires get mentored", ask: "How did you bring on your most recent hire?", options: ["regular_mentoring", "side_by_side", "self_directed"] },
+  { id: "ownership", label: "Projects", question: "How are projects run?", unknown: "how projects are run", ask: "What did someone last decide without checking with you?", options: ["own_projects", "shared_projects", "guided_projects"] },
+  { id: "hours", label: "Hours", question: "What does a normal week look like?", unknown: "typical hours", ask: "When did the team last work over a weekend, and why?", options: ["regular_hours", "flexible_hours", "extended_hours"] },
+  { id: "change", label: "Priorities change", question: "How often do priorities change?", unknown: "how often priorities change", ask: "When did your priorities last change, and why?", options: ["steady_priorities", "monthly_priorities", "changing_priorities"] },
+  { id: "customers", label: "Customer contact", question: "How often would they talk to customers?", unknown: "how much contact there is with customers", ask: "When did customer feedback last change your plans?", options: ["customer_contact", "some_customer_contact", "little_customer_contact"] },
 ];
 
 /** The short answer under its topic. Neutral on purpose: neither side of a topic reads as the good one. */
@@ -41,15 +41,20 @@ export const PRACTICE_SHORT: Record<Practice, string> = {
   in_person: "In person",
   hybrid: "Hybrid",
   remote: "Virtual",
-  regular_mentoring: "Regular",
-  self_directed: "When you ask",
-  own_projects: "Your own",
-  shared_projects: "Shared",
-  regular_hours: "Weekdays",
+  regular_mentoring: "Weekly one-on-ones",
+  side_by_side: "Working side by side",
+  self_directed: "Help when you ask",
+  own_projects: "One person owns each project",
+  shared_projects: "People share projects",
+  guided_projects: "The founder sets the plan",
+  regular_hours: "Regular weekdays",
+  flexible_hours: "Flexible hours",
   extended_hours: "Some evenings or weekends",
-  steady_priorities: "Steady",
-  changing_priorities: "Change often",
-  customer_contact: "Weekly",
+  steady_priorities: "Every few months",
+  monthly_priorities: "About once a month",
+  changing_priorities: "Week to week",
+  customer_contact: "Every week",
+  some_customer_contact: "A few times a month",
   little_customer_contact: "Rarely",
 };
 

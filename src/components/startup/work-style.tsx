@@ -8,7 +8,7 @@ import { useState } from "react";
 import { updateWorkStyleAction } from "@/app/actions";
 import { EXAMPLE_MAX, NOT_FOR_MAX, NOT_FOR_OPTIONS, PRACTICE_MAX, PRACTICE_SHORT, TOPICS, topicOf } from "@/core/practices";
 import type { Practice, WorkStyle } from "@/core/types";
-import { Button, Field, TextArea, cx } from "../ui";
+import { Button, Field, TextArea, cx, inputClass } from "../ui";
 import { Drawer, ErrorNote, useAct } from "../ui-client";
 import { Panel } from "../kit/tool";
 import { PracticeList } from "../practice-list";
@@ -49,11 +49,11 @@ function WorkStyleForm({ startupId, saved, onDone }: { startupId: string; saved:
   const [notFor, setNotFor] = useState(saved?.notFor ?? "");
   const full = picks.length >= PRACTICE_MAX;
   const change = (id: Practice, patch: Partial<WorkStyle["practices"][number]>) => setPicks((all) => all.map((p) => (p.id === id ? { ...p, ...patch } : p)));
-  /** Picks an answer, swaps it for another in its topic, or takes it back when it's pressed again. */
-  const press = (id: Practice) =>
+  /** Sets a topic's answer, or clears it. */
+  const answer = (topic: (typeof TOPICS)[number], id: Practice | "") =>
     setPicks((all) => {
-      const rest = all.filter((p) => topicOf(p.id) !== topicOf(id));
-      return all.some((p) => p.id === id) ? rest : [...rest, { id, status: "now", example: "" }];
+      const rest = all.filter((p) => topicOf(p.id) !== topic);
+      return id ? [...rest, { id, status: "now", example: "" }] : rest;
     });
 
   return (
@@ -72,21 +72,33 @@ function WorkStyleForm({ startupId, saved, onDone }: { startupId: string; saved:
               const pick = picks.find((p) => t.options.includes(p.id));
               return (
                 <div key={t.id} role="group" aria-label={t.label} className="py-3">
-                  <p className="text-small text-ink-2">{t.label}</p>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {t.options.map((id) => (
-                      <button
-                        key={id}
-                        type="button"
-                        aria-pressed={pick?.id === id}
-                        disabled={!pick && full}
-                        onClick={() => press(id)}
-                        className={cx("h-8 rounded-full border px-3.5 text-small font-medium transition-colors disabled:opacity-40", pick?.id === id ? "border-ink bg-ink text-on-ink" : "border-line bg-raised text-ink hover:border-ink-3")}
-                      >
-                        {PRACTICE_SHORT[id]}
-                      </button>
-                    ))}
-                  </div>
+                  {t.id === "place" ? (
+                    <>
+                      <p className="text-small text-ink">{t.question}</p>
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {t.options.map((id) => (
+                          <button
+                            key={id}
+                            type="button"
+                            aria-pressed={pick?.id === id}
+                            disabled={!pick && full}
+                            onClick={() => answer(t, pick?.id === id ? "" : id)}
+                            className={cx("h-8 rounded-full border px-3.5 text-small font-medium transition-colors disabled:opacity-40", pick?.id === id ? "border-ink bg-ink text-on-ink" : "border-line bg-raised text-ink hover:border-ink-3")}
+                          >
+                            {PRACTICE_SHORT[id]}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <label className="block text-small text-ink">
+                      {t.question}
+                      <select className={cx(inputClass, "mt-1.5 disabled:opacity-40")} value={pick?.id ?? ""} disabled={!pick && full} onChange={(event) => answer(t, event.target.value as Practice | "")}>
+                        <option value="">Choose one</option>
+                        {t.options.map((id) => <option key={id} value={id}>{PRACTICE_SHORT[id]}</option>)}
+                      </select>
+                    </label>
+                  )}
                   {pick ? <PickDetails key={pick.id} pick={pick} onChange={(patch) => change(pick.id, patch)} /> : null}
                 </div>
               );
@@ -109,7 +121,7 @@ function WorkStyleForm({ startupId, saved, onDone }: { startupId: string; saved:
   );
 }
 
-/** Under a picked answer: whether it's only planned, and an example if they want to add one. */
+/** Under a picked answer: whether it's only planned, and a follow-up question that opens a box when it's pressed. */
 function PickDetails({ pick, onChange }: { pick: WorkStyle["practices"][number]; onChange: (patch: Partial<WorkStyle["practices"][number]>) => void }) {
   const [open, setOpen] = useState(!!pick.example);
   const now = pick.status === "now";
@@ -121,8 +133,8 @@ function PickDetails({ pick, onChange }: { pick: WorkStyle["practices"][number];
           Not true yet
         </label>
         {now && !open ? (
-          <button type="button" className="font-medium underline decoration-line underline-offset-2 hover:text-ink" onClick={() => setOpen(true)}>
-            Add an example
+          <button type="button" className="text-left underline decoration-line underline-offset-2 hover:text-ink" onClick={() => setOpen(true)}>
+            {topicOf(pick.id).ask}
           </button>
         ) : null}
       </div>

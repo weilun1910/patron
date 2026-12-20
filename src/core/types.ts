@@ -23,11 +23,11 @@ export type Activity = z.infer<typeof Activity>;
 /** What working somewhere is like. One list serves both sides. Topics, labels and rules live in src/core/practices.ts. */
 export const Practice = z.enum([
   "in_person", "hybrid", "remote",
-  "regular_mentoring", "self_directed",
-  "own_projects", "shared_projects",
-  "regular_hours", "extended_hours",
-  "steady_priorities", "changing_priorities",
-  "customer_contact", "little_customer_contact",
+  "regular_mentoring", "side_by_side", "self_directed",
+  "own_projects", "shared_projects", "guided_projects",
+  "regular_hours", "flexible_hours", "extended_hours",
+  "steady_priorities", "monthly_priorities", "changing_priorities",
+  "customer_contact", "some_customer_contact", "little_customer_contact",
 ]);
 export type Practice = z.infer<typeof Practice>;
 

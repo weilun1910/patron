@@ -96,11 +96,11 @@ describe("the company card", () => {
     expect(card.interest).toEqual([
       "The role involves work you want more of: talking to customers.",
       "An industry you picked: fintech.",
-      "Projects: Your own, which you want.",
+      "Projects: One person owns each project, which you want.",
     ]);
     expect(card.mismatches).toEqual([
       "Work environment: you want Virtual, they say In person.",
-      "Mentoring: you want Regular, but it's only planned.",
+      "Mentoring: you want Weekly one-on-ones, but it's only planned.",
     ]);
     // The topic they ruled something out on comes first.
     expect(card.unknown).toEqual(["typical hours", "how often priorities change", "how much contact there is with customers"]);

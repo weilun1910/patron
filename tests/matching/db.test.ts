@@ -454,7 +454,7 @@ describe.skipIf(!ok)("database flows (test database)", () => {
 
     const [intro] = await m.intros.getIntrosForStudent(stu);
     expect(intro.company.mismatches).toEqual(["Work environment: they say In person, which you ruled out."]);
-    expect(intro.company.interest).toEqual(["Projects: Your own, which you want."]);
+    expect(intro.company.interest).toEqual(["Projects: One person owns each project, which you want."]);
 
     await m.intros.respondToIntro(intro.id, true);
     const after = JSON.stringify([await m.startups.getIntrosForStartup(su.startupId), await m.startups.getRevealedProfile(intro.id)]);
