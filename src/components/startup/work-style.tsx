@@ -66,7 +66,7 @@ function WorkStyleForm({ startupId, saved, onDone }: { startupId: string; saved:
       <fieldset disabled={busy} className="min-w-0 space-y-6">
         <div>
           <p className="text-small font-medium text-ink">What is true of working with you?</p>
-          <p className="mt-0.5 text-label text-ink-3">Pick up to three.</p>
+          <p className="mt-0.5 text-label text-ink-3">Pick up to three. Indicate goals if not true yet.</p>
           <div className="mt-2 divide-y divide-hairline">
             {TOPICS.map((t) => {
               const pick = picks.find((p) => t.options.includes(p.id));
@@ -121,7 +121,7 @@ function WorkStyleForm({ startupId, saved, onDone }: { startupId: string; saved:
   );
 }
 
-/** Under a picked answer: whether it's only planned, and a follow-up question that opens a box when it's pressed. */
+/** Under a picked answer: whether it's only intended, and a follow-up question that opens a box when it's pressed. */
 function PickDetails({ pick, onChange }: { pick: WorkStyle["practices"][number]; onChange: (patch: Partial<WorkStyle["practices"][number]>) => void }) {
   const [open, setOpen] = useState(!!pick.example);
   const now = pick.status === "now";
@@ -130,7 +130,7 @@ function PickDetails({ pick, onChange }: { pick: WorkStyle["practices"][number];
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-label text-ink-2">
         <label className="inline-flex items-center gap-1.5">
           <input type="checkbox" checked={!now} onChange={(event) => onChange({ status: event.target.checked ? "intended" : "now" })} />
-          Not true yet
+          Intended
         </label>
         {now && !open ? (
           <button type="button" className="text-left underline decoration-line underline-offset-2 hover:text-ink" onClick={() => setOpen(true)}>

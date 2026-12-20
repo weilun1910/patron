@@ -44,14 +44,14 @@ export function companyCard(input: {
   for (const p of style.practices) {
     const topic = topicOf(p.id).label;
     if (dealbreakers.includes(p.id)) {
-      mismatches.push(p.status === "now" ? `${topic}: they say ${short(p.id)}, which you ruled out.` : `${topic}: they plan ${short(p.id)}, which you ruled out.`);
+      mismatches.push(p.status === "now" ? `${topic}: they say ${short(p.id)}, which you ruled out.` : `${topic}: they intend ${short(p.id)}, which you ruled out.`);
       continue;
     }
     const mine = priorities.filter((x) => topicOf(x) === topicOf(p.id));
     if (!mine.length) continue;
     if (!mine.includes(p.id)) mismatches.push(`${topic}: you want ${mine.map(short).join(" or ")}, they say ${short(p.id)}.`);
     else if (p.status === "now") interest.push(`${topic}: ${short(p.id)}, which you want.`);
-    else mismatches.push(`${topic}: you want ${short(p.id)}, but it's only planned.`);
+    else mismatches.push(`${topic}: you want ${short(p.id)}, but it's only intended.`);
   }
 
   // What the student cares about comes first. Three at most, so the card stays short.

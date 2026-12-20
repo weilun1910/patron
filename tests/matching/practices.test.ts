@@ -100,7 +100,7 @@ describe("the company card", () => {
     ]);
     expect(card.mismatches).toEqual([
       "Work environment: you want Virtual, they say In person.",
-      "Mentoring: you want Weekly one-on-ones, but it's only planned.",
+      "Mentoring: you want Weekly one-on-ones, but it's only intended.",
     ]);
     // The topic they ruled something out on comes first.
     expect(card.unknown).toEqual(["typical hours", "how often priorities change", "how much contact there is with customers"]);
@@ -110,7 +110,7 @@ describe("the company card", () => {
   it("says when something they ruled out is true or intended", () => {
     const at = (status: "now" | "intended") => companyCard({ preferences: prefs({ dealbreakers: ["in_person"] }), workStyle: style([["in_person", status]]), roleActivities: ["data"], industries: [] }).mismatches;
     expect(at("now")).toEqual(["Work environment: they say In person, which you ruled out."]);
-    expect(at("intended")).toEqual(["Work environment: they plan In person, which you ruled out."]);
+    expect(at("intended")).toEqual(["Work environment: they intend In person, which you ruled out."]);
   });
 
   it("claims nothing when nobody has said anything, and lists what is unknown", () => {
