@@ -14,6 +14,8 @@ import { founderEndingLine, type EndedBy } from "@/intros/lines";
 import { Button, LinkButton, Pill, Redacted, TextArea, buttonClass, cx, timeAgo } from "../ui";
 import { ErrorNote, Reveal, useAct } from "../ui-client";
 import { ReasonResult } from "./note-card";
+import { ReasonStarters } from "./reason-starters";
+import { onlyStarter } from "@/learning/starters";
 import { Avatar } from "../faces";
 import { RevealFace } from "../face-reveal";
 import { Arrive, Raised, Well } from "../kit";
@@ -436,7 +438,19 @@ function EndPanel({ intro, requirements, onCancel }: { intro: FounderIntro; requ
           <label className="text-small text-ink" htmlFor={`end-${intro.id}`}>
             What was missing in their work?
           </label>
+          <div className="mt-1.5">
+            <ReasonStarters
+              moment="ended"
+              reason={reason}
+              boxId={`end-${intro.id}`}
+              onPick={(s) => {
+                setReason(s.text);
+                if (s.notListed) setAbout("not_listed");
+              }}
+            />
+          </div>
           <TextArea id={`end-${intro.id}`} value={reason} maxLength={400} onChange={(e) => setReason(e.target.value)} placeholder="One line is enough. Only you see it." className="mt-1.5 min-h-16 text-small" />
+          {onlyStarter(reason) ? <p className="mt-1.5 text-label text-ink-2">Finish the sentence with what in their work showed it. That&apos;s the part Patron learns from.</p> : null}
           <AboutSelect id={`end-about-${intro.id}`} value={about} onChange={setAbout} requirements={requirements} />
           <p className="mt-2.5 text-label text-ink-3">Patron only learns from reasons about the work. Anything else is saved for you and not used.</p>
         </div>

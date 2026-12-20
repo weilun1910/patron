@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { Ai } from "../../src/ai/gemini";
 import { guidePrompt, keepGood, questionProblem, writeGuide, type GuideInput } from "../../src/intros/guide";
+import type { GuideKind } from "../../src/intros/guide-lines";
 
 const input: GuideInput = {
   roleTitle: "Founding engineer",
@@ -10,7 +11,7 @@ const input: GuideInput = {
   gaps: ["Whether they have worked with customers directly."],
 };
 
-const q = (kind: string, question: string) => ({ kind, question, listenFor: "A specific decision they made themselves." });
+const q = (kind: GuideKind, question: string) => ({ kind, question, listenFor: "A specific decision they made themselves." });
 const good = [
   q("ownership", "Which part of the booking app did you decide on yourself, and what did the team decide?"),
   q("judgment", "If you had to cut half the features of the booking app, which would you keep and why?"),

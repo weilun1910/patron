@@ -7,6 +7,7 @@
  * Notes belong to the company. The person a reason was about is only read here, to check the note never points to
  * them, and never stored with the note.
  */
+import { onlyStarter } from "./starters";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Ai } from "../ai/gemini";
 import { id as newId } from "../core/ids";
@@ -236,7 +237,8 @@ export async function learnFrom(ai: Ai, src: ReasonSource, opts: LearnOpts = {})
     await markReason(src, { usedInMatching, workCriterion, why });
     return resultOf(ctx.lineMoment, { reason: text, usedInMatching, why }, notes, repeated);
   };
-  if (!text) return done(false, null, null);
+  // A chip's opening words alone (src/learning/starters.ts) say no more than an empty reason, so they cost no call.
+  if (!text || onlyStarter(text)) return done(false, null, null);
 
   const screened = await screenReason(ai, text, src.kind === "feedback" ? "guard:feedback" : "guard:outcome", opts);
   if (!screened.criterion) return done(false, null, screened.why);

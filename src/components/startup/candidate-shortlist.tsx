@@ -21,6 +21,8 @@ import { Button, LEVEL_WORD, LevelBar, Pill, TextArea, TrustChip, buttonClass, c
 import { ErrorNote, Reveal, arrive, settle, useAct, leave } from "../ui-client";
 import { Arrive, CardFoot, Mark, Raised, Statement, Well, raisedClass } from "../kit";
 import { ReasonResult } from "./note-card";
+import { ReasonStarters } from "./reason-starters";
+import { onlyStarter } from "@/learning/starters";
 import { Avatar } from "../faces";
 import { RevealFace } from "../face-reveal";
 
@@ -503,7 +505,17 @@ function Feedback({ c, requirements }: { c: FounderCandidate; requirements: Requ
         {verdict ? (
           <motion.div key="why" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={arrive} className="overflow-hidden">
             <div className="pt-4">
-              <TextArea value={reason} maxLength={400} onChange={(e) => setReason(e.target.value)} placeholder={verdict === "not_a_fit" ? "What was missing? One line is enough." : "What stood out? One line is enough."} className="min-h-16 text-small" />
+              <ReasonStarters
+                moment={verdict === "not_a_fit" ? "pass" : "yes"}
+                reason={reason}
+                boxId={`reason-${c.id}`}
+                onPick={(s) => {
+                  setReason(s.text);
+                  if (s.notListed) setAbout("not_listed");
+                }}
+              />
+              <TextArea id={`reason-${c.id}`} value={reason} maxLength={400} onChange={(e) => setReason(e.target.value)} placeholder={verdict === "not_a_fit" ? "What was missing? One line is enough." : "What stood out? One line is enough."} className="min-h-16 text-small" />
+              {onlyStarter(reason) ? <p className="mt-1.5 text-label text-ink-2">Finish the sentence with what in their work showed it. That&apos;s the part Patron learns from.</p> : null}
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <select value={about} onChange={(e) => setAbout(e.target.value)} aria-label="Which requirement is this about" className="h-8 max-w-full truncate rounded-full border border-line bg-raised px-3 text-small text-ink-2 focus:border-ink focus:outline-none sm:max-w-[300px]">
                   <option value="">Not about one requirement</option>
