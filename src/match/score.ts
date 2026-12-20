@@ -2,10 +2,11 @@
  * Step 4: score and the bar. Pure functions, exactly as specified in docs/architecture.md:
  *   workFit   = 100 * sum(weight * level/3) / sum(weight)
  *   qualified = workFit >= 60 AND every must-have at level >= 2   (preferences never decide qualification)
- *   mutualFit = 0..100 from role kind + preference-note similarity, null when neither was stated
+ *   mutualFit = 0..100 from role kind + preference-note similarity + activity overlap, null when none was stated
  *   score     = workFit * (0.85 + 0.15 * (mutualFit ?? 70) / 100), used only to order qualified candidates
  */
-import type { Requirement, RequirementResult, StudentPreferences } from "../core/types";
+import type { Activity, Requirement, RequirementResult, StudentPreferences } from "../core/types";
+import { activityOverlap } from "../core/activities";
 import { normName } from "./eligibility";
 import { ramp } from "./vector";
 
@@ -45,8 +46,10 @@ export function qualification(results: RequirementResult[], reqs: Requirement[])
 }
 
 export interface MutualInput {
-  prefs: Pick<StudentPreferences, "roleKinds" | "note">;
+  prefs: Pick<StudentPreferences, "roleKinds" | "note"> & Pick<Partial<StudentPreferences>, "activities">;
   roleTitle: string;
+  /** The kinds of work the founder confirmed for the role. Counts only when both sides picked some. */
+  roleActivities?: Activity[];
   /** Best cosine between any stated role kind and the role (title + summary). null when not computed. */
   kindSimilarity: number | null;
   /** Cosine between the preference note and the role summary. null when not computed. */
@@ -72,6 +75,8 @@ export function mutualFit(m: MutualInput): number | null {
   if ((m.prefs.note ?? "").trim()) {
     parts.push(ramp(m.noteSimilarity ?? 0, SIM_CALIBRATION.lo, SIM_CALIBRATION.hi));
   }
+  const overlap = activityOverlap(m.prefs.activities, m.roleActivities).share;
+  if (overlap !== null) parts.push(overlap);
   if (!parts.length) return null;
   return Math.round((100 * parts.reduce((a, b) => a + b, 0)) / parts.length);
 }

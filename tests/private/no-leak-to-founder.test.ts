@@ -247,6 +247,29 @@ describe.skipIf(!ok)("no private quote reaches a founder (test database)", () =>
     expect(found(JSON.stringify(reads), PLANTED)).toEqual([]);
   });
 
+  it("writes the first-conversation guide from nothing private", async () => {
+    const seen: string[] = [];
+    const before = holder.ai;
+    holder.ai = {
+      embed: (t) => before!.embed(t),
+      json: async <T,>(o: JsonRequest<T>) => {
+        if (o.purpose !== "intro:guide") return before!.json(o);
+        seen.push(`${o.system ?? ""}\n${o.prompt}`);
+        const q = (kind: string) => ({ kind, question: "Which part of the scheduling app did you decide on yourself, and why?", listenFor: "A decision they made." });
+        return { questions: [q("ownership"), q("judgment"), q("transfer")] } as T;
+      },
+    };
+    try {
+      const guide = await startups.getConversationGuide(introId);
+      expect(guide.length).toBeGreaterThan(0);
+      expect(seen.length).toBeGreaterThan(0);
+      expect(found(seen.join("\n"), PLANTED)).toEqual([]);
+      expect(seen.join("\n")).not.toContain("Sam Tester");
+    } finally {
+      holder.ai = before;
+    }
+  });
+
   it("keeps planted words out of the stored cards and every run event", async () => {
     const rows = await m.db.select().from(s.candidates).where(m.orm.eq(s.candidates.studentId, SID));
     expect(found(JSON.stringify(rows), ANON)).toEqual([]);
@@ -285,11 +308,11 @@ describe.skipIf(!ok)("no private quote reaches a founder (test database)", () =>
 
   it("checks every founder read in src/server/startups.ts, so a new one can't skip this test", async () => {
     // Reads that return a student's work to a founder: each is called above.
-    const checked = ["getShortlist", "getMatchRun", "listMatchRuns", "getIntrosForStartup", "getRevealedProfile", "requestIntro"];
+    const checked = ["getShortlist", "getMatchRun", "listMatchRuns", "getIntrosForStartup", "getRevealedProfile", "requestIntro", "getConversationGuide"];
     // The rest return no student text to a founder (or are the student's own reads).
     const other = [
       "__setAi", "listStartups", "getStartup", "createStartup", "emailMatchesDomain", "verifyStartup", "draftRole", "updateRole", "relaxRequirement",
-      "updateStartup", "openRole", "closeRole", "reopenRole", "startMatch", "submitFeedback", "getIntrosForStudent", "respondToIntro", "submitCheckIn", "recordOutcome",
+      "updateStartup", "updateWorkStyle", "openRole", "closeRole", "reopenRole", "startMatch", "submitFeedback", "getIntrosForStudent", "respondToIntro", "submitCheckIn", "recordOutcome",
       "undoOutcome", "getViewLog", "withdrawFromStartup", "checkRequirementText",
       // Notes are written from the founder's own reasons, not from a student's work.
       "endIntro", "saveHireReason", "getLearned", "getRoleNotes", "learnAgain", "editNote", "setNoteOn", "deleteNote", "applySuggestion",

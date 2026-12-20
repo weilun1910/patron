@@ -14,6 +14,7 @@ import { Working } from "../ui-client";
 import { VerifyCard } from "./home-verify";
 import { CopyNote } from "./copy-note";
 import { EditStartup } from "./edit-startup";
+import { WorkStylePanel } from "./work-style";
 
 export interface RoleRow {
   role: Role;
@@ -107,21 +108,25 @@ export function StartupHome({ startup, rows, mine, roleHref, postHref }: {
             <p className="px-1 text-small text-ink-3">Posting roles is free. Patron charges $1,000 only when you hire someone you met here.</p>
           </div>
 
-          <Panel
-            i={2}
-            title="Your startup"
-            aside={startup.isSample ? undefined : <EditStartup startupId={startup.id} name={startup.name} oneLiner={startup.oneLiner} stage={startup.stage} />}
-          >
-            <p className="text-ink-2">{startup.oneLiner}</p>
-            <dl className="mt-4 divide-y divide-hairline border-t border-hairline">
-              {facts.map((f) => (
-                <div key={f.label} className="flex min-h-10 items-center justify-between gap-4 py-2 text-small">
-                  <dt className="shrink-0 text-ink-3">{f.label}</dt>
-                  <dd className="min-w-0 text-right font-medium text-ink">{f.value}</dd>
-                </div>
-              ))}
-            </dl>
-          </Panel>
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
+            <Panel
+              i={2}
+              title="Your startup"
+              aside={startup.isSample ? undefined : <EditStartup startupId={startup.id} name={startup.name} oneLiner={startup.oneLiner} stage={startup.stage} />}
+            >
+              <p className="text-ink-2">{startup.oneLiner}</p>
+              <dl className="mt-4 divide-y divide-hairline border-t border-hairline">
+                {facts.map((f) => (
+                  <div key={f.label} className="flex min-h-10 items-center justify-between gap-4 py-2 text-small">
+                    <dt className="shrink-0 text-ink-3">{f.label}</dt>
+                    <dd className="min-w-0 text-right font-medium text-ink">{f.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </Panel>
+            {/* A sample can't be edited, so it shows this only when there is something to read. */}
+            {startup.isSample && !startup.workStyle ? null : <WorkStylePanel startupId={startup.id} saved={startup.workStyle ?? null} canEdit={!startup.isSample} />}
+          </div>
         </div>
       </Board>
     </main>

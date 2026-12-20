@@ -5,9 +5,11 @@
 import { createHash } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { ai as realAi, type Ai } from "../ai/gemini";
+import { cleanActivities } from "../core/activities";
+import { writeGuide, type GuideQuestion } from "../intros/guide";
 import { id as newId } from "../core/ids";
 import { startupDetails, startupDetailPatch, type StartupDetailPatch } from "../core/startup-details";
-import type { CheckIn, Intro, LogoRef, ProfileGraph, Role, RoleSpec, Startup, ViewLog } from "../core/types";
+import type { CheckIn, Intro, LogoRef, ProfileGraph, Role, RoleSpec, Startup, ViewLog, WorkStyle } from "../core/types";
 import { db, ready } from "../db/client";
 import { candidates, intros, learningNotes, matchRuns, roles, startups } from "../db/schema/matching";
 import {
@@ -40,6 +42,7 @@ import { latestRun, startMatch as start, toMatchRun, type MatchRunRecord } from 
 import type { FounderCandidate, FounderIntro, StudentIntro } from "../match/views";
 import { requirementIssues } from "../roles/clean";
 import { guardFounderText } from "../roles/guard";
+import { checkWorkStyle } from "../roles/work-style";
 import { foldGreatLooksLike, parseRole } from "../roles/parse";
 
 export type { FounderCandidate, FounderIntro, StudentIntro } from "../match/views";
@@ -118,6 +121,21 @@ function checkEditableStartup(startup: { isSample: boolean; removedAt: Date | nu
   if (!startup) throw new Error("Startup not found.");
   if (startup.removedAt) throw new Error("This startup was removed from Patron.");
   if (startup.isSample) throw new Error("Sample startups can't be changed here.");
+}
+
+/** Saves "What it's like here". What the founder wrote is checked first, outside the row lock, since it can take a model call. */
+export async function updateWorkStyle(startupId: string, input: WorkStyle, mode?: CallMode): Promise<Startup> {
+  await ready();
+  const [before] = await db.select().from(startups).where(eq(startups.id, startupId));
+  checkEditableStartup(before);
+  const style = await checkWorkStyle(aiClient, input, before.workStyle, live(mode));
+  return db.transaction(async (tx) => {
+    const [startup] = await tx.select().from(startups).where(eq(startups.id, startupId)).for("update");
+    checkEditableStartup(startup);
+    const workStyle = style.practices.length || style.notFor ? style : null;
+    const [saved] = await tx.update(startups).set({ workStyle }).where(eq(startups.id, startupId)).returning();
+    return toStartup(saved);
+  });
 }
 
 export async function updateStartup(startupId: string, patch: StartupDetailPatch): Promise<Startup> {
@@ -201,6 +219,8 @@ export async function updateRole(roleId: string, patch: Partial<Pick<Role, "titl
   if (patch.spec !== undefined) {
     const prev = r.spec as RoleSpec;
     const next: RoleSpec = { ...prev, ...patch.spec, greatLooksLike: (patch.spec.greatLooksLike ?? prev.greatLooksLike ?? []).slice(0, 3), notUsed: patch.spec.notUsed ?? prev.notUsed ?? [] };
+    // A fixed list, so no guard call: unknown values and anything past three are dropped. An empty list clears it.
+    if (patch.spec.activities !== undefined) next.activities = cleanActivities(patch.spec.activities);
     const prevTexts = new Set((prev.requirements ?? []).map((q) => q.text.trim()));
     const changed = next.requirements.filter((q) => !prevTexts.has(q.text.trim()));
     if (changed.length) {
@@ -403,6 +423,21 @@ export async function requestIntro(candidateId: string, founderNote?: string): P
 
 export async function getIntrosForStartup(startupId: string): Promise<FounderIntro[]> {
   return introsForStartup(startupId);
+}
+
+/**
+ * Three first-conversation questions for an intro the student approved. Built only from what the founder's intro view
+ * already shows, and refused for any intro that isn't approved or whose student can't be shown.
+ */
+export async function getConversationGuide(introId: string, mode?: CallMode): Promise<GuideQuestion[]> {
+  await ready();
+  const [row] = await db.select({ startupId: intros.startupId, roleId: intros.roleId }).from(intros).where(eq(intros.id, introId));
+  if (!row) throw new Error("Intro not found");
+  const view = (await introsForStartup(row.startupId)).find((i) => i.id === introId);
+  if (!view || view.status !== "approved" || !view.revealed || view.unavailable) throw new Error("Questions are ready once the student says yes.");
+  const [r] = await db.select({ title: roles.title, spec: roles.spec }).from(roles).where(eq(roles.id, row.roleId));
+  if (!r) throw new Error("Role not found");
+  return writeGuide(aiClient, { roleTitle: r.title, spec: r.spec as RoleSpec, why: view.candidate.why.map((w) => w.text), gaps: view.candidate.gaps }, live(mode));
 }
 
 export async function getRevealedProfile(introId: string): Promise<ProfileGraph> {

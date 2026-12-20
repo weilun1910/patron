@@ -112,6 +112,13 @@ describe.skipIf(!ok)("editing and reading one source", () => {
     expect(JSON.stringify(g.nodes)).not.toContain(oldText);
   });
 
+  it("keeps the pin on a shared piece of work when one of its sources changes", async () => {
+    await m.db.update(m.p.evidence).set({ workNodeId: original }).where(m.orm.eq(m.p.evidence.id, other));
+    await m.db.update(m.p.graphNodes).set({ meta: { evidenceIds: [original, other], userPinned: true } }).where(m.orm.eq(m.p.graphNodes.id, original));
+    await updateSource(original, { locator: newText });
+    expect((await getProfile(sid)).nodes.find((n) => n.id === original)?.meta).toMatchObject({ evidenceIds: [other], userPinned: true });
+  });
+
   it("a resumed read fetches and prunes only its recorded source", async () => {
     await m.db.insert(m.p.profileRuns).values({ id: runId, studentId: sid, kind: "profile", stats: { sourceId: original } });
     const { ai } = scriptedAi({ publicItems: [{ claim: "Built the booking calendar", quote: oldText }] });

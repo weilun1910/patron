@@ -7,11 +7,14 @@
  * - unavailable: the student unpublished, or their preferences no longer fit this startup and role (role type,
  *   stage, industry). Cards and pending intros stop showing reasons and cannot be requested. Intros the student
  *   already approved keep the contact details they consented to, but the full profile is only shown while published.
+ *   A dealbreaker about what working there is like is not checked here, only when a search runs. A founder can edit
+ *   what they say it's like, so a card that vanished on an edit would show them what that student rules out. The
+ *   student sees the clash on the request instead (src/core/company-card.ts).
  * - visible: evidence under visible work from sources the student still allows. Anything citing other evidence is
  *   left out of every view.
  */
 import type { RequirementResult, RoleType } from "../core/types";
-import { domainMatches, isBlocked, type EligibilityStartup } from "../match/eligibility";
+import { domainMatches, inBlockedDomain, isBlocked, type EligibilityStartup } from "../match/eligibility";
 import { visibleEvidenceIds, type StudentBundle } from "../match/store";
 import type { CandidateRecord } from "../match/views";
 
@@ -41,6 +44,7 @@ export function studentAccess(
   else if (role && !openTo.includes(role.type)) unavailable = "Student is no longer open to this kind of role";
   else if ((p.stages ?? []).length && !p.stages.includes(startup.stage)) unavailable = "Startup stage is now outside the student's preferences";
   else if ((p.domains ?? []).length && !p.domains.some((d) => domainMatches(d, startup))) unavailable = "Startup industry is now outside the student's preferences";
+  else if (inBlockedDomain(p.blockedDomains, startup)) unavailable = "Startup industry is now outside the student's preferences";
   return { barred: null, unavailable, visible };
 }
 
