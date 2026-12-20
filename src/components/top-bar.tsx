@@ -17,7 +17,7 @@ type Persona = "student" | "startup" | "ocs";
 const PERSONAS: Array<{ key: Persona; label: string; short?: string }> = [
   { key: "student", label: "Student" },
   { key: "startup", label: "Startup" },
-  { key: "ocs", label: "Yale OCS", short: "OCS" },
+  { key: "ocs", label: "Career office", short: "OCS" },
 ];
 const LAST = (p: Persona) => `patron.last.${p}`;
 

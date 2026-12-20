@@ -8,7 +8,7 @@ export default function Home() {
         <p className="mt-3 text-lead text-ink-2">Choose how you want to sign in.</p>
       </div>
       <nav aria-label="Sign in by role" className="grid gap-3">
-        {([ ["Students", "/login/students"], ["Startups", "/login/startups"], ["OCS", "/login/ocs"] ] as const).map(([label, href]) => (
+        {([ ["Students", "/login/students"], ["Startups", "/login/startups"], ["Yale career office", "/login/ocs"] ] as const).map(([label, href]) => (
           <Link key={href} href={href} className="rounded-full bg-ink px-6 py-4 text-center text-heading font-semibold text-on-ink transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink">
             {label}
           </Link>

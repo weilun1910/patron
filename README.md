@@ -2,7 +2,7 @@
 
 "Built a scheduling app" could mean a weekend prototype or a tool three clinics use for every shift. A founder wants to know which. A student without a warm intro may never get the chance to show them.
 
-Patron is our proof of concept for matching Yale juniors and seniors with small startups. A student links their work once. A founder gets up to three people whose work fits the role, and each student decides whether to meet them.
+Patron is our proof of concept for matching Yale juniors and seniors with early-stage tech startups. A student links their work once. A founder gets up to three people whose work fits the role, and each student decides whether to meet them.
 
 The public homepage now offers Students, Startups and OCS sign-in. The previous homepage and sample screens remain at `/demo`. See [Pilot sign-in](docs/pilot-sign-in.md) for invitations and email setup.
 

@@ -102,6 +102,7 @@ export function NewRoleForm({ startupId }: { startupId: string }) {
           />
         )}
         {mode === "url" ? <p className="mt-2 text-label text-ink-3">Most job boards work, like Ashby, Greenhouse, Lever or your own careers page. If a page won&apos;t open, paste the text instead.</p> : null}
+        <p className="mt-2 text-label text-ink-3">Any role at a tech startup works, like a founding engineer, product designer, growth lead or operations hire.</p>
       </div>
 
       <ErrorNote>{problem ?? (working ? null : friendly(shownError, mode))}</ErrorNote>

@@ -14,7 +14,7 @@ import { cx } from "./ui";
 const roles = [
   { id: "student", label: "Student", short: "Student", name: "Maya Ferreira" },
   { id: "startup", label: "Startup", short: "Startup", name: "Patron" },
-  { id: "ocs", label: "Yale OCS", short: "OCS", name: "Yale OCS" },
+  { id: "ocs", label: "Career office", short: "OCS", name: "Yale OCS" },
 ] as const;
 
 /** The demo's role switcher stays inside the sample experience. */
