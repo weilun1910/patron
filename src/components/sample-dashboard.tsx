@@ -11,7 +11,7 @@ import { SampleProfileExplorer } from "@/components/home/sample-profile-explorer
 import { Button, TextInput } from "@/components/ui";
 import { CANDIDATES, STARTUP } from "@/components/home/sample";
 import { sampleHidden, sampleProfile } from "@/components/home/sample-profile-model";
-import { ORIGINAL } from "@/components/home/walkthrough";
+import { SampleStartupWorkspace, startupEdits, type DashboardState } from "@/components/sample-startup/workspace";
 
 const STORAGE_KEY = "patron-fictional-sample-v2";
 const CHANGE_EVENT = "patron-sample-change";
@@ -30,11 +30,11 @@ function subscribe(notify: () => void) {
     window.removeEventListener(CHANGE_EVENT, notify);
   };
 }
-function readState(): SampleState {
+function readState(): DashboardState {
   try { return parseSampleState(snapshot()); }
   catch { return INITIAL_SAMPLE; }
 }
-function save(patch: Partial<SampleState>, reset = false) {
+function save(patch: Partial<DashboardState>, reset = false) {
   fallback = JSON.stringify(reset ? INITIAL_SAMPLE : { ...readState(), ...patch });
   try { window.localStorage.setItem(STORAGE_KEY, fallback); } catch { /* Keep the sample in memory. */ }
   window.dispatchEvent(new Event(CHANGE_EVENT));
@@ -75,9 +75,9 @@ function JaneCard({ state, anonymousOnly = false }: { state: SampleState; anonym
   />;
 }
 
-export function SampleDashboard({ role, tab }: { role: PilotRole; tab: string }) {
+export function SampleDashboard({ role, tab, candidateId }: { role: PilotRole; tab: string; candidateId?: string }) {
   const stored = useSyncExternalStore(subscribe, snapshot, () => initial);
-  let state = INITIAL_SAMPLE;
+  let state: DashboardState = INITIAL_SAMPLE;
   try { state = parseSampleState(stored); } catch { /* Use defaults. */ }
   const nav = <nav aria-label="Sample dashboard tabs" className="flex gap-1 overflow-x-auto">
     {SAMPLE_TABS[role].map((item) => <Link key={item} href={`/sample/${role}?tab=${item}`} aria-current={item === tab ? "page" : undefined}
@@ -126,41 +126,34 @@ export function SampleDashboard({ role, tab }: { role: PilotRole; tab: string })
           </select>
         </label>
       </Panel>}
-      {role === "startups" && tab === "roles" && <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title={state.roleTitle} hint="Sample role and requirements.">
-          <form key={state.roleTitle + state.requirement} className="space-y-3" onSubmit={(e) => {
-            e.preventDefault();
-            const data = new FormData(e.currentTarget);
-            const roleTitle = String(data.get("title") ?? "").trim().slice(0, 100);
-            const requirement = String(data.get("requirement") ?? "").trim().slice(0, 200);
-            if (roleTitle && requirement) save({ roleTitle, requirement });
-          }}>
-            <label className="block text-small">Role title<TextInput name="title" defaultValue={state.roleTitle} required maxLength={100} /></label>
-            <label className="block text-small">Requirement<TextInput name="requirement" defaultValue={state.requirement} required maxLength={200} /></label>
-            <Button type="submit" variant="primary">Save role</Button>
-          </form>
+      {role === "startups" && tab === "roles" && <SampleStartupWorkspace state={state} save={save} candidateId={candidateId} />}
+      {role === "startups" && tab === "intros" && <Panel title="Introduction requests" hint="A student's name appears only after they approve.">
+        {Object.entries(startupEdits(state).decisions).filter(([, decision]) => decision.intro).map(([id, decision]) => {
+          const person = CANDIDATES.find((c) => c.id === id);
+          if (!person) return null;
+          return <div key={id} className="mb-3 border-b border-hairline pb-3">
+            <p className="font-medium text-ink">{id === "c1" && state.intro === "approved" ? "Jane Doe" : person.alias} - {state.roleTitle}</p>
+            <p className="text-small text-ink-2">Intro: {decision.intro}</p>
+            <Link href={`/sample/startups?tab=roles&candidate=${id}`} className="text-small underline">View profile</Link>
+            {id === "c1" && state.intro === "approved" && <div className="mt-4"><JaneCard state={state} /></div>}
+          </div>;
+        })}
+        {!Object.values(startupEdits(state).decisions).some((d) => d.intro) && <p>No intro requests yet.</p>}
+      </Panel>}
+      {role === "startups" && tab === "learned" && <div className="space-y-4">
+        <Panel title="Qualities from your role" hint="These priorities guide the sample shortlist.">
+          {startupEdits(state).qualities.map((q) => <div key={q.id} className="border-b border-hairline py-2">
+            <p className="font-medium text-ink">{q.text}</p>
+            <p className="text-small text-ink-2">{({ not_required: "Not required", nice: "Nice to have", required: "Required", must: "Must have" })[q.priority]} - {q.weight === 1 ? "Matters a little" : q.weight === 2 ? "Matters" : "Matters a lot"}</p>
+          </div>)}
+          <Link href="/sample/startups?tab=roles" className="mt-3 inline-block text-small underline">Edit role qualities</Link>
         </Panel>
-        <Panel title="Sample shortlist" hint="From the original walkthrough requirements.">
-          <ul className="space-y-3">{ORIGINAL.shortlist.map((alias) => {
-            const candidate = CANDIDATES.find((c) => c.alias === alias);
-            return candidate ? <li key={alias} className="border-b border-hairline pb-3">
-              <p className="text-body font-medium">{alias}</p>
-              <p className="text-small text-ink-2">{candidate.headline}</p>
-            </li> : null;
-          })}</ul>
-          <div className="mt-4"><Button variant="primary" disabled={!state.published || state.intro !== "declined"} onClick={() => save({ intro: "requested" })}>Request intro again</Button></div>
-          <p className="mt-3 text-small text-ink-3">Intro status: {state.intro}</p>
+        <Panel title="What Patron learned from feedback" hint="Sample feedback applies to this startup's searches.">
+          <p className="text-body">A shipped project has people using it outside a course.</p>
+          <p className="mt-2 text-small text-ink-2">{state.noteOn ? "In use" : "Switched off"}</p>
+          <div className="mt-4"><Button onClick={() => save({ noteOn: !state.noteOn })}>{state.noteOn ? "Switch note off" : "Switch note on"}</Button></div>
         </Panel>
       </div>}
-      {role === "startups" && tab === "intros" && <Panel title="Introduction requests" hint="The student's name appears after approval.">
-        <p className="mb-4 text-body">{state.roleTitle} - {state.intro}</p>
-        {state.intro === "approved" ? <JaneCard state={state} /> : <JaneCard state={state} anonymousOnly />}
-        {state.intro === "declined" && state.published && <div className="mt-4"><Button onClick={() => save({ intro: "requested" })}>Request another sample intro</Button></div>}
-      </Panel>}
-      {role === "startups" && tab === "learned" && <Panel title="What Patron learned" hint="Sample feedback applies to this startup's searches.">
-        <p className="text-body">A shipped project has people using it outside a course.</p>
-        <div className="mt-4"><Button onClick={() => save({ noteOn: !state.noteOn })}>{state.noteOn ? "Switch note off" : "Switch note on"}</Button></div>
-      </Panel>}
       {role === "ocs" && tab === "overview" && <>
         <div className="grid gap-4 md:grid-cols-3">
           <Tile title="Students" stats={[{ label: "Signed up", value: 1 }, { label: "Published", value: Number(state.published) }]} />
