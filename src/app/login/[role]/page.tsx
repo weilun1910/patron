@@ -17,6 +17,7 @@ export default async function LoginPage({ params }: { params: Promise<{ role: st
         {role === "students" ? <p>Startups see your work without your name. You decide who learns who you are.</p> : null}
       </div>
       <PilotLogin role={role} />
+      <Link href="/privacy" className="mt-6 self-start text-small text-ink-3 underline decoration-line underline-offset-2 hover:text-ink">How Patron handles your data</Link>
     </main>
   );
 }

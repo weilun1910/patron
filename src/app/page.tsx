@@ -14,10 +14,11 @@ export default function Home() {
           </Link>
         ))}
       </nav>
-      <div className="mt-5 flex justify-center">
+      <div className="mt-5 flex flex-col items-center gap-4">
         <Link href="/demo" className="rounded-full border border-line px-5 py-2 text-small font-medium text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink">
           Demo
         </Link>
+        <Link href="/privacy" className="text-small text-ink-3 underline decoration-line underline-offset-2 hover:text-ink">How Patron handles your data</Link>
       </div>
     </main>
   );
