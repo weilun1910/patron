@@ -5,6 +5,7 @@
 import { createHash } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { ai as realAi, type Ai } from "../ai/gemini";
+import { cleanActivities } from "../core/activities";
 import { id as newId } from "../core/ids";
 import { startupDetails, startupDetailPatch, type StartupDetailPatch } from "../core/startup-details";
 import type { CheckIn, Intro, LogoRef, ProfileGraph, Role, RoleSpec, Startup, ViewLog } from "../core/types";
@@ -201,6 +202,8 @@ export async function updateRole(roleId: string, patch: Partial<Pick<Role, "titl
   if (patch.spec !== undefined) {
     const prev = r.spec as RoleSpec;
     const next: RoleSpec = { ...prev, ...patch.spec, greatLooksLike: (patch.spec.greatLooksLike ?? prev.greatLooksLike ?? []).slice(0, 3), notUsed: patch.spec.notUsed ?? prev.notUsed ?? [] };
+    // A fixed list, so no guard call: unknown values and anything past three are dropped. An empty list clears it.
+    if (patch.spec.activities !== undefined) next.activities = cleanActivities(patch.spec.activities);
     const prevTexts = new Set((prev.requirements ?? []).map((q) => q.text.trim()));
     const changed = next.requirements.filter((q) => !prevTexts.has(q.text.trim()));
     if (changed.length) {

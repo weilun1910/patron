@@ -13,6 +13,13 @@ export type Stage = z.infer<typeof Stage>;
 export const RoleType = z.enum(["internship", "full_time"]);
 export type RoleType = z.infer<typeof RoleType>;
 
+/**
+ * Kinds of day-to-day work. One list serves both sides: a student says which they want to do more of, a founder
+ * says which the hire will spend most of their time on. Labels and helpers live in src/core/activities.ts.
+ */
+export const Activity = z.enum(["building", "infrastructure", "customers", "data", "research", "design", "writing", "selling", "coordinating"]);
+export type Activity = z.infer<typeof Activity>;
+
 /** How much Patron can vouch for a piece of evidence. Higher trust counts for more in matching. */
 export const Trust = z.enum([
   "verified", // Patron read the work itself: a repo with the student's commits, a live page, a publication
@@ -30,6 +37,8 @@ export const StudentPreferences = z.object({
   domains: z.array(z.string()).default([]), // "fintech", "dev tools", "healthcare"
   blockedCompanies: z.array(z.string()).default([]), // startup names or domains that never see this student
   note: z.string().default(""), // in the student's words: what they want next
+  /** Up to 3 kinds of work the student wants to do more of. Orders qualified candidates only, never decides who qualifies. */
+  activities: z.array(Activity).max(3).optional(),
 });
 export type StudentPreferences = z.infer<typeof StudentPreferences>;
 
@@ -216,6 +225,8 @@ export const RoleSpec = z.object({
   greatLooksLike: z.array(z.object({ question: z.string(), answer: z.string() })).default([]),
   /** Founder criteria Patron will not use because they are not about the work (see "Founder text guard"). */
   notUsed: z.array(z.object({ text: z.string(), why: z.string() })).default([]),
+  /** Up to 3 kinds of work the hire will spend most of their time on, confirmed by the founder. Absent until they do. */
+  activities: z.array(Activity).max(3).optional(),
 });
 export type RoleSpec = z.infer<typeof RoleSpec>;
 

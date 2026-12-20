@@ -6,7 +6,8 @@
 import { useId, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { IconCheck, IconEyeOff, IconPlus } from "../icons";
-import type { RoleType, Stage, StudentPreferences } from "@/core/types";
+import type { Activity, RoleType, Stage, StudentPreferences } from "@/core/types";
+import { ACTIVITIES, ACTIVITY_LABEL, ACTIVITY_MAX } from "@/core/activities";
 import { updatePreferencesAction } from "@/app/actions";
 import { Button, TextArea, cx, stageWord } from "../ui";
 import { ErrorNote, TagInput, fade, useAct } from "../ui-client";
@@ -28,6 +29,7 @@ function normalize(p: Partial<StudentPreferences> | null | undefined): StudentPr
     domains: [...(p?.domains ?? [])],
     blockedCompanies: [...(p?.blockedCompanies ?? [])],
     note: p?.note ?? "",
+    activities: ACTIVITIES.filter((a) => (p?.activities ?? []).includes(a)),
   };
 }
 
@@ -90,6 +92,21 @@ export function PreferencesForm({ studentId, initial }: { studentId: string; ini
             </div>
           </Group>
         </div>
+
+        <Group label="What do you want to do more of?" hint="Pick up to three">
+          <div className="flex flex-wrap gap-1.5">
+            {ACTIVITIES.map((a) => {
+              const on = (prefs.activities ?? []).includes(a);
+              const full = !on && (prefs.activities ?? []).length >= ACTIVITY_MAX;
+              return (
+                <ChoicePill key={a} checked={on} disabled={full} onToggle={() => update({ activities: toggleIn<Activity>(prefs.activities ?? [], a, ACTIVITIES) })}>
+                  {ACTIVITY_LABEL[a]}
+                </ChoicePill>
+              );
+            })}
+          </div>
+          <p className="mt-2 text-label text-ink-3">This can differ from what your work shows. A startup sees only which of these its role involves, never the rest.</p>
+        </Group>
 
         <Group label="Kinds of role" hint="Type one and press Enter, or pick from the list">
           <TagInput value={prefs.roleKinds} onChange={(roleKinds) => update({ roleKinds })} suggestions={ROLE_SUGGESTIONS} placeholder="Product engineer, design, research" />
@@ -158,16 +175,18 @@ function Group({ label, hint, icon, children }: { label: string; hint?: string; 
   );
 }
 
-function ChoicePill({ checked, onToggle, children }: { checked: boolean; onToggle: () => void; children: React.ReactNode }) {
+function ChoicePill({ checked, disabled, onToggle, children }: { checked: boolean; disabled?: boolean; onToggle: () => void; children: React.ReactNode }) {
   return (
     <button
       type="button"
       role="checkbox"
       aria-checked={checked}
+      disabled={disabled}
       onClick={onToggle}
       className={cx(
         "inline-flex h-8 items-center gap-1.5 rounded-full border pl-2.5 pr-3.5 text-small font-medium transition-colors duration-150",
         checked ? "border-ink bg-raised text-ink" : "border-line text-ink-3 hover:border-ink-3 hover:text-ink-2",
+        disabled && "cursor-not-allowed opacity-50 hover:border-line hover:text-ink-3",
       )}
     >
       {checked ? <IconCheck className="size-3.5" strokeWidth={2} /> : <IconPlus className="size-3.5" />}

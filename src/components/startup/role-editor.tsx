@@ -8,7 +8,8 @@ import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { IconArrowUpRight, IconBothSides, IconEyeOff, IconLightbulb, IconLock, IconPlus, IconQuote, IconTrash } from "../icons";
 import { dismissSuggestionAction } from "@/app/actions";
-import type { Requirement, Role, RoleSpec } from "@/core/types";
+import type { Activity, Requirement, Role, RoleSpec } from "@/core/types";
+import { ACTIVITIES, ACTIVITY_LABEL, ACTIVITY_MAX, suggestActivities } from "@/core/activities";
 import type { FounderNoteView } from "@/learning/lines";
 import { Button, Card, Heading, Hint, TextArea, TextInput, cx, roleTypeWord } from "../ui";
 import { ErrorNote, Segmented, arrive, useAct } from "../ui-client";
@@ -102,6 +103,8 @@ export function RoleEditor({
   const usable = reqs.filter((r) => r.text.trim());
   const musts = usable.filter((r) => r.kind === "must").length;
 
+  // Patron's guess from the posting. It is only offered, never saved, until the founder picks.
+  const guess = useMemo(() => suggestActivities(role.spec), [role.spec]);
   const setSpec = (patch: Partial<RoleSpec>) => setDraft((d) => ({ ...d, spec: { ...d.spec, ...patch } }));
   const setReq = (id: string, patch: Partial<Requirement>) => setSpec({ requirements: reqs.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
   // "Shown by ..." was written for the saved wording, and matching reads it too. A small edit keeps it; once
@@ -219,6 +222,10 @@ export function RoleEditor({
                 </label>
               ))}
             </div>
+          </Arrive>
+
+          <Arrive as="section" i={3} className="mt-9 border-t border-hairline pt-7">
+            <Activities value={draft.spec.activities} suggested={guess} onChange={(activities) => setSpec({ activities })} />
           </Arrive>
 
           {/* Where the lines came from. It is context, so it comes after the things to edit and stays short until asked for. */}
@@ -442,5 +449,52 @@ function How({ icon, title, children }: { icon: React.ReactNode; title: string; 
         <p className="text-label text-ink-3">{children}</p>
       </div>
     </div>
+  );
+}
+
+/**
+ * What the hire will spend most of their time on, from the same list students pick from. Nothing is chosen until the
+ * founder chooses, so a guess from the posting is offered with one button rather than filled in.
+ */
+function Activities({ value, suggested, onChange }: { value: Activity[] | undefined; suggested: Activity[]; onChange: (next: Activity[]) => void }) {
+  const picked = value ?? [];
+  const toggle = (a: Activity) => onChange(picked.includes(a) ? picked.filter((x) => x !== a) : ACTIVITIES.filter((x) => x === a || picked.includes(x)));
+  const offer = !value?.length && suggested.length > 0;
+  return (
+    <>
+      <Heading as="h3">What will this person spend most of their time on?</Heading>
+      <Hint className="mt-1.5 max-w-[62ch]">Pick up to three. Students pick from the same list, so this tells Patron who wants to do this work. It changes the order of people who clear the bar, never who clears it.</Hint>
+      <div className="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="Kinds of work">
+        {ACTIVITIES.map((a) => {
+          const on = picked.includes(a);
+          const full = !on && picked.length >= ACTIVITY_MAX;
+          return (
+            <button
+              key={a}
+              type="button"
+              role="checkbox"
+              aria-checked={on}
+              disabled={full}
+              onClick={() => toggle(a)}
+              className={cx(
+                "inline-flex h-8 items-center rounded-full border px-3.5 text-small font-medium transition-colors duration-150",
+                on ? "border-ink bg-ink text-on-ink" : "border-line bg-raised text-ink-2 hover:border-ink-3 hover:text-ink",
+                full && "cursor-not-allowed opacity-50 hover:border-line hover:text-ink-2",
+              )}
+            >
+              {ACTIVITY_LABEL[a]}
+            </button>
+          );
+        })}
+      </div>
+      {offer ? (
+        <p className="mt-3 text-label text-ink-2">
+          From the posting it looks like {suggested.map((a) => ACTIVITY_LABEL[a].toLowerCase()).join(", ")}.{" "}
+          <button type="button" onClick={() => onChange(suggested)} className="rounded-sm font-medium underline decoration-line underline-offset-2 hover:text-ink">
+            Use these
+          </button>
+        </p>
+      ) : null}
+    </>
   );
 }

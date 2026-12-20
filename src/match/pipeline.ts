@@ -429,6 +429,7 @@ export async function runPipeline(ctx: MatchContext, deps: MatchDeps): Promise<M
     const mf = mutualFit({
       prefs: s.preferences,
       roleTitle: role.title,
+      roleActivities: role.spec.activities,
       kindSimilarity: kindSim,
       noteSimilarity: noteText ? cosine(noteVec.get(noteText) ?? [], roleVec) : null,
     });
