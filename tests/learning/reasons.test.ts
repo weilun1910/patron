@@ -16,6 +16,11 @@ describe("the reasons a founder picks from", () => {
     expect(isPicked("")).toBe(false);
   });
 
+  it("still count a pick saved before the list used curly apostrophes", () => {
+    expect(isPicked("The work didn't go deep enough")).toBe(true);
+    expect(isPicked("It's close to what this role does")).toBe(true);
+  });
+
   it("ask for the part of the role when a picked reason has none", () => {
     const line = (reason: string) => reasonLine({ moment: "pass", reason, usedInMatching: false, why: VAGUE_WHY, notes: [] });
     expect(line(MISSING[0])).toContain("which part of the role");

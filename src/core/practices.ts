@@ -16,9 +16,9 @@ export const NOT_FOR_MAX = 200;
 /** Ready answers to "what isn't for everyone?". Already checked, so picking one needs no model call. */
 export const NOT_FOR_OPTIONS = [
   "Plans change often, and finished work sometimes gets dropped.",
-  "There isn't much structure. You often work out the next step yourself.",
+  "There isn’t much structure. You often work out the next step yourself.",
   "Some weeks include evenings or weekends.",
-  "You'd do a bit of everything instead of one specialty.",
+  "You’d do a bit of everything instead of one specialty.",
 ];
 
 export type Topic = "place" | "mentoring" | "ownership" | "hours" | "change" | "customers";
