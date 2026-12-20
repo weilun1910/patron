@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activityList, activityOverlap, cleanActivities, suggestActivities, wantsLine } from "../../src/core/activities";
+import { activityList, activityOverlap, cleanActivities, readSavedWants, suggestActivities, wantsLine, wantsToSave, withinFirstAsked } from "../../src/core/activities";
 import { StudentPreferences, RoleSpec } from "../../src/core/types";
 import { mutualFit, orderingScore, qualification } from "../../src/match/score";
 
@@ -64,10 +64,27 @@ describe("activities in mutual fit", () => {
 });
 
 describe("the line on a founder's card", () => {
-  it("names only what the role shares, with counts as words", () => {
-    expect(wantsLine({ shared: ["customers", "data"], wanted: 3 })).toBe("Two of the three things they want to do more of are in this role: talking to customers and analyzing data.");
-    expect(wantsLine({ shared: ["data"], wanted: 2 })).toBe("One of the two things they want to do more of is in this role: analyzing data.");
-    expect(wantsLine({ shared: ["building", "data"], wanted: 2 })).toBe("Everything they want to do more of is in this role: building products and analyzing data.");
-    expect(wantsLine({ shared: [], wanted: 3 })).toBe("None of the kinds of work they want to do more of are ones you picked for this role.");
+  it("names only what the role shares, and never how many others there are", () => {
+    expect(wantsLine(["customers", "data"])).toBe("This role involves work they want to do more of: talking to customers and analyzing data.");
+    expect(wantsLine(["data"])).toBe("This role involves work they want to do more of: analyzing data.");
+  });
+
+  it("saves what the search asked and what matched, and nothing when the founder picked none", () => {
+    expect(wantsToSave(["customers", "data", "writing"], ["customers", "building"])).toEqual({ asked: ["building", "customers"], shared: ["customers"] });
+    expect(wantsToSave(undefined, ["data"])).toEqual({ asked: ["data"], shared: [] });
+    expect(wantsToSave(["data"], [])).toBeNull();
+  });
+
+  it("stays within what the first search asked", () => {
+    const first = { asked: ["customers" as const], shared: ["customers" as const] };
+    expect(withinFirstAsked({ asked: ["customers", "data"], shared: ["customers", "data"] }, first)).toEqual(first);
+    expect(withinFirstAsked({ asked: ["data"], shared: ["data"] }, first).shared).toEqual([]);
+    expect(withinFirstAsked(first, null)).toEqual(first);
+  });
+
+  it("reads saved rows safely, old ones included", () => {
+    expect(readSavedWants(undefined)).toBeNull();
+    expect(readSavedWants({ asked: "data", shared: [] })).toBeNull();
+    expect(readSavedWants({ asked: ["data", "nope"], shared: ["data"] })).toEqual({ asked: ["data"], shared: ["data"] });
   });
 });

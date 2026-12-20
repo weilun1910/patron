@@ -47,6 +47,8 @@ export interface CandidateRecord {
   gaps: string[];
   requirementResults: RequirementResult[];
   previews: Record<string, StoredPreview>; // real evidence id -> anonymized preview
+  /** The kinds of work the search found both sides want. Server only; founder views take it through cardViewFor. */
+  sharedActivities?: Activity[];
 }
 
 export interface RevealedEvidence {
@@ -108,11 +110,11 @@ export interface FounderCandidate {
   /** Set when lines on this card rested on a private repo the student removed or Patron can't open now. */
   sourceNote?: string | null;
   /**
-   * Which of the kinds of work the student wants to do more of this role involves (src/core/activities.ts), read from
-   * their preferences now. Only the shared ones are named, never the rest. null when either side picked none, or the
-   * student can't be shown.
+   * Which of the kinds of work the student wants to do more of this role involves (src/core/activities.ts), as saved
+   * by the search. Only the shared ones, with no hint of how many others there are. null when there are none, so the
+   * founder can't tell "picked nothing" from "picked other things", or when the student can't be shown.
    */
-  wants?: { shared: Activity[]; wanted: number } | null;
+  wants?: Activity[] | null;
 }
 
 export interface FounderIntro {
@@ -157,7 +159,7 @@ export interface FounderViewContext {
   feedback: FounderFeedbackView | null;
   intro: { id: string; status: Intro["status"]; stage: Intro["stage"] } | null;
   unavailable?: string | null;
-  wants?: { shared: Activity[]; wanted: number } | null;
+  wants?: Activity[] | null;
 }
 
 function previewView(roleId: string, evidenceId: string, p: StoredPreview | undefined, ctx: FounderViewContext): EvidencePreview | null {
@@ -220,7 +222,7 @@ export function buildFounderCandidate(c: CandidateRecord, ctx: FounderViewContex
     intro: ctx.intro ? { id: ctx.intro.id, status: ctx.intro.status, stage: ctx.intro.stage } : null,
     revealed: approved && ctx.identity ? { name: ctx.identity.name, email: ctx.identity.email, classYear: ctx.identity.classYear, major: ctx.identity.major, photo: ctx.identity.photo ?? null } : null,
     unavailable: ctx.unavailable ?? null,
-    wants: ctx.wants && !ctx.unavailable ? { shared: [...ctx.wants.shared], wanted: ctx.wants.wanted } : null,
+    wants: ctx.wants?.length && !ctx.unavailable ? [...ctx.wants] : null,
   };
 }
 

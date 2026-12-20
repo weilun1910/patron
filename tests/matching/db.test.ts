@@ -220,6 +220,51 @@ describe.skipIf(!ok)("database flows (test database)", () => {
     expect((await m.startups.getMatchRun(run.id)).shortlistSize).toBe(roleRow.shortlistSize);
   });
 
+  it("a founder can't learn a student's other picks by editing the role or searching again", async () => {
+    const { roleId } = await seedStartup("wants", true);
+    const sid = await seedStudent("wants");
+    const [stu] = await m.db.select().from(m.p.students).where(m.eq(m.p.students.id, sid));
+    await m.db.update(m.p.students).set({ preferences: { ...(stu.preferences as object), activities: ["customers", "data", "writing"] } as never }).where(m.eq(m.p.students.id, sid));
+    const store = await import("../../src/match/store");
+    const pool = (await store.loadPool(roleId)).filter((s) => s.id === sid);
+    const load = vi.spyOn(store, "loadPool").mockImplementation(async () => structuredClone(pool));
+    const ai: Ai = {
+      embed: async (texts) => texts.map(() => [1, 0]),
+      async json<T>(req: JsonRequest<T>): Promise<T> {
+        if (req.purpose === "match:judge") return req.schema.parse({ results: [{ requirementId: "r1", level: 2, evidence: ["E1"], note: "Built the nightly jobs." }] });
+        if (req.purpose === "match:explain") return req.schema.parse({ headline: "Built data jobs that run every night", why: [{ text: "Built the data jobs that run every night.", evidence: ["E1"] }], gaps: [], about: [] });
+        if (req.purpose === "match:support") return req.schema.parse({ lines: [1, 2].map((index) => ({ index, supported: true, problem: "" })) });
+        if (req.purpose === "match:explain-fix") return req.schema.parse({ replacements: [] });
+        throw new Error("Unexpected call: " + req.purpose);
+      },
+    };
+    const pick = (activities: string[]) => m.db.update(m.s.roles).set({ spec: { ...spec, activities } as never }).where(m.eq(m.s.roles.id, roleId));
+    const search = async () => expect(await m.run.runMatch(roleId, { ai })).toMatchObject({ status: "done", shortlisted: 1 });
+    const shown = async () => {
+      const { candidates } = await m.startups.getShortlist(roleId);
+      expect(candidates).toHaveLength(1);
+      return candidates[0].wants;
+    };
+    try {
+      await pick(["customers", "building"]);
+      await search();
+      expect(await shown()).toEqual(["customers"]);
+      await pick(["customers", "data", "writing"]);
+      expect(await shown()).toEqual(["customers"]);
+      await search();
+      expect(await shown()).toEqual(["customers"]);
+      await pick(["data", "writing"]);
+      await search();
+      expect(await shown()).toBeNull();
+      // A third search still remembers the first, not the one before it.
+      await pick(["customers", "data"]);
+      await search();
+      expect(await shown()).toEqual(["customers"]);
+    } finally {
+      load.mockRestore();
+    }
+  });
+
   it("saves citations mid-judge and publishes exactly the uninterrupted rows after lease takeover", async () => {
     const { roleId } = await seedStartup("stream", true);
     const ids = [await seedStudent("streama"), await seedStudent("streamb")];

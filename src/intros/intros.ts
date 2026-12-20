@@ -4,7 +4,7 @@
  */
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Ai } from "../ai/gemini";
-import { activityOverlap, cleanActivities } from "../core/activities";
+import { cleanActivities, readSavedWants } from "../core/activities";
 import { id as newId } from "../core/ids";
 import type { Activity, CheckIn, Intro, LogoRef, ProfileGraph, Role, RoleSpec, RoleType, Startup, StudentPreferences, ViewLog } from "../core/types";
 import { db, ready } from "../db/client";
@@ -59,6 +59,7 @@ export function toRecord(c: CandidateRow): CandidateRecord {
     gaps: c.gaps ?? [],
     requirementResults: c.requirementResults ?? [],
     previews: (c.previews ?? {}) as CandidateRecord["previews"],
+    sharedActivities: readSavedWants(c.debug?.wants)?.shared ?? [],
   };
 }
 
@@ -393,9 +394,10 @@ export function cardViewFor(
 ): FounderCandidate | null {
   const consented = !!intro && revealedStatus(intro.status);
   if (a.barred || (!consented && consentProblem(c, a))) return null;
-  // What they want to do more of, from their preferences now, named only where the role involves it.
-  const overlap = b && !consentProblem(c, a) ? activityOverlap((b.student.preferences as StudentPreferences | null)?.activities, roleActivities) : null;
-  const wants = overlap && overlap.share !== null ? { shared: overlap.shared, wanted: overlap.wanted } : null;
+  // What they want to do more of, as the search saved it. A pick either side has since dropped goes at once, but
+  // nothing is added here: otherwise editing the role would show the founder the student's other picks.
+  const picksNow = cleanActivities((b?.student.preferences as StudentPreferences | null | undefined)?.activities);
+  const wants = b && !consentProblem(c, a) ? (c.sharedActivities ?? []).filter((x) => picksNow.includes(x) && roleActivities.includes(x)) : null;
   const approved = consented && !!b;
   // Contact details the student consented to stay; project titles, links, quotes and the full profile only show
   // while the student is published.

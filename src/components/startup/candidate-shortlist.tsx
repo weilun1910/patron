@@ -234,10 +234,10 @@ function CandidateDetail({ c, requirements, startupId }: { c: FounderCandidate; 
           </ul>
         </Part>
 
-        {c.wants && !c.unavailable ? (
+        {c.wants?.length && !c.unavailable ? (
           <Part title="What they want to do more of">
             <p className="max-w-[62ch] text-ink-2">{wantsLine(c.wants)}</p>
-            <p className="mt-1.5 max-w-[62ch] text-label text-ink-3">From what they told Patron, not from their work. It changes the order of people who clear the bar, never who clears it.</p>
+            <p className="mt-1.5 max-w-[62ch] text-label text-ink-3">They picked this themselves. It is only used for ranking, not for who qualifies.</p>
           </Part>
         ) : null}
 

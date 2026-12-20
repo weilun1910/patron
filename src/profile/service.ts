@@ -395,37 +395,58 @@ async function nodeRow(nodeId: string) {
   return n;
 }
 
-export async function setNodeVisible(nodeId: string, visible: boolean): Promise<void> {
-  await ready();
-  const n = await nodeRow(nodeId);
-  // meta.userVisible records the student's choice so a rebuild keeps it.
-  await db.update(graphNodes).set({ visible, meta: { ...((n.meta ?? {}) as Record<string, unknown>), userVisible: visible } }).where(eq(graphNodes.id, nodeId));
-  if (WORK_TYPES.has(n.type)) await scheduleSummaryRefresh(n.studentId);
-}
-
 /** A student can pin up to this many works. Pinned work comes first when Patron writes their anonymous card. */
 export const PIN_MAX = 3;
+
+type GraphTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+const isPinned = (n: { meta: unknown }) => (n.meta as Record<string, unknown> | null)?.userPinned === true;
+
+/** One student's show and pin changes go one at a time, so two quick presses can't both take the last pin. */
+async function changeNode(nodeId: string, change: (tx: GraphTx, n: typeof graphNodes.$inferSelect) => Promise<boolean>): Promise<void> {
+  await ready();
+  const { studentId } = await nodeRow(nodeId);
+  const refresh = await db.transaction(async (tx) => {
+    await tx.select({ id: students.id }).from(students).where(eq(students.id, studentId)).for("update");
+    const [n] = await tx.select().from(graphNodes).where(eq(graphNodes.id, nodeId)).limit(1);
+    if (!n) throw new Error("Node not found");
+    return change(tx, n);
+  });
+  if (refresh) await scheduleSummaryRefresh(studentId);
+}
+
+/** True when the student's other shown works already take every pin. Hidden work keeps its pin but doesn't count. */
+async function pinsFull(tx: GraphTx, n: { id: string; studentId: string }): Promise<boolean> {
+  const others = await tx.select({ meta: graphNodes.meta }).from(graphNodes).where(and(eq(graphNodes.studentId, n.studentId), ne(graphNodes.id, n.id), eq(graphNodes.visible, true)));
+  return others.filter(isPinned).length >= PIN_MAX;
+}
+
+export async function setNodeVisible(nodeId: string, visible: boolean): Promise<void> {
+  await changeNode(nodeId, async (tx, n) => {
+    // meta.userVisible records the student's choice so a rebuild keeps it.
+    const meta: Record<string, unknown> = { ...((n.meta ?? {}) as Record<string, unknown>), userVisible: visible };
+    // Work that was pinned, hidden and shown again gets its pin back only if one is still free.
+    if (visible && isPinned(n) && (await pinsFull(tx, n))) delete meta.userPinned;
+    await tx.update(graphNodes).set({ visible, meta }).where(eq(graphNodes.id, nodeId));
+    return WORK_TYPES.has(n.type);
+  });
+}
 
 /**
  * Pin a work to the front of the anonymous card, or unpin it. Only a work shown in matching can be pinned, and only
  * three at a time. meta.userPinned keeps the choice through rebuilds, like meta.userVisible.
  */
 export async function setNodePinned(nodeId: string, pinned: boolean): Promise<void> {
-  await ready();
-  const n = await nodeRow(nodeId);
-  if (!WORK_TYPES.has(n.type)) throw new Error("Only a piece of work can be pinned.");
-  const meta = (n.meta ?? {}) as Record<string, unknown>;
-  if (pinned) {
-    if (!n.visible) throw new Error("Include this work in matching before pinning it.");
-    const others = await db.select({ id: graphNodes.id, meta: graphNodes.meta, visible: graphNodes.visible }).from(graphNodes).where(and(eq(graphNodes.studentId, n.studentId), ne(graphNodes.id, nodeId)));
-    if (others.filter((o) => o.visible && (o.meta as Record<string, unknown> | null)?.userPinned === true).length >= PIN_MAX) throw new Error("You can pin three pieces of work. Unpin one first.");
-  }
-  if ((meta.userPinned === true) === pinned) return;
-  const next = { ...meta };
-  if (pinned) next.userPinned = true;
-  else delete next.userPinned;
-  await db.update(graphNodes).set({ meta: next }).where(eq(graphNodes.id, nodeId));
-  await scheduleSummaryRefresh(n.studentId);
+  await changeNode(nodeId, async (tx, n) => {
+    if (!WORK_TYPES.has(n.type)) throw new Error("Only a piece of work can be pinned.");
+    if (pinned && !n.visible) throw new Error("Include this work in matching before pinning it.");
+    if (pinned && (await pinsFull(tx, n))) throw new Error("You can pin three pieces of work. Unpin one first.");
+    if (isPinned(n) === pinned) return false;
+    const next = { ...((n.meta ?? {}) as Record<string, unknown>) };
+    if (pinned) next.userPinned = true;
+    else delete next.userPinned;
+    await tx.update(graphNodes).set({ meta: next }).where(eq(graphNodes.id, nodeId));
+    return true;
+  });
 }
 
 export async function updateNode(nodeId: string, patch: { label?: string; summary?: string }): Promise<void> {

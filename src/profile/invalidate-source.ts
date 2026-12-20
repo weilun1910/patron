@@ -50,7 +50,7 @@ export async function invalidateSource(tx: ProfileTx, source: typeof sources.$in
     }
     // A shared work can keep its other quotes, but its old generated description, URL and org
     // may all have come from the replaced source. The next graph build fills those in again.
-    const { userEdited, userVisible, removed: hidden, unbacked } = node.meta;
+    const { userEdited, userVisible, userPinned, removed: hidden, unbacked } = node.meta;
     const edits = userEdited as { label?: string; summary?: string } | undefined;
     const work = WORK_TYPES.has(node.type);
     const publicLabel = kept.find((e) => !e.private && e.label)?.label;
@@ -59,7 +59,7 @@ export async function invalidateSource(tx: ProfileTx, source: typeof sources.$in
       label: edits?.label ?? (work ? publicLabel || (onlyPrivate ? PRIVATE_SOURCE_PHRASE : "Work") : node.label),
       summary: edits?.summary ?? "",
       meta: {
-        userEdited, userVisible, removed: hidden, unbacked,
+        userEdited, userVisible, userPinned, removed: hidden, unbacked,
         ...(work || unbacked ? { evidenceIds: kept.map((e) => e.id), artifactIds: [...new Set(kept.map((e) => e.artifactId))] } : {}),
         ...(work ? { trust: kept.some((e) => e.trust === "verified") ? "verified" : kept.some((e) => e.trust === "document") ? "document" : "self_reported" } : {}),
         ...(onlyPrivate ? { private: true } : {}),

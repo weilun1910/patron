@@ -8,6 +8,7 @@
 import { z } from "zod";
 import type { Ai } from "../ai/gemini";
 import type { EvidenceKind, Requirement, RequirementResult, RoleSpec, RoleType, StudentPreferences, Trust } from "../core/types";
+import { wantsToSave, type SavedWants } from "../core/activities";
 import { id as newId } from "../core/ids";
 import { applyEligibility, eligibility, FILTER_REASONS, type EligibilityStartup } from "./eligibility";
 import { checkIds, ECHO_LIMIT, passageIn, requirementEcho, ungroundedNumbers } from "./ground";
@@ -135,6 +136,8 @@ export interface CandidateDebug {
   explain?: ExplainStats;
   /** Set when this candidate was a near miss and got a second look. */
   secondLook?: SecondLookDebug;
+  /** The kinds of work this search asked about and which the student wants (src/core/activities.ts). Read by founder cards. */
+  wants?: SavedWants | null;
 }
 
 /** One requirement read again: whether it was raised to level 2, and the exact words it was raised on. */
@@ -493,7 +496,7 @@ export async function runPipeline(ctx: MatchContext, deps: MatchDeps): Promise<M
     c.requirementResults = j.results;
     c.headline = headlinePrefix(j.s.classYear, j.s.major, ctx.now) + ".";
     c.gaps = defaultGaps(reqs, j.results);
-    c.debug = { coarse: j.r.coarse, retrieval: hitsDebug(j.r), adjustments: j.adjustments, droppedRefs: j.droppedRefs, missingMusts: j.missingMusts, ...(j.secondLook ? { secondLook: j.secondLook } : {}) };
+    c.debug = { coarse: j.r.coarse, retrieval: hitsDebug(j.r), adjustments: j.adjustments, droppedRefs: j.droppedRefs, missingMusts: j.missingMusts, ...(j.secondLook ? { secondLook: j.secondLook } : {}), wants: wantsToSave(j.s.preferences.activities, ctx.role.spec.activities) };
     if (!j.qualified) c.filterReason = j.missingMusts.length ? `Must-haves below level 2: ${j.missingMusts.join(", ")}` : `Work fit ${Math.round(j.workFit)} is under the bar`;
     records.set(j.s.id, c);
   }

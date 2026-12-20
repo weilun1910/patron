@@ -85,17 +85,41 @@ export function activityList(list: readonly Activity[]): string {
   return `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
 }
 
-const COUNT_WORD = ["none", "one", "two", "three"];
+/**
+ * What a search saves about this for one candidate: the role's kinds of work it asked about, and which of those the
+ * student wants. Saved, so a founder who edits the role afterwards can't read the student's other picks off the card.
+ */
+export interface SavedWants {
+  asked: Activity[];
+  shared: Activity[];
+}
+
+export function wantsToSave(student: readonly Activity[] | undefined, role: readonly Activity[] | undefined): SavedWants | null {
+  const asked = cleanActivities(role ?? []);
+  return asked.length ? { asked, shared: activityOverlap(student, asked).shared } : null;
+}
 
 /**
- * The line on a founder's card. Counts are words, and only the kinds of work the role shares are named.
- * "Two of the three things they want to do more of are in this role: talking to customers and analyzing data."
+ * Searching again with other picks must not reveal more either. Once a role's founder has been shown a student, the
+ * line stays within the kinds of work that first search asked about.
  */
-export function wantsLine(w: { shared: readonly Activity[]; wanted: number }): string {
-  if (!w.shared.length) return w.wanted === 1 ? "The one kind of work they want to do more of isn't one you picked for this role." : "None of the kinds of work they want to do more of are ones you picked for this role.";
-  const list = activityList(w.shared);
-  const items = list.charAt(0).toLowerCase() + list.slice(1);
-  if (w.shared.length === w.wanted) return w.wanted === 1 ? `The kind of work they want to do more of is in this role: ${items}.` : `Everything they want to do more of is in this role: ${items}.`;
-  const n = COUNT_WORD[w.shared.length] ?? String(w.shared.length);
-  return `${n.charAt(0).toUpperCase()}${n.slice(1)} of the ${COUNT_WORD[w.wanted] ?? w.wanted} things they want to do more of ${w.shared.length === 1 ? "is" : "are"} in this role: ${items}.`;
+export function withinFirstAsked(now: SavedWants, first: SavedWants | null | undefined): SavedWants {
+  if (!first) return now;
+  const asked = cleanActivities(first.asked);
+  return { asked, shared: cleanActivities(now.shared).filter((a) => asked.includes(a)) };
+}
+
+/** Reads a saved value back, or null when there is none (searches from before this was saved). */
+export function readSavedWants(v: unknown): SavedWants | null {
+  const w = v as Partial<SavedWants> | null | undefined;
+  return w && Array.isArray(w.asked) && Array.isArray(w.shared) ? { asked: cleanActivities(w.asked), shared: cleanActivities(w.shared) } : null;
+}
+
+/**
+ * The line on a founder's card. It names only what the role shares and never says how many others there are.
+ * "This role involves work they want to do more of: talking to customers and analyzing data."
+ */
+export function wantsLine(shared: readonly Activity[]): string {
+  const list = activityList(shared);
+  return `This role involves work they want to do more of: ${list.charAt(0).toLowerCase()}${list.slice(1)}.`;
 }

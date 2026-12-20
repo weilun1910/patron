@@ -46,6 +46,28 @@ describe.skipIf(!ok)("pinning work to lead the card", () => {
     expect(await pinnedNow()).toEqual([works[1], works[2], works[3]].sort());
   });
 
+  it("showing hidden work again never makes a fourth pin", async () => {
+    for (const id of works.slice(0, 3)) await svc.setNodePinned(id, true);
+    await svc.setNodeVisible(works[0], false);
+    await svc.setNodePinned(works[3], true);
+    await svc.setNodeVisible(works[0], true);
+    expect(await pinnedNow()).toEqual([works[1], works[2], works[3]].sort());
+  });
+
+  it("gives hidden work its pin back when one is still free", async () => {
+    for (const id of works.slice(0, 3)) await svc.setNodePinned(id, true);
+    await svc.setNodeVisible(works[0], false);
+    await svc.setNodeVisible(works[0], true);
+    expect(await pinnedNow()).toEqual(works.slice(0, 3).sort());
+  });
+
+  it("two pins at once can't both take the last place", async () => {
+    for (const id of works.slice(0, 2)) await svc.setNodePinned(id, true);
+    const tries = await Promise.allSettled([svc.setNodePinned(works[2], true), svc.setNodePinned(works[3], true)]);
+    expect(tries.map((t) => t.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(await pinnedNow()).toHaveLength(3);
+  });
+
   it("only pins work that's included in matching, and never a skill", async () => {
     await expect(svc.setNodePinned(`${sid}_hidden`, true)).rejects.toThrow("Include this work in matching");
     await expect(svc.setNodePinned(`${sid}_skill`, true)).rejects.toThrow("Only a piece of work");
