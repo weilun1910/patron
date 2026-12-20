@@ -29,7 +29,7 @@ const WHEN: Record<Intro["stage"], string> = {
 export function founderEndingLine(e: IntroEnding): string {
   if (e.endedBy === "role_closed") return "The role was filled or closed.";
   if (e.endedBy === "student") return `They decided not to go ahead ${WHEN[e.stage]}.`;
-  return `It didn't go further ${WHEN[e.stage]}.`;
+  return `It didn’t go further ${WHEN[e.stage]}.`;
 }
 
 /** The student's line in "Earlier", in the same style as their other lines there (no full stop). */
@@ -37,7 +37,7 @@ export function studentEndingLine(startupName: string, e: IntroEnding & { before
   if (e.beforeAnswer) return `${startupName} closed the role before you answered`;
   if (e.endedBy === "role_closed") return `${startupName} filled or closed the role`;
   if (e.endedBy === "student") return `${startupName} says you decided not to go ahead ${WHEN[e.stage]}`;
-  return `${startupName} didn't take it further ${WHEN[e.stage]}`;
+  return `${startupName} didn’t take it further ${WHEN[e.stage]}`;
 }
 
 /**

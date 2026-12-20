@@ -288,7 +288,7 @@ export function revealedEvidenceFor(b: StudentBundle): Map<string, RevealedEvide
 /** Shown when a card's lines rested on private work the student took back. */
 export const PRIVATE_REMOVED = "The student removed a source some of this relied on, so those lines are gone.";
 /** Shown while Patron can't open a private repo a card's lines rested on. */
-export const PRIVATE_UNREADABLE = "Patron can't open a source some of this relied on right now, so those lines are hidden.";
+export const PRIVATE_UNREADABLE = "Patron can’t open a source some of this relied on right now, so those lines are hidden.";
 
 /**
  * When a card cited private work that is no longer visible (the student removed the repo, left an item out, or
@@ -797,7 +797,7 @@ export async function endIntro(
       reasonId = r?.id ?? null;
       return;
     }
-    if (i.status !== "approved") throw new Error("Only an introduction that's under way can end this way");
+    if (i.status !== "approved") throw new Error("Only an introduction that’s under way can end this way");
     if (i.stage === "hired") throw new Error("This introduction ended in a hire");
     const [r] = await tx
       .insert(outcomeReasons)

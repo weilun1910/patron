@@ -39,7 +39,7 @@ export async function checkWorkStyle(ai: Ai, input: unknown, saved: WorkStyle | 
   if (!fresh.length) return style;
   const results = await guardFounderText(ai, fresh.map((l) => l.text), "guard:work-style", { ...opts, about: "workplace" });
   results.forEach((r, i) => {
-    if (!r.checked) throw new Error("Patron couldn't check your text. Try again, or save without it.");
+    if (!r.checked) throw new Error("Patron couldn’t check your text. Try again, or save without it.");
     if (!r.usable) throw new Error(`${fresh[i].where}: ${NOT_A_PERSON}`);
   });
   return style;

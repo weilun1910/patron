@@ -19,7 +19,7 @@ export function WorkStylePanel({ startupId, saved, canEdit }: { startupId: strin
   return (
     <Panel
       i={3}
-      title="What it's like here"
+      title="What it’s like here"
       hint="Students see this when you request an intro."
       aside={canEdit ? <Button size="sm" variant="secondary" aria-haspopup="dialog" onClick={() => setEditing(true)}>{saved ? "Edit" : "Add"}</Button> : undefined}
     >
@@ -28,15 +28,15 @@ export function WorkStylePanel({ startupId, saved, canEdit }: { startupId: strin
           <PracticeList practices={saved.practices} />
           {saved.notFor ? (
             <div className={saved.practices.length ? "mt-4 border-t border-hairline pt-3" : undefined}>
-              <p className="text-label text-ink-3">What isn&apos;t for everyone</p>
+              <p className="text-label text-ink-3">What isn’t for everyone</p>
               <p className="mt-1 text-small text-ink">{saved.notFor}</p>
             </div>
           ) : null}
         </>
       ) : (
-        <p className="text-small text-ink-2">You haven&apos;t added this yet. It takes about a minute.</p>
+        <p className="text-small text-ink-2">You haven’t added this yet. It takes about a minute.</p>
       )}
-      <Drawer open={editing} onClose={() => setEditing(false)} title="What it's like here">
+      <Drawer open={editing} onClose={() => setEditing(false)} title="What it’s like here">
         {editing ? <WorkStyleForm startupId={startupId} saved={saved} onDone={() => setEditing(false)} /> : null}
       </Drawer>
     </Panel>
@@ -106,7 +106,7 @@ function WorkStyleForm({ startupId, saved, onDone }: { startupId: string; saved:
           </div>
         </div>
         <div>
-          <label htmlFor="not-for" className="text-small font-medium text-ink">What isn&apos;t for everyone?</label>
+          <label htmlFor="not-for" className="text-small font-medium text-ink">What isn’t for everyone?</label>
           <div className="mt-1.5">
             <SelectOrOther id="not-for" options={NOT_FOR_OPTIONS} empty="Choose one" value={notFor} onChange={setNotFor} maxLength={NOT_FOR_MAX} placeholder="Describe the work, not who should apply." />
           </div>

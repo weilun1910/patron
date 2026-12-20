@@ -19,7 +19,7 @@ describe("the reasons a founder picks from", () => {
   it("ask for the part of the role when a picked reason has none", () => {
     const line = (reason: string) => reasonLine({ moment: "pass", reason, usedInMatching: false, why: VAGUE_WHY, notes: [] });
     expect(line(MISSING[0])).toContain("which part of the role");
-    expect(line("not strong enough")).toContain("couldn't tell");
+    expect(line("not strong enough")).toContain("couldn’t tell");
   });
 
   it("are about the work, never who someone is", () => {

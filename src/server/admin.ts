@@ -205,7 +205,7 @@ export function wantsOf(prefs: { roleKinds?: string[]; openTo?: string[] } | nul
 /** A startup's name as the admin page shows it, saying when it's a visitor's copy of a sample. */
 export function startupLabel(s: { startupName: string; sampleOf: string | null }, start = false): string {
   if (!s.sampleOf) return s.startupName;
-  return `${start ? "A" : "a"} visitor's copy of ${s.startupName}`;
+  return `${start ? "A" : "a"} visitor’s copy of ${s.startupName}`;
 }
 
 export async function adminStudent(studentId: string): Promise<AdminStudentDetail | null> {
@@ -333,7 +333,7 @@ async function subject(kind: SubjectKind, id: string): Promise<{ name: string; i
     kind === "student"
       ? await db.select({ name: students.name, isSample: students.isSample, removedAt: students.removedAt }).from(students).where(eq(students.id, id))
       : await db.select({ name: startups.name, isSample: startups.isSample, removedAt: startups.removedAt, sampleOf: startups.sampleOf }).from(startups).where(eq(startups.id, id));
-  if (!row) throw new Error(kind === "student" ? "Patron couldn't find that profile. It may already be gone." : "Patron couldn't find that startup. It may already be gone.");
+  if (!row) throw new Error(kind === "student" ? "Patron couldn’t find that profile. It may already be gone." : "Patron couldn’t find that startup. It may already be gone.");
   return { sampleOf: null, ...row };
 }
 
@@ -430,7 +430,7 @@ export async function deleteForGood(kind: SubjectKind, id: string, typedName: st
   const s = await subject(kind, id);
   if (!s.removedAt) throw new Error("Remove it first. Only a removed profile or startup can be deleted for good.");
   const typed = String(typedName ?? "").trim().replace(/\s+/g, " ");
-  if (typed !== s.name.trim().replace(/\s+/g, " ")) throw new Error("Type the name exactly as it's shown to delete it.");
+  if (typed !== s.name.trim().replace(/\s+/g, " ")) throw new Error("Type the name exactly as it’s shown to delete it.");
   const files = kind === "student" ? await uploadsOf(id) : [];
   const github = kind === "student" ? await getConnection(id) : null;
   const photo = kind === "student" ? (await db.select({ key: students.photoKey }).from(students).where(eq(students.id, id)))[0]?.key : null;

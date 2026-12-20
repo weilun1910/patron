@@ -140,10 +140,10 @@ export function PreferencesForm({ studentId, initial }: { studentId: string; ini
           picked={prefs.dealbreakers ?? []}
           other={prefs.priorities ?? []}
           onChange={(dealbreakers) => update({ dealbreakers })}
-          note="You won't be matched with startups that say these are true. Startups can't see this."
+          note="You won’t be matched with startups that say these are true. Startups can’t see this."
         />
 
-        <Group label="Industries you won't work in" icon={<IconEyeOff className="size-3.5" />} hint="Startups can't see this">
+        <Group label="Industries you won’t work in" icon={<IconEyeOff className="size-3.5" />} hint="Startups can’t see this">
           <TagInput value={prefs.blockedDomains ?? []} onChange={(blockedDomains) => update({ blockedDomains })} placeholder="Gambling, defense" />
         </Group>
 

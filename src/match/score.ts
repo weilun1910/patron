@@ -213,7 +213,7 @@ export function shortfallNote(
 ): string | null {
   if (shortlisted >= size) return null;
   if (eligible === 0) {
-    return "No published student is eligible for this role right now: every student in the pool was excluded by their own preferences or Patron's rules.";
+    return "No published student is eligible for this role right now: every student in the pool was excluded by their own preferences or Patron’s rules.";
   }
   if (judged.length === 0) return "Nobody was read closely for this role.";
   const bestLevel = new Map<string, number>();

@@ -225,7 +225,7 @@ Before a student approves an intro, a founder sees an alias ("Candidate A"), an 
 - Pages are server components. They call the service functions in `src/server/*.ts` directly and pass plain data to client components.
 - Writes go through the server actions in `src/app/server-actions.ts`. Client components import them from `src/app/actions.ts` and call them with `useAct`. A server action returns a problem as a value instead of throwing, because a production build hides the message of a thrown error; `actions.ts` turns it back into an error so `useAct` can show it. A new action needs a line in both files.
 - `params` is a Promise in this version of Next.js: `const { id } = await params`.
-- There is no login. The top bar's switcher and "Viewing as" picker stand in for one.
+- People sign in with a single-use email link (see docs/pilot-sign-in.md), and `src/server/pilot-auth.ts` decides who can open a dashboard or run an action. The top bar's switcher and "Viewing as" picker only apply to the old flows and `/demo`.
 
 ## Yale typography and color
 

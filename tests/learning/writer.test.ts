@@ -125,15 +125,15 @@ describe("the line under a saved reason", () => {
   it("says what Patron will do, in each case", () => {
     expect(line({})).toBe("Patron will read work this way in your searches from now on.");
     expect(line({ notes: [note({ direction: "broader" })] })).toBe("Patron will count work like this in your searches from now on.");
-    expect(line({ repeated: true })).toBe("You've told Patron this before, so it's already using it.");
-    expect(line({ notes: [note({ kind: "missing", status: "open", suggestion: { action: "add", text: "Has written tests" } })] })).toBe("Your role doesn't ask for this yet. Add it as a requirement?");
-    expect(line({ notes: [note({ kind: "emphasis", status: "open", suggestion: { action: "must", text: null } })] })).toBe('You\'ve said this matters more than a nice to have. Make "Has shipped a product that real people used" a must have?');
-    expect(line({ usedInMatching: false, why: VAGUE_WHY, notes: [] })).toContain("couldn't tell which part of their work fell short");
-    expect(line({ moment: "yes", usedInMatching: false, why: VAGUE_WHY, notes: [] })).toContain("couldn't tell which part of their work stood out");
-    expect(line({ usedInMatching: false, why: DROPPED_WHY, notes: [] })).toBe("Saved. Patron couldn't write a note from this without details that point to this person, so it won't use it.");
+    expect(line({ repeated: true })).toBe("You’ve told Patron this before, so it’s already using it.");
+    expect(line({ notes: [note({ kind: "missing", status: "open", suggestion: { action: "add", text: "Has written tests" } })] })).toBe("Your role doesn’t ask for this yet. Add it as a requirement?");
+    expect(line({ notes: [note({ kind: "emphasis", status: "open", suggestion: { action: "must", text: null } })] })).toBe('You’ve said this matters more than a nice to have. Make "Has shipped a product that real people used" a must have?');
+    expect(line({ usedInMatching: false, why: VAGUE_WHY, notes: [] })).toContain("couldn’t tell which part of their work fell short");
+    expect(line({ moment: "yes", usedInMatching: false, why: VAGUE_WHY, notes: [] })).toContain("couldn’t tell which part of their work stood out");
+    expect(line({ usedInMatching: false, why: DROPPED_WHY, notes: [] })).toBe("Saved. Patron couldn’t write a note from this without details that point to this person, so it won’t use it.");
     expect(line({ usedInMatching: false, why: BUSY_WHY, notes: [] })).toBe(BUSY_WHY);
     expect(line({ reason: "", usedInMatching: false, notes: [] })).toBe("Saved. Add what was missing in their work and Patron will learn from it.");
-    expect(line({ notes: [note({ status: "off" })] })).toBe("Saved. You switched off the note below, so Patron isn't using it.");
+    expect(line({ notes: [note({ status: "off" })] })).toBe("Saved. You switched off the note below, so Patron isn’t using it.");
   });
 
   it("uses only plain hyphens and no middle dots", () => {

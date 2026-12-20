@@ -312,21 +312,21 @@ function CompanyPart({ company, name }: { company: StudentIntro["company"]; name
   return (
     <div className="mt-7 grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-7 border-t border-hairline pt-6 md:grid-cols-2">
       <div className="min-w-0">
-        <Eyebrow>What it&apos;s like there</Eyebrow>
+        <Eyebrow>What it’s like there</Eyebrow>
         {practices.length ? (
           <div className="mt-2">
             <PracticeList practices={practices} />
           </div>
         ) : (
-          <p className="mt-2 text-small text-ink-3">{name} hasn&apos;t said yet.</p>
+          <p className="mt-2 text-small text-ink-3">{name} hasn’t said yet.</p>
         )}
         {notFor ? (
           <Well as="figure" className="mt-4 px-3.5 py-3">
-            <figcaption className="text-label text-ink-3">What isn&apos;t for everyone</figcaption>
+            <figcaption className="text-label text-ink-3">What isn’t for everyone</figcaption>
             <blockquote className="mt-1 text-small leading-relaxed text-ink">{notFor}</blockquote>
           </Well>
         ) : null}
-        {practices.length || notFor ? <p className="mt-3 text-label text-ink-3">This is from the founder. Patron hasn&apos;t checked it.</p> : null}
+        {practices.length || notFor ? <p className="mt-3 text-label text-ink-3">This is from the founder. Patron hasn’t checked it.</p> : null}
       </div>
       <div className="min-w-0 space-y-5">
         <CompanyLines title="Why you might be interested" lines={interest} />

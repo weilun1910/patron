@@ -120,7 +120,7 @@ export async function createStartup(input: {
 function checkEditableStartup(startup: { isSample: boolean; removedAt: Date | null } | undefined) {
   if (!startup) throw new Error("Startup not found.");
   if (startup.removedAt) throw new Error("This startup was removed from Patron.");
-  if (startup.isSample) throw new Error("Sample startups can't be changed here.");
+  if (startup.isSample) throw new Error("Sample startups can’t be changed here.");
 }
 
 /** Saves "What it's like here". What the founder wrote is checked first, outside the row lock, since it can take a model call. */
@@ -280,7 +280,7 @@ export async function relaxRequirement(
       throw new Error("That requirement was edited or removed. Reload the role and try again.");
     }
     if (target.kind !== "must") return toRole(r);
-    if (spec.requirements.filter((q) => q.kind === "must").length <= 1) throw new Error("This is the role's only must have, so it can't be relaxed.");
+    if (spec.requirements.filter((q) => q.kind === "must").length <= 1) throw new Error("This is the role’s only must have, so it can’t be relaxed.");
     const next: RoleSpec = { ...spec, requirements: spec.requirements.map((q) => (q.id === requirementId ? { ...q, kind: "nice" as const } : q)) };
     await tx.update(roles).set({ spec: next }).where(eq(roles.id, roleId));
     return toRole({ ...r, spec: next });
@@ -520,7 +520,7 @@ export async function applySuggestion(noteId: string, mode?: CallMode): Promise<
   const { roleId, spec } = await suggestionChange(noteId);
   const role = await updateRole(roleId, { spec }, mode);
   const [n] = await db.select({ status: learningNotes.status }).from(learningNotes).where(eq(learningNotes.id, noteId));
-  if (n?.status === "open") throw new Error("Patron couldn't add this as it's worded. Edit the role to add it in your own words.");
+  if (n?.status === "open") throw new Error("Patron couldn’t add this as it’s worded. Edit the role to add it in your own words.");
   return role;
 }
 
