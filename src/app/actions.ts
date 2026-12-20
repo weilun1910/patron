@@ -39,6 +39,7 @@ export const disconnectGithubAction = unwrap(server.disconnectGithubAction);
 export const startRecheckAction = unwrap(server.startRecheckAction);
 export const setNodeVisibleAction = unwrap(server.setNodeVisibleAction);
 export const setNodePinnedAction = unwrap(server.setNodePinnedAction);
+export const conversationGuideAction = unwrap(server.conversationGuideAction);
 export const updateNodeAction = unwrap(server.updateNodeAction);
 export const removeNodeAction = unwrap(server.removeNodeAction);
 export const updatePreferencesAction = unwrap(server.updatePreferencesAction);

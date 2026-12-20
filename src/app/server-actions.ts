@@ -365,6 +365,12 @@ export async function endIntroAction(introId: string, endedBy: "startup" | "stud
     await startups.endIntro(introId, endedBy, String(reason ?? ""), aboutTag(about));
   });
 }
+export async function conversationGuideAction(introId: string) {
+  return guard(async () => {
+    await owner.requireIntroEdit(introId, "startup");
+    return startups.getConversationGuide(introId);
+  });
+}
 export async function saveHireReasonAction(introId: string, reason: string, about: string) {
   return guard(async () => {
     await owner.requireIntroEdit(introId, "startup");

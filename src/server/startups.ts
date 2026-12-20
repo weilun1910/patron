@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { ai as realAi, type Ai } from "../ai/gemini";
 import { cleanActivities } from "../core/activities";
+import { writeGuide, type GuideQuestion } from "../intros/guide";
 import { id as newId } from "../core/ids";
 import { startupDetails, startupDetailPatch, type StartupDetailPatch } from "../core/startup-details";
 import type { CheckIn, Intro, LogoRef, ProfileGraph, Role, RoleSpec, Startup, ViewLog } from "../core/types";
@@ -406,6 +407,21 @@ export async function requestIntro(candidateId: string, founderNote?: string): P
 
 export async function getIntrosForStartup(startupId: string): Promise<FounderIntro[]> {
   return introsForStartup(startupId);
+}
+
+/**
+ * Three first-conversation questions for an intro the student approved. Built only from what the founder's intro view
+ * already shows, and refused for any intro that isn't approved or whose student can't be shown.
+ */
+export async function getConversationGuide(introId: string, mode?: CallMode): Promise<GuideQuestion[]> {
+  await ready();
+  const [row] = await db.select({ startupId: intros.startupId, roleId: intros.roleId }).from(intros).where(eq(intros.id, introId));
+  if (!row) throw new Error("Intro not found");
+  const view = (await introsForStartup(row.startupId)).find((i) => i.id === introId);
+  if (!view || view.status !== "approved" || !view.revealed || view.unavailable) throw new Error("Questions are ready once the student says yes.");
+  const [r] = await db.select({ title: roles.title, spec: roles.spec }).from(roles).where(eq(roles.id, row.roleId));
+  if (!r) throw new Error("Role not found");
+  return writeGuide(aiClient, { roleTitle: r.title, spec: r.spec as RoleSpec, why: view.candidate.why.map((w) => w.text), gaps: view.candidate.gaps }, live(mode));
 }
 
 export async function getRevealedProfile(introId: string): Promise<ProfileGraph> {
