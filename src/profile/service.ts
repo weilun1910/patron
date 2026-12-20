@@ -161,7 +161,7 @@ export async function createStudent(input: { name: string; email: string; classY
 export async function addSource(studentId: string, input: { kind: Source["kind"]; label: string; locator: string }): Promise<Source> {
   await ready();
   const kind = SourceKind.parse(input.kind);
-  if (kind === "sample_pack") throw new Error("Sample files can't be added to a profile.");
+  if (kind === "sample_pack") throw new Error("Sample files can’t be added to a profile.");
   const { locator, label } = normalizeSourceInput(studentId, { ...input, kind });
   const blocked = isBanned(locator) || isBanned(label);
   const [r] = await db
@@ -226,8 +226,8 @@ async function editableSource(sourceId: string, tx: Pick<typeof db, "select">) {
     .from(sources).innerJoin(students, eq(students.id, sources.studentId)).where(eq(sources.id, sourceId)).for("update");
   if (!row) throw new Error("Source not found");
   if (row.removed) throw new Error("This profile was removed from Patron.");
-  if (row.sample) throw new Error("Sample profiles can't be changed here. Make your own profile to try this.");
-  if (row.source.access === "private" || !isPublicSourceKind(row.source.kind)) throw new Error("This source can't be changed here.");
+  if (row.sample) throw new Error("Sample profiles can’t be changed here. Make your own profile to try this.");
+  if (row.source.access === "private" || !isPublicSourceKind(row.source.kind)) throw new Error("This source can’t be changed here.");
   return { ...row.source, kind: row.source.kind };
 }
 
@@ -355,7 +355,7 @@ async function startReading(target: { studentId: string } | { sourceId: string }
     const sourceId = "sourceId" in target ? target.sourceId : undefined;
     if ("sourceId" in target) {
       const source = await editableSource(target.sourceId, tx);
-      if (!source.readAllowed || isBanned(source.locator) || isBanned(source.label)) throw new Error("Patron can't read this source while reading is off.");
+      if (!source.readAllowed || isBanned(source.locator) || isBanned(source.label)) throw new Error("Patron can’t read this source while reading is off.");
       owner = source.studentId;
     } else {
       owner = target.studentId;
@@ -654,7 +654,7 @@ export async function getStrengtheningTips(studentId: string): Promise<Array<{ n
     const reason = allPlanned
       ? `Only planned or unconfirmed work mentions ${n.label} so far.`
       : fromResume
-        ? `${n.label} comes only from your resume, which Patron can't check.`
+        ? `${n.label} comes only from your resume, which Patron can’t check.`
         : `${n.label} rests only on your own description, so it counts for less.`;
     const ask =
       n.type === "signal" && n.signalKey

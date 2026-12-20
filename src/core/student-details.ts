@@ -32,9 +32,9 @@ export function detailsProblems(v: Details, keepYear?: number): DetailsProblem {
   const out: DetailsProblem = {};
   if (!v.name) out.name = "Add your name. Startups only see it after you approve an intro.";
   else if (v.name.length > LONGEST.name) out.name = "Use a shorter name.";
-  if (!EMAIL.test(v.email)) out.email = "That doesn't look like an email address.";
+  if (!EMAIL.test(v.email)) out.email = "That doesn’t look like an email address.";
   else if (v.email.length > LONGEST.email) out.email = "Use a shorter email address.";
-  if (!v.major) out.major = "Add your major, or what you're planning to major in.";
+  if (!v.major) out.major = "Add your major, or what you’re planning to major in.";
   else if (v.major.length > LONGEST.major) out.major = "Use a shorter major.";
   const years: number[] = [...CLASS_YEARS, ...(keepYear ? [keepYear] : [])];
   if (!Number.isInteger(v.classYear) || !years.includes(v.classYear)) out.classYear = `Pick ${CLASS_YEARS.join(" or ")}.`;

@@ -242,7 +242,7 @@ export function maskPlain(text: string, terms: string[], stand = "someone"): str
 export function startupName(s: { name: string; copy: boolean } | null | undefined, start = false): string {
   if (!s) return start ? "A startup" : "a startup";
   if (!s.copy) return s.name;
-  return `${start ? "A" : "a"} visitor's copy of ${s.name}`;
+  return `${start ? "A" : "a"} visitor’s copy of ${s.name}`;
 }
 
 export function personName(p: RecPerson | null | undefined, hideNames: boolean, full = false): string {

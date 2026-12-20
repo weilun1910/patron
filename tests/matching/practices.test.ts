@@ -100,7 +100,7 @@ describe("the company card", () => {
     ]);
     expect(card.mismatches).toEqual([
       "Work environment: you want Virtual, they say In person.",
-      "Mentoring: you want Weekly one-on-ones, but it's only intended.",
+      "Mentoring: you want Weekly one-on-ones, but it’s only intended.",
     ]);
     // The topic they ruled something out on comes first.
     expect(card.unknown).toEqual(["typical hours", "how often priorities change", "how much contact there is with customers"]);
@@ -160,7 +160,7 @@ describe("checking what a founder writes about the workplace", () => {
 
   it("refuses what the model turns down, and anything it couldn't check", async () => {
     await expect(checkWorkStyle(model(false).ai, style([], line), null)).rejects.toThrow("Describe the work");
-    await expect(checkWorkStyle(model("down").ai, style([], line), null)).rejects.toThrow("couldn't check");
+    await expect(checkWorkStyle(model("down").ai, style([], line), null)).rejects.toThrow("couldn’t check");
   });
 
   it("saves the choices alone with no model call", async () => {

@@ -37,7 +37,7 @@ export function ConversationGuide({ introId }: { introId: string }) {
           </motion.ol>
         ) : (
           <motion.p key="none" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-small text-ink-2">
-            Patron couldn&apos;t write good questions this time. You can start with the reasons above.
+            Patron couldn’t write good questions this time. You can start with the reasons above.
           </motion.p>
         )}
       </AnimatePresence>

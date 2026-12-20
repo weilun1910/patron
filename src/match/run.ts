@@ -109,7 +109,7 @@ async function createRun(
     if (role.status !== "open" && role.status !== "matched") throw new Error("Open the role before matching");
     const [startup] = await tx.select().from(startups).where(eq(startups.id, role.startupId));
     if (!startup) throw new Error("Startup not found");
-    if (startup.removedAt) throw new Error("This startup was removed from Patron, so its roles can't be searched.");
+    if (startup.removedAt) throw new Error("This startup was removed from Patron, so its roles can’t be searched.");
     if (opts.founder) {
       if (!startup.verified) throw new Error("Verify your work email before searching.");
       const running = await tx.select().from(matchRuns).where(and(eq(matchRuns.roleId, roleId), eq(matchRuns.status, "running"))).orderBy(desc(matchRuns.startedAt));
@@ -196,7 +196,7 @@ async function execute(runId: string, role: typeof roles.$inferSelect, startup: 
 
 function publicMessage(m: string): string {
   if (/spend cap/i.test(m)) return "Matching stopped: the AI budget for tonight is used up.";
-  if (/out of quota/i.test(m)) return "Matching paused: Patron's AI quota for today is used up. It resets at midnight Pacific time (3 AM Eastern).";
+  if (/out of quota/i.test(m)) return "Matching paused: Patron’s AI quota for today is used up. It resets at midnight Pacific time (3 AM Eastern).";
   if (/timeout|timed out|503|overload|high demand/i.test(m)) return "Matching failed: the AI model was overloaded. Try again in a minute.";
   return "Matching failed. Try again.";
 }

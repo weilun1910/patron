@@ -55,7 +55,7 @@ export async function connectRoute(request: Request): Promise<Response> {
 }
 
 function expiredPage(): Response {
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Patron</title></head><body style="font-family: system-ui, sans-serif; max-width: 34rem; margin: 4rem auto; padding: 0 1.25rem; line-height: 1.5; color: #1c1b19"><p>That took a little too long, so Patron couldn't finish connecting. Go back to your profile and press Connect GitHub to try again.</p><p><a href="/">Back to Patron</a></p></body></html>`;
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Patron</title></head><body style="font-family: system-ui, sans-serif; max-width: 34rem; margin: 4rem auto; padding: 0 1.25rem; line-height: 1.5; color: #1c1b19"><p>That took a little too long, so Patron couldn’t finish connecting. Go back to your profile and press Connect GitHub to try again.</p><p><a href="/">Back to Patron</a></p></body></html>`;
   return new Response(html, { status: 400, headers: { "content-type": "text/html; charset=utf-8" } });
 }
 

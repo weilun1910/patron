@@ -11,7 +11,7 @@ describe("the add and edit source fields", () => {
   });
   it("adds a protocol and derives a name from the URL when none was supplied", () => {
     expect(input("url", " www.example.org/projects ")).toEqual({ kind: "url", label: "example.org/projects", locator: "https://www.example.org/projects" });
-    expect(() => input("url", "two words")).toThrow("That doesn't look like a link.");
+    expect(() => input("url", "two words")).toThrow("That doesn’t look like a link.");
     expect(() => input("url", "  ")).toThrow("Add a link, a file or some text first.");
   });
   it("trims notes and applies the same minimum and cap", () => {

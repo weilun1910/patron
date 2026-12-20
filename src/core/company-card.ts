@@ -51,7 +51,7 @@ export function companyCard(input: {
     if (!mine.length) continue;
     if (!mine.includes(p.id)) mismatches.push(`${topic}: you want ${mine.map(short).join(" or ")}, they say ${short(p.id)}.`);
     else if (p.status === "now") interest.push(`${topic}: ${short(p.id)}, which you want.`);
-    else mismatches.push(`${topic}: you want ${short(p.id)}, but it's only intended.`);
+    else mismatches.push(`${topic}: you want ${short(p.id)}, but it’s only intended.`);
   }
 
   // What the student cares about comes first. Three at most, so the card stays short.

@@ -111,7 +111,7 @@ function closedBecause(reason: string): string | null {
   if (reason === "hired") return "The student was hired.";
   if (reason === "student withdrew") return "The student withdrew.";
   const m = reason.match(/^(student|startup) said not worth continuing$/);
-  if (m) return `The ${m[1]} said it wasn't worth continuing.`;
+  if (m) return `The ${m[1]} said it wasn’t worth continuing.`;
   return null;
 }
 
@@ -298,7 +298,7 @@ export function feedItem(r: Row & { at_ms: number }): FeedItem | null {
       const parts = recheck
         ? [typeof stats.suggestions === "number" ? plural(stats.suggestions, "suggestion") : ""]
         : [typeof stats.nodes === "number" ? plural(stats.nodes, "piece of work", "pieces of work") : "", typeof stats.evidence === "number" ? plural(stats.evidence, "piece of evidence", "pieces of evidence") : ""];
-      if (typeof stats.failedSources === "number" && stats.failedSources > 0) parts.push(`${plural(stats.failedSources, "source")} couldn't be read`);
+      if (typeof stats.failedSources === "number" && stats.failedSources > 0) parts.push(`${plural(stats.failedSources, "source")} couldn’t be read`);
       if (typeof stats.ms === "number") parts.push(`took ${seconds(stats.ms)}`);
       const said = parts.filter(Boolean).join(", ");
       return { ...base, kind: "builds", tone: "good", subjects: [s()], text: recheck ? "Patron re-checked {0}'s sources." : "Patron built {0}'s profile.", detail: said ? said.charAt(0).toUpperCase() + said.slice(1) + "." : null };
@@ -334,7 +334,7 @@ export function feedItem(r: Row & { at_ms: number }): FeedItem | null {
     case "k-outcome":
       return { ...base, kind: "intros", tone: "good", subjects: [u(), s()], text: `{1} ${OUTCOME_WORD[str(r.stage)] ?? "moved on with"} {0}.` };
     case "l-feedback":
-      return { ...base, kind: "feedback", subjects: [u(), s()], text: r.verdict === "would_interview" ? `{0} would interview {1} for ${str(r.title)}.` : `{0} said {1} isn't a fit for ${str(r.title)}.` };
+      return { ...base, kind: "feedback", subjects: [u(), s()], text: r.verdict === "would_interview" ? `{0} would interview {1} for ${str(r.title)}.` : `{0} said {1} isn’t a fit for ${str(r.title)}.` };
     case "m-key": {
       const kind = r.key_kind === "startup" ? "startup" : "student";
       return { ...base, kind: "keys", subjects: [subjectFrom(r, "subj", kind)], text: kind === "student" ? "Patron made an edit key for {0}'s profile." : "Patron made an edit key for {0}." };
@@ -357,7 +357,7 @@ export function feedItem(r: Row & { at_ms: number }): FeedItem | null {
             subjects: [subject],
             text: "You deleted {0} for good.",
             // detail.files counts every upload it tried, and filesFailed the ones it couldn't delete.
-            detail: `Patron deleted ${plural(num("rows"), "saved record")}${num("files") - num("filesFailed") ? ` and ${plural(num("files") - num("filesFailed"), "file")}` : ""}.${num("filesFailed") ? ` ${plural(num("filesFailed"), "file")} couldn't be deleted.` : ""}`,
+            detail: `Patron deleted ${plural(num("rows"), "saved record")}${num("files") - num("filesFailed") ? ` and ${plural(num("files") - num("filesFailed"), "file")}` : ""}.${num("filesFailed") ? ` ${plural(num("filesFailed"), "file")} couldn’t be deleted.` : ""}`,
           };
         case "open_workspace":
           return { ...base, kind: "admin", subjects: [subject], text: "You opened {0}'s workspace with edit rights." };

@@ -422,7 +422,7 @@ async function recordProfile(run: ProfileRunRow): Promise<Recording | null> {
         case "source.done":
         case "source.failed":
           if (known.has(String(d.sourceId)))
-            steps.push({ kind: "source.done", at: at(e.at), sourceId: String(d.sourceId), quotes: Number(d.evidence ?? 0) || 0, unchanged: d.unchanged === true, failed: e.type === "source.failed" ? String(d.message ?? "Patron couldn't read this.") : null });
+            steps.push({ kind: "source.done", at: at(e.at), sourceId: String(d.sourceId), quotes: Number(d.evidence ?? 0) || 0, unchanged: d.unchanged === true, failed: e.type === "source.failed" ? String(d.message ?? "Patron couldn’t read this.") : null });
           break;
         case "graph.consolidating":
           steps.push({ kind: "grouping", at: at(e.at), quotes: seenQuote.size || evRows.length });
@@ -488,7 +488,7 @@ async function recordProfile(run: ProfileRunRow): Promise<Recording | null> {
         }
       }
       quotesBySource.set(s.id, found);
-      steps.push({ kind: "source.done", at: null, sourceId: s.id, quotes: found, unchanged: false, failed: src.status === "error" ? src.error ?? "Patron couldn't read this." : null });
+      steps.push({ kind: "source.done", at: null, sourceId: s.id, quotes: found, unchanged: false, failed: src.status === "error" ? src.error ?? "Patron couldn’t read this." : null });
     }
     const total = [...quotesBySource.values()].reduce((a, b) => a + b, 0);
     if (kind === "profile") {
@@ -544,17 +544,17 @@ export async function publicSearchProblems(runId: string): Promise<string[]> {
   await ready();
   const out: string[] = [];
   const [run] = await db.select().from(matchRuns).where(eq(matchRuns.id, runId)).limit(1);
-  if (!run) return ["There's no search with that id."];
-  if (run.status !== "done") out.push("The search didn't finish.");
+  if (!run) return ["There’s no search with that id."];
+  if (run.status !== "done") out.push("The search didn’t finish.");
   const [role] = await db.select().from(roles).where(eq(roles.id, run.roleId)).limit(1);
   const [su] = role ? await db.select().from(startups).where(eq(startups.id, role.startupId)).limit(1) : [];
   if (!su) out.push("The startup behind this search is gone.");
-  else if (isCopy(su)) out.push("The search ran in a visitor's copy of a sample startup.");
+  else if (isCopy(su)) out.push("The search ran in a visitor’s copy of a sample startup.");
   else if (!su.isSample) out.push("The startup is a real startup, not a sample.");
 
   // The pool: a search writes a row for everyone it started from, filtered or not.
   const cands = await db.select({ id: candidates.id, studentId: candidates.studentId, alias: candidates.alias, requirementResults: candidates.requirementResults, debug: candidates.debug }).from(candidates).where(eq(candidates.matchRunId, runId));
-  if (cands.length < run.pool) out.push(`The search started from ${run.pool} people but only ${cands.length} are on record, so the rest can't be checked.`);
+  if (cands.length < run.pool) out.push(`The search started from ${run.pool} people but only ${cands.length} are on record, so the rest can’t be checked.`);
   const ids = [...new Set(cands.map((c) => c.studentId))];
   const stus = ids.length ? await db.select({ id: students.id, isSample: students.isSample }).from(students).where(inArray(students.id, ids)) : [];
   const real = ids.filter((id) => !stus.find((x) => x.id === id)?.isSample);
@@ -612,7 +612,7 @@ function clearsBar(levels: Map<string, number>, reqs: Array<{ id: string; kind: 
 }
 
 /** What a first-pass level says when a second look later raised it and replaced the judge's note and citations. */
-export const FIRST_READING_NOTE = "Patron didn't keep the judge's first reading here. A second look raised it later.";
+export const FIRST_READING_NOTE = "Patron didn’t keep the judge’s first reading here. A second look raised it later.";
 
 type SecondLook = { lift?: string[]; looks?: Array<{ requirementId: string; lifted: boolean; passage?: string; evidenceIds?: string[] }> };
 
@@ -792,7 +792,7 @@ async function recordSearch(run: MatchRunRow): Promise<Recording | null> {
       steps.push({ kind: "end", at: at(run.finishedAt), ok: status === "done", message: status === "failed" ? run.note || "This search stopped before it finished." : (run.note ?? null) });
     }
   }
-  if (status === "running") notes.push("This search is still going. Each person's levels and evidence show as soon as they are judged, and the shortlist comes at the end.");
+  if (status === "running") notes.push("This search is still going. Each person’s levels and evidence show as soon as they are judged, and the shortlist comes at the end.");
 
   const rec: Recording = {
     version: RECORDING_VERSION,

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { Stage } from "./types";
 
-const nameError = "Add your company's name.";
+const nameError = "Add your company’s name.";
 const shortLine = "Say what you do in a few words.";
 const fields = z.strictObject({
   name: z.string({ error: nameError }).trim().min(1, nameError),

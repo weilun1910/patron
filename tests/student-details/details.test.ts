@@ -24,9 +24,9 @@ describe("details", () => {
     const p = detailsProblems({ name: "", email: "ada@", classYear: 2031, major: "" });
     expect(p).toEqual({
       name: "Add your name. Startups only see it after you approve an intro.",
-      email: "That doesn't look like an email address.",
+      email: "That doesn’t look like an email address.",
       classYear: "Pick 2027 or 2028.",
-      major: "Add your major, or what you're planning to major in.",
+      major: "Add your major, or what you’re planning to major in.",
     });
     expect(detailsProblems({ ...good, name: "x".repeat(81) }).name).toBe("Use a shorter name.");
   });

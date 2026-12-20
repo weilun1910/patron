@@ -299,7 +299,7 @@ export async function buildProfile(studentId: string, runId: string, opts: Build
             log(`  ! ${PRIVATE_SOURCE_PHRASE}: ${e instanceof Error ? e.name : "error"}`);
             if ((e as Error)?.name === "BudgetExceededError") throw e;
             failures.push(e);
-            const message = e instanceof SkipSourceError || e instanceof PlainError ? plainError(e) : plainError(e, "Patron couldn't read this private repo. Try again in a minute.").replace(/^Patron couldn't find this repository, or it isn't public\.$/, "Patron couldn't read this private repo. Try again in a minute.");
+            const message = e instanceof SkipSourceError || e instanceof PlainError ? plainError(e) : plainError(e, "Patron couldn’t read this private repo. Try again in a minute.").replace(/^Patron couldn't find this repository, or it isn't public\.$/, "Patron couldn’t read this private repo. Try again in a minute.");
             await db.update(sources).set({ status: "error", error: message }).where(sameSource);
             await emit(runId, "source.failed", { sourceId: src.id, message });
             return;
@@ -318,7 +318,7 @@ export async function buildProfile(studentId: string, runId: string, opts: Build
           log(`  ! ${src.label}: ${raw}`);
           if ((e as Error)?.name === "BudgetExceededError") throw e;
           failures.push(e);
-          const message = plainError(e, "Patron couldn't read this source. Try again in a minute.");
+          const message = plainError(e, "Patron couldn’t read this source. Try again in a minute.");
           await db.update(sources).set({ status: "error", error: message }).where(sameSource);
           await emit(runId, "source.failed", { sourceId: src.id, message });
         }

@@ -364,12 +364,12 @@ export async function editNote(ai: Ai, noteId: string, text: string, opts: { int
   const n = await noteRow(noteId);
   const t = (text ?? "").trim();
   const [g] = await guardFounderText(ai, [t], "guard:note", opts);
-  if (!g.usable) throw new Error(`Patron can't use this note. ${g.why ?? "It isn't about the work."}`);
-  if (g.checked === false) throw new Error(`Patron can't use this note. ${BUSY_WHY}`);
-  if (NOT_WORK.test(t)) throw new Error(`Patron can't use this note. ${GRADES_WHY}`);
+  if (!g.usable) throw new Error(`Patron can’t use this note. ${g.why ?? "It isn’t about the work."}`);
+  if (g.checked === false) throw new Error(`Patron can’t use this note. ${BUSY_WHY}`);
+  if (NOT_WORK.test(t)) throw new Error(`Patron can’t use this note. ${GRADES_WHY}`);
   for (const terms of await termsForSources(n)) {
     const p = textProblem(t, terms, { reading: n.kind === "reading" });
-    if (p) throw new Error(`Patron can't use this note. ${p}`);
+    if (p) throw new Error(`Patron can’t use this note. ${p}`);
   }
   const [u] = await db.update(learningNotes).set({ text: t, edited: true, updatedAt: new Date() }).where(eq(learningNotes.id, noteId)).returning();
   return (await noteViews([u]))[0];
@@ -445,6 +445,6 @@ export async function settleSuggestions(roleId: string, spec: RoleSpec): Promise
 /** Marks a suggestion added or set aside. Only an open one changes. */
 export async function answerSuggestion(noteId: string, status: "applied" | "dismissed"): Promise<void> {
   const n = await noteRow(noteId);
-  if (n.kind === "reading") throw new Error("This note isn't a suggestion.");
+  if (n.kind === "reading") throw new Error("This note isn’t a suggestion.");
   await db.update(learningNotes).set({ status, updatedAt: new Date() }).where(and(eq(learningNotes.id, noteId), eq(learningNotes.status, "open")));
 }

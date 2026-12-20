@@ -48,7 +48,7 @@ const GONE = "Student no longer on Patron";
 async function studentRow(studentId: string) {
   await ready();
   const [r] = await db.select().from(students).where(eq(students.id, studentId)).limit(1);
-  if (!r) throw new Error("Patron couldn't find that profile. It may already be gone.");
+  if (!r) throw new Error("Patron couldn’t find that profile. It may already be gone.");
   return r;
 }
 
@@ -170,7 +170,7 @@ export async function deleteStudent(studentId: string, typedName: string): Promi
   const row = await editable(studentId);
   if (ownerCheckOn() && !(await studentView(studentId)).owner) throw new NotOwnerError("Only the student who made this profile can delete it.");
   const typed = String(typedName ?? "").trim().replace(/\s+/g, " ");
-  if (typed !== row.name.trim().replace(/\s+/g, " ")) throw new Error("Type your name exactly as it's shown to delete your profile.");
+  if (typed !== row.name.trim().replace(/\s+/g, " ")) throw new Error("Type your name exactly as it’s shown to delete your profile.");
   if (await buildRunning(studentId)) throw new Error("Your profile is building. Delete it once the build finishes.");
 
   const files = (await db.select({ locator: sources.locator }).from(sources).where(and(eq(sources.studentId, studentId), eq(sources.kind, "pdf"))))
