@@ -84,3 +84,18 @@ export function activityList(list: readonly Activity[]): string {
   if (words.length <= 1) return words.join("");
   return `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
 }
+
+const COUNT_WORD = ["none", "one", "two", "three"];
+
+/**
+ * The line on a founder's card. Counts are words, and only the kinds of work the role shares are named.
+ * "Two of the three things they want to do more of are in this role: talking to customers and analyzing data."
+ */
+export function wantsLine(w: { shared: readonly Activity[]; wanted: number }): string {
+  if (!w.shared.length) return w.wanted === 1 ? "The one kind of work they want to do more of isn't one you picked for this role." : "None of the kinds of work they want to do more of are ones you picked for this role.";
+  const list = activityList(w.shared);
+  const items = list.charAt(0).toLowerCase() + list.slice(1);
+  if (w.shared.length === w.wanted) return w.wanted === 1 ? `The kind of work they want to do more of is in this role: ${items}.` : `Everything they want to do more of is in this role: ${items}.`;
+  const n = COUNT_WORD[w.shared.length] ?? String(w.shared.length);
+  return `${n.charAt(0).toUpperCase()}${n.slice(1)} of the ${COUNT_WORD[w.wanted] ?? w.wanted} things they want to do more of ${w.shared.length === 1 ? "is" : "are"} in this role: ${items}.`;
+}

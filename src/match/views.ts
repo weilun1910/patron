@@ -10,7 +10,7 @@
  */
 import type { IntroEnding } from "../intros/lines";
 import type { FounderNoteView } from "../learning/lines";
-import type { CheckIn, EvidenceKind, EvidencePreview, FounderFeedback, Intro, RequirementResult, Role, Startup, Trust, WhyLine } from "../core/types";
+import type { Activity, CheckIn, EvidenceKind, EvidencePreview, FounderFeedback, Intro, RequirementResult, Role, Startup, Trust, WhyLine } from "../core/types";
 import { dropRestatements, stripEvidenceMarkers, verbFirst } from "./lint";
 import { evidenceRef } from "./preview";
 
@@ -107,6 +107,12 @@ export interface FounderCandidate {
   canViewProfile?: boolean;
   /** Set when lines on this card rested on a private repo the student removed or Patron can't open now. */
   sourceNote?: string | null;
+  /**
+   * Which of the kinds of work the student wants to do more of this role involves (src/core/activities.ts), read from
+   * their preferences now. Only the shared ones are named, never the rest. null when either side picked none, or the
+   * student can't be shown.
+   */
+  wants?: { shared: Activity[]; wanted: number } | null;
 }
 
 export interface FounderIntro {
@@ -151,6 +157,7 @@ export interface FounderViewContext {
   feedback: FounderFeedbackView | null;
   intro: { id: string; status: Intro["status"]; stage: Intro["stage"] } | null;
   unavailable?: string | null;
+  wants?: { shared: Activity[]; wanted: number } | null;
 }
 
 function previewView(roleId: string, evidenceId: string, p: StoredPreview | undefined, ctx: FounderViewContext): EvidencePreview | null {
@@ -213,6 +220,7 @@ export function buildFounderCandidate(c: CandidateRecord, ctx: FounderViewContex
     intro: ctx.intro ? { id: ctx.intro.id, status: ctx.intro.status, stage: ctx.intro.stage } : null,
     revealed: approved && ctx.identity ? { name: ctx.identity.name, email: ctx.identity.email, classYear: ctx.identity.classYear, major: ctx.identity.major, photo: ctx.identity.photo ?? null } : null,
     unavailable: ctx.unavailable ?? null,
+    wants: ctx.wants && !ctx.unavailable ? { shared: [...ctx.wants.shared], wanted: ctx.wants.wanted } : null,
   };
 }
 

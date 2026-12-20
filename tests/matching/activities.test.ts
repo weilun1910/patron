@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activityList, activityOverlap, cleanActivities, suggestActivities } from "../../src/core/activities";
+import { activityList, activityOverlap, cleanActivities, suggestActivities, wantsLine } from "../../src/core/activities";
 import { StudentPreferences, RoleSpec } from "../../src/core/types";
 import { mutualFit, orderingScore, qualification } from "../../src/match/score";
 
@@ -60,5 +60,14 @@ describe("activities in mutual fit", () => {
     expect(best).toBe(100);
     expect(qualification(results, reqs).qualified).toBe(false);
     expect(orderingScore(80, 100)).toBeGreaterThan(orderingScore(80, 0));
+  });
+});
+
+describe("the line on a founder's card", () => {
+  it("names only what the role shares, with counts as words", () => {
+    expect(wantsLine({ shared: ["customers", "data"], wanted: 3 })).toBe("Two of the three things they want to do more of are in this role: talking to customers and analyzing data.");
+    expect(wantsLine({ shared: ["data"], wanted: 2 })).toBe("One of the two things they want to do more of is in this role: analyzing data.");
+    expect(wantsLine({ shared: ["building", "data"], wanted: 2 })).toBe("Everything they want to do more of is in this role: building products and analyzing data.");
+    expect(wantsLine({ shared: [], wanted: 3 })).toBe("None of the kinds of work they want to do more of are ones you picked for this role.");
   });
 });

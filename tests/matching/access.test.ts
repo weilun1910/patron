@@ -291,3 +291,25 @@ describe("7: one stall rule", () => {
     expect(guardCard(view2, terms).why).toEqual([]);
   });
 });
+
+describe("what they want to do more of, on a founder's card", () => {
+  it("names only the kinds of work the role shares, read from the student's preferences now", () => {
+    const b = bundle({ prefs: { activities: ["customers", "data", "writing"] } });
+    const v = cardViewFor(card(), studentAccess(b, startup, role, new Set()), b, null, null, ["customers", "building"])!;
+    expect(v.wants).toEqual({ shared: ["customers"], wanted: 3 });
+    expect(JSON.stringify(v)).not.toMatch(/writing/);
+  });
+
+  it("says nothing when either side picked none", () => {
+    const b = bundle({ prefs: { activities: ["data"] } });
+    expect(cardViewFor(card(), studentAccess(b, startup, role, new Set()), b, null, null, [])!.wants).toBeNull();
+    const none = bundle();
+    expect(cardViewFor(card(), studentAccess(none, startup, role, new Set()), none, null, null, ["data"])!.wants).toBeNull();
+  });
+
+  it("goes with the reasons when the student can no longer be shown", () => {
+    const paused = bundle({ published: false, prefs: { activities: ["data"] } });
+    const v = cardViewFor(card(), studentAccess(paused, startup, role, new Set()), paused, { id: "intro_1", status: "approved", stage: "none" }, null, ["data"])!;
+    expect(v.wants).toBeNull();
+  });
+});

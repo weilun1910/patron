@@ -4,8 +4,9 @@
  */
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Ai } from "../ai/gemini";
+import { activityOverlap, cleanActivities } from "../core/activities";
 import { id as newId } from "../core/ids";
-import type { CheckIn, Intro, LogoRef, ProfileGraph, Role, RoleSpec, RoleType, Startup, ViewLog } from "../core/types";
+import type { Activity, CheckIn, Intro, LogoRef, ProfileGraph, Role, RoleSpec, RoleType, Startup, StudentPreferences, ViewLog } from "../core/types";
 import { db, ready } from "../db/client";
 import { candidates, checkIns, founderFeedback, intros, outcomeReasons, outcomes, roles, startups, viewLogs, withdrawals } from "../db/schema/matching";
 import { students } from "../db/schema/profile";
@@ -130,6 +131,13 @@ async function accessFor(studentIds: string[], startup: AccessStartup, roleTypes
       return !a.barred && !a.unavailable && declinedElsewhere(studentId, roleId) ? { ...a, unavailable: DECLINED_BEFORE } : a;
     },
   };
+}
+
+/** The kinds of work each role's founder confirmed, for the line on a card. */
+async function roleActivitiesFor(roleIds: string[], q: typeof db | Tx = db): Promise<Map<string, Activity[]>> {
+  const ids = [...new Set(roleIds)];
+  const rows = ids.length ? await q.select({ id: roles.id, spec: roles.spec }).from(roles).where(inArray(roles.id, ids)) : [];
+  return new Map(rows.map((r) => [r.id, cleanActivities((r.spec as RoleSpec | null)?.activities)]));
 }
 
 async function roleTypesFor(roleIds: string[], q: typeof db | Tx = db): Promise<Map<string, RoleType>> {
@@ -355,6 +363,7 @@ export async function founderCandidates(rows: CandidateRow[]): Promise<FounderCa
   const ctx = await founderContextFor(rows);
   const startupByRole = await startupsForRoles(rows.map((r) => r.roleId));
   const roleTypes = await roleTypesFor(rows.map((r) => r.roleId));
+  const roleActivities = await roleActivitiesFor(rows.map((r) => r.roleId));
   const out: FounderCandidate[] = [];
   for (const r of rows) {
     const su = startupByRole.get(r.roleId);
@@ -363,7 +372,7 @@ export async function founderCandidates(rows: CandidateRow[]): Promise<FounderCa
     const a = acc.access(r.studentId, r.roleId);
     const b = acc.bundle(r.studentId);
     const intro = ctx.introByCandidate.get(r.id) ?? ctx.introByStudentRole.get(`${r.studentId}:${r.roleId}`) ?? null;
-    const view = cardViewFor(toRecord(r), a, b, intro, ctx.feedback.get(r.id) ?? null);
+    const view = cardViewFor(toRecord(r), a, b, intro, ctx.feedback.get(r.id) ?? null, roleActivities.get(r.roleId) ?? []);
     if (!view) continue;
     out.push(guardPrivate(view.revealed ? view : guardCard(view, await identityGuardStrings(r.studentId)), b));
   }
@@ -380,9 +389,13 @@ export function cardViewFor(
   b: StudentBundle | undefined,
   intro: Pick<IntroRow, "id" | "status" | "stage"> | null,
   feedback: FounderFeedbackView | null,
+  roleActivities: Activity[] = [],
 ): FounderCandidate | null {
   const consented = !!intro && revealedStatus(intro.status);
   if (a.barred || (!consented && consentProblem(c, a))) return null;
+  // What they want to do more of, from their preferences now, named only where the role involves it.
+  const overlap = b && !consentProblem(c, a) ? activityOverlap((b.student.preferences as StudentPreferences | null)?.activities, roleActivities) : null;
+  const wants = overlap && overlap.share !== null ? { shared: overlap.shared, wanted: overlap.wanted } : null;
   const approved = consented && !!b;
   // Contact details the student consented to stay; project titles, links, quotes and the full profile only show
   // while the student is published.
@@ -395,6 +408,7 @@ export function cardViewFor(
     feedback,
     intro: intro ? { id: intro.id, status: intro.status as Intro["status"], stage: intro.stage as Intro["stage"] } : null,
     unavailable: approved && !published ? PAUSED : null,
+    wants,
   });
   view.canViewProfile = published && intro?.status === "approved";
   view.sourceNote = note;

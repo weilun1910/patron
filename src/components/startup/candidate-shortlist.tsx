@@ -15,6 +15,7 @@ import { IconArrowUpRight, IconCheck, IconClock, IconDashedCircle, IconLock, Ico
 import { PRIVATE_NO_LINK, PRIVATE_TRUST_NOTE } from "@/core/private-copy";
 import type { EvidencePreview, FitLevel, Requirement } from "@/core/types";
 import type { FounderCandidate } from "@/match/views";
+import { wantsLine } from "@/core/activities";
 import { requestIntroAction, submitFeedbackAction } from "@/app/actions";
 import { Button, LEVEL_WORD, LevelBar, Pill, TextArea, TrustChip, buttonClass, cx, plural } from "../ui";
 import { ErrorNote, Reveal, arrive, settle, useAct, leave } from "../ui-client";
@@ -230,6 +231,13 @@ function CandidateDetail({ c, requirements, startupId }: { c: FounderCandidate; 
             })}
           </ul>
         </Part>
+
+        {c.wants && !c.unavailable ? (
+          <Part title="What they want to do more of">
+            <p className="max-w-[62ch] text-ink-2">{wantsLine(c.wants)}</p>
+            <p className="mt-1.5 max-w-[62ch] text-label text-ink-3">From what they told Patron, not from their work. It changes the order of people who clear the bar, never who clears it.</p>
+          </Part>
+        ) : null}
 
         {c.gaps.length ? (
           <Part title="Worth asking about">
