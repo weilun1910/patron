@@ -2,18 +2,20 @@
 
 /** A dropdown of ready answers that ends in "Other", which opens a text box. The value is always the text itself. */
 import { useState } from "react";
+import { findOption } from "@/core/same-text";
 import { TextArea, inputClass } from "./ui";
 
 const OTHER = "__other";
 
 export function SelectOrOther({ id, options, empty, value, onChange, maxLength, placeholder }: { id: string; options: string[]; empty: string; value: string; onChange: (value: string) => void; maxLength: number; placeholder?: string }) {
-  const [other, setOther] = useState(!!value && !options.includes(value));
+  const picked = value ? findOption(options, value) : undefined;
+  const [other, setOther] = useState(!!value && picked === undefined);
   return (
     <>
       <select
         id={id}
         className={inputClass}
-        value={other ? OTHER : options.includes(value) ? value : ""}
+        value={other ? OTHER : (picked ?? "")}
         onChange={(e) => {
           const own = e.target.value === OTHER;
           setOther(own);

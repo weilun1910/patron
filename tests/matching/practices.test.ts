@@ -167,6 +167,9 @@ describe("checking what a founder writes about the workplace", () => {
     const { ai, calls } = model("down");
     expect((await checkWorkStyle(ai, style([["remote", "now"]]), null)).practices).toHaveLength(1);
     for (const line of NOT_FOR_OPTIONS) expect((await checkWorkStyle(ai, style([], line), null)).notFor).toBe(line);
+    // A ready answer saved before the list used curly apostrophes still skips the model check.
+    const saved = "There isn't much structure. You often work out the next step yourself.";
+    expect((await checkWorkStyle(ai, style([], saved), null)).notFor).toBe(saved);
     expect(calls).toHaveLength(0);
   });
 

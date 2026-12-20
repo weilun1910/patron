@@ -5,6 +5,7 @@
  */
 import type { Ai } from "../ai/gemini";
 import { plainDashes } from "../core/anon";
+import { findOption } from "../core/same-text";
 import { EXAMPLE_MAX, NOT_FOR_MAX, NOT_FOR_OPTIONS, cleanWorkStyle, topicOf } from "../core/practices";
 import { WorkStyle } from "../core/types";
 import { bannedPatterns } from "../ingest/types";
@@ -26,7 +27,7 @@ export async function checkWorkStyle(ai: Ai, input: unknown, saved: WorkStyle | 
   const lines = [
     ...style.practices.map((p) => ({ where: `"${topicOf(p.id).label}"`, text: p.example, max: EXAMPLE_MAX, wide: false })),
     { where: '"Isn\'t for everyone"', text: style.notFor, max: NOT_FOR_MAX, wide: true },
-  ].filter((l) => l.text && !NOT_FOR_OPTIONS.includes(l.text));
+  ].filter((l) => l.text && findOption(NOT_FOR_OPTIONS, l.text) === undefined);
   for (const l of lines) {
     if (l.text.length > l.max) throw new Error(`${l.where}: keep it to ${l.max} characters.`);
     if (bannedPatterns().some((re) => re.test(l.text))) throw new Error(`${l.where}: this names something Patron never shows.`);
