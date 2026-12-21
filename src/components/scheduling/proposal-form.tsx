@@ -26,7 +26,11 @@ export function ProposalForm({ role, email, onPropose }: {
     else if (email) setDraft(schedulingEmail(email, role, proposal));
   }}>
     <p className="font-semibold text-ink">Schedule a conversation</p>
-    <p className="text-small text-ink-2">Propose a 30-minute time. The candidate can confirm or suggest another.</p>
+    <p className="text-small text-ink-2">
+      {onPropose
+        ? "Propose a 30-minute time. The candidate can confirm it in the sample. No email or calendar invite goes out."
+        : "Propose a 30-minute time. The candidate can confirm or suggest another."}
+    </p>
     <label className="block text-small font-medium">Date and time ({zone})
       <TextInput type="datetime-local" value={time} onChange={(e) => { setTime(e.target.value); setDraft(null); }} required />
     </label>
