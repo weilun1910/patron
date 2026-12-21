@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { PilotRole } from "@/core/pilot-auth";
-import { SAMPLE_EMAILS, sampleRole } from "@/core/patron-sample";
+import { SAMPLE_EMAILS, sampleLoginRole } from "@/core/patron-sample";
 import { Button, Field, TextInput } from "@/components/ui";
 
 export function PilotLogin({ role, mode = "signin" }: { role: PilotRole; mode?: "signin" | "signup" }) {
@@ -16,9 +16,9 @@ export function PilotLogin({ role, mode = "signin" }: { role: PilotRole; mode?: 
   const [busy, setBusy] = useState(false);
   const [passwordMode, setPasswordMode] = useState(mode === "signin" && role !== "ocs");
   const [password, setPassword] = useState("");
+  const sample = sampleLoginRole(email);
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const sample = sampleRole(email);
     if (sample) {
       if (sample !== role) {
         setSent(false);
@@ -52,10 +52,11 @@ export function PilotLogin({ role, mode = "signin" }: { role: PilotRole; mode?: 
       <Field label={role === "startups" ? "Company email" : "Yale email"}>
         <TextInput type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={role === "startups" ? "name@company.com" : "name@yale.edu"} required />
       </Field>
-      {passwordMode && sampleRole(email) !== role && <Field label="Password">
+      <p className="text-small text-ink-3">For the sample, type <strong>{SAMPLE_EMAILS[role].split("@")[0]}</strong> or the full sample email.</p>
+      {passwordMode && sampleLoginRole(email) !== role && <Field label="Password">
         <TextInput type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
       </Field>}
-      <Button type="submit" variant="primary" size="lg" disabled={busy}>{busy ? passwordMode ? "Signing in" : "Sending link" : sampleRole(email) === role ? "Open sample dashboard" : mode === "signup" ? "Send verification link" : passwordMode ? "Sign in" : "Send sign-in link"}</Button>
+      <Button type="submit" variant="primary" size="lg" disabled={busy}>{busy ? passwordMode ? "Signing in" : "Sending link" : sampleLoginRole(email) === role ? "Open sample dashboard" : mode === "signup" ? "Send verification link" : passwordMode ? "Sign in" : "Send sign-in link"}</Button>
       {mode === "signin" && role !== "ocs" && <button type="button" className="block text-small font-medium text-ink underline"
         onClick={() => { setPasswordMode(!passwordMode); setMessage(""); setSent(false); }}>
         {passwordMode ? "Use an email link instead" : "Sign in with a password"}
