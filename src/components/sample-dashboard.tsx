@@ -11,6 +11,7 @@ import { SampleProfileExplorer } from "@/components/home/sample-profile-explorer
 import { Button, TextInput } from "@/components/ui";
 import { CANDIDATES, STARTUP } from "@/components/home/sample";
 import { sampleHidden, sampleProfile } from "@/components/home/sample-profile-model";
+import { RoleQualities } from "@/components/sample-startup/role-qualities";
 import { SampleStartupWorkspace, startupEdits, type DashboardState } from "@/components/sample-startup/workspace";
 
 const STORAGE_KEY = "patron-fictional-sample-v2";
@@ -141,14 +142,8 @@ export function SampleDashboard({ role, tab, candidateId }: { role: PilotRole; t
         {!Object.values(startupEdits(state).decisions).some((d) => d.intro) && <p>No intro requests yet.</p>}
       </Panel>}
       {role === "startups" && tab === "learned" && <div className="space-y-4">
-        <Panel title="Qualities from your role" hint="These priorities guide the sample shortlist.">
-          {startupEdits(state).qualities.map((q) => <div key={q.id} className="border-b border-hairline py-2">
-            <p className="font-medium text-ink">{q.text}</p>
-            <p className="text-small text-ink-2">{({ not_required: "Not required", nice: "Nice to have", required: "Required", must: "Must have" })[q.priority]} - {q.weight === 1 ? "Matters a little" : q.weight === 2 ? "Matters" : "Matters a lot"}</p>
-          </div>)}
-          <Link href="/sample/startups?tab=roles" className="mt-3 inline-block text-small underline">Edit role qualities</Link>
-        </Panel>
-        <Panel title="What Patron learned from feedback" hint="Sample feedback applies to this startup's searches.">
+        <RoleQualities state={state} save={save} />
+        <Panel title="What Patron learned from feedback" hint="Example of a note Patron could learn from a founder's reason. This sample saves the switch in your browser.">
           <p className="text-body">A shipped project has people using it outside a course.</p>
           <p className="mt-2 text-small text-ink-2">{state.noteOn ? "In use" : "Switched off"}</p>
           <div className="mt-4"><Button onClick={() => save({ noteOn: !state.noteOn })}>{state.noteOn ? "Switch note off" : "Switch note on"}</Button></div>

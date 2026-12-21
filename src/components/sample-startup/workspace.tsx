@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import type { SampleState } from "@/core/patron-sample";
-import { CANDIDATES, WEIGHT_WORD } from "@/components/home/sample";
+import { CANDIDATES } from "@/components/home/sample";
 import { Panel } from "@/components/kit/tool";
+import Link from "next/link";
 import { Button, LEVEL_WORD, LevelBar, TextArea, TextInput } from "@/components/ui";
 import type { FitLevel } from "@/core/types";
-import { INITIAL_DESCRIPTION, INITIAL_QUALITIES, qualitiesFromDescription, scoringRequirements, startupShortlist, type Priority, type StartupEdits } from "./model";
+import { INITIAL_DESCRIPTION, INITIAL_QUALITIES, qualitiesFromDescription, scoringRequirements, startupShortlist, type StartupEdits } from "./model";
 
 export type DashboardState = SampleState & { startupEdits?: StartupEdits };
 
@@ -51,7 +52,7 @@ export function SampleStartupWorkspace({ state, save, candidateId }: { state: Da
         </button>;
       })}</div>
     </Panel>
-    <Panel title="Role description" hint="Patron turns the description into qualities you can review below.">
+    <Panel title="Role description" hint="Patron turns the description into qualities you can review in What Patron learned.">
       <form className="space-y-3" onSubmit={(e) => {
         e.preventDefault();
         const nextDescription = description.trim();
@@ -73,36 +74,17 @@ export function SampleStartupWorkspace({ state, save, candidateId }: { state: Da
         {notice && <p role="status" className="text-small text-ink-2">{notice}</p>}
       </form>
     </Panel>
-    <Panel title="What Patron learned from your role" hint="Set how each quality counts in the search. Required qualities need some sign. Must haves need solid evidence.">
-      <div className="space-y-3">{edits.qualities.map((q) => <div key={q.id} className="border-b border-hairline pb-3">
-        <p className="mb-2 font-medium text-ink">{q.text}</p>
-        <div className="flex flex-wrap gap-3">
-          <label className="text-small">Priority
-            <select aria-label={`Priority for ${q.text}`} className="ml-2 rounded-control border border-line bg-raised px-3 py-2"
-              value={q.priority} onChange={(e) => {
-                persist({ ...edits, qualities: edits.qualities.map((x) => x.id === q.id ? { ...x, priority: e.target.value as Priority } : x) });
-                setNotice("");
-              }}>
-              <option value="not_required">Not required</option><option value="nice">Nice to have</option>
-              <option value="required">Required</option><option value="must">Must have</option>
-            </select>
-          </label>
-          <label className="text-small">Importance
-            <select aria-label={`Importance for ${q.text}`} disabled={q.priority === "not_required"}
-              className="ml-2 rounded-control border border-line bg-raised px-3 py-2 disabled:opacity-50" value={q.weight}
-              onChange={(e) => persist({ ...edits, qualities: edits.qualities.map((x) => x.id === q.id ? { ...x, weight: Number(e.target.value) } : x) })}>
-              {[1, 2, 3].map((n) => <option key={n} value={n}>{WEIGHT_WORD[n]}</option>)}
-            </select>
-          </label>
-        </div>
-      </div>)}</div>
-    </Panel>
+    <p className="text-small text-ink-2">Review and adjust priorities in <Link href="/sample/startups?tab=learned" className="font-medium text-ink underline">What Patron learned</Link>.</p>
     {candidate && <dialog aria-label={`${candidate.alias} profile`}
       ref={(el) => { if (el && !el.open) el.showModal(); }}
       onClose={() => select(null)}
+      onClick={(e) => { if (e.target === e.currentTarget) select(null); }}
       className="fixed inset-0 m-auto max-h-[90vh] w-[min(94vw,720px)] overflow-y-auto rounded-card border-0 bg-paper p-0 text-ink backdrop:bg-night/70">
       <div className="mx-auto my-8 max-w-2xl rounded-card bg-paper p-6 text-ink shadow-lg">
-        <Button variant="quiet" onClick={() => select(null)}>Back to shortlist</Button>
+        <div className="flex items-center justify-between gap-3">
+          <Button variant="quiet" onClick={() => select(null)}>Back to shortlist</Button>
+          <Button variant="quiet" onClick={() => select(null)} aria-label="Close candidate profile">Close</Button>
+        </div>
         <h2 className="mt-4 font-serif text-title">{candidate.id === "c1" && state.intro === "approved" ? "Jane Doe" : candidate.alias}</h2>
         {candidate.id === "c1" && state.intro === "approved" && <p className="mt-1 text-small text-ink-2">jane.doe@yale.edu</p>}
         <p className="mt-2 text-body">{candidate.headline}</p>

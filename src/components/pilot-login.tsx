@@ -7,7 +7,7 @@ import type { PilotRole } from "@/core/pilot-auth";
 import { SAMPLE_EMAILS, sampleRole } from "@/core/patron-sample";
 import { Button, Field, TextInput } from "@/components/ui";
 
-export function PilotLogin({ role }: { role: PilotRole }) {
+export function PilotLogin({ role, mode = "signin" }: { role: PilotRole; mode?: "signin" | "signup" }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
@@ -41,7 +41,7 @@ export function PilotLogin({ role }: { role: PilotRole }) {
       <Field label={role === "startups" ? "Company email" : "Yale email"}>
         <TextInput type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={role === "startups" ? "name@company.com" : "name@yale.edu"} required />
       </Field>
-      <Button type="submit" variant="primary" size="lg" disabled={busy}>{busy ? "Sending link" : sampleRole(email) === role ? "Open sample dashboard" : "Sign in with email"}</Button>
+      <Button type="submit" variant="primary" size="lg" disabled={busy}>{busy ? "Sending link" : sampleRole(email) === role ? "Open sample dashboard" : mode === "signup" ? "Send verification link" : "Sign in with email"}</Button>
       {message ? <p role="status" className={sent ? "text-small text-moss-ink" : "text-small text-rust"}>{message}</p> : null}
       <p className="border-t border-hairline pt-4 text-small text-ink-2">
         Exploring Patron? <Link href={`/sample/${role}`} className="font-medium text-ink underline">Try {SAMPLE_EMAILS[role]}</Link>. This opens fictional sample data without email.

@@ -10,6 +10,8 @@ The public landing page links to three role sign-in pages. `src/server/pilot-aut
 
 The public `/sample/startups` dashboard uses browser storage through `src/components/sample-dashboard.tsx`. Its startup workspace derives qualities from description lines, stores priorities and candidate decisions locally, and scores the available sample profiles with the existing sample scorer. Changed quality text receives a new ID so it cannot inherit unrelated evidence. The separate `/demo` workspace and server actions are unchanged by these controls.
 
+The startup sign-up page at `/signup/startups` uses the existing pilot email-link request and verification flow. A verified startup email opens workspace setup or the existing domain workspace. The sample role controls live on the learned tab and save to browser storage.
+
 ## The stack
 
 - **Next.js 16** with the App Router, TypeScript, Tailwind and `motion` for animation, on Node 26.
