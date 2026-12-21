@@ -12,7 +12,7 @@ import type { Requirement } from "@/core/types";
 import { wantsLine } from "@/core/activities";
 import { WorkChoices } from "./choices";
 import { pinnedLines, sharedWork } from "./fit";
-import { mayaVisible } from "./reveal";
+import { Schedule } from "./schedule";
 import { IconDashedCircle, IconEyeOff, IconMail } from "../icons";
 import { Well } from "../kit";
 import { InfoTip } from "../kit/info-tip";
@@ -26,7 +26,7 @@ import { founderCard } from "./anonymous";
 import type { DemoPerson } from "./graph";
 import { demoHref } from "./links";
 import { MiniBars, NOT_AVAILABLE, PartLabel, Reasons, TextLink, type Act, type DemoSearch } from "./parts";
-import { MAYA_CARD, type MayaVisible } from "./reveal";
+import { MAYA_CARD, mayaVisible, type MayaVisible } from "./reveal";
 import {
   MAX_DRAFTS,
   TEXT_MAX,
@@ -148,9 +148,8 @@ export function RolePage({ state, role, search, person, act }: { state: DemoStat
         </div>
         <Panel
           i={2}
-          title="Shortlist"
-          hint={!role.searched ? "Check the requirements before searching." : "A student’s name stays hidden until they say yes."}
-          aside={<InfoTip label="About the shortlist">Up to three people, closest match first. Everyone here cleared your must haves in work Patron could check. Names stay hidden until a student says yes.</InfoTip>}
+          title={role.searched && shown.length ? `Shortlist (${shown.length})` : "Shortlist"}
+          hint={!role.searched ? "Check the requirements before searching." : "Names stay hidden until a student says yes."}
         >
           {search ? <Shortlist key={role.id} state={state} role={role} search={search} shown={shown} person={person} act={act} onPutBack={putBack} /> : <Unsearched role={role} act={act} />}
         </Panel>
@@ -229,15 +228,15 @@ function Unsearched({ role, act }: { role: PostedRole; act: Act }) {
 function Shortlist({ state, role, search, shown, person, act, onPutBack }: { state: DemoState; role: PostedRole; search: DemoSearch; shown: SampleCandidate[]; person: DemoPerson; act: Act; onPutBack: () => void }) {
   const ids = useId();
   const [picked, setPicked] = useState<string | null>(null);
-  const candidate = shown.find((c) => c.id === picked) ?? shown[0];
   const sees = founderSees(state, role.id);
+  const candidate = shown.find((c) => c.id === picked) ?? (sees !== "nothing" ? shown.find((c) => c.id === MAYA_CARD.id) : null) ?? shown[0];
   const offList = sees !== "nothing" && !shown.some((c) => c.id === MAYA_CARD.id);
   // The search's own line for an empty list opens with the same words as the heading, so they are said once.
   const why = search.shortfall?.startsWith(`${NOBODY}.`) ? search.shortfall.slice(NOBODY.length + 1).trim() : (search.shortfall ?? "");
   return (
     <div>
       {/* The count is the live part, so a change to the requirements is read out once and not the whole card. */}
-      <p role="status" className="text-heading font-semibold text-ink">
+      <p role="status" className={candidate ? "sr-only" : "text-heading font-semibold text-ink"}>
         {candidate ? `${NUMBER_WORD[shown.length] ?? `${shown.length} people`} worth meeting` : NOBODY}
       </p>
       {candidate ? null : (
@@ -266,7 +265,7 @@ function Shortlist({ state, role, search, shown, person, act, onPutBack }: { sta
       ) : null}
       {offList ? (
         <p className="mt-4 text-small text-ink-2">
-          You have an intro on this role from an earlier search. <TextLink href={demoHref("startup", "intros", person)}>Open intros</TextLink>
+          You have an intro on this role from an earlier search. <TextLink href={demoHref("startup", "intros", person, role.id)}>Open intros</TextLink>
         </p>
       ) : null}
     </div>
@@ -286,7 +285,7 @@ function CandidateTabs({ ids, candidates, selected, onSelect }: { ids: string; c
     refs.current[to]?.focus();
   };
   return (
-    <div role="tablist" aria-label="Candidates" aria-orientation="horizontal" onKeyDown={onKey} className="no-scrollbar -mx-1 mt-4 flex gap-2 overflow-x-auto px-1 py-1">
+    <div role="tablist" aria-label="Candidates" aria-orientation="horizontal" onKeyDown={onKey} className="flex gap-1.5">
       {candidates.map((c, i) => {
         const active = c.id === selected;
         return (
@@ -297,15 +296,16 @@ function CandidateTabs({ ids, candidates, selected, onSelect }: { ids: string; c
             }}
             type="button"
             role="tab"
+            aria-label={c.alias}
             id={`${ids}-tab-${c.id}`}
             aria-selected={active}
             aria-controls={`${ids}-panel`}
             tabIndex={active ? 0 : -1}
             onClick={() => onSelect(c.id)}
-            className={cx("flex h-10 shrink-0 items-center gap-2 rounded-full border bg-raised px-3 text-small font-medium transition-colors duration-150 focus-visible:rounded-full!", active ? "border-copper text-copper" : "border-hairline text-ink-2 hover:border-line hover:text-ink")}
+            className={cx("flex min-h-10 min-w-0 flex-1 flex-wrap items-center justify-center gap-1.5 rounded-control border bg-raised px-1 py-1.5 text-small font-medium transition-colors duration-150", active ? "border-copper text-copper" : "border-hairline text-ink-2 hover:border-line hover:text-ink")}
           >
             <span className={cx("grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-semibold text-on-ink", active ? "bg-copper" : "bg-ink-3")}>{letter(c.alias)}</span>
-            <span className="whitespace-nowrap">{c.alias}</span>
+            <span className="hidden whitespace-nowrap xl:inline">{c.alias}</span>
             <MiniBars levels={c.levels.map((l) => l.level)} />
           </button>
         );
@@ -337,11 +337,12 @@ function Detail({ candidate: given, requirements, state, role, person, act }: { 
       </div>
       <div className="mt-1 text-heading font-semibold text-ink">{open ? STUDENT.name : <Redacted width={150} />}</div>
       {open ? <Contact /> : null}
-      <p className="mt-2 max-w-[62ch] font-medium text-ink">{candidate.headline}</p>
-      {shared.length > 0 && <p className="mt-2 text-small text-moss-ink">{wantsLine(shared)}</p>}
-      <div className="mt-3" role="status">
+      {!open && <p className="mt-2 max-w-[62ch] font-medium text-ink">{candidate.headline}</p>}
+      <div className="mt-3">
         {asked ? <Ask sees={sees} state={state} role={role} person={person} act={act} /> : <p className="text-label text-ink-3">This profile is here for comparison. You can request an intro with Candidate A when they’re on the shortlist.</p>}
       </div>
+      {open && <p className="mt-2 max-w-[62ch] font-medium text-ink">{candidate.headline}</p>}
+      {shared.length > 0 && <p className="mt-2 text-small text-moss-ink">{wantsLine(shared)}</p>}
       {pins.length > 0 && (
         <>
           <PartLabel>Work they chose to highlight</PartLabel>
@@ -392,8 +393,6 @@ function Detail({ candidate: given, requirements, state, role, person, act }: { 
           </ul>
         </>
       ) : null}
-
-
     </>
   );
 }
@@ -424,12 +423,8 @@ function Ask({ sees, state, role, person, act }: { sees: FounderSees; state: Dem
   if (sees === "revealed") {
     return (
       <>
-        <Pill tone="moss" dot>
-          {STUDENT.first} said yes to your intro
-        </Pill>
-        <p className="mt-2 text-small text-ink-2">
-          The name, the Yale email and the quotes behind each reason are open to you now. <TextLink href={demoHref("startup", "intros", person)}>See the intro</TextLink>
-        </p>
+        <Schedule state={state} role={role} side="startup" act={act} />
+        <p className="mt-3 text-small"><TextLink href={demoHref("startup", "intros", person, role.id)}>See the full intro</TextLink></p>
       </>
     );
   }
@@ -574,8 +569,8 @@ export function PostRole({ state, person, act }: { state: DemoState; person: Dem
 
 /* ---------- intros ---------- */
 
-export function FounderIntros({ state, visible, person }: { state: DemoState; visible: MayaVisible; person: DemoPerson }) {
-  const rows = introRoles(state);
+export function FounderIntros({ state, visible, person, act, focus }: { act: Act; focus?: string; state: DemoState; visible: MayaVisible; person: DemoPerson }) {
+  const rows = introRoles(state, focus);
   const firstOpen = rows.find(({ role }) => founderSees(state, role.id) === "revealed")?.role.id;
   return (
     <Panel
@@ -588,7 +583,7 @@ export function FounderIntros({ state, visible, person }: { state: DemoState; vi
         <ul className="space-y-4">
           {rows.map(({ role }) => (
             <li key={role.id}>
-              <IntroCard sees={founderSees(state, role.id)} role={role} visible={visible} person={person} mark={role.id === firstOpen} />
+              <IntroCard state={state} act={act} sees={founderSees(state, role.id)} role={role} visible={visible} person={person} mark={role.id === firstOpen} />
             </li>
           ))}
         </ul>
@@ -608,7 +603,7 @@ export function FounderIntros({ state, visible, person }: { state: DemoState; vi
   );
 }
 
-function IntroCard({ sees, role, visible, person, mark }: { sees: FounderSees; role: PostedRole; visible: MayaVisible; person: DemoPerson; mark: boolean }) {
+function IntroCard({ state, act, sees, role, visible, person, mark }: { state: DemoState; act: Act; sees: FounderSees; role: PostedRole; visible: MayaVisible; person: DemoPerson; mark: boolean }) {
   return (
     <article className="rounded-card border border-hairline bg-surface p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
@@ -644,6 +639,7 @@ function IntroCard({ sees, role, visible, person, mark }: { sees: FounderSees; r
             </div>
           </div>
           <Contact />
+          <Schedule state={state} role={role} side="startup" act={act} />
           <p className="mt-4 max-w-[62ch] font-medium text-ink">{visible.headline}</p>
           {visible.reasons.length ? (
             <>
@@ -682,7 +678,7 @@ function IntroCard({ sees, role, visible, person, mark }: { sees: FounderSees; r
             <p className="mt-2 text-small text-ink-2">The work behind this match isn&apos;t visible right now.</p>
           )}
           <p className="mt-4 text-small text-ink-2">
-            The student hasn&apos;t answered yet. In the demo you can answer it yourself. <TextLink href={demoHref("student", "intros", "maya")}>Answer as the student</TextLink>
+            The student hasn&apos;t answered yet. In the demo you can answer it yourself. <TextLink href={demoHref("student", "intros", "maya", role.id)}>Answer as the student</TextLink>
           </p>
         </>
       ) : sees === "declined" ? (

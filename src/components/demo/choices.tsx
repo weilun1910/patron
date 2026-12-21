@@ -99,7 +99,8 @@ export function PrivateChoices({ state, act }: Props) {
 export function StudentSetup({ state, act }: Props) {
   return (
     <>
-      <Head title="Set up Maya’s sample profile" line="Try Maya’s choices or change a few. This demo uses fictional work and saves your changes in this browser." />
+      <Head title="Sample setup" line="Keep Maya’s choices or change a few. Her sample work stays in this browser."
+        aside={<LinkButton variant="primary" href={demoHref("student", "work", "maya")}>View sample profile <IconArrowUpRight className="size-4" /></LinkButton>} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="Which sources can Patron read?" hint="Maya’s sample files are ready. Turn one off to leave its quotes out of her profile.">
           <ul className="divide-y divide-hairline">
@@ -117,7 +118,7 @@ export function StudentSetup({ state, act }: Props) {
         <Panel title="What do you want next?" i={1}>
           <StudentChoices state={state} act={act} person="maya" />
           <div className="mt-auto flex flex-wrap items-center gap-3 pt-5">
-            <LinkButton variant="primary" href={demoHref("student", "work", "maya")}>View sample profile <IconArrowUpRight className="size-4" /></LinkButton>
+            <div className="lg:hidden"><LinkButton variant="secondary" href={demoHref("student", "work", "maya")}>Continue to profile</LinkButton></div>
             <TextLink href={demoHref("student", "preferences", "maya")}>Add private preferences</TextLink>
           </div>
         </Panel>

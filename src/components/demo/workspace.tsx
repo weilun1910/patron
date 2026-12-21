@@ -28,6 +28,7 @@ import { MAYA_CARD, founderShortlist, mayaVisible } from "./reveal";
 import { SAMPLE_ROLE_ID, founderSees, introOf, isSampleRole, demoOptions, ocsFigures, requirementsFor, roleOf, waitingOnMaya, type Reach } from "./state";
 import { changeDemo, resetDemo, useDemoReady, useDemoState } from "./store";
 import { StudentSetup } from "./choices";
+import { SAMPLE_STYLE } from "./fit";
 import { StudentIntros, StudentPreferences, StudentPreview, StudentWork } from "./student";
 
 export type { DemoRole } from "./links";
@@ -39,6 +40,7 @@ const STUDENT_TABS: Array<[string, string]> = [
   ["intros", "Intros"],
   ["preferences", "Preferences"],
 ];
+const SHORT_TABS: Record<string, string> = { work: "Work", setup: "Setup", preview: "Preview", role: "Shortlist", learned: "Learned" };
 const OCS_TABS: Array<[string, string]> = [
   ["overview", "Overview"],
   ["activity", "Activity"],
@@ -93,7 +95,7 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
   const missing = role === "startup" && tab === "role" && Boolean(item) && !asked;
 
   const nav = (
-    <nav aria-label="Demo dashboard tabs" className="flex flex-wrap items-center gap-x-1">
+    <nav aria-label="Demo dashboard tabs" className="-mx-1.5 flex flex-wrap items-center sm:mx-0 sm:gap-x-1">
       {names.map(([id, label]) => {
         const count = role === "student" && id === "intros" && person === "maya" ? waiting : 0;
         return (
@@ -101,9 +103,10 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
             key={id}
             href={demoHref(role, id, person, id === "role" && !isSampleRole(open) ? open.id : undefined)}
             aria-current={tab === id ? "page" : undefined}
-            className={cx("flex shrink-0 items-center gap-1.5 border-b-2 px-2 py-2 sm:px-3 sm:py-2.5 text-small font-medium", tab === id ? "border-copper text-copper" : "border-transparent text-ink-3 hover:text-ink")}
+            className={cx("flex shrink-0 items-center gap-1.5 border-b-2 px-1.5 py-2 text-small sm:px-3 sm:py-2.5 font-medium", tab === id ? "border-copper text-copper" : "border-transparent text-ink-3 hover:text-ink")}
           >
-            <span className="max-w-[24ch] truncate">{label}</span>
+            <span className="sm:hidden">{SHORT_TABS[id] ?? label}</span>
+            <span className="hidden max-w-[24ch] truncate sm:block">{label}</span>
             {count ? (
               <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-ember px-1 text-[11px] font-semibold text-on-ink">
                 {count}
@@ -128,7 +131,7 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
       <Opening
         part="section"
         compact
-        eyebrow={<BackLink href="/demo">Demo home</BackLink>}
+        eyebrow={<div className="hidden sm:block"><BackLink href="/demo">Demo home</BackLink></div>}
         nav={nav}
         navAt="foot"
         mark={role === "student" ? <Avatar name={who.name} size={64} /> : role === "startup" ? <StartupLogo name={STARTUP.name} size={40} /> : undefined}
@@ -136,7 +139,7 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
         tag={<SampleTag />}
         lead={role === "student" ? `${who.major}, class of ${who.year}` : undefined}
       />
-      <div data-sheet className="mx-auto w-full max-w-[1200px] px-6 pb-10 pt-6">
+      <div data-sheet className="mx-auto w-full max-w-[1200px] px-6 pb-10 pt-1 sm:pt-6">
         {role === "ocs" ? (
           // Counts and lines only. No name or email is ever handed to the career office view.
           <main>
@@ -154,6 +157,7 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
                 stage: "seed",
                 headcount: 14,
                 industry: STARTUP.industry,
+                workStyle: SAMPLE_STYLE,
                 verified: true,
                 isSample: true,
                 sourceNote: null,
@@ -169,7 +173,7 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
                 location: isSampleRole(r) ? ROLE.location : "",
                 sourceUrl: null,
                 rawText: r.text,
-                spec: { summary: r.text, outcomes: [], requirements: requirementsFor(r.edits), greatLooksLike: [], notUsed: [] },
+                spec: { summary: r.text, activities: r.activities, outcomes: [], requirements: requirementsFor(r.edits), greatLooksLike: [], notUsed: [] },
                 shortlistSize: 3,
                 status: r.searched ? ("matched" as const) : ("draft" as const),
                 createdAt: isSampleRole(r) ? "2026-11-30T15:00:00.000Z" : "",
@@ -186,7 +190,7 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
             {role === "student" && tab === "setup" ? <StudentSetup state={state} act={act} /> : null}
             {role === "student" && tab === "work" ? <StudentWork key={person} state={state} person={person} reach={reach} act={act} /> : null}
             {role === "student" && tab === "preview" ? <StudentPreview key={person} state={state} person={person} name={who.name} visible={visible} act={act} /> : null}
-            {role === "student" && tab === "intros" ? <StudentIntros state={state} person={person} visible={visible} act={act} /> : null}
+            {role === "student" && tab === "intros" ? <StudentIntros focus={item} state={state} person={person} visible={visible} act={act} /> : null}
             {role === "student" && tab === "preferences" ? <StudentPreferences state={state} person={person} reach={reach} act={act} /> : null}
             {role === "startup" && tab === "post" ? <PostRole state={state} person={person} act={act} /> : null}
             {role === "startup" && tab === "role" && !missing ? <RolePage key={open.id} state={state} role={open} search={searches.get(open.id) ?? null} person={person} act={act} /> : null}
@@ -204,7 +208,7 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
               </EmptyState>
             ) : null}
             {missing && !ready ? <p className="text-small text-ink-3">Opening the role.</p> : null}
-            {role === "startup" && tab === "intros" ? <FounderIntros state={state} visible={visible} person={person} /> : null}
+            {role === "startup" && tab === "intros" ? <FounderIntros act={act} focus={item} state={state} visible={visible} person={person} /> : null}
             {role === "startup" && tab === "learned" ? <Learned state={state} note={NOTE.text} effects={effects} act={act} /> : null}
           </main>
         )}
