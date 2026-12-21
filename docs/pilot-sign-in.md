@@ -1,12 +1,18 @@
 # Yale Pilot sign-in
 
-The homepage opens the Students, Startups and OCS sign-in pages. The separate `/demo` page keeps the original homepage film and walkthrough. Its role pages are a fictional prototype that opens on Maya, with Omar as a separate profile under "Viewing as". Live dashboard workflows require sign-in.
+The homepage opens sign-in for Students, Startups and OCS. Both fictional workspaces below run without an account. Live dashboards require sign-in.
+
+## Walk through Maya’s demo
+
+Open `/demo` for the film or go straight to `/demo/student?tab=setup`. Keep Maya’s choices for the quickest route. Choose “View sample profile”, then “See the startup’s shortlist” to open `/demo/startup?tab=role`. Request an intro to Candidate A and choose “Answer as the student”. Approve it, switch back to the startup to propose a time, then accept as the student. Check the intro counts at `/demo/ocs`. This creates no account and sends no invitation.
 
 ## Try the samples
 
-Use `jane.doe@yale.edu` for Students, `john.doe@patron.com` for Startups, or `jack.doe@yale.edu` for OCS. The sign-in form also accepts the part before the @. Each opens its own fictional dashboard at `/sample/[role]` without sending email. Jane stands in for the walkthrough's Candidate A and can add a prepared resume that Patron read ahead of time. Matching uses only the choices made with controls and prewritten readings of the sample work. Intros are asked for and answered per role, and the OCS counts follow them. Changes stay in the current browser, apart from `/demo`, and Reset on any sample dashboard puts them back to the start. The sample never grants access to real dashboard routes or data.
+Use `jane.doe@yale.edu` for Students, `john.doe@patron.com` for Startups, or `jack.doe@yale.edu` for OCS. The sign-in form also accepts the part before the @. Each opens its own fictional dashboard at `/sample/[role]` without sending email. Jane is Candidate A. Add her prepared resume to see how it changes her matches. In the startup view, edit the role’s qualities or request an intro. Answer as the student and check the counts as OCS. Changes stay in the current browser, apart from `/demo`, and Reset on any sample dashboard puts them back to the start. The sample never grants access to real dashboard routes or data.
 
-For live sign-up, Students use an exact `@yale.edu` address. Startups use a company email. Patron rejects common personal mailbox domains, with one test exception for `opusignotum@gmail.com`. That exception gets its own mailbox-specific workspace. OCS uses the existing approved-email link flow.
+## Sign up for a live workspace
+
+Use an exact `@yale.edu` address at `/signup/students` or a company email at `/signup/startups`. Patron rejects common personal mailbox domains, with one test exception for `opusignotum@gmail.com`. That exception gets its own mailbox-specific workspace. OCS uses the existing approved-email link flow.
 
 Sign up sends a single-use link that expires after 15 minutes. After opening and confirming the link, set a password of 12 to 128 characters. Later sign-ins use the email and password. An email link remains available from the sign-in screen. Sessions last seven days.
 

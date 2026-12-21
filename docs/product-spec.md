@@ -6,21 +6,25 @@ The sample shortlist shows candidates beside their profile on wider screens and 
 
 ## Yale sign-in pilot
 
-The public landing page offers Students, Startups and OCS in that order, with a separate demo panel. Visitors can open the full walkthrough or go straight to student setup, Maya’s profile, a startup’s shortlist or the OCS dashboard. The film page opens those same four views. Each role has its own email sign-in page. Students and OCS verify an `@yale.edu` inbox. OCS additionally requires approval on the official list. Startups verify a company email and share their domain’s workspace. A verified account opens its existing role dashboard or the appropriate first-time setup. Dashboard data and actions require server-side authorization. The setup pages show which email is signed in and offer a way to sign out and use another one. The top bar shows Dashboard only once the account has one, so a new student or startup is never sent back to setup. OCS always has one. Signed-in student profiles open in a simple view with switches to include work in matching. “See how it works” opens the map there. Turning off source reading clears that source’s evidence in a live workspace, and reading it again requires a new check. See [Pilot sign-in](pilot-sign-in.md) for setup.
+The public landing page offers Students, Startups and OCS in that order, with a separate demo panel. Visitors can open the full walkthrough or go straight to student setup, Maya’s profile, a startup’s shortlist or the OCS dashboard. The film page opens those same four views. Each role has its own email sign-in page. Students and OCS verify an `@yale.edu` inbox. OCS additionally requires approval on the official list. Startups verify a company email and share their domain’s workspace. A verified account opens its existing role dashboard or the appropriate first-time setup. Live dashboard data and actions require server-side authorization. The setup pages show which email is signed in and offer a way to sign out and use another one. The top bar shows Dashboard only once the account has one, so a new student or startup is never sent back to setup. OCS always has one. Signed-in student profiles open in a simple view with switches to include work in matching. “See how it works” opens the map there. Turning off source reading clears that source’s evidence in a live workspace, and reading it again requires a new check. See [Pilot sign-in](pilot-sign-in.md) for setup.
+
+Students and startups verify their email and set a password. A new workspace starts with the person's own details and work or role postings. Verified company colleagues share a workspace by exact email domain. The designated Gmail test mailbox has its own workspace. Fictional student recommendations carry the Sample tag and can be used to simulate an intro.
 
 ### Demo and sample dashboards
 
-Both are fictional prototypes that run in the browser. Neither needs sign-in, reads pilot data or calls a model. Each keeps its changes in this browser, apart from the other, and Reset puts all three views back to the start.
+Both run on fictional work in the browser. They have separate saves. Reset restores the student, startup and OCS views in the current workspace. Neither needs a login, reads pilot data, calls a model or sends email.
 
-- **`/demo`** opens Felix’s film and interactive walkthrough. A “Back to sign-in” link returns to the landing page. Its role pages open on Maya, the one student a founder can reach. Omar has his own recorded profile under “Viewing as”, and his switches never reach a search.
-- **`/sample`** opens from the sample email on each sign-in page. Jane stands in for Candidate A, with the walkthrough’s work. She can add a prepared resume. Patron read it ahead of time, so it shows the same lines every time, along with what it changed for each searched role.
-- **Matching** reads only the choices a visitor makes with controls. Those are what the student shows, whether they are published, the kind of role they are open to, the role type, and each requirement’s must have or nice to have and weight. Each piece of evidence has a prewritten reading. The demo keeps a founder’s typed description as context. The startup sample can turn description lines into qualities as described below.
-- **Intros** start only when a founder asks from a searched role. Each request belongs to that role, and the student answers it there. A founder sees the student’s name only after a yes, and only while the profile is published. A decline stays anonymous.
-- **OCS** sees counts worked out from the same state. The demo adds the visit to made-up history, starting at 13 intros requested and 9 approved. The sample starts at zero. Activity lines name the role and what happened, never a student.
+**Maya’s demo** opens at `/demo`. In setup, choose which sources Patron can read, which roles Maya wants and up to three kinds of work she wants to do more of. Open her profile to check the quotes, pin up to three projects and preview her anonymous card. Omar has his own recorded profile under “Viewing as”. Only Maya can receive an intro in this demo.
 
-The startup sample dashboard opens each shortlisted profile for review. Founders can approve someone for an interview or request an intro from the profile. Interview feedback stays private. An intro request lets the student choose whether to share their name and email. After approval, the startup can prepare an email proposing a conversation time. The sample lets the candidate accept a proposed time in the browser. The role description produces sample qualities with priority and importance controls on What Patron learned. Startup sign-up uses a company email verification link to reach workspace setup. The shortlist updates from those choices. Changes stay in the browser.
+The startup can edit the requirements, weights and day-to-day work on the role. The typed job description gives context. Shared activities help order people who already qualify. The founder sees only the overlap. Maya’s priorities and dealbreakers stay private. She can compare the company card with her priorities before answering. A dealbreaker rules out a startup only if it says it already follows that practice.
 
-Students and startups verify their email and set a password. A new workspace starts with the person's own details and work or role postings. Verified company colleagues share a workspace by exact email domain. The designated Gmail test mailbox has its own workspace. Fictional student recommendations carry the Sample tag and can be used to simulate an intro.
+**Jane’s sample** opens from the sample accounts on the sign-in pages. Jane is Candidate A. Adding the prepared resume shows the exact lines Patron kept and what changed for each searched role. The startup can turn description lines into qualities and edit them on “What Patron learned”. “Must have” needs at least “Solid” evidence. “Required” needs at least “Some sign”. “Nice to have” affects the score. “Not required” leaves the quality out. New claims start without evidence.
+
+**Introductions** belong to one role and one candidate. A founder in the demo can save a private reason without changing the ranking. In the sample, “Approve for interview” and “Pass” stay private. The founder can request an intro to any shortlisted candidate. Maya and Jane stay anonymous until they approve. Approval lets that role’s founder see a name, email and quotes from work the student still shares. Unpublishing hides them again. A decline keeps the student anonymous. The other sample candidates keep their aliases even after approval.
+
+After approval the founder can propose an interview time and the student can accept it. Maya can also suggest another time for the founder to accept. The demo offers conversation starters based on work Maya shares.
+
+**OCS** starts with 13 fictional requests and 9 approvals in the demo. The sample starts with zero of each. Both update as the visitor tries introductions. The sample counts accepted times as scheduled interviews. Booking a time never counts as attending one.
 
 ## What Patron is
 
@@ -94,7 +98,7 @@ Not built: reading a company's website into a cited profile, and asking hires at
 
 ## Leading the card
 
-A student can lead their anonymous card with up to three pieces of work they include in matching ("Lead your card with this"). Pinned work comes first in what the card is written from and in the evidence it previews. The choice survives rebuilds. Hidden work gets its pin back when it's shown again, unless three others are pinned by then. Samples can't pin.
+A student can lead their anonymous card with up to three pieces of work they include in matching ("Lead your card with this"). Pinned work comes first in what the card is written from and in the evidence it previews. The choice survives rebuilds. Hidden work gets its pin back when it's shown again, unless three others are pinned by then. Maya can pin work in the browser demo. Stored fixtures stay unchanged.
 
 ## Before the first conversation
 
@@ -164,7 +168,7 @@ A student can change their name, email, class year and major from Edit details, 
 
 The same panel adds, changes or removes their photo. The browser takes the middle square and shrinks it to 256 px before sending it, and it has to be a JPEG, PNG or WebP. A founder sees it only where they'd see the name.
 
-Delete my profile sits at the bottom, set apart. Online, only the browser that made the profile can use it, and only after typing the name. It deletes the profile, its sources and uploads, the photo and the edit link. An intro still waiting on the student is withdrawn and an approved one is closed, and the founder sees "They left Patron." on it, with no name, photo or email. Samples can't be edited or deleted.
+Delete my profile sits at the bottom, set apart. Online, only the browser that made the profile can use it, and only after typing the name. It deletes the profile, its sources and uploads, the photo and the edit link. An intro still waiting on the student is withdrawn and an approved one is closed, and the founder sees "They left Patron." on it, with no name, photo or email. The browser demo and sample controls never edit or delete a database fixture.
 
 ## The admin page
 
