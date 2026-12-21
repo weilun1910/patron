@@ -83,6 +83,7 @@ describe.skipIf(!ok)("verified workspace access", () => {
     const email = `test-${core.tokenHash(core.newToken()).slice(0, 12)}@yale.edu`;
     const tokens: string[] = [];
     let sent = "";
+    vi.stubEnv("PATRON_EMAIL_PROVIDER", "resend");
     vi.stubEnv("RESEND_API_KEY", "test-key");
     vi.stubEnv("PATRON_AUTH_FROM", "Patron <test@example.invalid>");
     vi.stubEnv("PATRON_APP_URL", "https://patron.example");
@@ -119,4 +120,78 @@ describe.skipIf(!ok)("verified workspace access", () => {
     }
   });
 
+});
+
+describe.skipIf(!ok)("hosted sign-in with Gmail", () => {
+  it.each(["students", "startups"])("lets %s retry a failed send and sign in once", async (role) => {
+    const { NextResponse } = await import("next/server");
+    const { POST: requestLink } = await import("../../src/app/api/auth/request/route");
+    const { POST: verifyLink } = await import("../../src/app/api/auth/verify/route");
+    const { PILOT_COOKIE } = await import("../../src/core/pilot-auth");
+    const { pilotSession } = await import("../../src/server/pilot-auth");
+    const { db, closeDb, ready } = await import("../../src/db/client");
+    const { pilotChallenges, pilotSessions } = await import("../../src/db/schema");
+    const { eq } = await import("drizzle-orm");
+
+    const origin = "https://patron.example";
+    const marker = crypto.randomUUID();
+    const email = role === "students" ? `test-${marker}@yale.edu` : `founder@${marker}.invalid`;
+    const post = (path: string, body: object) => new Request(`${origin}/api/auth/${path}`, {
+      method: "POST", headers: { origin, host: "internal.invalid", "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    vi.stubEnv("VERCEL", "1");
+    vi.stubEnv("VERCEL_ENV", "production");
+    vi.stubEnv("VERCEL_PROJECT_PRODUCTION_URL", role === "students" ? "patron.example" : "other.example");
+    vi.stubEnv("PATRON_APP_URL", role === "students" ? undefined : origin);
+    vi.stubEnv("PATRON_EMAIL_PROVIDER", "gmail");
+    vi.stubEnv("PATRON_GMAIL_FROM", "patron-test@gmail.com");
+    vi.stubEnv("GMAIL_CLIENT_ID", "test-client");
+    vi.stubEnv("GMAIL_CLIENT_SECRET", "test-secret");
+    vi.stubEnv("GMAIL_REFRESH_TOKEN", "test-refresh");
+    const messages: string[] = [];
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      if (url === "https://oauth2.googleapis.com/token") return Response.json({ access_token: "test-access" });
+      if (url !== "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"
+        || new Headers(init.headers).get("authorization") !== "Bearer test-access") throw new Error("Unexpected request");
+      const { raw } = JSON.parse(String(init.body));
+      messages.push(Buffer.from(raw, "base64url").toString());
+      return new Response(null, { status: messages.length === 1 ? 503 : 200 });
+    });
+
+    try {
+      await ready();
+      const send = () => requestLink(post("request", { email, role }));
+      expect((await send()).status).toBe(503);
+      expect(messages).toHaveLength(1);
+      expect(await db.select().from(pilotChallenges).where(eq(pilotChallenges.email, email))).toEqual([]);
+
+      const sent = await send();
+      expect(sent.status).toBe(200);
+      expect(await sent.json()).toMatchObject({ localInbox: false });
+      expect(messages).toHaveLength(2);
+      const [headers, encoded] = messages[1].split("\r\n\r\n");
+      expect(headers.split("\r\n")).toContain(`To: ${email}`);
+      const text = Buffer.from(encoded, "base64").toString();
+      const link = text.match(/^https:\/\/patron\.example\/login\/verify#([\w-]{43})$/m);
+      expect(link).not.toBeNull();
+      const verify = () => verifyLink(post("verify", { token: link![1] }));
+      const verified = await verify();
+      expect(verified.status).toBe(200);
+      expect(await verified.json()).toEqual({ path: "/account/password" });
+      if (!(verified instanceof NextResponse)) throw new Error("Missing session cookie");
+      const cookie = verified.cookies.get(PILOT_COOKIE);
+      expect(cookie).toMatchObject({ secure: true, httpOnly: true });
+      browser.token = cookie!.value;
+      expect(await pilotSession()).toEqual({ email, role, subjectId: null });
+      expect((await verify()).status).toBe(400);
+    } finally {
+      browser.token = "";
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+      await db.delete(pilotChallenges).where(eq(pilotChallenges.email, email));
+      await db.delete(pilotSessions).where(eq(pilotSessions.email, email));
+      await closeDb();
+    }
+  });
 });
