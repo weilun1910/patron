@@ -1,13 +1,16 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { reasonsFor } from "@/learning/reasons";
+import { DemoGuide } from "@/components/demo/conversation";
+import { mayaVisible } from "@/components/demo/reveal";
 import { nextWeekday } from "@/components/demo/interviews";
 import { studentEntry } from "@/components/demo/links";
 import { Schedule } from "@/components/demo/schedule";
 import {
   INITIAL_DEMO, SAMPLE_ROLE_ID as id, acceptInterview, answerIntro, founderSees, introRoles, ocsFigures,
   parseDemoState, proposeInterview, requestIntro, saveDraft, searchRole, setPublished, setReviewed,
-  type DemoState,
+  setReason, toggleSource, type DemoState,
 } from "@/components/demo/state";
 
 const now = Date.parse("2027-01-08T13:00:00.000Z");
@@ -70,5 +73,31 @@ describe("the sample interview", () => {
       const interviews = { [id]: { ...proposed.interviews[id], ...value } };
       expect(parseDemoState(JSON.stringify({ ...proposed, interviews })).interviews).toEqual({});
     }
+  });
+});
+
+describe("the founder’s sample notes", () => {
+  it("keeps feedback with one role and out of the career office", () => {
+    const answer = reasonsFor("yes")[0];
+    const saved = setReason(INITIAL_DEMO, id, "c1", answer);
+    expect(parseDemoState(JSON.stringify(saved)).feedback).toEqual({ [id]: { c1: answer } });
+    expect(ocsFigures(saved)).toEqual(ocsFigures(INITIAL_DEMO));
+    expect(setReason(saved, id, "c1", "").feedback).toEqual({});
+    expect(setReason(saved, id, "c1", "free text")).toBe(saved);
+    expect(setReason(saved, id, "c4", answer)).toBe(saved);
+  });
+
+  it("releases prompts only with consent and the evidence they refer to", () => {
+    function guide(state: DemoState) {
+      const visible = mayaVisible(state.off.maya, state.excluded.maya);
+      return renderToStaticMarkup(createElement(DemoGuide, { state, roleId: id, visible }));
+    }
+    expect(guide(pending)).toBe("");
+    expect(guide(declined)).toBe("");
+    expect(guide(approved)).toContain("reminders");
+    const noRepo = toggleSource(approved, "maya", "s1", false);
+    expect(guide(noRepo)).not.toContain("reminders");
+    expect(guide(noRepo)).toContain("front desk");
+    expect(guide(toggleSource(noRepo, "maya", "s2", false))).toBe("");
   });
 });
