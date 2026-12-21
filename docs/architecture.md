@@ -24,7 +24,7 @@ Students and startups verify their email with a single-use link, then set a salt
 
 ### The two fictional workspaces
 
-The sample usernames and email addresses open `/sample/[role]` without a pilot session. Its data lives in `src/core/patron-sample.ts` and `src/components/sample/store.ts`. The walkthrough at `/demo` has its own routes at `/demo/[role]`, with separate storage in `src/components/demo/state.ts` and `store.ts`. The shared demo header links back to `/` for sign-in. Each workspace has its own reset.
+The landing page and film hero use the same links from `src/components/demo-entry.ts` to open the four views of Maya’s demo. The sample usernames and email addresses open `/sample/[role]` without a pilot session. Its data lives in `src/core/patron-sample.ts` and `src/components/sample/store.ts`. The walkthrough at `/demo` has its own routes at `/demo/[role]`, with separate storage in `src/components/demo/state.ts` and `store.ts`. The shared demo header links back to `/` for sign-in. Each workspace has its own reset.
 
 The demo starts with Maya. Omar’s profile comes from a validated recording and his switches only change his view. In the sample Jane can add a prepared resume. Both workspaces use recorded evidence in `src/components/demo/matching.ts` and keep requests tied to the role that asked. The same state supplies OCS counts in `demo/ocs-counts.ts` and `sample/workflow.ts`. Neither workflow needs a model or access to a live dashboard.
 

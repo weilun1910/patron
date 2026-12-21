@@ -1,32 +1,32 @@
 @import "tailwindcss";
 
-/* Patron design tokens, using Yale Blue and copper on warm paper. */
+/* Mineral Paper. The same colours serve the pilot, the sample workspaces and the walkthrough. */
 @theme {
-  --color-paper: #f8f6f1;
-  --color-surface: #fdfcf9;
+  --color-paper: #f1f4f5;
+  --color-surface: #fafbfb;
   --color-raised: #ffffff;
-  --color-sunken: #eeece6;
-  --color-hairline: #e2ded5;
-  --color-line: #bdb8ae;
-  --color-ink: #202125;
-  --color-ink-2: #4d5057;
-  --color-ink-3: #61636a;
-  --color-ink-4: #68696f;
+  --color-sunken: #e7edf1;
+  --color-hairline: #c7d2da;
+  --color-line: #a3b3c0;
+  --color-ink: #192634;
+  --color-ink-2: #415462;
+  --color-ink-3: #54636f;
+  --color-ink-4: #5e6c78;
   /* Text on an ink fill (the primary button's label) and on a moss fill (the approve button's). Both fills are
      light on night, so there these turn to the night ground. */
-  --color-on-ink: var(--color-paper);
+  --color-on-ink: #fafbfb;
   --color-on-moss: #ffffff;
-  --color-ember: #2463c5;
-  --color-ember-soft: #e4eeff;
-  --color-ember-ink: #00356b;
-  --color-copper: #a64e14;
-  --color-copper-soft: #f9e8d5;
-  --color-copper-ink: #824011;
+  --color-ember: #446785;
+  --color-ember-soft: #e1eaf1;
+  --color-ember-ink: #2f4e69;
+  --color-copper: #974919;
+  --color-copper-soft: #f7eadd;
+  --color-copper-ink: #7a3a12;
   --color-moss: #55701c;
   --color-moss-soft: #eaf0d9;
   --color-moss-ink: #3b5010;
-  --color-slate: #4a5b6e;
-  --color-slate-soft: #e5e9ee;
+  --color-slate: #485c70;
+  --color-slate-soft: #e3e9ee;
   --color-rust: #b4432e;
   --color-rust-soft: #f6e2dc;
 
@@ -52,8 +52,8 @@
   --radius-control: 8px;
   --radius-card: 12px;
 
-  --shadow-float: 0 1px 2px rgb(32 33 37 / 0.05), 0 12px 32px -4px rgb(32 33 37 / 0.14);
-  --shadow-lift: 0 1px 0 rgb(32 33 37 / 0.03), 0 2px 8px -2px rgb(32 33 37 / 0.08);
+  --shadow-float: 0 1px 2px rgb(13 21 28 / 0.05), 0 12px 32px -4px rgb(13 21 28 / 0.14);
+  --shadow-lift: 0 1px 0 rgb(13 21 28 / 0.03), 0 2px 8px -2px rgb(13 21 28 / 0.08);
 
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -64,11 +64,10 @@
  */
 @theme static {
   /*
-   * Night: the navy dark ground of the dashboards and inner pages, and of a dark band (`bg-night`). The /demo film and
-   * story page don't use it. Their casts, dimming, glass and transitions use the warm charcoal `--color-film`, set in
-   * src/components/home/home.css for that page only. See `.night` below for the type and panels that go on night.
+   * Night is the graphite ground of the dashboards and the walkthrough’s dark bands. Only the film hero uses
+   * its own warm charcoal (`--color-film` in src/components/home/home.css).
    */
-  --color-night: #101b2b;
+  --color-night: #18232d;
 
   /*
    * Display sizes, all set in the serif (`font-serif`, weight 400). A page's or a section's own heading is the
@@ -112,16 +111,16 @@
   --text-numeral-lg--letter-spacing: -0.028em;
 
   /* Floor: a band a step below the paper, where a set of raised cards stands (`bg-floor`). */
-  --color-floor: #f0ede6;
+  --color-floor: #e7edf1;
 
   /* Raise: a white card you can act on. The shadow does the border's job, so a raised card has no border. */
-  --shadow-raise: 0 0 0 1px rgb(32 33 37 / 0.07), 0 1px 1px rgb(32 33 37 / 0.03), 0 4px 10px -4px rgb(32 33 37 / 0.1);
+  --shadow-raise: 0 0 0 1px rgb(13 21 28 / 0.07), 0 1px 1px rgb(13 21 28 / 0.03), 0 4px 10px -4px rgb(13 21 28 / 0.1);
   /* The same card under the pointer, when clicking it goes somewhere. */
-  --shadow-raise-hover: 0 0 0 1px rgb(32 33 37 / 0.1), 0 2px 4px rgb(32 33 37 / 0.04), 0 14px 28px -10px rgb(32 33 37 / 0.18);
+  --shadow-raise-hover: 0 0 0 1px rgb(13 21 28 / 0.1), 0 2px 4px rgb(13 21 28 / 0.04), 0 14px 28px -10px rgb(13 21 28 / 0.18);
   /* Well: cut into the surface it is on, for evidence and records. Goes with `bg-sunken`. */
-  --shadow-well: inset 0 1px 2px rgb(32 33 37 / 0.08), inset 0 0 0 1px rgb(32 33 37 / 0.04);
+  --shadow-well: inset 0 1px 2px rgb(13 21 28 / 0.08), inset 0 0 0 1px rgb(13 21 28 / 0.04);
   /* The floor's own top and bottom edge. */
-  --shadow-floor: inset 0 1px 0 rgb(32 33 37 / 0.06), inset 0 -1px 0 rgb(32 33 37 / 0.04);
+  --shadow-floor: inset 0 1px 0 rgb(13 21 28 / 0.06), inset 0 -1px 0 rgb(13 21 28 / 0.04);
 
   /* The corner where the paper sheet comes up over the night ground. The same 28px as the home page's bands. */
   --radius-sheet: 28px;
@@ -153,20 +152,20 @@
 .night,
 html:has(.hv2-full):not([data-bar="page"]) body > header,
 html:has(.hv2-page) body > footer {
-  --color-ink: var(--color-paper);
-  --color-ink-2: #dbe2ec;
-  --color-ink-3: #becada;
-  --color-ink-4: #a6b6cb;
-  --color-hairline: rgb(248 246 241 / 0.12);
-  --color-line: rgb(248 246 241 / 0.22);
+  --color-ink: #f1f4f5;
+  --color-ink-2: #d9e3ea;
+  --color-ink-3: #abc4d7;
+  --color-ink-4: #93adc1;
+  --color-hairline: rgb(171 196 215 / 0.16);
+  --color-line: rgb(171 196 215 / 0.3);
   --color-on-ink: var(--color-night);
   --color-on-moss: var(--color-night);
-  --color-surface: rgb(248 246 241 / 0.055);
-  --color-raised: rgb(248 246 241 / 0.12);
-  --color-sunken: rgb(248 246 241 / 0.08);
-  --color-ember: #83bdff;
-  --color-ember-soft: rgb(36 99 197 / 0.36);
-  --color-ember-ink: #a5d0ff;
+  --color-surface: rgb(171 196 215 / 0.06);
+  --color-raised: rgb(171 196 215 / 0.14);
+  --color-sunken: rgb(171 196 215 / 0.09);
+  --color-ember: #abc4d7;
+  --color-ember-soft: rgb(171 196 215 / 0.2);
+  --color-ember-ink: #cfe0ec;
   --color-copper: #ffb875;
   --color-copper-soft: rgb(255 184 117 / 0.16);
   --color-copper-ink: #ffdab5;

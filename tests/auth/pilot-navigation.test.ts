@@ -5,7 +5,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { type ReactNode, isValidElement } from "react";
+import { createElement, type ReactNode, isValidElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -56,6 +56,9 @@ vi.mock("@/server/ownership", () => ({
   ownerCheckOn: () => false,
 }));
 
+import Home from "../../src/app/page";
+import { HeroFilm } from "../../src/components/home/hero-film";
+import { PilotLogin } from "../../src/components/pilot-login";
 import NewStudent from "../../src/app/student/new/page";
 import NewStartup from "../../src/app/startup/new/page";
 import StudentLayout from "../../src/app/student/[id]/layout";
@@ -98,6 +101,27 @@ beforeEach(() => {
   state.session = { email: "student@yale.edu", role: "students", subjectId: null };
 });
 
+describe("public entry points", () => {
+  it("offers the same demo from sign-in and the film while keeping sign-in separate", () => {
+    const home = renderToStaticMarkup(createElement(Home));
+    const film = renderToStaticMarkup(createElement(HeroFilm, { film: { poster: null, dissolve: 0, shots: [] }, paused: true }));
+    for (const href of ["/login/students", "/login/startups", "/login/ocs", "/privacy", "/demo"]) {
+      expect(home).toContain(`href="${href}"`);
+    }
+    for (const href of ["/demo/student?tab=setup", "/demo/student?tab=work", "/demo/startup?tab=role", "/demo/ocs"]) {
+      for (const page of [home, film]) expect(page).toContain(`href="${href}"`);
+    }
+    expect(film).toContain('href="#how"');
+    expect(film).toContain('href="#runs"');
+  });
+
+  it.each(["students", "startups", "ocs"] as const)("keeps the separate %s sample available", (role) => {
+    const html = renderToStaticMarkup(createElement(PilotLogin, { role }));
+    expect(html).toContain(`href="/sample/${role}"`);
+    expect(html).toContain("separate from the demo");
+  });
+});
+
 describe("first-run setup pages", () => {
   it("shows a new student which account they are using and a way to switch, with no link back to a list", async () => {
     const html = renderToStaticMarkup(await NewStudent());
@@ -137,6 +161,14 @@ describe("first-run setup pages", () => {
     expect(html).toMatch(/work email at <span[^>]*>acme\.co<\/span>/);
     expect(html).not.toMatch(/href="\/startup"/);
     expect(html).not.toMatch(/All startups|passcode/i);
+  });
+
+  it("does not describe the authorized test mailbox as a shared company domain", async () => {
+    const { STARTUP_TEST_EMAIL } = await import("../../src/core/pilot-auth");
+    state.session = { email: STARTUP_TEST_EMAIL, role: "startups", subjectId: null };
+    const html = renderToStaticMarkup(await NewStartup());
+    expect(html).toContain("Only this test account");
+    expect(html).not.toContain("will share this workspace");
   });
 
   it("sends a founder whose domain already has a workspace to it", async () => {

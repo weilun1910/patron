@@ -1,23 +1,23 @@
 # Patron - design guide for the code
 
-For the Yale pilot dashboards and sign-in, use the colours in the "Patron Blue and Copper / Design guide" frame in the "Matching System" Figma file. The older "Patron Blue / Design guide" frame on the "Design guide" page is left as it was, and it shows the blue the film used to sit in. The frame keeps the original Hanken Grotesk and Newsreader type. The app keeps Mallory and Yale 2024 or YaleNew, with the fallbacks listed below. Both use JetBrains Mono for raw data.
+The [Mineral Paper frame](https://www.figma.com/design/IhPwYV5PJPMJDdyG6nArpn/Matching-System?node-id=70-258) in Matching System sets the colours for the pilot, dashboards and walkthrough. The original Blue and Copper and Film Light frames are available for comparison. The app keeps Mallory and Yale 2024 or YaleNew, with the fallbacks listed below. Use JetBrains Mono for raw data.
 
 ## The look
 
-Use charcoal type on warm paper (`#f8f6f1`). Keep the logo Yale Blue and use copper to show which tab is open. Minimal and grown-up. No gradients, no glow, no frosted glass, no emoji, no cartoon shapes.
+Use dark ink on cool paper (`#f1f4f5`). Keep the logo Yale Blue and use copper to show which tab is open. Minimal and grown-up. No gradients, no glow, no frosted glass, no emoji, no cartoon shapes.
 
 Inner pages use "the mix", which Felix chose on 9 Dec 2026. A page opens on the dark ground with its title in white. A paper sheet comes up over it with a round corner. On the paper, the things you can act on are raised cards. The film at the top of the demo has a dark of its own, a warm charcoal, and "The film" below says why.
 
 There are two kinds of page, and the first thing to decide is which one you are building. A page that tells a story (the home page, the privacy page) is grand: each section is its own place with its own ground, a heading large enough to own it and big serif numerals. A page someone works in (everything a student, a founder or the career office opens to get something done) is a tool: a short night header that names where you are, and then a dense working page on the first screen. "Tool pages" below is the rule for those, and most inner pages are tools.
 
 - **Colour** (Tailwind names from `src/app/globals.css`): `paper` is the page, `floor` a step below it, `surface` flat cards, `raised` raised cards, inputs and floating panels, `sunken` wells and hover. `hairline` borders, `line` stronger borders. `ink`, `ink-2`, `ink-3`, `ink-4` for text from strongest to faintest.
-- **Night** (`bg-night`, `#101b2b`) is the dark ground of every dashboard and inner page. The story page at `/demo` has its own film and Mineral Paper colours, described below. Put the class `night` on a dark block and the ink, border and surface tokens re-point to their light-on-dark values, so the same classes work inside it. `day` puts them back for something that stays lit on the dark: a menu, a drawer, a sample screen. Text on an ink fill uses `on-ink` (`text-on-ink`) and text on a moss fill uses `on-moss`. Both turn dark on night, where those fills are the light ones. Don't write `text-paper` or `text-white` for them.
-- Use **blue** (`ember`, `#2463c5`) for links and focus rings. A switch uses it when on and goes back to `line` when off. Use `ember-soft` (`#e4eeff`) behind the selected name in a menu. The darker `ember-ink` (`#00356b`) keeps the words on that background easy to read.
-- **Copper** (`copper`, `#a64e14`) marks the active tab and the current step in the demo. On a dark background it turns apricot (`#ffb875`). Use `copper-soft` (`#f9e8d5`) behind a quote and `copper-ink` (`#824011`) for emphasis on that tint.
-- The sign-in page gives each role a white card with a copper icon and a charcoal label. Hovering or focusing on a role adds a light copper tint. Demo stays separate below the three choices.
+- **Night** (`bg-night`, `#18232d`) is the dark ground of every dashboard and inner page. The story page at `/demo` has its own film and Mineral Paper colours, described below. Put the class `night` on a dark block and the ink, border and surface tokens re-point to their light-on-dark values, so the same classes work inside it. `day` puts them back for something that stays lit on the dark: a menu, a drawer, a sample screen. Text on an ink fill uses `on-ink` (`text-on-ink`) and text on a moss fill uses `on-moss`. Both turn dark on night, where those fills are the light ones. Don't write `text-paper` or `text-white` for them.
+- Use **mineral blue** (`ember`, `#446785`) for links and focus rings. A switch uses it when on and goes back to `line` when off. Use `ember-soft` (`#e1eaf1`) behind the selected name in a menu. The darker `ember-ink` (`#2f4e69`) keeps the words on that background easy to read.
+- **Copper** (`copper`, `#974919`) marks the active tab and the current step in the demo. On a dark background it turns apricot (`#ffb875`). Use `copper-soft` (`#f7eadd`) behind a quote and `copper-ink` (`#7a3a12`) for emphasis on that tint.
+- The sign-in page gives each role a white card with a copper icon and a charcoal label. Hovering or focusing on a role adds a light copper tint. A graphite panel beside the three choices opens the demo without signing in. It moves below the choices on a phone.
 - **Moss** means a student's yes, or evidence Patron read itself. Don't spend it on a status every row shares. If every startup in a list is verified, say so once for the list and mark only the one that isn't. **Slate** means an uploaded document. A **dashed grey outline** means self-described. **Rust** means decline, remove or an error.
 - **Shape**: cards `rounded-card` (12), controls `rounded-control` (8), buttons and chips are pills, and the sheet's corner is `rounded-t-sheet` (28).
-- The **primary button** uses charcoal (`ink`, `#202125`). Keep it to one per screen. On night the pill turns light with dark type. Sign-in and confirmation use the copper `signIn` button. Everything else is `secondary` (outlined) or `quiet`. `approve` (moss) is only for a student saying yes. `danger` (rust text) is for remove and decline.
+- The **primary button** uses dark ink (`ink`, `#192634`). Keep it to one per screen. On night the pill turns light with dark type. Sign-in and confirmation use the copper `signIn` button. Everything else is `secondary` (outlined) or `quiet`. `approve` (moss) is only for a student saying yes. `danger` (rust text) is for remove and decline.
 
 ## Type
 
@@ -67,7 +67,7 @@ Choosing between them: if you can act on it or open it, it is raised. If it is q
 
 ## The film
 
-The story page at `/demo` (the home page in the rest of this guide) opens on Felix's footage, and the footage is warm. Night is a navy. With night around it the footage looked like it was sitting in a blue frame, and Felix said the two tints "just clash so much". So the story page has a dark of its own, `--color-film` (`#1a1611`), a warm charcoal. It is the film swatch in the "Patron Blue and Copper / Design guide" frame.
+The story page at `/demo` (the home page in the rest of this guide) opens on Felix's footage, and the footage is warm. In the original pilot, night was navy. The footage looked like it was sitting in a blue frame, and Felix said the two tints "just clash so much". So the story page has a dark of its own, `--color-film` (`#1a1611`), a warm charcoal. It is the film swatch in the "Patron Blue and Copper / Design guide" frame.
 
 - `--color-film` is set in `src/components/home/home.css` on `html:has(.hv2-page)`. Only the story page has `.hv2-page`, so `/demo/student`, `/demo/startup`, `/demo/ocs` and every signed-in page stay on night.
 - The film panel and the ground behind it use this charcoal. Below the film, the two dark bands use graphite. The film hero has a cool tone of its own, and "The film hero's glass" below covers it.
@@ -82,7 +82,7 @@ This covers the film hero on `/demo`. Felix found saturated blue buttons on the 
 
 - The glass is `--hv2-smoke` (`#131820`). It is 52 percent on the two doors, 58 percent on the picture and 48 percent on the top bar while the bar is over the film. A door under the pointer or the keyboard is `#222932` at 60 percent. The blur is the same as before.
 - The detail colour is `--hv2-mineral` (`#a9c0d4`), a pale mineral blue. The edge of the picture and the hairline under the bar use it at 20 percent. A door's edge uses it at 34 percent, and at 78 percent on hover and focus.
-- A door's person or building icon is mineral. Its arrow is mineral at 70 percent, and at full strength on hover and focus. The small arrows on the three links are mineral too. The words stay white.
+- A door's person or building icon is mineral. Its arrow is mineral at 70 percent, and at full strength on hover and focus. The small arrows on the links are mineral too. The words stay white.
 - A door with keyboard focus also gets a 2px copper outline (`#ffb875`), 2px away from its edge.
 - The film's shade keeps its three gradients and takes `#0e131a`. The lift on the blacks is `#1c2633` at 24 percent. The grade on the footage, its brightness, saturation and blur are the same as before.
 - The glass casts `#06080a` at 60 percent, and white words on the film cast it at 40 percent. The ivory line inside the top of the glass stays.
@@ -91,7 +91,7 @@ This covers the film hero on `/demo`. Felix found saturated blue buttons on the 
 
 ### Mineral Paper below the film
 
-Follow the [Mineral Paper frame](https://www.figma.com/design/IhPwYV5PJPMJDdyG6nArpn/Matching-System?node-id=70-258) for the rest of `/demo`. In `src/components/home/home.css`, the light bands use cool paper (`#f1f4f5`) and mist (`#e7edf1`), with mineral blue links (`#446785`) and copper on the active step. The dark bands and the footer use graphite (`#18232d`). The top bar follows the band underneath it.
+The light bands use the same colours as the dashboards in `src/app/globals.css`. The palette includes cool paper (`#f1f4f5`) and mist (`#e7edf1`), with mineral blue links (`#446785`) and copper on the active step. The dark bands and the footer use graphite (`#18232d`). The top bar follows the band underneath it.
 
 To check it, open `/demo` and scroll from the hero to the end. Do it again at phone width, and once more with reduced motion on, where the film holds on its still.
 

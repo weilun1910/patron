@@ -15,8 +15,8 @@ function hasDashboard(session: PilotSession): boolean {
 export function PilotHeader({ session }: { session: PilotSession | null }) {
   return (
     <header className="border-b border-hairline bg-paper">
-      <div className="mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-4 px-6">
-        <div className="flex items-center gap-4">
+      <div className="mx-auto flex min-h-16 max-w-[1200px] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-3 sm:px-6">
+        <div className="flex shrink-0 items-center gap-4">
           <Link href="/" className="flex items-center gap-2 text-heading font-semibold text-ink" aria-label="Patron home">
             <LogoMark className="size-6" /> Patron
           </Link>

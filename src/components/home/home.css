@@ -92,11 +92,7 @@
  * ========================================================================================================== */
 
 /*
- * The film's dark. The footage is warm, and night (#101b2b, globals.css) is a navy, so beside the footage it reads
- * as a cold blue cast. On this page the dark grounds are the film's own warm charcoal instead: the film panel, the
- * dark bands, the top bar over a dark band, the page's ground and what a panel casts on a band. The film hero is the
- * one place with a cool tone of its own (--hv2-smoke and --hv2-mineral below). Nothing below reads --color-night.
- * The dashboards keep it.
+ * The film keeps its own warm charcoal. The bands below it use the same graphite and paper as the dashboards.
  *
  * It is set on <html> because the top bar and the page's ground sit outside .hv2-page. Only this page has
  * .hv2-page, so no other page gets it. The value is the film swatch in the "Patron Blue and Copper / Design guide"
@@ -109,24 +105,25 @@ html:has(.hv2-page) {
   /*
    * The film hero's two cool tones. The glass over the footage is a smoked blue-black, and its edges, icons and
    * finished steps are a pale mineral blue. Both are used in the hero and in the top bar over the film, and nowhere
-   * else. The page's ground and its dark bands stay the warm charcoal.
+   * else. Below the film the page returns to graphite.
    */
   --hv2-smoke: #131820;
   --hv2-mineral: #a9c0d4;
 }
 /*
- * Type and fills on the film. Night's three greys lean blue to suit the navy, so here they are the paper mixed
+ * Type and fills on the film. Night's three greys lean blue to suit the graphite, so here they are paper mixed
  * toward the film. Each is about as light as the grey it replaces, so nothing gets harder to read. A dark word on a
  * light fill takes the film's charcoal. Copper, the blue of a link and a focus ring, moss, slate and rust keep their
  * night values, and a lit sample (.day) inside puts its own colours back as before.
  *
  * Each selector is one step more specific than the rule in globals.css it sits on top of, so it wins whichever of
  * the two files loads first. Only the page's own dark grounds are matched, so a night block inside a sample screen
- * would still be the dashboard's navy.
+ * would still be the dashboard’s graphite.
  */
-.hv2-page > .night,
-html:has(.hv2-page):has(.hv2-full):not([data-bar="page"]) body > header,
-html:has(.hv2-page) body:has(.hv2-page) > footer {
+.hv2-page > .hv2-full.night,
+html:has(.hv2-page):has(.hv2-full):not([data-bar="page"]):not([data-bar="night"]) body > header {
+  --color-paper: #f8f6f1;
+  --color-ink: var(--color-paper);
   --color-ink-2: color-mix(in srgb, var(--color-paper) 90%, var(--color-film));
   --color-ink-3: color-mix(in srgb, var(--color-paper) 80%, var(--color-film));
   --color-ink-4: color-mix(in srgb, var(--color-paper) 70%, var(--color-film));
@@ -391,7 +388,7 @@ html:has(.hv2-page) body:has(.hv2-page) > footer {
 .hv2-glass-door:focus-visible > span:first-child > svg {
   color: var(--hv2-mineral);
 }
-/* The small arrows on the three links under the doors. */
+/* The small arrows on the links under the doors. */
 .hv2-full a.hv2-on-film > svg {
   color: var(--hv2-mineral);
 }
@@ -821,45 +818,13 @@ html:has(.hv2-page) body > footer {
 }
 
 /* ==========================================================================================================
- * Mineral paper. The look of everything under the film hero in this variant: cool paper and mist for the light
- * bands, near-white panels on blue-grey hairlines, and a soft graphite for the two dark bands. The hero and the
- * bar over the film are not matched by anything here. Colours are from the Figma frame for this variant.
- *
- * It works by setting the kit's colour names again for the bands, so type, chips, bars and buttons follow without
- * a second copy. Each selector is more specific than the .night and .day rules in globals.css it replaces, and this
- * block is last in the file, so it wins over the rules above where the two are equally specific.
+ * Mineral Paper. The pilot now shares the walkthrough’s palette in globals.css. These names keep the thread,
+ * panels and dark bands in step with the shared colours.
  * ========================================================================================================== */
 html:has(.hv2-page) {
-  --hv2-graphite: #18232d;
-  --hv2-mist: #e7edf1;
-  --hv2-link: #446785;
-}
-/* The light bands, every lit sample screen inside any band, and the top bar over a light band. */
-.hv2-page > .hv2-band:not(.night),
-.hv2-page .hv2-band .day,
-html:has(.hv2-page)[data-bar="page"] body > header {
-  --color-paper: #f1f4f5;
-  --color-surface: #fafbfb;
-  --color-raised: #ffffff;
-  --color-sunken: var(--hv2-mist);
-  --color-floor: var(--hv2-mist);
-  --color-hairline: #c7d2da;
-  --color-line: #a3b3c0;
-  --color-ink: #192634;
-  --color-ink-2: #415462;
-  --color-ink-3: #54636f;
-  --color-ink-4: #5e6c78;
-  --color-on-ink: #fafbfb;
-  --color-on-moss: #ffffff;
-  /* Links, the chosen card, a switch that is on and the focus ring are the mineral blue, never a bright blue fill. */
-  --color-ember: var(--hv2-link);
-  --color-ember-soft: #e1eaf1;
-  --color-ember-ink: #2f4e69;
-  --color-copper: #974919;
-  --color-copper-soft: #f7eadd;
-  --color-copper-ink: #7a3a12;
-  --color-slate: #485c70;
-  --color-slate-soft: #e3e9ee;
+  --hv2-graphite: var(--color-night);
+  --hv2-mist: var(--color-floor);
+  --hv2-link: var(--color-ember);
 }
 /* Type with no colour of its own takes the new ink. A lit sample already does (globals.css), below any colour class on it. */
 .hv2-page > .hv2-band:not(.night),
@@ -918,26 +883,7 @@ html:has(.hv2-page)[data-bar="page"] body > header {
   --hv2-step-rail: var(--hv2-link);
 }
 
-/* The two dark bands, the bar over them and the footer: soft graphite, with type and lines in a muted mineral. */
-.hv2-page > .hv2-band-night.night,
-html:has(.hv2-page):has(.hv2-full)[data-bar="night"] body > header,
-html:has(.hv2-page) body:has(.hv2-page) > footer {
-  --color-ink: #f1f4f5;
-  --color-ink-2: #d9e3ea;
-  --color-ink-3: #abc4d7;
-  --color-ink-4: #93adc1;
-  --color-hairline: rgb(171 196 215 / 0.16);
-  --color-line: rgb(171 196 215 / 0.3);
-  --color-on-ink: var(--hv2-graphite);
-  --color-on-moss: var(--hv2-graphite);
-  --color-surface: rgb(171 196 215 / 0.06);
-  --color-raised: rgb(171 196 215 / 0.14);
-  --color-sunken: rgb(171 196 215 / 0.09);
-  --color-ember: #abc4d7;
-  --color-ember-soft: rgb(171 196 215 / 0.2);
-  --color-ember-ink: #cfe0ec;
-  --color-copper: #ffb875;
-}
+/* The dark bands, the bar and footer inherit their text and surfaces from the shared night tokens. */
 .hv2-page > .hv2-band-night {
   background: var(--hv2-graphite);
 }
