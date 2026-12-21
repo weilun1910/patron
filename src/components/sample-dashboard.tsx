@@ -9,6 +9,7 @@ import { Answer, Funnel, Split, StartupTable } from "@/components/ocs/parts";
 import { PreviewCard } from "@/components/student/preview-card";
 import { SampleProfileExplorer } from "@/components/home/sample-profile-explorer";
 import { Button, TextInput } from "@/components/ui";
+import { proposalLabel } from "@/components/scheduling/proposal";
 import { CANDIDATES, STARTUP } from "@/components/home/sample";
 import { sampleHidden, sampleProfile } from "@/components/home/sample-profile-model";
 import { RoleQualities } from "@/components/sample-startup/role-qualities";
@@ -76,6 +77,37 @@ function JaneCard({ state, anonymousOnly = false }: { state: SampleState; anonym
   />;
 }
 
+function SampleStudentIntro({ state, save, candidateId }: {
+  state: DashboardState;
+  save: (patch: Partial<DashboardState>) => void;
+  candidateId?: string;
+}) {
+  const id = CANDIDATES.find((c) => c.id === candidateId)?.id ?? "c1";
+  const edits = startupEdits(state);
+  const decision = edits.decisions[id];
+  const update = (patch: Partial<NonNullable<typeof decision>>) => {
+    const decisions = { ...edits.decisions, [id]: { ...decision, ...patch } };
+    save({ startupEdits: { ...edits, decisions }, ...(id === "c1" && patch.intro ? { intro: patch.intro } : {}) });
+  };
+  const proposal = decision?.intro === "approved" ? decision.schedule : null;
+  return <Panel title="Introduction requests" hint="You choose whether to share your identity. Private founder feedback is never shown here.">
+    {decision?.intro ? <>
+      <p className="text-body">{STARTUP.name} - {state.roleTitle}</p>
+      <p className="mt-2 text-small text-ink-2">Status: {decision.intro}</p>
+      {decision.intro === "requested" && <div className="mt-4 flex flex-wrap gap-2">
+        <Button variant="approve" onClick={() => update({ intro: "approved" })}>Approve intro</Button>
+        <Button onClick={() => update({ intro: "declined" })}>Decline</Button>
+      </div>}
+      {proposal && <div className="mt-4 rounded-card border border-line p-4">
+        <p className="font-semibold text-ink">Interview {proposal.status === "accepted" ? "confirmed" : "proposed"}</p>
+        <p className="mt-1 text-small text-ink-2">{proposalLabel(proposal)} · 30 minutes</p>
+        {proposal.status === "proposed" && <Button onClick={() => update({ schedule: { ...proposal, status: "accepted" } })}>Accept time</Button>}
+      </div>}
+      {decision.intro === "approved" && !proposal && <p className="mt-3 text-small text-ink-2">The startup can now propose a conversation time.</p>}
+    </> : <p className="text-small text-ink-2">No introduction request yet.</p>}
+  </Panel>;
+}
+
 export function SampleDashboard({ role, tab, candidateId }: { role: PilotRole; tab: string; candidateId?: string }) {
   const stored = useSyncExternalStore(subscribe, snapshot, () => initial);
   let state: DashboardState = INITIAL_SAMPLE;
@@ -87,7 +119,7 @@ export function SampleDashboard({ role, tab, candidateId }: { role: PilotRole; t
     </Link>)}
   </nav>;
   return <main>
-    <Strip title={role === "students" ? "Jane Doe" : role === "startups" ? STARTUP.name : "Yale OCS"}
+    <Strip title={role === "students" ? (tab === "intros" && candidateId && candidateId !== "c1" ? CANDIDATES.find((c) => c.id === candidateId)?.alias ?? "Jane Doe" : "Jane Doe") : role === "startups" ? STARTUP.name : "Yale OCS"}
       line={`Fictional sample - ${SAMPLE_EMAILS[role]}. Changes stay in this browser.`} nav={nav} />
     <Board>
       {role === "students" && tab === "work" && <>
@@ -112,14 +144,7 @@ export function SampleDashboard({ role, tab, candidateId }: { role: PilotRole; t
           </form>} />
       </>}
       {role === "students" && tab === "preview" && (state.published ? <JaneCard state={state} /> : <p className="text-body text-ink-2">Your profile is not published.</p>)}
-      {role === "students" && tab === "intros" && <Panel title="Introduction requests" hint="Jane can choose whether to share her identity.">
-        <p className="text-body">{STARTUP.name} - {state.roleTitle}</p>
-        <p className="mt-2 text-small text-ink-2">Status: {state.intro}</p>
-        {state.intro === "requested" && <div className="mt-4 flex flex-wrap gap-2">
-          <Button variant="approve" onClick={() => save({ intro: "approved" })}>Approve intro</Button>
-          <Button onClick={() => save({ intro: "declined" })}>Decline</Button>
-        </div>}
-      </Panel>}
+      {role === "students" && tab === "intros" && <SampleStudentIntro state={state} save={save} candidateId={candidateId} />}
       {role === "students" && tab === "preferences" && <Panel title="What you want next">
         <label className="flex flex-col gap-2 text-small font-medium">Open to
           <select className="rounded-control border border-line bg-raised px-3 py-2" value={state.openTo} onChange={(e) => save({ openTo: e.target.value })}>

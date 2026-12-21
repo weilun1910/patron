@@ -9,6 +9,8 @@ import { IconArrowRight } from "@/components/icons";
 import { Button, LEVEL_WORD, LevelBar, TextArea, TextInput } from "@/components/ui";
 import type { FitLevel } from "@/core/types";
 import { QualityControls } from "./quality-controls";
+import { ProposalForm } from "../scheduling/proposal-form";
+import { proposalLabel } from "../scheduling/proposal";
 import { INITIAL_DESCRIPTION, INITIAL_QUALITIES, qualitiesFromDescription, restoreRecordedQualities, scoringRequirements, startupShortlist, type StartupEdits } from "./model";
 
 export type DashboardState = SampleState & { startupEdits?: StartupEdits };
@@ -82,6 +84,12 @@ export function SampleStartupWorkspace({ state, save, candidateId }: { state: Da
               onClick={() => decide(candidate.id, { verdict: "interview", intro: "requested" })}>Request intro</Button>}
           {edits.decisions[candidate.id]?.intro && <p role="status" className="text-small">Intro: {edits.decisions[candidate.id].intro}</p>}
         </div>
+        {edits.decisions[candidate.id]?.verdict === "interview" && !edits.decisions[candidate.id]?.intro && <p className="mt-2 text-small text-ink-2">This is private feedback. Request an intro to notify the candidate.</p>}
+        {edits.decisions[candidate.id]?.intro && <Link className="mt-3 inline-block text-small font-medium text-ink underline" href={`/sample/students?tab=intros&candidate=${candidate.id}`}>Preview candidate view</Link>}
+        {edits.decisions[candidate.id]?.intro === "approved" && <>
+          {edits.decisions[candidate.id]?.schedule && <p role="status" className="mt-3 text-small">Interview {edits.decisions[candidate.id].schedule!.status} for {proposalLabel(edits.decisions[candidate.id].schedule!)}.</p>}
+          <ProposalForm role={state.roleTitle} onPropose={(schedule) => decide(candidate.id, { schedule })} />
+        </>}
         {edits.decisions[candidate.id]?.verdict && <p role="status" className="mt-2 text-small text-ink-2">Your decision: {edits.decisions[candidate.id].verdict === "interview" ? "Would interview" : "Passed"}</p>}
         <h3 className="mt-6 border-t border-hairline pt-5 font-semibold text-ink">Why Patron sent them</h3>
         {candidate.why.map((line) => <div key={line.text} className="mt-3 border-b border-hairline pb-3">

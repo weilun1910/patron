@@ -1,10 +1,11 @@
+import type { InterviewProposal } from "@/components/scheduling/proposal";
 import type { Requirement } from "@/core/types";
 import { runSample } from "@/components/home/walkthrough";
 import { CANDIDATES, POST_LINES, REQUIREMENTS } from "@/components/home/sample";
 
 export type Priority = "not_required" | "nice" | "required" | "must";
 export type Quality = { id: string; text: string; priority: Priority; weight: number };
-export type CandidateDecision = { verdict?: "interview" | "pass"; intro?: "requested" | "approved" | "declined" };
+export type CandidateDecision = { verdict?: "interview" | "pass"; intro?: "requested" | "approved" | "declined"; schedule?: InterviewProposal };
 export type StartupEdits = {
   description: string;
   qualities: Quality[];
