@@ -134,3 +134,6 @@ The same player can play a saved profile build anywhere, with no database, so a 
 On Felix's laptop the admin page is open. Online it only exists when he sets an admin passcode on Vercel, and it asks for that passcode once per browser.
 
 Online, Felix can open any profile or startup with edit rights from its admin page, to fix something for someone. Each time is logged, and it lasts two hours.
+
+Local development can capture verification links in a development inbox
+for testing. This mode sends no email and is unavailable in production.

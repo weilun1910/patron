@@ -436,3 +436,8 @@ The admin side:
 - **`npm run record -- <studentId or runId> --out <file>`** (`scripts/record.ts`) writes a finished profile build or re-check to a file for `RunPlayer` to play with no database. It refuses a run that hasn't finished, and it refuses a search in its admin form, because that holds evidence for people who never made the shortlist. With `--public` it writes the narrow public form (`src/core/public-recording.ts`): a sample student's profile build, or a search by run id or role id whose startup and whole pool are samples, with people renamed "Candidate A" in the data itself. A real student's profile build needs `--allow-real` as well. A search has no such override. No real student's recording is kept in the repo.
 
 What a search shows live. Since 9 Dec 2026 a search saves each person's levels and cited evidence as soon as their judge returns (`saveJudgement` in `src/match/run.ts`, one short transaction that checks the run is still running and still holds its lease). So the Live tab shows a running search's threads and quotes as they arrive. The ranks and the shortlist are written in one transaction at the end, which replaces the rows saved on the way. Progress events still carry only aliases, counts and scores, because founders poll the same events route.
+
+For local development, an opt-in verification inbox captures single-use
+links under the ignored `data/dev-inbox` directory. It requires development
+mode, a loopback app origin and a loopback database. See
+[pilot sign-in](pilot-sign-in.md) for the local-only security restrictions.

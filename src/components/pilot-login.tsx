@@ -12,6 +12,7 @@ export function PilotLogin({ role, mode = "signin" }: { role: PilotRole; mode?: 
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   const [sent, setSent] = useState(false);
+  const [localInbox, setLocalInbox] = useState(false);
   const [busy, setBusy] = useState(false);
   const [passwordMode, setPasswordMode] = useState(mode === "signin" && role !== "ocs");
   const [password, setPassword] = useState("");
@@ -28,6 +29,7 @@ export function PilotLogin({ role, mode = "signin" }: { role: PilotRole; mode?: 
       return;
     }
     setBusy(true);
+    setLocalInbox(false);
     setMessage("");
     setSent(false);
     try {
@@ -41,6 +43,7 @@ export function PilotLogin({ role, mode = "signin" }: { role: PilotRole; mode?: 
       }
       setMessage(data.message || "Sign-in is temporarily unavailable.");
       setSent(res.ok);
+      setLocalInbox(data.localInbox === true);
     } catch { setMessage("Sign-in is temporarily unavailable. Try again later."); }
     finally { setBusy(false); }
   }
@@ -57,6 +60,7 @@ export function PilotLogin({ role, mode = "signin" }: { role: PilotRole; mode?: 
         onClick={() => { setPasswordMode(!passwordMode); setMessage(""); setSent(false); }}>
         {passwordMode ? "Use an email link instead" : "Sign in with a password"}
       </button>}
+      {localInbox && <Link href="/dev-inbox" className="block text-small font-medium text-ink underline">Open local inbox</Link>}
       {message ? <p role="status" className={sent ? "text-small text-moss-ink" : "text-small text-rust"}>{message}</p> : null}
       <p className="border-t border-hairline pt-4 text-small text-ink-2">
         Exploring Patron? <Link href={`/sample/${role}`} className="font-medium text-ink underline">Try {SAMPLE_EMAILS[role]}</Link>. This opens fictional sample data without email.

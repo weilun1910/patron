@@ -5,6 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { db, ready } from "@/db/client";
 import { pilotChallenges, pilotSessions, pilotPasswords, pilotLoginLimits, pilotStartupAccounts, startups, students } from "@/db/schema";
 import { hashPassword, validPassword, verifyPassword } from "@/core/passwords";
+import { captureDevMessage, localInboxEnabled, removeDevMessage } from "@/server/dev-inbox";
 import { appOrigin, emailForRole, isStartupTestEmail, LINK_MINUTES, newToken, PILOT_COOKIE, pilotRole, roleAllowed, SESSION_SECONDS, tokenHash, validToken, type PilotRole } from "@/core/pilot-auth";
 
 export type PilotSession = { email: string; role: PilotRole; subjectId: string | null };
@@ -74,7 +75,7 @@ export function dashboardPath(session: Pick<PilotSession, "role" | "subjectId">)
   return "/ocs";
 }
 
-export async function requestPilotLink(emailInput: unknown, roleInput: unknown): Promise<{ status: number; message: string }> {
+export async function requestPilotLink(emailInput: unknown, roleInput: unknown, host: string | null = null): Promise<{ status: number; message: string }> {
   const role = pilotRole(roleInput);
   if (!role) return { status: 400, message: "Choose a valid sign-in role." };
   const email = emailForRole(role, emailInput);
@@ -83,7 +84,8 @@ export async function requestPilotLink(emailInput: unknown, roleInput: unknown):
   const origin = appOrigin();
   const key = process.env.RESEND_API_KEY;
   const from = process.env.PATRON_AUTH_FROM;
-  if (!origin || !key || !from) return { status: 503, message: "Email sign-in is not configured yet. Contact the pilot administrator." };
+  const localInbox = localInboxEnabled(host);
+  if (!origin || (!localInbox && (!key || !from))) return { status: 503, message: "Email sign-in is not configured yet. Contact the pilot administrator." };
   try { await subjectFor(role, email); }
   catch { return { status: 403, message: "This invitation needs help from the pilot administrator." }; }
   const token = newToken();
@@ -102,6 +104,10 @@ export async function requestPilotLink(emailInput: unknown, roleInput: unknown):
   });
   if (!allowed) return { status: 429, message: "Please wait a minute before requesting another link." };
   try {
+    if (localInbox) {
+      await captureDevMessage(email, role, token);
+      return { status: 200, message: "Verification link captured in the local inbox. It expires in 15 minutes." };
+    }
     const result = await fetch("https://api.resend.com/emails", {
       method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({ from, to: [email], subject: "Your Patron sign-in link", text: `Open this link to sign in to Patron as ${role}. It expires in ${LINK_MINUTES} minutes.\n\n${origin}/login/verify#${token}\n\nIf you did not request it, ignore this email.` }),
@@ -134,6 +140,8 @@ export async function consumePilotLink(token: unknown): Promise<{ token: string;
     return true;
   });
   if (!consumed) return null;
+  const origin = appOrigin();
+  if (origin && localInboxEnabled(new URL(origin).host)) await removeDevMessage(hash);
   const [password] = role === "ocs" ? [] : await db.select({ email: pilotPasswords.email }).from(pilotPasswords)
     .where(and(eq(pilotPasswords.email, challenge.email), eq(pilotPasswords.role, role))).limit(1);
   return { token: sessionToken, path: role !== "ocs" && !password ? "/account/password" : dashboardPath({ role, subjectId }) };

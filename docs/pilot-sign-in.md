@@ -46,3 +46,20 @@ For a local app on port 3100, set `PATRON_APP_URL=http://127.0.0.1:3100` and `DA
 For local testing, set the same variables in `.env.local` with `PATRON_APP_URL=http://localhost:3000`, start Postgres, and run `npm run db:push` and `npm run dev`. Real email delivery still requires a configured provider. Existing Gemini and storage settings remain necessary for their respective dashboard workflows.
 
 The old browser edit links, passcode entry and admin routes cannot grant access in the pilot. The public demo does not expose real profile data or run live dashboard workflows.
+
+## Local verification inbox
+
+For local testing without a sending domain, set `PATRON_DEV_INBOX=1` in
+`.env.local`. Use a loopback `PATRON_APP_URL` and a loopback Postgres
+`DATABASE_URL`. Run the development server bound to loopback, for example
+
+```bash
+npx next dev -H 127.0.0.1 -p 3100
+```
+
+Request a sign-in link and select **Open local inbox**, or visit
+`http://127.0.0.1:3100/dev-inbox`. Links are single-use and expire after
+15 minutes. No email is delivered. Anyone who can access this local server
+can use the links, so never expose it to a network or use a real shared
+database. The inbox is disabled outside development and requires loopback
+app and database URLs. Remove the flag and restart to return to Resend.
