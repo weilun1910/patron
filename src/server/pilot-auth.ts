@@ -3,8 +3,9 @@ import { and, eq, gt, isNull, sql } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { db, ready } from "@/db/client";
-import { pilotChallenges, pilotSessions, startups, students } from "@/db/schema";
-import { appOrigin, emailForRole, LINK_MINUTES, newToken, PILOT_COOKIE, pilotRole, roleAllowed, SESSION_SECONDS, tokenHash, validToken, type PilotRole } from "@/core/pilot-auth";
+import { pilotChallenges, pilotSessions, pilotPasswords, pilotLoginLimits, pilotStartupAccounts, startups, students } from "@/db/schema";
+import { hashPassword, validPassword, verifyPassword } from "@/core/passwords";
+import { appOrigin, emailForRole, isStartupTestEmail, LINK_MINUTES, newToken, PILOT_COOKIE, pilotRole, roleAllowed, SESSION_SECONDS, tokenHash, validToken, type PilotRole } from "@/core/pilot-auth";
 
 export type PilotSession = { email: string; role: PilotRole; subjectId: string | null };
 
@@ -18,6 +19,14 @@ async function subjectFor(role: PilotRole, email: string, reader: Pick<typeof db
       .where(and(sql`lower(${students.email}) = ${email}`, eq(students.isSample, false))).limit(2);
     if (rows.length > 1 || rows[0]?.removedAt) throw new Error("Your profile needs help from the pilot administrator.");
     return rows[0]?.id ?? null;
+  }
+  // A consumer mailbox cannot establish a company domain. The test account owns only its mapped workspace.
+  if (isStartupTestEmail(email)) {
+    const [row] = await reader.select({ id: startups.id }).from(pilotStartupAccounts)
+      .innerJoin(startups, eq(startups.id, pilotStartupAccounts.startupId))
+      .where(and(eq(pilotStartupAccounts.email, email), eq(startups.isSample, false),
+        isNull(startups.sampleOf), isNull(startups.removedAt))).limit(1);
+    return row?.id ?? null;
   }
   const domain = email.split("@")[1];
   const rows = await reader.select({ id: startups.id }).from(startups)
@@ -124,7 +133,10 @@ export async function consumePilotLink(token: unknown): Promise<{ token: string;
     await tx.insert(pilotSessions).values({ tokenHash: tokenHash(sessionToken), email: challenge.email, role, expiresAt: new Date(Date.now() + SESSION_SECONDS * 1000) });
     return true;
   });
-  return consumed ? { token: sessionToken, path: dashboardPath({ role, subjectId }) } : null;
+  if (!consumed) return null;
+  const [password] = role === "ocs" ? [] : await db.select({ email: pilotPasswords.email }).from(pilotPasswords)
+    .where(and(eq(pilotPasswords.email, challenge.email), eq(pilotPasswords.role, role))).limit(1);
+  return { token: sessionToken, path: role !== "ocs" && !password ? "/account/password" : dashboardPath({ role, subjectId }) };
 }
 
 export async function endPilotSession(): Promise<void> {
@@ -136,10 +148,60 @@ export async function endPilotSession(): Promise<void> {
 export async function createPilotWorkspace<T extends { id: string }>(role: "students" | "startups", create: (email: string, writer: Pick<typeof db, "insert">) => Promise<T>): Promise<T | { id: string }> {
   const session = await actionRole(role);
   return db.transaction(async (tx) => {
-    const workspaceKey = role === "startups" ? session.email.split("@")[1] : session.email;
+    const workspaceKey = role === "startups" && !isStartupTestEmail(session.email) ? session.email.split("@")[1] : session.email;
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`patron-workspace:${role}:${workspaceKey}`}))`);
     const existing = await subjectFor(role, session.email, tx);
     if (existing) return { id: existing };
-    return create(session.email, tx);
+    const created = await create(session.email, tx);
+    if (role === "startups" && isStartupTestEmail(session.email)) {
+      await tx.insert(pilotStartupAccounts).values({ email: session.email, startupId: created.id });
+    }
+    return created;
   });
+}
+
+/** A verified inbox can set its first password. Existing passwords cannot be overwritten here. */
+export async function setPilotPassword(session: PilotSession, password: unknown): Promise<string> {
+  if (session.role === "ocs" || !roleAllowed(session.role, session.email) || !validPassword(password)) {
+    throw new Error("Use a password between 12 and 128 characters.");
+  }
+  const passwordHash = await hashPassword(password);
+  const rows = await db.insert(pilotPasswords).values({ email: session.email, role: session.role, passwordHash })
+    .onConflictDoNothing().returning({ email: pilotPasswords.email });
+  if (!rows.length) throw new Error("A password is already set. Sign in with that password.");
+  return dashboardPath(session);
+}
+
+/** Limit password attempts across processes before doing expensive password work. */
+async function allowPasswordAttempt(email: string): Promise<boolean> {
+  const keys = [`email:${tokenHash(email)}`, "global"];
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('patron-password-attempts'))`);
+    const now = new Date();
+    for (const key of keys) {
+      const [row] = await tx.select().from(pilotLoginLimits).where(eq(pilotLoginLimits.key, key)).limit(1);
+      const expired = !row || now.getTime() - row.windowStart.getTime() >= 15 * 60_000;
+      if (!expired && row.count >= (key === "global" ? 500 : 10)) return false;
+      await tx.insert(pilotLoginLimits).values({ key, count: expired ? 1 : row.count + 1, windowStart: expired ? now : row.windowStart })
+        .onConflictDoUpdate({ target: pilotLoginLimits.key, set: { count: expired ? 1 : row.count + 1, windowStart: expired ? now : row.windowStart } });
+    }
+    return true;
+  });
+}
+
+export async function passwordSignIn(roleInput: unknown, emailInput: unknown, password: unknown): Promise<{ token: string; path: string } | null> {
+  const role = pilotRole(roleInput);
+  if (!role || role === "ocs") return null;
+  const email = emailForRole(role, emailInput);
+  if (!email || !roleAllowed(role, email) || !validPassword(password)) return null;
+  await ready();
+  if (!await allowPasswordAttempt(email)) return null;
+  const [row] = await db.select().from(pilotPasswords).where(and(eq(pilotPasswords.email, email), eq(pilotPasswords.role, role))).limit(1);
+  // Run the same derivation for an unknown account to avoid exposing registration by timing.
+  const dummy = `scrypt-v1:${"0".repeat(32)}:${"0".repeat(128)}`;
+  if (!await verifyPassword(password, row?.passwordHash ?? dummy) || !row) return null;
+  const subjectId = await subjectFor(role, email);
+  const token = newToken();
+  await db.insert(pilotSessions).values({ tokenHash: tokenHash(token), email, role, expiresAt: new Date(Date.now() + SESSION_SECONDS * 1000) });
+  return { token, path: dashboardPath({ role, subjectId }) };
 }

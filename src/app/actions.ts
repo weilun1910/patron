@@ -46,6 +46,7 @@ export const setAutoApplyAction = unwrap(server.setAutoApplyAction);
 export const resolveSuggestionAction = unwrap(server.resolveSuggestionAction);
 export const getEvidenceDetailAction = unwrap(server.getEvidenceDetailAction);
 export const respondToIntroAction = unwrap(server.respondToIntroAction);
+export const simulateSampleIntroAction = unwrap(server.simulateSampleIntroAction);
 export const withdrawFromStartupAction = unwrap(server.withdrawFromStartupAction);
 export const submitCheckInAction = unwrap(server.submitCheckInAction);
 export const createStartupAction = unwrap(server.createStartupAction);

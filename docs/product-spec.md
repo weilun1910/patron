@@ -8,6 +8,8 @@ The public landing page offers Students, Startups and OCS in that order, with a 
 
 The startup sample dashboard opens each shortlisted profile for review. Founders can approve someone for an interview or request an intro from the profile. A student's approval still controls when their name appears. The role description produces sample qualities with priority and importance controls on What Patron learned. Startup sign-up uses a company email verification link to reach workspace setup. The shortlist updates from those choices. Changes stay in the browser.
 
+Students and startups verify their email and set a password. A new workspace starts with the person's own details and work or role postings. Verified company colleagues share a workspace by exact email domain. The designated Gmail test mailbox has its own workspace. Fictional student recommendations carry the Sample tag and can be used to simulate an intro.
+
 ## What Patron is
 
 Patron matches Yale students with early-stage startups based on what students have actually built, not what their resume says. To a founder, each intro should feel as trustworthy as a referral. To a student, it gets them in front of someone who is hiring, which a job list can't do.

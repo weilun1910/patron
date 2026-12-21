@@ -84,6 +84,8 @@ export interface FounderFeedbackView {
 }
 
 export interface FounderCandidate {
+  /** Fictional profiles are labeled even before the identity is revealed. */
+  sample?: boolean;
   id: string;
   matchRunId: string;
   roleId: string;

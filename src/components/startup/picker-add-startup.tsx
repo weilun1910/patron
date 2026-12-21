@@ -44,7 +44,7 @@ export function AddStartupForm({ verifiedDomain }: { verifiedDomain: string }) {
   const [website, setWebsite] = useState("");
   const domain = verifiedDomain;
   const [oneLiner, setOneLiner] = useState("");
-  const [stage, setStage] = useState<Stage>("seed");
+  const [stage, setStage] = useState<Stage | "">("");
   const [headcount, setHeadcount] = useState("");
   const [industry, setIndustry] = useState("");
   const [problems, setProblems] = useState<Record<string, string>>({});
@@ -62,8 +62,9 @@ export function AddStartupForm({ verifiedDomain }: { verifiedDomain: string }) {
     if (oneLiner.trim().length < 8) next.oneLiner = "Say what you do in a few words.";
     if (count !== null && (!Number.isInteger(count) || count < 1 || count > 100000)) next.headcount = "Use a whole number, like 12.";
     if (!industry.trim()) next.industry = "Add an industry, like fintech or dev tools.";
+    if (!stage) next.stage = "Choose your company's stage.";
     setProblems(next);
-    if (Object.keys(next).length) return;
+    if (Object.keys(next).length || !stage) return;
     act(
       () => createStartupAction({ name: name.trim(), domain: d, oneLiner: oneLiner.trim(), stage, headcount: count, industry: industry.trim(), website: site ?? undefined }),
       (startup) => {
@@ -105,7 +106,8 @@ export function AddStartupForm({ verifiedDomain }: { verifiedDomain: string }) {
         <div>
           <p className="text-small font-medium text-ink">Stage</p>
           <div className="-mx-1 mt-0.5 overflow-x-auto p-1">
-            <Segmented label="Stage" value={stage} onChange={setStage} options={STAGES} />
+            <Segmented<Stage | ""> label="Stage" value={stage} onChange={setStage} options={STAGES} />
+            {problem("stage")}
           </div>
         </div>
         <div className="grid gap-5 sm:grid-cols-[160px_1fr]">

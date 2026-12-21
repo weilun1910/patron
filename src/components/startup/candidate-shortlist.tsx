@@ -15,8 +15,8 @@ import { IconArrowUpRight, IconCheck, IconClock, IconDashedCircle, IconLock, Ico
 import { PRIVATE_NO_LINK, PRIVATE_TRUST_NOTE } from "@/core/private-copy";
 import type { EvidencePreview, FitLevel, Requirement } from "@/core/types";
 import type { FounderCandidate } from "@/match/views";
-import { requestIntroAction, submitFeedbackAction } from "@/app/actions";
-import { Button, LEVEL_WORD, LevelBar, Pill, TextArea, TrustChip, buttonClass, cx, plural } from "../ui";
+import { requestIntroAction, simulateSampleIntroAction, submitFeedbackAction } from "@/app/actions";
+import { Button, LEVEL_WORD, LevelBar, Pill, SampleTag, TextArea, TrustChip, buttonClass, cx, plural } from "../ui";
 import { ErrorNote, Reveal, arrive, settle, useAct, leave } from "../ui-client";
 import { Arrive, CardFoot, Mark, Raised, Statement, Well, raisedClass } from "../kit";
 import { ReasonResult } from "./note-card";
@@ -74,6 +74,7 @@ export function CandidateShortlist({
                   )}
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold text-ink">{c.revealed ? c.revealed.name : c.alias}</span>
+                    {c.sample && <SampleTag />}
                     <IntroWord c={c} />
                   </span>
                 </span>
@@ -144,7 +145,7 @@ function CandidateDetail({ c, requirements, startupId }: { c: FounderCandidate; 
           <div className="flex min-w-0 items-center gap-4">
             <RevealFace locked={!rev} name={rev?.name ?? ""} photo={rev?.photo} size={64} />
             <div className="min-w-0">
-              <p className="text-small font-medium text-ink-3">{c.alias}</p>
+              <p className="flex items-center gap-2 text-small font-medium text-ink-3">{c.alias} {c.sample && <SampleTag />}</p>
               <div className="mt-0.5 text-heading font-semibold text-ink">
                 <Reveal locked={!rev} width={184}>
                   {rev?.name}
@@ -382,7 +383,11 @@ function IntroPanel({ c, first, startupId }: { c: FounderCandidate; first: strin
           <IconClock className="-ml-0.5 size-3.5" />
           Waiting for their reply
         </Pill>
-        <p className="mt-2 text-label text-ink-3">They can see your company, the role and what caught your eye. Their name appears here if they say yes.</p>
+        {c.sample ? <>
+          <p className="mt-2 text-label text-ink-3">This is a fictional student. You can simulate their approval to explore the intro flow.</p>
+          <Button className="mt-3" disabled={busy} onClick={() => act(() => simulateSampleIntroAction(c.intro!.id))}>Simulate sample approval</Button>
+          <ErrorNote>{error}</ErrorNote>
+        </> : <p className="mt-2 text-label text-ink-3">They can see your company, the role and what caught your eye. Their name appears here if they say yes.</p>}
       </>
     );
   } else if (status === "declined") {

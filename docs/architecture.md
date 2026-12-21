@@ -12,6 +12,8 @@ The public `/sample/startups` dashboard uses browser storage through `src/compon
 
 The startup sign-up page at `/signup/startups` uses the existing pilot email-link request and verification flow. A verified startup email opens workspace setup or the existing domain workspace. The sample role controls live on the learned tab and save to browser storage.
 
+Students and startups verify their email with a single-use link, then set a salted scrypt password. Password sign-in has database-backed attempt limits. Company sessions resolve by exact email domain. The one allowed Gmail test mailbox resolves through `pilot_startup_accounts` instead. Fictional fixture sources can be staged unpublished, then built with the existing profile pipeline and published for matching. Sample intro approval can be simulated only by the owning startup for a fictional student.
+
 ## The stack
 
 - **Next.js 16** with the App Router, TypeScript, Tailwind and `motion` for animation, on Node 26.

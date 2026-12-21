@@ -396,6 +396,7 @@ export function cardViewFor(
     intro: intro ? { id: intro.id, status: intro.status as Intro["status"], stage: intro.stage as Intro["stage"] } : null,
     unavailable: approved && !published ? PAUSED : null,
   });
+  view.sample = b?.student.isSample === true;
   view.canViewProfile = published && intro?.status === "approved";
   view.sourceNote = note;
   return view;

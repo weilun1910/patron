@@ -6,9 +6,29 @@ The homepage opens the Students, Startups and OCS sign-in pages. The separate `/
 
 Use `jane.doe@yale.edu` for Students, `john.doe@patron.com` for Startups, or `jack.doe@yale.edu` for OCS. Each opens its own fictional sample without sending email. Changes stay in the current browser and can be reset from any sample dashboard. The sample uses the public walkthrough's example work and shortlist. It never grants access to real dashboard routes or data.
 
-For live sign-in, Students and OCS need an exact `@yale.edu` address. OCS also requires approval in the configured list. Startups use a company email. Patron rejects common personal mailbox domains and sends a single-use link to verify inbox control. Domain filtering cannot establish whether a domain belongs to a company. Links expire after 15 minutes and create seven-day sessions.
+For live sign-up, Students use an exact `@yale.edu` address. Startups use a company email. Patron rejects common personal mailbox domains, with one test exception for `opusignotum@gmail.com`. That exception gets its own mailbox-specific workspace. OCS uses the existing approved-email link flow.
 
-A verified company email opens the non-sample workspace with the same domain or can create one. Everyone with a verified address at that domain shares access. Duplicate workspaces for a domain need administrator cleanup. Existing sample profiles and matching logic are unchanged.
+Sign up sends a single-use link that expires after 15 minutes. After opening and confirming the link, set a password of 12 to 128 characters. Later sign-ins use the email and password. An email link remains available from the sign-in screen. Sessions last seven days.
+
+A verified company email opens the non-sample workspace for its exact domain or can create one. Everyone with a verified address at that domain shares access. The first person enters the company details. New students enter their own details and link their work before publishing.
+
+## Fictional students for startup testing
+
+The local database can stage the fictional fixtures without model calls.
+
+```bash
+npm run stage:fictional
+```
+
+Staged profiles remain unpublished until the existing profile pipeline builds them. With `GEMINI_API_KEY` configured, run the following against the same database.
+
+```bash
+npm run seed:fictional
+```
+
+This uses the model and can incur charges. The script selects only fixtures marked `isSample: true` and skips private identity files. Completed profiles are published for matching. Shortlists label fictional candidates as Sample. A startup can simulate approval for a pending fictional intro. Real students must approve their own intros.
+
+For a local app on port 3100, set `PATRON_APP_URL=http://127.0.0.1:3100` and `DATABASE_URL=postgres://patron:patron@127.0.0.1:5433/patron` in the app environment. Set the email provider variables below before testing real delivery.
 
 ## Vercel setup
 
