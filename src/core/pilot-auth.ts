@@ -69,7 +69,12 @@ export const validToken = (token: unknown): token is string => typeof token === 
 
 /** The configured origin is used for links and POST checks, never an untrusted Host header. */
 export function appOrigin(env: Record<string, string | undefined> = process.env): string | null {
-  const raw = env.PATRON_APP_URL || (env.NODE_ENV !== "production" ? "http://localhost:3000" : "");
+  // Vercel supplies the project's production domain at runtime. Never trust the request Host.
+  const vercelDomain = env.VERCEL === "1" && env.VERCEL_ENV === "production"
+    && /^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/i.test(env.VERCEL_PROJECT_PRODUCTION_URL ?? "")
+    ? env.VERCEL_PROJECT_PRODUCTION_URL : null;
+  const raw = env.PATRON_APP_URL || (vercelDomain ? `https://${vercelDomain}` : "")
+    || (env.NODE_ENV !== "production" ? "http://localhost:3000" : "");
   try {
     const u = new URL(raw);
     if (u.username || u.password || u.pathname !== "/" || u.search || u.hash) return null;

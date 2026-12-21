@@ -38,6 +38,11 @@ describe("pilot sign-in policy", () => {
     expect(appOrigin({ NODE_ENV: "production" })).toBeNull();
     expect(appOrigin({ PATRON_APP_URL: "https://patron.example" })).toBe("https://patron.example");
     expect(appOrigin({ PATRON_APP_URL: "https://patron.example/path" })).toBeNull();
+    const vercel = { NODE_ENV: "production", VERCEL: "1", VERCEL_ENV: "production", VERCEL_PROJECT_PRODUCTION_URL: "patron-eta.vercel.app" };
+    expect(appOrigin(vercel)).toBe("https://patron-eta.vercel.app");
+    expect(appOrigin({ ...vercel, PATRON_APP_URL: "https://patron.example" })).toBe("https://patron.example");
+    expect(appOrigin({ ...vercel, VERCEL_ENV: "preview" })).toBeNull();
+    expect(appOrigin({ ...vercel, VERCEL_PROJECT_PRODUCTION_URL: "evil.example/path" })).toBeNull();
   });
 
   it("reserves each fictional sample for its own public view", () => {
