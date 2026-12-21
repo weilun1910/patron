@@ -38,8 +38,6 @@ const WORK_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
 };
 const WORK_WORD: Record<string, string> = { project: "Project", experience: "Experience", writing: "Writing", course: "Coursework" };
 
-const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
-
 export function PreviewCard({
   name,
   email,
@@ -66,11 +64,11 @@ export function PreviewCard({
   const [mode, setMode] = useState<Mode>("before");
   const reduce = useReducedMotion();
   const before = anonymousOnly || mode === "before";
-  const delayAt = (i: number) => Math.min(i, MAX_STEPS) * STEP;
+  const delayAt = (i: number) => reduce ? 0 : Math.min(i, MAX_STEPS) * STEP;
   const workDelay = delayAt(evidence.length + 2);
 
   return (
-    <div>
+    <div className="min-w-0">
       {anonymousOnly ? (
         <p className="text-small text-ink-3">This is what a founder sees, plus reasons written for their role.</p>
       ) : (
@@ -92,22 +90,22 @@ export function PreviewCard({
       )}
 
       {/* The card is the one thing this page is for, so it is the raised surface. */}
-      <Raised as="article" className="relative mt-4 overflow-hidden p-6">
+      <Raised as="article" className="relative mt-4 overflow-hidden p-4 sm:p-6">
         <motion.span aria-hidden className="absolute inset-x-0 top-0 h-[3px] origin-left bg-moss" initial={false} animate={{ scaleX: before ? 0 : 1 }} transition={settle} />
 
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex min-w-0 items-center gap-3.5">
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+          <div className="flex min-w-0 items-center gap-3">
             <RevealFace locked={before} name={name} photo={anonymousOnly ? null : photo} size={40} />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                <Reveal locked={before} width={clamp(name.length * 9, 80, 260)} className="text-heading font-semibold text-ink">
+                <Reveal locked={before} width={118} className="min-w-0 text-heading font-semibold text-ink [overflow-wrap:anywhere]">
                   {name}
                 </Reveal>
                 <span className="text-small text-ink-3">Candidate A</span>
               </div>
               <div className="mt-1.5 flex items-center gap-2 text-small text-ink-2">
                 <IconMail className="size-3.5 shrink-0 text-ink-3" />
-                <Reveal locked={before} width={clamp(email.length * 7, 90, 280)} delay={STEP}>
+                <Reveal locked={before} width={126} delay={delayAt(1)} className="min-w-0 [overflow-wrap:anywhere]">
                   {email}
                 </Reveal>
               </div>
@@ -185,7 +183,7 @@ export function PreviewCard({
               <p className="mt-5 text-small font-semibold text-ink">Work they can open</p>
               <p className="text-label text-ink-3">Your full profile, with every piece of work you left visible.</p>
               <motion.ul
-                className="mt-3 grid gap-2 sm:grid-cols-2"
+                className="mt-3 divide-y divide-hairline border-t border-hairline"
                 initial="hidden"
                 animate="show"
                 variants={{ hidden: {}, show: { transition: { staggerChildren: 0.04, delayChildren: workDelay } } }}
@@ -195,7 +193,7 @@ export function PreviewCard({
                   const body = (
                     <>
                       <Icon className="size-3.5 shrink-0 text-ink-3" />
-                      <span className="min-w-0 flex-1 truncate text-small text-ink">{w.label}</span>
+                      <span className="min-w-0 flex-1 text-small text-ink [overflow-wrap:anywhere]">{w.label}</span>
                       <span className="shrink-0 text-label text-ink-3">{w.private ? "From a private repo" : (WORK_WORD[w.type] ?? "Work")}</span>
                       {w.url ? <IconArrowUpRight className="size-3 shrink-0 text-ink-3" /> : null}
                     </>
@@ -203,11 +201,11 @@ export function PreviewCard({
                   return (
                     <motion.li key={w.id} variants={rise}>
                       {w.url ? (
-                        <a href={w.url} target="_blank" rel="noreferrer" className="flex items-center gap-2.5 rounded-control border border-hairline px-3 py-2 transition-colors hover:border-ink-3 hover:bg-sunken/50">
+                        <a href={w.url} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-2.5 py-2 hover:bg-sunken/50">
                           {body}
                         </a>
                       ) : (
-                        <div className="flex items-center gap-2.5 rounded-control border border-hairline px-3 py-2">{body}</div>
+                        <div className="flex min-h-11 items-center gap-2.5 py-2">{body}</div>
                       )}
                     </motion.li>
                   );
@@ -231,7 +229,7 @@ function LinkSlot({ locked, link, selfDescribed, delay, theirs = false }: { lock
   let opened: React.ReactNode;
   if (link?.url) {
     opened = (
-      <a href={link.url} target="_blank" rel="noreferrer" className="inline-flex max-w-[360px] items-center gap-1 font-medium text-ink underline decoration-line underline-offset-2 transition-colors hover:decoration-ink">
+      <a href={link.url} target="_blank" rel="noreferrer" className="inline-flex max-w-full items-center gap-1 font-medium text-ink underline decoration-line underline-offset-2 transition-colors hover:decoration-ink">
         <span className="truncate">{link.title || "Open the work"}</span>
         <IconArrowUpRight className="size-3 shrink-0" />
       </a>
@@ -245,7 +243,7 @@ function LinkSlot({ locked, link, selfDescribed, delay, theirs = false }: { lock
   if (selfDescribed && !link?.url) return <div className="mt-2 flex min-h-5 items-center text-small">{opened}</div>;
   return (
     <div className="mt-2 flex min-h-5 items-center gap-2.5 text-small">
-      <Reveal locked={locked} width={84} delay={delay}>
+      <Reveal locked={locked} width={84} delay={delay} className={locked ? "shrink-0" : "min-w-0 [overflow-wrap:anywhere]"}>
         {opened}
       </Reveal>
       <AnimatePresence initial={false}>

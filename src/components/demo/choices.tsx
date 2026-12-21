@@ -3,8 +3,9 @@
 import { ACTIVITIES, ACTIVITY_LABEL, ACTIVITY_MAX } from "@/core/activities";
 import { PRACTICE_MAX, practiceLabel } from "@/core/practices";
 import type { Activity } from "@/core/types";
-import { IconCheck, IconPlus, IconArrowUpRight } from "../icons";
-import { Head, Panel } from "../kit/tool";
+import { IconCheck, IconArrowUpRight } from "../icons";
+import { Arrive, Raised } from "../kit";
+import { Head, PanelHead } from "../kit/tool";
 import { PracticeAdd } from "../practice-add";
 import { LinkButton, cx } from "../ui";
 import { Segmented, Toggle } from "../ui-client";
@@ -19,11 +20,11 @@ type Props = { state: DemoState; act: Act };
 export function WorkChoices({ value, onChange, founder = false }: { value: Activity[]; onChange: (value: Activity[]) => void; founder?: boolean }) {
   return (
     <fieldset className="min-w-0">
-      <legend className="text-small font-medium text-ink">
+      <legend className="text-small font-semibold text-ink">
         {founder ? "What will the hire spend most of their time on?" : "What do you want to do more of?"}
-        <span className="ml-2 text-label font-normal text-ink-3">Pick up to three</span>
+        <span className="ml-2 inline-block text-label font-normal text-ink-3">Pick up to three</span>
       </legend>
-      <div className="mt-2 flex flex-wrap gap-1.5">
+      <div className="mt-1 grid grid-cols-2 gap-x-3 sm:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))]">
         {ACTIVITIES.map((id) => {
           const on = value.includes(id);
           return (
@@ -33,10 +34,13 @@ export function WorkChoices({ value, onChange, founder = false }: { value: Activ
               aria-pressed={on}
               disabled={!on && value.length >= ACTIVITY_MAX}
               onClick={() => onChange(on ? value.filter((a) => a !== id) : [...value, id])}
-              className={cx("inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-small font-medium transition-colors disabled:opacity-50",
-                on ? "border-ink bg-raised text-ink" : "border-line text-ink-3 hover:border-ink-3 hover:text-ink-2")}
+              className={cx("group flex min-h-11 min-w-0 items-center gap-2 rounded-sm py-1 text-left text-small disabled:opacity-50",
+                on ? "font-medium text-ink" : "text-ink-2 hover:text-ink")}
             >
-              {on ? <IconCheck className="size-3.5" strokeWidth={2} /> : <IconPlus className="size-3.5" />}
+              <span aria-hidden className={cx("grid size-4 shrink-0 place-items-center rounded-[4px] border",
+                on ? "border-ember bg-ember text-white" : "border-ink-4 group-enabled:group-hover:border-ember")}>
+                {on && <IconCheck className="size-3" strokeWidth={2.5} />}
+              </span>
               {ACTIVITY_LABEL[id]}
             </button>
           );
@@ -53,7 +57,7 @@ export function StudentChoices({ state, act, person }: Props & { person: DemoPer
   return (
     <div className="space-y-5">
       <div>
-        <p className="mb-2 text-small font-medium text-ink">Open to</p>
+        <p className="mb-2 text-small font-semibold text-ink">Open to</p>
         <Segmented label="Open to" value={state.openTo[person]} onChange={(value) => act((s) => setOpenTo(s, person, value))} options={OPEN_TO.map((value) => ({ value, label: value }))} />
       </div>
       {person === "maya" && <WorkChoices value={state.fit.activities} onChange={(activities) => act((s) => updateFit(s, { activities }))} />}
@@ -80,7 +84,7 @@ export function PrivateChoices({ state, act }: Props) {
                   type="button"
                   aria-label={`Remove ${practiceLabel(id)}`}
                   onClick={() => act((s) => updateFit(s, { [key]: s.fit[key].filter((p) => p !== id) }))}
-                  className="mb-2 inline-flex items-center gap-2 rounded-control border border-line px-3 py-2 text-left text-small font-medium hover:border-ink"
+                  className="mb-2 inline-flex min-h-11 items-center gap-2 rounded-control border border-line px-3 py-2 text-left text-small font-medium hover:border-ink"
                 >
                   {practiceLabel(id)} <span aria-hidden>×</span>
                 </button>
@@ -99,30 +103,39 @@ export function PrivateChoices({ state, act }: Props) {
 export function StudentSetup({ state, act }: Props) {
   return (
     <>
-      <Head title="Sample setup" line="Keep Maya’s choices or change a few. Her sample work stays in this browser."
-        aside={<LinkButton variant="primary" href={demoHref("student", "work", "maya")}>View sample profile <IconArrowUpRight className="size-4" /></LinkButton>} />
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title="Which sources can Patron read?" hint="Maya’s sample files are ready. Turn one off to leave its quotes out of her profile.">
-          <ul className="divide-y divide-hairline">
-            {SOURCES.map((source, index) => (
-              <li key={source.id} className="flex items-center justify-between gap-3 py-2.5">
-                <div className="min-w-0">
-                  <p className="break-words text-small font-medium text-ink">{source.label}</p>
-                  <p className="text-label text-ink-3">{["Project README", "Project write-up and seminar study", "Experience and coursework", "In Maya’s words"][index]}</p>
-                </div>
-                <Toggle label={`Allow Patron to read ${source.label}`} on={!state.off.maya.includes(source.id)} onChange={(on) => act((s) => toggleSource(s, "maya", source.id, on))} />
-              </li>
-            ))}
-          </ul>
-        </Panel>
-        <Panel title="What do you want next?" i={1}>
-          <StudentChoices state={state} act={act} person="maya" />
-          <div className="mt-auto flex flex-wrap items-center gap-3 pt-5">
-            <div className="lg:hidden"><LinkButton variant="secondary" href={demoHref("student", "work", "maya")}>Continue to profile</LinkButton></div>
-            <TextLink href={demoHref("student", "preferences", "maya")}>Add private preferences</TextLink>
-          </div>
-        </Panel>
-      </div>
+      <Head
+        title="Sample setup"
+        line="You can change Maya’s choices. Her sample work stays in this browser."
+        aside={<LinkButton className="min-h-11" variant="primary" href={demoHref("student", "work", "maya")}>View sample profile <IconArrowUpRight className="size-4" /></LinkButton>}
+      />
+      <Arrive i={1}>
+        <Raised className="grid gap-5 p-4 sm:p-6 lg:grid-cols-2 lg:gap-8">
+          <section className="min-w-0">
+            <PanelHead title="Which sources can Patron read?" hint="Turn off a source to leave its quotes out of Maya’s profile." />
+            <ul className="mt-3 divide-y divide-hairline">
+              {SOURCES.map((source, index) => (
+                <li key={source.id} className="flex items-center justify-between gap-3 py-2.5">
+                  <div className="min-w-0">
+                    <p className="break-words text-body font-medium text-ink">{source.label}</p>
+                    <p className="text-label text-ink-3">{["Project README", "Project write-up and seminar study", "Experience and coursework", "In Maya’s words"][index]}</p>
+                  </div>
+                  <Toggle label={`Allow Patron to read ${source.label}`} on={!state.off.maya.includes(source.id)} onChange={(on) => act((s) => toggleSource(s, "maya", source.id, on))} />
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section className="min-w-0 border-t border-hairline pt-5 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+            <PanelHead title="What do you want next?" />
+            <div className="mt-4">
+              <StudentChoices state={state} act={act} person="maya" />
+            </div>
+            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-small">
+              <span className="lg:hidden"><TextLink href={demoHref("student", "work", "maya")}>Continue to profile</TextLink></span>
+              <TextLink href={demoHref("student", "preferences", "maya")}>Add private preferences</TextLink>
+            </div>
+          </section>
+        </Raised>
+      </Arrive>
     </>
   );
 }

@@ -3,7 +3,6 @@
 /** The small pieces the demo's student and founder screens share. Each one only draws what it is given. */
 import Link from "next/link";
 import type { FitLevel, Requirement } from "@/core/types";
-import { IconCheck } from "../icons";
 import { Mark } from "../kit";
 import { LEVEL_WORD, Redacted, TrustChip, cx } from "../ui";
 import type { SampleCandidate } from "../home/sample";
@@ -37,26 +36,20 @@ export function TextLink({ href, children }: { href: string; children: React.Rea
  */
 export function Reasons({ why, open, mark }: { why: SampleCandidate["why"]; open: boolean; mark?: boolean }) {
   return (
-    <ul className="mt-2.5 space-y-3.5">
+    <ul className="mt-3 space-y-4">
       {why.map((line, i) => (
         <li key={line.text}>
-          <div className="flex gap-2.5">
-            <span className="mt-[3px] grid size-4 shrink-0 place-items-center rounded-full bg-moss-soft text-moss-ink">
-              <IconCheck className="size-2.5" strokeWidth={2.6} />
-            </span>
-            <p className="text-small text-ink">{line.text}</p>
-          </div>
+          <p className="text-body font-medium text-ink">{line.text}</p>
           {line.evidence.map((e, j) => (
-            <div key={`${e.description}-${j}`} className="ml-[26px] mt-2 rounded-control bg-sunken/70 px-3 py-2">
-              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <div key={`${e.description}-${j}`} className="mt-1.5 border-l-2 border-hairline pl-3">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-label text-ink-3">
                 <TrustChip trust={e.trust} short />
-                <span className="whitespace-nowrap text-label text-ink-3">{e.sourceType}</span>
-                <span className="flex-1" />
-                <span className="text-label">{open ? <span className="font-medium text-ink-2">{e.title}</span> : <Redacted width={70} />}</span>
+                <span>{e.sourceType}</span>
+                {open ? <span className="break-words font-medium text-ink-2">{e.title}</span> : <Redacted width={55} />}
               </div>
-              <p className="mt-1.5 text-small text-ink-2">{e.description}</p>
+              <p className="mt-1 text-small text-ink-2">{e.description}</p>
               {open && e.quote ? (
-                <blockquote className="mt-2 border-l-2 border-copper pl-2.5 text-small leading-relaxed text-ink-2">{mark && i === 0 && j === 0 ? <Mark>{e.quote}</Mark> : e.quote}</blockquote>
+                <blockquote className="mt-1.5 text-small leading-relaxed text-ink">{mark && i === 0 && j === 0 ? <Mark>{e.quote}</Mark> : e.quote}</blockquote>
               ) : null}
             </div>
           ))}
@@ -81,7 +74,7 @@ export function MiniBars({ levels }: { levels: FitLevel[] }) {
 export function PartLabel({ children, aside }: { children: React.ReactNode; aside?: React.ReactNode }) {
   return (
     <div className="mt-5 flex items-center gap-1.5 border-t border-hairline pt-4">
-      <p className="text-small font-semibold text-ink">{children}</p>
+      <h3 className="font-semibold text-ink">{children}</h3>
       {aside}
     </div>
   );

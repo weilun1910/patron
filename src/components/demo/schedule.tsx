@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ProposalForm } from "../scheduling/proposal-form";
-import { proposalLabel, type InterviewProposal } from "../scheduling/proposal";
+import { InterviewTime, ProposalForm } from "../scheduling/proposal-form";
+import type { InterviewProposal } from "../scheduling/proposal";
 import { Button, LinkButton } from "../ui";
 import { demoHref } from "./links";
 import { type Act } from "./parts";
@@ -35,32 +35,32 @@ export function Schedule({ state, role, side, act }: Props) {
   };
 
   return (
-    <section aria-label="Interview" className="mt-3 rounded-control bg-sunken/70 p-3.5 text-small">
+    <section aria-label="Interview" className="mt-4 border-t border-hairline pt-4 text-small">
       <div role="status">
         <h3 className="font-semibold text-ink">
           {accepted ? "Interview confirmed" : current ? mine ? "Interview time proposed" : "Does this time work for you?" : "Propose a 30-minute interview"}
         </h3>
-        <p className="mt-1 break-words text-ink-2">{proposalLabel(current ?? preset)}</p>
+        <p className="mt-1 break-words text-body text-ink"><InterviewTime proposal={current ?? preset} /></p>
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="mt-3 flex flex-wrap items-start gap-x-4 gap-y-1">
         {!current ? (
-          <Button variant="primary" onClick={() => propose(preset)}>Propose time</Button>
+          <Button className="min-h-11" variant="primary" onClick={() => propose(preset)}>Propose time</Button>
         ) : accepted ? (
-          <LinkButton href={other}>{startup ? "View as the student" : "View as the startup"}</LinkButton>
+          <LinkButton className="min-h-11" href={other}>{startup ? "View as the student" : "View as the startup"}</LinkButton>
         ) : mine ? (
-          <LinkButton href={other} variant="primary">{startup ? "Respond as the student" : "Respond as the startup"}</LinkButton>
+          <LinkButton className="min-h-11" href={other} variant="primary">{startup ? "Respond as the student" : "Respond as the startup"}</LinkButton>
         ) : (
-          <Button variant="approve" onClick={accept}>Accept time</Button>
+          <Button className="min-h-11" variant="approve" onClick={accept}>Accept time</Button>
+        )}
+        {!accepted && (
+          <details key={current?.startsAt ?? "new"} className="min-w-0 open:w-full">
+            <summary className="min-h-11 cursor-pointer py-3 font-medium text-ember hover:text-ember-ink">{current ? "Suggest another time" : "Choose another time"}</summary>
+            <ProposalForm inline role={role.title} onPropose={propose} />
+          </details>
         )}
       </div>
-      {!accepted && (
-        <details key={current?.startsAt ?? "new"} className="mt-2">
-          <summary className="cursor-pointer py-1 font-medium text-ink">{current ? "Suggest another time" : "Choose another time"}</summary>
-          <ProposalForm role={role.title} onPropose={propose} />
-        </details>
-      )}
       {error && <p role="alert" className="mt-2 text-rust">{error}</p>}
-      <p className="mt-2 text-label text-ink-3">This sample stays in your browser. No email or calendar invite goes out.</p>
+      <p className="mt-2 text-label text-ink-3">This stays in your browser. Patron won’t send an email or calendar invite.</p>
     </section>
   );
 }

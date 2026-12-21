@@ -12,8 +12,7 @@ import { changeSample } from "../sample/store";
 import {
   anonymous, candidateLink, founderSees, giveVerdict, introOf, JANE, proposeTime, requestIntro, saveRoleDescription, searchOf,
 } from "../sample/workflow";
-import { ProposalForm } from "../scheduling/proposal-form";
-import { proposalLabel } from "../scheduling/proposal";
+import { InterviewTime, ProposalForm } from "../scheduling/proposal-form";
 import { INITIAL_DESCRIPTION } from "./model";
 
 interface WorkspaceProps {
@@ -28,7 +27,7 @@ export function SampleSchedule({ state, role, candidateId, save = changeSample }
   if (founderSees(state, role.id, candidateId) !== "revealed") return null;
   const schedule = state.decisions[decisionKey(role.id, candidateId)]?.schedule;
   return <>
-    {schedule && <p role="status" className="mt-3 text-small">Interview {schedule.status === "accepted" ? "confirmed" : "proposed"} for {proposalLabel(schedule)}.</p>}
+    {schedule && <p role="status" className="mt-3 text-small">Interview {schedule.status === "accepted" ? "confirmed" : "proposed"} for <InterviewTime proposal={schedule} />.</p>}
     {schedule?.status === "proposed" && <p className="mt-1 text-small text-ink-2">Waiting for the student to confirm. A new time replaces this one.</p>}
     {schedule?.status !== "accepted" && <ProposalForm role={role.title} onPropose={(proposal) => save((s) => proposeTime(s, role.id, candidateId, proposal))} />}
   </>;
@@ -68,8 +67,8 @@ export function SampleStartupWorkspace({ state, role = state.roles[0], save = ch
       {result.shortfall && <p className="mb-3 text-small text-ink-2">{result.shortfall}</p>}
       {selected && !activeSelection && <p role="status" className="mb-3 text-small text-ink-2">That person is no longer on this shortlist.</p>}
       {candidate && shortlist.length > 0 && (
-        <div className="grid min-w-0 gap-4 sm:grid-cols-[minmax(160px,0.8fr)_minmax(0,2fr)] sm:items-start">
-          <ul aria-label="Candidates" className={`min-w-0 space-y-2 ${activeSelection ? "hidden sm:block" : ""}`}>
+        <div className="grid min-w-0 gap-5 border-t border-hairline sm:grid-cols-[minmax(175px,0.8fr)_minmax(0,2fr)] sm:items-start">
+          <ul aria-label="Candidates" className={`min-w-0 divide-y divide-hairline ${activeSelection ? "hidden sm:block" : ""}`}>
             {shortlist.map((person) => {
               const decision = state.decisions[decisionKey(role.id, person.id)];
               const intro = introOf(state, role.id, person.id);
@@ -77,7 +76,7 @@ export function SampleStartupWorkspace({ state, role = state.roles[0], save = ch
               const status = intro !== "idle" ? `Intro ${intro}` : decision?.verdict === "interview" ? "Would interview" : decision?.verdict === "pass" ? "Passed" : "View profile";
               return <li key={person.id}>
                 <button type="button" onClick={(event) => openProfile(person.id, event.currentTarget)} aria-pressed={active}
-                  className={`group w-full rounded-card border p-4 text-left transition-colors ${active ? "border-ember bg-ember-soft" : "border-line bg-raised hover:border-ink-3"}`}>
+                  className={`group w-full py-4 text-left motion-safe:transition-colors hover:bg-sunken/50 sm:border-l-2 sm:px-3 ${active ? "sm:border-copper sm:bg-copper-soft/50" : "sm:border-transparent"}`}>
                   <span className="flex items-center justify-between gap-2 font-semibold text-ink">
                     {person.alias}<IconArrowRight className={`size-4 shrink-0 ${active ? "text-ink" : "text-ink-4"}`} />
                   </span>
@@ -88,18 +87,18 @@ export function SampleStartupWorkspace({ state, role = state.roles[0], save = ch
             })}
           </ul>
           <section ref={profile} tabIndex={-1} key={candidate.id} aria-label={`${candidate.alias} profile`}
-            className={`min-w-0 scroll-mt-3 rounded-card border border-line bg-raised p-4 sm:p-6 ${activeSelection ? "" : "hidden sm:block"}`}>
-            <div className="mb-4 sm:hidden">
-              <Button variant="quiet" size="sm" onClick={back}>Back to shortlist</Button>
+            className={`min-w-0 scroll-mt-3 pt-2 sm:pt-4 ${activeSelection ? "" : "hidden sm:block"}`}>
+            <div className="-ml-3 mb-2 sm:hidden">
+              <Button variant="quiet" size="sm" className="min-h-11" onClick={back}>Back to shortlist</Button>
             </div>
             <h2 className="text-heading font-semibold text-ink">{revealed ? JANE.name : candidate.alias}</h2>
             {revealed && <p className="mt-1 text-small text-ink-2">{JANE.email}</p>}
             <p className="mt-2 text-body">{candidate.headline}</p>
             {status === "idle" ? <>
-              <div className="mt-4 flex flex-wrap gap-2">
-                {decision?.verdict !== "interview" && <Button onClick={() => save((s) => giveVerdict(s, role.id, candidate.id, "interview"))}>Approve for interview</Button>}
-                {decision?.verdict !== "pass" && <Button onClick={() => save((s) => giveVerdict(s, role.id, candidate.id, "pass"))}>Pass</Button>}
-                <Button variant="primary" onClick={() => save((s) => requestIntro(s, role.id, candidate.id))}>Request intro</Button>
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <Button variant="primary" className="min-h-11 max-sm:w-full" onClick={() => save((s) => requestIntro(s, role.id, candidate.id))}>Request intro</Button>
+                {decision?.verdict !== "interview" && <Button className="min-h-11 max-sm:flex-1" onClick={() => save((s) => giveVerdict(s, role.id, candidate.id, "interview"))}>Approve for interview</Button>}
+                {decision?.verdict !== "pass" && <Button className="min-h-11 max-sm:flex-1" onClick={() => save((s) => giveVerdict(s, role.id, candidate.id, "pass"))}>Pass</Button>}
               </div>
               {decision?.verdict && <p role="status" className="mt-2 text-small text-ink-2">
                 {decision.verdict === "interview" ? "You'd interview this student." : "You passed on this student."} Only your team sees that decision. Request an intro to ask the student to meet.
@@ -113,22 +112,22 @@ export function SampleStartupWorkspace({ state, role = state.roles[0], save = ch
               <SampleSchedule state={state} role={role} candidateId={candidate.id} save={save} />
             </>}
             <h3 className="mt-6 border-t border-hairline pt-5 font-semibold text-ink">Why Patron sent them</h3>
-            {candidate.why.map((line) => <div key={line.text} className="mt-3 border-b border-hairline pb-3">
+            {candidate.why.map((line) => <div key={line.text} className="mt-3">
               <p>{line.text}</p>
               {line.evidence.map((ev, i) => <p key={i} className="mt-1 text-small text-ink-2"><TrustChip trust={ev.trust} short /> {ev.sourceType} - {ev.description}</p>)}
             </div>)}
-            <details className="mt-6 border-t border-hairline pt-5">
-              <summary className="cursor-pointer font-semibold text-ink">Against your qualities</summary>
+            <details className="mt-3 border-t border-hairline">
+              <summary className="min-h-11 cursor-pointer py-3 font-semibold text-ink">Against your qualities</summary>
             {requirements.map((r) => {
               const level = (candidate.levels.find((l) => l.requirementId === r.id)?.level ?? 0) as FitLevel;
-              return <div key={r.id} className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              return <div key={r.id} className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div><p className="text-small font-medium [overflow-wrap:anywhere]">{r.text}</p><p className="text-label text-ink-3">{candidate.levels.find((l) => l.requirementId === r.id)?.note ?? "No evidence in the sample."}</p></div>
                 <span className="flex items-center gap-2"><LevelBar level={level} /><span className="text-label">{LEVEL_WORD[level]}</span></span>
               </div>;
             })}
             </details>
-            <details className="mt-5 border-t border-hairline pt-5">
-              <summary className="cursor-pointer font-semibold text-ink">Worth asking about</summary>
+            <details className="border-t border-hairline">
+              <summary className="min-h-11 cursor-pointer py-3 font-semibold text-ink">Worth asking about</summary>
               <ul className="mt-2 list-disc pl-5 text-small text-ink-2">{candidate.gaps.map((gap) => <li key={gap}>{gap}</li>)}</ul>
             </details>
           </section>

@@ -18,7 +18,8 @@ import { SampleProfileExplorer } from "../home/sample-profile-explorer";
 import { PreviewCard } from "../student/preview-card";
 import { Button, EmptyState, LEVEL_WORD, Pill, TextInput, TrustChip, roleTypeWord } from "../ui";
 import { Segmented, rise } from "../ui-client";
-import { proposalLabel, type InterviewProposal } from "../scheduling/proposal";
+import { InterviewTime } from "../scheduling/proposal-form";
+import type { InterviewProposal } from "../scheduling/proposal";
 import { STARTUP } from "../home/sample";
 import { changeSample, onSampleReset, sampleResets } from "./store";
 import {
@@ -212,7 +213,7 @@ export function StudentPreview({ state }: { state: SampleState }) {
   const safe = card ? anonymous(card) : null;
   const searched = state.roles.filter((r) => r.searched);
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <PreviewCard
         name={JANE.name}
         email={JANE.email}
@@ -292,8 +293,8 @@ export function StudentIntros({ state, candidateId = "c1", roleId }: { state: Sa
               <>
                 <p className="mt-3 text-small text-ink-2">{STARTUP.name} read your card without your name and wants to meet. {jane ? "If you approve, they get your name, your email and the work you include in matching." : "This sample keeps your alias even after you approve."}</p>
                 <div className="mt-4 flex flex-wrap items-center gap-2">
-                  <Button variant="approve" disabled={!canApprove(state, role.id, candidateId)} onClick={() => changeSample((s) => answerIntro(s, role.id, "approved", candidateId))}>Approve intro</Button>
-                  <Button onClick={() => changeSample((s) => answerIntro(s, role.id, "declined", candidateId))}>Decline</Button>
+                  <Button variant="approve" className="min-h-11" disabled={!canApprove(state, role.id, candidateId)} onClick={() => changeSample((s) => answerIntro(s, role.id, "approved", candidateId))}>Approve intro</Button>
+                  <Button variant="danger" className="min-h-11" onClick={() => changeSample((s) => answerIntro(s, role.id, "declined", candidateId))}>Decline</Button>
                 </div>
                 {!available ? <p className="mt-2 text-label text-ink-3">Publish your profile to approve. Approving shares it, so it has to be published.</p> : null}
               </>
@@ -323,10 +324,10 @@ export function StudentIntros({ state, candidateId = "c1", roleId }: { state: Sa
 function StudentSchedule({ roleId, candidateId, schedule }: { roleId: string; candidateId: string; schedule: InterviewProposal }) {
   const [problem, setProblem] = useState("");
   const confirmed = schedule.status === "accepted";
-  return <div className="mt-4 space-y-2 rounded-card border border-line p-4">
+  return <div className="mt-4 space-y-2 border-t border-hairline pt-4">
     <p role="status" className="font-semibold text-ink">Interview {confirmed ? "confirmed" : "proposed"}</p>
-    <p className="text-small text-ink-2">{proposalLabel(schedule)} - 30 minutes</p>
-    {!confirmed && <Button variant="approve" onClick={() => {
+    <p className="text-small text-ink-2"><InterviewTime proposal={schedule} /> - 30 minutes</p>
+    {!confirmed && <Button variant="approve" className="min-h-11" onClick={() => {
       const result = changeSample((s) => acceptTime(s, roleId, candidateId, schedule.startsAt));
       if (result.decisions[decisionKey(roleId, candidateId)]?.schedule?.status !== "accepted") setProblem("That time is no longer available. The startup can propose a new one.");
     }}>Accept time</Button>}

@@ -31,8 +31,8 @@ export function DemoGuide({ state, roleId, visible }: { state: DemoState; roleId
   const questions = PROMPTS.filter((_, i) => visible.reasons.some((line) => line.text === MAYA_CARD.why[i]?.text));
   if (!questions.length) return null;
   return (
-    <details className="mt-3 text-small">
-      <summary className="cursor-pointer py-1 font-medium text-ink">Questions for the first conversation</summary>
+    <details className="mt-1 text-small">
+      <summary className="min-h-11 cursor-pointer py-3 font-medium text-ember hover:text-ember-ink">Questions for the first conversation</summary>
       <ol className="mt-2 space-y-3">
         {questions.map((q) => (
           <li key={q.kind}>
@@ -60,7 +60,7 @@ export function Feedback({ state, roleId, candidate, act }: {
         Would you interview them?
         <select
           aria-label={`Feedback on ${candidate.alias}`}
-          className={`${inputClass} mt-2`}
+          className={`${inputClass} mt-2 min-h-11`}
           value={current}
           onChange={(event) => act((s) => setReason(s, roleId, candidate.id, event.target.value))}
         >

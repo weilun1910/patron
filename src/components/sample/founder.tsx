@@ -13,7 +13,6 @@ import { SampleSchedule, SampleStartupWorkspace } from "../sample-startup/worksp
 import { RoleQualities } from "../sample-startup/role-qualities";
 import { SAMPLE_MAX_DRAFTS, SAMPLE_TEXT_MAX, SAMPLE_TITLE_MAX, type SampleRoleState, type SampleRoleType, type SampleState } from "@/core/patron-sample";
 import { IconCheck, IconEyeOff, IconMail, IconPlus } from "../icons";
-import { Raised } from "../kit";
 import { InfoTip } from "../kit/info-tip";
 import { Panel } from "../kit/tool";
 import { RevealFace } from "../face-reveal";
@@ -55,7 +54,7 @@ export function FounderRoles({ state, role, setOpenId, candidateId }: FounderPro
   return (
     <div className="grid items-start gap-4 xl:grid-cols-[230px_minmax(0,1fr)]">
       <nav aria-label="Your roles" className="min-w-0">
-        <ul className="no-scrollbar -mx-6 flex gap-2 overflow-x-auto px-6 py-1 xl:mx-0 xl:block xl:space-y-2 xl:overflow-visible xl:p-0">
+        <ul className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 py-1 sm:-mx-6 sm:px-6 xl:mx-0 xl:block xl:space-y-2 xl:overflow-visible xl:p-0">
           {state.roles.map((r) => {
             const active = !composing && r.id === role.id;
             const count = intros.filter((intro) => intro.role.id === r.id).length;
@@ -242,8 +241,8 @@ function WaitingCard({ state, role }: { state: SampleState; role: SampleRoleStat
   if (!found) return <p className="text-small text-ink-2">Nothing from their work is included right now.</p>;
   const card = anonymous(found);
   return (
-    <Raised as="article" className="p-4 sm:p-5">
-      <div className="flex items-center justify-between gap-3">
+    <article>
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <RevealFace locked name="" size={28} />
           <span className="text-small font-semibold text-ink">{card.alias}</span>
@@ -264,7 +263,7 @@ function WaitingCard({ state, role }: { state: SampleState; role: SampleRoleStat
           </li>
         ))}
       </ul>
-    </Raised>
+    </article>
   );
 }
 
@@ -277,14 +276,13 @@ function RevealedCard({ state }: { state: SampleState }) {
   const [target, setTarget] = useState<FlowTarget | null>(null);
   const work = model.work;
   return (
-    <Raised as="article" className="relative overflow-hidden p-4 sm:p-5">
-      <span aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-moss" />
+    <article>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3.5">
           <RevealFace locked={false} name={JANE.name} size={40} />
           <div className="min-w-0">
             <p className="text-heading font-semibold text-ink">{JANE.name}</p>
-            <p className="mt-0.5 flex items-center gap-2 text-small text-ink-2">
+            <p className="mt-0.5 flex items-center gap-2 text-small text-ink-2 [overflow-wrap:anywhere]">
               <IconMail className="size-3.5 shrink-0 text-ink-3" />
               {JANE.email}
             </p>
@@ -337,7 +335,7 @@ function RevealedCard({ state }: { state: SampleState }) {
         </>
       ) : null}
       <EvidenceDrawer readOnly target={target} model={model} hidden={hidden} onClose={() => setTarget(null)} />
-    </Raised>
+    </article>
   );
 }
 
@@ -363,7 +361,7 @@ export function FounderLearned({ state, role, setOpenId }: FounderProps) {
           </InfoTip>
         }
       >
-        <div className="flex items-start justify-between gap-4 rounded-card border border-hairline bg-surface p-4">
+        <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="text-body text-ink">{NOTE_TEXT}</p>
             <p className="mt-1 text-label text-ink-3">{state.noteOn ? "On. Patron uses it in every search for your roles." : "Off. Patron leaves it out of your searches."}</p>

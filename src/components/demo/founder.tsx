@@ -9,15 +9,15 @@
  */
 import { useId, useRef, useState } from "react";
 import type { Requirement } from "@/core/types";
-import { wantsLine } from "@/core/activities";
+import { activityList } from "@/core/activities";
 import { WorkChoices } from "./choices";
 import { pinnedLines, sharedWork } from "./fit";
 import { Schedule } from "./schedule";
 import { DemoGuide, Feedback } from "./conversation";
 import { IconDashedCircle, IconEyeOff, IconMail } from "../icons";
-import { Well } from "../kit";
+import { Raised } from "../kit";
 import { InfoTip } from "../kit/info-tip";
-import { Slot, StatusLine } from "../kit/student";
+import { StatusLine } from "../kit/student";
 import { Head, Panel } from "../kit/tool";
 import { Avatar } from "../faces";
 import { Button, EmptyState, Field, LEVEL_WORD, LevelBar, LinkButton, Pill, Redacted, SampleTag, TextArea, TextInput, cx, roleTypeWord } from "../ui";
@@ -66,7 +66,7 @@ const TYPES: Array<{ value: DemoRoleType; label: string }> = [
 ];
 const NUMBER_WORD = ["No one", "One person", "Two people", "Three people"];
 const NOBODY = "Nobody cleared the bar this time";
-const selectClass = "max-w-full rounded-control border border-ink-4/80 bg-raised px-2.5 py-1.5 text-small text-ink";
+const selectClass = "min-h-10 max-w-full rounded-control border border-ink-4/80 bg-raised px-2.5 py-1.5 text-small text-ink";
 const letter = (alias: string) => alias.replace(/^Candidate\s+/, "");
 
 /* ---------- one role ---------- */
@@ -92,9 +92,8 @@ export function RolePage({ state, role, search, person, act }: { state: DemoStat
     <>
       <Head back={{ href: demoHref("startup", "roles", person), label: "All roles" }} title={role.title} tag={sample ? <SampleTag /> : undefined}>
         <div className="flex flex-wrap items-center gap-1.5">
-          <Pill>{roleTypeWord(role.roleType)}</Pill>
-          {sample ? <Pill>{ROLE.location}</Pill> : null}
-          {!role.searched ? <Pill>Draft</Pill> : shown.length ? <Pill tone="ink">Shortlist ready</Pill> : <Pill>Searched</Pill>}
+          <span className="text-small text-ink-2">{[roleTypeWord(role.roleType), sample && ROLE.location].filter(Boolean).join(", ")}</span>
+          {!role.searched && <Pill>Draft</Pill>}
         </div>
       </Head>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start">
@@ -104,9 +103,8 @@ export function RolePage({ state, role, search, person, act }: { state: DemoStat
           </Panel>
           <Panel
             i={1}
-            title="What the person should have done"
+            title={<span className="flex items-center gap-2">Requirements <InfoTip label="About requirements">Patron matches on things a person has done. A must have sets the bar, and how much a requirement matters decides who comes first.</InfoTip></span>}
             hint={role.searched ? "Change what matters and the shortlist follows." : "These start as the sample role's requirements. Set them to fit your post."}
-            aside={<InfoTip label="About requirements">Patron matches on things a person has done. A must have sets the bar, and how much a requirement matters decides who comes first.</InfoTip>}
           >
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <p className="text-small font-medium text-ink">Kind of role</p>
@@ -116,9 +114,9 @@ export function RolePage({ state, role, search, person, act }: { state: DemoStat
             <p className="mt-3 text-label font-medium text-ink" aria-live="polite">
               {needsMust ? "Mark at least one requirement as a must have. That is what sets the bar." : null}
             </p>
-            <ul className="mt-1 space-y-2">
+            <ul className="mt-3 divide-y divide-hairline border-t border-hairline">
               {requirements.map((r) => (
-                <li key={r.id} className="rounded-card border border-hairline bg-surface p-3.5">
+                <li key={r.id} className="py-4 last:pb-0">
                   <p className="font-medium leading-snug text-ink">{r.text}</p>
                   <p className="mt-0.5 text-label text-ink-3">Shown by {r.evidenceHint}</p>
                   <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -164,21 +162,21 @@ function Posting({ role }: { role: PostedRole }) {
   if (!isSampleRole(role)) {
     return (
       <Panel title="The job post" hint="Your post, kept as you wrote it.">
-        <Well className="quiet-scroll max-h-64 overflow-y-auto px-4 py-3.5">
+        <div className="quiet-scroll max-h-64 overflow-y-auto">
           {/* Focusable, so the keyboard can scroll a long post. */}
           <p tabIndex={0} className="whitespace-pre-wrap break-words text-small leading-relaxed text-ink-2">
             {role.text}
           </p>
-        </Well>
-        <StatusLine as="p" className="mt-3 px-3 py-2 text-small">
+        </div>
+        <StatusLine as="p" className="my-3 px-3 py-2 text-small">
           The demo doesn&apos;t read this text. It stays here as context, and you set the requirements yourself.
         </StatusLine>
       </Panel>
     );
   }
   return (
-    <Panel title="The job post" hint="The sample posting this role came from." aside={<InfoTip label="About the job post">Each line of the post became one requirement, or was set aside with the reason.</InfoTip>}>
-      <Well className="px-4 py-3.5 text-small leading-relaxed text-ink-2">
+    <Panel title={<span className="flex items-center gap-2">The job post <InfoTip label="About the job post">Each line of the post became one requirement, or was set aside with the reason.</InfoTip></span>}>
+      <div className="text-small leading-relaxed text-ink-2">
         <p className="font-semibold text-ink">{POST_INTRO[0]}</p>
         <p className="mt-1">{POST_INTRO[1]}</p>
         <ul className="mt-2.5 space-y-1.5">
@@ -189,7 +187,7 @@ function Posting({ role }: { role: PostedRole }) {
             </li>
           ))}
         </ul>
-      </Well>
+      </div>
       <p className="mt-4 flex items-center gap-1.5 text-small font-semibold text-ink">
         <IconEyeOff className="size-3.5 text-ink-3" />
         Left out of matching
@@ -209,7 +207,7 @@ function Posting({ role }: { role: PostedRole }) {
 /** A draft before its first search. The founder says the requirements are right, and only then can Patron look. */
 function Unsearched({ role, act }: { role: PostedRole; act: Act }) {
   return (
-    <Slot className="px-4 py-5 sm:px-5">
+    <div>
       <p className="font-medium text-ink">No search yet</p>
       <p className="mt-1 max-w-[60ch] text-small text-ink-2">A draft isn&apos;t searched until you have checked its requirements. Then the demo reads its sample students against the requirements as you set them.</p>
       <label className="mt-4 flex items-start gap-2.5 text-small text-ink">
@@ -222,7 +220,7 @@ function Unsearched({ role, act }: { role: PostedRole; act: Act }) {
         </Button>
         {role.reviewed ? null : <span className="text-label text-ink-3">Tick the box first, so the search uses requirements you have read.</span>}
       </div>
-    </Slot>
+    </div>
   );
 }
 
@@ -251,7 +249,7 @@ function Shortlist({ state, role, search, shown, person, act, onPutBack }: { sta
         </p>
       )}
       {candidate && search.shortfall ? (
-        <StatusLine as="p" className="mt-3 px-3 py-2 text-small">
+        <StatusLine as="p" className="my-3 px-3 py-2 text-small">
           {search.shortfall}
         </StatusLine>
       ) : null}
@@ -263,7 +261,7 @@ function Shortlist({ state, role, search, shown, person, act, onPutBack }: { sta
       {candidate ? (
         <>
           <CandidateTabs ids={ids} candidates={shown} selected={candidate.id} onSelect={setPicked} />
-          <div id={`${ids}-panel`} role="tabpanel" aria-labelledby={`${ids}-tab-${candidate.id}`} tabIndex={0} className="mt-3 rounded-card border border-hairline bg-surface p-4 sm:p-5">
+          <div id={`${ids}-panel`} role="tabpanel" aria-labelledby={`${ids}-tab-${candidate.id}`} tabIndex={0} className="mt-4">
             <Detail candidate={candidate} requirements={search.requirements} state={state} role={role} person={person} act={act} />
           </div>
         </>
@@ -291,7 +289,7 @@ function CandidateTabs({ ids, candidates, selected, onSelect }: { ids: string; c
     refs.current[to]?.focus();
   };
   return (
-    <div role="tablist" aria-label="Candidates" aria-orientation="horizontal" onKeyDown={onKey} className="flex gap-1.5">
+    <div role="tablist" aria-label="Candidates" aria-orientation="horizontal" onKeyDown={onKey} className="flex border-b border-hairline">
       {candidates.map((c, i) => {
         const active = c.id === selected;
         return (
@@ -308,10 +306,10 @@ function CandidateTabs({ ids, candidates, selected, onSelect }: { ids: string; c
             aria-controls={`${ids}-panel`}
             tabIndex={active ? 0 : -1}
             onClick={() => onSelect(c.id)}
-            className={cx("flex min-h-10 min-w-0 flex-1 flex-wrap items-center justify-center gap-1.5 rounded-control border bg-raised px-1 py-1.5 text-small font-medium transition-colors duration-150", active ? "border-copper text-copper" : "border-hairline text-ink-2 hover:border-line hover:text-ink")}
+            className={cx("-mb-px flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 border-b-2 py-2 text-small font-semibold motion-safe:transition-colors", active ? "border-copper text-copper" : "border-transparent text-ink-3 hover:border-line hover:text-ink")}
           >
-            <span className={cx("grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-semibold text-on-ink", active ? "bg-copper" : "bg-ink-3")}>{letter(c.alias)}</span>
-            <span className="hidden whitespace-nowrap xl:inline">{c.alias}</span>
+            <span className="sm:hidden">{letter(c.alias)}</span>
+            <span className="hidden whitespace-nowrap sm:inline">{c.alias}</span>
             <MiniBars levels={c.levels.map((l) => l.level)} />
           </button>
         );
@@ -331,25 +329,22 @@ function Detail({ candidate: given, requirements, state, role, person, act }: { 
   const pins = visible ? pinnedLines(state.fit.pins, visible, open) : [];
   return (
     <>
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-label font-medium text-ink-3">{candidate.alias}</p>
-        {open ? (
-          <Pill tone="moss" dot>
-            Introduced
-          </Pill>
-        ) : (
-          <Pill>Name hidden</Pill>
-        )}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h3 className="text-heading font-semibold text-ink">{open ? STUDENT.name : candidate.alias}</h3>
+        {open ? <Pill tone="moss" dot>Introduced</Pill> : <Redacted width={88} />}
       </div>
-      <div className="mt-1 text-heading font-semibold text-ink">{open ? STUDENT.name : <Redacted width={150} />}</div>
-      {open ? <Contact /> : null}
-      {!open && <p className="mt-2 max-w-[62ch] font-medium text-ink">{candidate.headline}</p>}
-      <div className="mt-3">
-        {asked ? <Ask sees={sees} state={state} role={role} person={person} act={act} /> : <p className="text-label text-ink-3">This profile is here for comparison. You can request an intro with Candidate A when they’re on the shortlist.</p>}
+      {open && <Contact />}
+      <p className="mt-2 max-w-[62ch] text-body text-ink">{candidate.headline}</p>
+      {shared.length > 0 && (
+        <dl className="mt-2 flex flex-wrap gap-x-2 gap-y-0.5 text-small">
+          <dt className="font-medium text-ink">Shared interests</dt>
+          <dd className="text-moss-ink">{activityList(shared)}</dd>
+        </dl>
+      )}
+      <div className="mt-4">
+        {asked ? <Ask sees={sees} state={state} role={role} person={person} act={act} /> : <p className="text-small text-ink-3">This profile is here for comparison. You can request an intro with Candidate A when they’re on the shortlist.</p>}
       </div>
       {open && visible && <DemoGuide state={state} roleId={role.id} visible={visible} />}
-      {open && <p className="mt-2 max-w-[62ch] font-medium text-ink">{candidate.headline}</p>}
-      {shared.length > 0 && <p className="mt-2 text-small text-moss-ink">{wantsLine(shared)}</p>}
       {pins.length > 0 && (
         <>
           <PartLabel>Work they chose to highlight</PartLabel>
@@ -374,14 +369,14 @@ function Detail({ candidate: given, requirements, state, role, person, act }: { 
               <div>
                 <p className="text-small font-medium leading-snug text-ink">
                   {r.text}
-                  {r.kind === "must" ? <span className="ml-1.5 whitespace-nowrap text-label font-medium text-ink-3">Must have</span> : null}
+                  {r.kind === "must" && <span className="ml-1.5 whitespace-nowrap text-label font-medium text-ink-3">Must have</span>}
                 </p>
-                <p className="mt-0.5 text-label text-ink-3">{l.note}</p>
               </div>
-              <div className="flex w-[92px] flex-col items-end gap-1 pt-1">
+              <div className="flex flex-col items-end gap-1 pt-1">
                 <LevelBar level={l.level} />
                 <span className={cx("text-label font-medium", l.level >= 2 ? "text-moss-ink" : "text-ink-3")}>{LEVEL_WORD[l.level]}</span>
               </div>
+              <p className="col-span-2 mt-0.5 text-label text-ink-3">{l.note}</p>
             </li>
           ) : null;
         })}
@@ -411,7 +406,7 @@ function Ask({ sees, state, role, person, act }: { sees: FounderSees; state: Dem
     if (!canRequest(state, role.id)) return <p className="text-small text-ink-2">{NOT_AVAILABLE}</p>;
     return (
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <Button variant="primary" onClick={() => act((s) => requestIntro(s, role.id))}>
+        <Button variant="primary" className="min-h-11" onClick={() => act((s) => requestIntro(s, role.id))}>
           Request intro
         </Button>
         <span className="text-label text-ink-3">You can answer as the student next.</span>
@@ -423,7 +418,7 @@ function Ask({ sees, state, role, person, act }: { sees: FounderSees; state: Dem
       <>
         <Pill tone="ember">Waiting for their reply</Pill>
         <div className="mt-2">
-          <LinkButton variant="primary" href={demoHref("student", "intros", "maya", role.id)}>Answer as the student</LinkButton>
+          <LinkButton variant="primary" className="min-h-11" href={demoHref("student", "intros", "maya", role.id)}>Answer as the student</LinkButton>
         </div>
       </>
     );
@@ -552,7 +547,7 @@ export function PostRole({ state, person, act }: { state: DemoState; person: Dem
         )}
       </Panel>
       <Panel i={1} title="A sample posting" hint="Use it if you don't have a post to hand.">
-        <Well className="px-4 py-3.5 text-small leading-relaxed text-ink-2">
+        <div className="text-small leading-relaxed text-ink-2">
           <p className="font-semibold text-ink">{POST_INTRO[0]}</p>
           <p className="mt-1">{POST_INTRO[1]}</p>
           <ul className="mt-2.5 space-y-1.5">
@@ -563,7 +558,7 @@ export function PostRole({ state, person, act }: { state: DemoState; person: Dem
               </li>
             ))}
           </ul>
-        </Well>
+        </div>
         {full ? null : (
           <div className="mt-4">
             <Button onClick={useSample}>Use the sample posting</Button>
@@ -581,12 +576,9 @@ export function FounderIntros({ state, visible, person, act, focus }: { act: Act
   const rows = introRoles(state, focus);
   const firstOpen = rows.find(({ role }) => founderSees(state, role.id) === "revealed")?.role.id;
   return (
-    <Panel
-      as="h1"
-      title="Intros"
-      hint="Each request stays with the role it was sent from. A name shows only after the student says yes."
-      aside={<InfoTip label="About intros">Asking is free. The student sees your startup, the role and why Patron matched them, and then decides.</InfoTip>}
-    >
+    <>
+      <Head title="Intros" line="Each request stays with the role it was sent from. A name shows only after the student says yes."
+        tag={<InfoTip label="About intros">Asking is free. The student sees your startup, the role and why Patron matched them, and then decides.</InfoTip>} />
       {rows.length ? (
         <ul className="space-y-4">
           {rows.map(({ role }) => (
@@ -607,13 +599,13 @@ export function FounderIntros({ state, visible, person, act, focus }: { act: Act
           Open a role, pick Candidate A and request an intro. The student then decides whether you get a name.
         </EmptyState>
       )}
-    </Panel>
+    </>
   );
 }
 
 function IntroCard({ state, act, sees, role, visible, person, mark }: { state: DemoState; act: Act; sees: FounderSees; role: PostedRole; visible: MayaVisible; person: DemoPerson; mark: boolean }) {
   return (
-    <article className="rounded-card border border-hairline bg-surface p-4 sm:p-5">
+    <Raised as="article" className="p-4 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
           <p className="text-label font-medium text-ink-3">For the role</p>
@@ -652,7 +644,7 @@ function IntroCard({ state, act, sees, role, visible, person, mark }: { state: D
           <p className="mt-4 max-w-[62ch] font-medium text-ink">{visible.headline}</p>
           {visible.reasons.length ? (
             <>
-              <PartLabel>Why Patron sent them, with the words it kept</PartLabel>
+              <PartLabel>Why Patron sent them</PartLabel>
               <Reasons why={visible.reasons} open mark={mark} />
             </>
           ) : (
@@ -695,7 +687,7 @@ function IntroCard({ state, act, sees, role, visible, person, mark }: { state: D
       ) : (
         <p className="mt-4 text-small text-ink-2">{NOT_AVAILABLE}</p>
       )}
-    </article>
+    </Raised>
   );
 }
 
@@ -716,7 +708,7 @@ export function Learned({ state, note, effects, act }: { state: DemoState; note:
       hint="Feedback stays with this startup's searches."
       aside={<InfoTip label="About notes">A note comes from a reason you gave about someone&apos;s work. It changes your own searches and nobody else&apos;s, and you can switch it off.</InfoTip>}
     >
-      <div className="flex items-start justify-between gap-4 rounded-card border border-hairline bg-surface p-4">
+      <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <p className="font-medium text-ink">{note}</p>

@@ -9,11 +9,13 @@ import { useMemo, useState } from "react";
 import type { EvidencePreview, Trust } from "@/core/types";
 import { IconCheck } from "../icons";
 import { InfoTip } from "../kit/info-tip";
-import { StatusLine } from "../kit/student";
-import { Head, Panel, Tile } from "../kit/tool";
+import { Raised } from "../kit";
+import { Head, Panel, Stats } from "../kit/tool";
 import { Button, EmptyState, LinkButton, Pill, roleTypeWord } from "../ui";
 import { StudentChoices, PrivateChoices } from "./choices";
 import { pinnedLines, SAMPLE_STYLE } from "./fit";
+import { activityList, activityOverlap } from "@/core/activities";
+import { PRACTICE_SHORT, topicOf } from "@/core/practices";
 import { companyCard } from "@/core/company-card";
 import { PracticeList } from "../practice-list";
 import { Schedule } from "./schedule";
@@ -51,13 +53,13 @@ export function StudentWork({ state, person, reach, act }: { state: DemoState; p
   const pinned = new Set(state.fit.pins.filter((id) => !hidden.has(id)));
   return (
     <>
-      <Head title="What your work shows" line="Patron matches you on the work you leave visible." aside={person === "maya" ? (
-        <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center">
-          <LinkButton href={demoHref("startup", "role", person)} variant="primary">See the startup’s shortlist</LinkButton>
-          <LinkButton href={demoHref("student", "setup", person)} variant="secondary">Try sample setup</LinkButton>
+      <Head title="What your work shows" aside={person === "maya" ? (
+        <div className="flex max-w-[calc(100vw-3rem)] flex-wrap items-center gap-x-3 gap-y-2 text-small">
+          <LinkButton href={demoHref("startup", "role", person)} variant="primary" className="min-h-11">See the startup’s shortlist</LinkButton>
+          <TextLink href={demoHref("student", "setup", person)}>Try sample setup</TextLink>
         </div>
       ) : null}>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-x-2">
           <Pill tone={published ? "moss" : "neutral"} dot>
             {published ? "Matching anonymously" : "Not matching yet"}
           </Pill>
@@ -66,28 +68,24 @@ export function StudentWork({ state, person, reach, act }: { state: DemoState; p
           </Button>
         </div>
       </Head>
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 md:grid-cols-[minmax(0,1fr)_auto]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-center gap-x-6 gap-y-4 border-y border-hairline py-4 md:grid-cols-[minmax(0,1fr)_auto]">
         {person === "maya" ? (
           <div>
             <div className="flex items-center gap-1.5">
-              <p className="text-small font-semibold text-ink">Where this puts you</p>
+              <p role="status" className={published && onList ? "break-words text-moss-ink" : "break-words text-ink-2"}>{reachLine(published, reach)}</p>
               <InfoTip label="About where this puts you">Switch a source or a piece of work off and Patron searches again without it. This line and the founder&apos;s shortlist change at once.</InfoTip>
             </div>
-            <StatusLine as="p" tone={published && onList ? "moss" : "plain"} className="mt-2 px-3 py-2 text-small">
-              <span role="status">{reachLine(published, reach)}</span>
-            </StatusLine>
             <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-small">
               <TextLink href={demoHref("student", "preview", person)}>Preview your anonymous card</TextLink>
               <TextLink href={demoHref("student", "preferences", person)}>Edit your preferences</TextLink>
             </p>
           </div>
         ) : (
-          <StatusLine as="p" className="px-3 py-2 text-small">
+          <p className="text-small text-ink-2">
             These switches change Omar&apos;s own profile. Founders in this demo can only reach Maya, so <TextLink href={demoHref("student", "work", "maya")}>open Maya&apos;s work</TextLink> to follow an intro.
-          </StatusLine>
+          </p>
         )}
-        <Tile
-          title="What Patron found"
+        <Stats
           stats={[
             { value: model.sources.filter((s) => s.readAllowed).length, label: "sources read" },
             { value: model.work.length - hidden.size, label: "pieces of work" },
@@ -221,7 +219,8 @@ export function StudentIntros({ state, person, visible, act, focus }: { focus?: 
   const waiting = waitingOnMaya(state).length;
   if (person !== "maya") {
     return (
-      <Panel as="h1" title="Startups that want to meet you" hint="A founder only sees your name if you approve.">
+      <>
+        <h1 className="sr-only">Your intros</h1>
         <EmptyState
           title="No requests for Omar"
           action={
@@ -232,15 +231,13 @@ export function StudentIntros({ state, person, visible, act, focus }: { focus?: 
         >
           Founders in this demo can only reach Maya, so Omar&apos;s list stays empty.
         </EmptyState>
-      </Panel>
+      </>
     );
   }
   const rows = introRoles(state, focus);
   return (
-    <Panel
-      as="h1"
-      title="Your intros"
-    >
+    <>
+      <h1 className="sr-only">Your intros</h1>
       {rows.length ? (
         <ul className="space-y-4">
           {rows.map(({ role, status }) => (
@@ -261,26 +258,26 @@ export function StudentIntros({ state, person, visible, act, focus }: { focus?: 
           A founder has to ask first. Switch to the startup, open a role and request an intro with Candidate A. The request then shows up here.
         </EmptyState>
       )}
-    </Panel>
+    </>
   );
 }
 
 function Request({ state, role, status, published, visible, act }: { state: DemoState; role: PostedRole; status: IntroMove; published: boolean; visible: MayaVisible; act: Act }) {
   const team = `the team at ${STARTUP.name}`;
   return (
-    <article className="rounded-card border border-hairline bg-surface p-4 sm:p-5">
+    <Raised as="article" className="p-4 sm:p-6">
       <h2 className="break-words text-heading font-semibold leading-snug text-ink">{role.title} at {STARTUP.name}</h2>
       <p className="mt-1 text-small text-ink-2">{[roleTypeWord(role.roleType), isSampleRole(role) ? ROLE.location : null, STARTUP.stage, STARTUP.people].filter(Boolean).join(", ")}</p>
       <p className="mt-1 text-small text-ink-2">{STARTUP.oneLiner}</p>
-      <div className="mt-4 border-t border-hairline pt-4" role="status">
+      <div className="mt-4" role="status">
         {status === "requested" ? (
           <>
             <div className="flex flex-wrap items-center gap-2">
-              <Button variant="approve" disabled={!published} onClick={() => act((s) => answerIntro(s, role.id, "approved"))}>
+              <Button variant="approve" className="min-h-11" disabled={!published} onClick={() => act((s) => answerIntro(s, role.id, "approved"))}>
                 <IconCheck className="size-3.5" strokeWidth={2} />
                 Approve intro
               </Button>
-              <Button variant="danger" onClick={() => act((s) => answerIntro(s, role.id, "declined"))}>
+              <Button variant="danger" className="min-h-11" onClick={() => act((s) => answerIntro(s, role.id, "declined"))}>
                 Decline
               </Button>
               {published ? null : (
@@ -289,9 +286,9 @@ function Request({ state, role, status, published, visible, act }: { state: Demo
                 </Button>
               )}
             </div>
-            <p className="mt-2.5 text-label text-ink-3">
+            <p className="mt-2 text-small text-ink-2">
               {published
-                ? `Only approval shares your name, Yale email and visible work with ${team}.`
+                ? `If you approve, ${team} can see your name, Yale email and the work you’ve left visible.`
                 : "Your profile is unpublished, so approving is paused. Publish again to say yes. Declining still works, and it shares nothing."}
             </p>
           </>
@@ -300,7 +297,7 @@ function Request({ state, role, status, published, visible, act }: { state: Demo
             state.interviews[role.id] ? <Schedule state={state} role={role} side="student" act={act} /> : (
               <>
                 <p className="mb-3 text-small text-moss-ink">You approved the intro. {STARTUP.name} can now see your name, Yale email and work.</p>
-                <LinkButton variant="primary" href={demoHref("startup", "role", "maya", role.id)}>Propose a time as the startup</LinkButton>
+                <LinkButton variant="primary" className="min-h-11" href={demoHref("startup", "role", "maya", role.id)}>Propose a time as the startup</LinkButton>
               </>
             )
           ) : (
@@ -316,13 +313,13 @@ function Request({ state, role, status, published, visible, act }: { state: Demo
           </>
         )}
       </div>
-      <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-4 sm:grid-cols-2">
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-4 border-t border-hairline pt-4 sm:grid-cols-2">
         <div className="min-w-0">
-          <p className="text-label font-medium text-ink-3">The role</p>
+          <h3 className="text-small font-semibold text-ink">The role</h3>
           <p className="mt-1.5 line-clamp-4 whitespace-pre-line break-words text-small text-ink-2">{role.text}</p>
         </div>
         <div className="min-w-0">
-          <p className="text-label font-medium text-ink-3">Why Patron matched you</p>
+          <h3 className="text-small font-semibold text-ink">Why Patron matched you</h3>
           {visible.reasons.length ? (
             <ul className="mt-1 space-y-2">
               {visible.reasons.slice(0, 2).map((line) => (
@@ -340,24 +337,55 @@ function Request({ state, role, status, published, visible, act }: { state: Demo
         </div>
       </div>
       {status === "requested" && <CompanyComparison state={state} role={role} />}
-    </article>
+    </Raised>
   );
 }
 
 function CompanyComparison({ state, role }: { state: DemoState; role: PostedRole }) {
   const card = companyCard({ preferences: state.fit, roleActivities: role.activities, workStyle: SAMPLE_STYLE, industries: [] });
+  const { shared } = activityOverlap(state.fit.activities, role.activities);
   return (
     <div className="mt-4 border-t border-hairline pt-4 text-small">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-semibold text-ink">How this fits what you want</h3>
         <span className="text-label text-ink-3">Only you see this comparison</span>
       </div>
-      <ul className="mt-2 space-y-1">
-        {card.interest.map((line) => <li key={line} className="text-moss-ink">{line}</li>)}
-        {card.mismatches.map((line) => <li key={line} className="text-copper">{line}</li>)}
-      </ul>
+      <dl className="mt-3 space-y-2.5">
+        {shared.length ? (
+          <div className="grid gap-x-3 sm:grid-cols-[9rem_1fr]">
+            <dt className="text-ink-3">Shared interests</dt>
+            <dd className="text-moss-ink">{activityList(shared)}</dd>
+          </div>
+        ) : state.fit.activities.length && role.activities.length ? (
+          <div className="grid gap-x-3 sm:grid-cols-[9rem_1fr]">
+            <dt className="text-ink-3">Day-to-day work</dt>
+            <dd className="text-copper">
+              <p>You picked {activityList(state.fit.activities).toLowerCase()}.</p>
+              <p>This role focuses on {activityList(role.activities).toLowerCase()}.</p>
+            </dd>
+          </div>
+        ) : null}
+        {card.practices.map(({ id, status }) => {
+          const topic = topicOf(id);
+          const priorities = state.fit.priorities.filter((practice) => topicOf(practice) === topic);
+          const ruledOut = state.fit.dealbreakers.includes(id);
+          if (!ruledOut && !priorities.length) return null;
+          const matches = priorities.includes(id);
+          return (
+            <div key={id} className="grid gap-x-3 sm:grid-cols-[9rem_1fr]">
+              <dt className="text-ink-3">{topic.label}</dt>
+              <dd className={matches && status === "now" ? "text-moss-ink" : "text-copper"}>
+                {PRACTICE_SHORT[id]} {status === "now" ? "(in place now)" : "(planned)"}
+                {ruledOut ? <p>You ruled this out.</p> : !matches && (
+                  <p>You wanted {priorities.map((practice) => PRACTICE_SHORT[practice].toLowerCase()).join(" or ")}.</p>
+                )}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
       <details className="mt-2">
-        <summary className="cursor-pointer py-1 font-medium text-ink">What the team says about working here</summary>
+        <summary className="min-h-11 cursor-pointer py-3 font-medium text-ink">What the team says about working here</summary>
         <div className="mt-2 space-y-2">
           <PracticeList practices={card.practices} />
           <p className="text-ink-2">{card.notFor}</p>
