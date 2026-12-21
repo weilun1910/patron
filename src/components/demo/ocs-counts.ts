@@ -1,5 +1,5 @@
 /**
- * The numbers on the demo's career office page, worked out in one place so the tiles and the funnel always agree.
+ * The numbers on the demo's career office page, worked out in one place so the headline and the funnel agree.
  *
  * The history is made up for the demo and leaves out whoever is visiting. What the visitor does in the demo (publish
  * the sample student, search a role, request an intro, approve it) is added on top. With nothing done yet the page
@@ -62,7 +62,7 @@ export interface OcsStep {
   label: string;
   value: number;
   /** `yes` is the student's yes, drawn in moss. */
-  tone?: "yes";
+  tone?: "yes" | "hire";
 }
 
 export interface OcsCounts {
@@ -105,7 +105,7 @@ export function ocsCounts(visit: DemoVisit): OcsCounts {
       { label: "First conversations", value: h.conversations },
       { label: "Interviews", value: h.interviews },
       { label: "Offers", value: h.offers },
-      { label: "Hires", value: h.hires },
+      { label: "Hires", value: h.hires, tone: "hire" },
     ],
     visit: { published, requested, approved, roles, shortlisted },
   };
@@ -116,14 +116,9 @@ function counted(n: number, one: string): string {
   return `${n.toLocaleString("en-US")} ${n === 1 ? one : `${one}s`}`;
 }
 
-/** The one line over the tiles: what these numbers are, and what this visit has added to them so far. */
+/** Distinguish this browser's requests and approvals from the demo's fictional history. */
 export function visitLine(c: OcsCounts): string {
-  const { published, requested, approved } = c.visit;
-  const lines = [
-    requested
-      ? `Your visit added ${counted(requested, "intro request")}${approved ? ` and ${counted(approved, "approval")}` : ""} to these sample counts.`
-      : "These are sample counts from before your visit. When you request an intro as the startup, it's added here.",
-  ];
-  if (!published) lines.push("The demo student isn't published right now, so they're not in the published count.");
-  return lines.join(" ");
+  const { requested, approved } = c.visit;
+  if (!requested) return "Try requesting an intro";
+  return `You added ${counted(requested, "request")}${approved ? ` and ${counted(approved, "approval")}` : ""} to the sample.`;
 }

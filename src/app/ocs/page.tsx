@@ -1,7 +1,7 @@
 import type { LogoRef, OcsStats, Startup } from "@/core/types";
-import { IconBriefcase, IconBuilding, IconCoin, IconLock, IconPeople } from "@/components/icons";
-import { Board, Panel, Strip, Tile } from "@/components/kit/tool";
-import { Answer, Feed, Funnel, Split, StartupTable } from "@/components/ocs/parts";
+import { IconCoin, IconLock } from "@/components/icons";
+import { Board, Panel, Strip } from "@/components/kit/tool";
+import { Answer, ApprovalLine, Feed, Funnel, FunnelTitle, Participation, Split, StartupTable } from "@/components/ocs/parts";
 import { Card, EmptyState, cx } from "@/components/ui";
 import { getOcsStats } from "@/server/ocs";
 import { listStartups } from "@/server/startups";
@@ -29,12 +29,11 @@ export default async function OcsDashboard() {
   return (
     <main>
       <Strip
-        title="How Patron is working for Yale students"
-        line="Students link their work once. Startups post roles and get a few people back, each with reasons tied to real work."
+        title="Yale OCS"
         aside={
           <p className="flex max-w-[40ch] items-start gap-2.5 text-small text-ink-3">
             <IconLock className="mt-[3px] size-3.5 shrink-0" />
-            A student’s name reaches a startup only after they say yes, and never appears on this page.
+            Student names stay private on this dashboard.
           </p>
         }
       />
@@ -52,7 +51,7 @@ export default async function OcsDashboard() {
   );
 }
 
-/** One board: the counts in a row of tiles, then the funnel beside the answers, then the table beside the feed. */
+/** The pilot uses its own searches, intro outcomes and pooled feedback. */
 function Dashboard({ stats, samples, logos }: { stats: OcsStats; samples: Set<string>; logos: Map<string, LogoRef | null> }) {
   const f = stats.funnel;
   const funnel = [
@@ -71,47 +70,18 @@ function Dashboard({ stats, samples, logos }: { stats: OcsStats; samples: Set<st
 
   return (
     <>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 lg:grid-cols-[3fr_2fr_2fr]">
-        <Tile
-          i={0}
-          className="sm:col-span-2 lg:col-span-1"
-          title="Students"
-          icon={<IconPeople className="size-4" />}
-          stats={[
-            { value: stats.students.signedUp, label: "signed up" },
-            { value: stats.students.connectedWork, label: "linked their work" },
-            { value: stats.students.published, label: "open to matching" },
-          ]}
-        />
-        <Tile
-          i={1}
-          title="Startups"
-          icon={<IconBuilding className="size-4" />}
-          stats={[
-            { value: stats.startups.active, label: "with a live role" },
-            { value: stats.startups.verified, label: "verified" },
-          ]}
-        />
-        {/* "open" is a role nobody has searched yet and "matched" is one that has been, so together they are every live role. */}
-        <Tile
-          i={2}
-          title="Roles"
-          icon={<IconBriefcase className="size-4" />}
-          stats={[
-            { value: stats.roles.open + stats.roles.matched, label: "open" },
-            { value: stats.roles.matched, label: "searched" },
-          ]}
-        />
-      </div>
-
-      {/*
-        Two columns from a laptop up, each as tall as what is in it: the funnel and the table on the left, the answers
-        and the feed on the right. Below that the columns dissolve and the panels follow one order: funnel, answers,
-        table, feed.
-      */}
-      <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-12 lg:items-start">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-12 lg:items-start">
         <div className="contents lg:col-span-7 lg:grid lg:grid-cols-[minmax(0,1fr)] lg:gap-4">
-          <Panel i={2} className="order-1" title="From shortlist to hire" hint="A founder can ask for an intro. Every step after that needs the student’s yes.">
+          <Panel
+            className="order-1"
+            title={
+              <FunnelTitle>
+                Shortlisted counts places in the latest finished search for each role. Intro requests include earlier searches.
+                A student has to approve an intro before the startup can see their name.
+              </FunnelTitle>
+            }
+            hint={funnelEmpty ? undefined : <ApprovalLine approved={f.approved} requested={f.introsRequested} />}
+          >
             {funnelEmpty ? <p className="rounded-control bg-sunken px-4 py-6 text-center text-small text-ink-2">No students shortlisted yet. The first shortlist a startup gets will show up here.</p> : <Funnel steps={funnel} />}
             {f.declined > 0 || ended ? (
               <div className="mt-4 space-y-1 border-t border-hairline pt-3 text-small text-ink-3">
@@ -121,7 +91,7 @@ function Dashboard({ stats, samples, logos }: { stats: OcsStats; samples: Set<st
             ) : null}
           </Panel>
 
-          <Panel i={4} flush className="order-3" title="By startup" hint="Startups that have joined Patron and what came of their roles.">
+          <Panel i={3} flush className="order-4" title="By startup">
             {stats.byStartup.length ? (
               <StartupTable rows={stats.byStartup.map((s) => ({ ...s, logo: logos.get(s.startupId), sample: samples.has(s.startupId) }))} />
             ) : (
@@ -131,11 +101,22 @@ function Dashboard({ stats, samples, logos }: { stats: OcsStats; samples: Set<st
         </div>
 
         <div className="contents lg:col-span-5 lg:grid lg:grid-cols-[minmax(0,1fr)] lg:gap-4">
+          <Panel i={1} className="order-2" title="Participation">
+            <Participation rows={[
+              { value: stats.students.signedUp, label: "Students signed up" },
+              { value: stats.students.connectedWork, label: "Students who linked work" },
+              { value: stats.students.published, label: "Students open to matching" },
+              { value: stats.startups.active, label: "Startups with a live role" },
+              { value: stats.startups.verified, label: "Verified startups" },
+              { value: stats.roles.open + stats.roles.matched, label: "Open roles" },
+              { value: stats.roles.matched, label: "Roles searched" },
+            ]} />
+          </Panel>
           <Panel
-            i={3}
-            className="order-2"
-            title="Worth continuing"
-            hint="After a first conversation, the student and the startup each say whether it was worth continuing. These answers are how Patron checks that its matches work for both sides."
+            i={2}
+            className="order-3"
+            title="Worth continuing?"
+            hint="Students and startups each answer after the first conversation."
           >
             {answered ? (
               <>
@@ -146,15 +127,15 @@ function Dashboard({ stats, samples, logos }: { stats: OcsStats; samples: Set<st
                 <Split yes={wc.yes} no={wc.no} i={2} className="mt-3.5" />
               </>
             ) : (
-              <p className="text-small text-ink-2">No one has answered yet. Answers come in after the first conversations.</p>
+              <p className="text-small text-ink-2">No one has answered yet.</p>
             )}
           </Panel>
 
-          <Panel i={5} flush className="order-4" title="Lately">
+          <Panel i={4} flush className="order-5" title="Recent activity">
             {stats.recent.length ? <Feed items={stats.recent} /> : <p className="px-5 pb-5 text-small text-ink-2 sm:px-6 sm:pb-6">Nothing yet. Shortlists, intros and hires will show up here as they happen.</p>}
           </Panel>
 
-          <Pricing className="order-5" />
+          <Pricing className="order-6" />
         </div>
       </div>
     </>
@@ -174,7 +155,7 @@ function Pricing({ className }: { className?: string }) {
   );
 }
 
-/** "3 intros ended without a hire: 1 after the first conversation and 2 after the interview." Counts only. */
+/** Report where intros ended, without including a founder’s reason. */
 function endedLine(e: OcsStats["ended"]): string | null {
   const parts = (
     [
@@ -188,5 +169,5 @@ function endedLine(e: OcsStats["ended"]): string | null {
   if (!total) return null;
   const list = parts.map(([n, when]) => `${n.toLocaleString("en-US")} ${when}`);
   const joined = list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}` : list[0];
-  return `${counted(total, "intro")} ended without a hire: ${joined}.`;
+  return `${counted(total, "intro")} ended without a hire (${joined}).`;
 }

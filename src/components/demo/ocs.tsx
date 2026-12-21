@@ -9,8 +9,9 @@
  * Counts only. Nothing here takes a student's name, and the activity lines arrive already anonymous.
  */
 import { InfoTip } from "../kit/info-tip";
-import { About, Panel, Tile } from "../kit/tool";
-import { Funnel, Split } from "../ocs/parts";
+import { Panel } from "../kit/tool";
+import { ApprovalLine, Funnel, FunnelTitle, Participation, Split, StatusLine } from "../ocs/parts";
+import { demoHref } from "./links";
 import { OCS_HISTORY, ocsCounts, visitLine } from "./ocs-counts";
 
 /** `roles` and `shortlisted` are the demo's searched roles and their shortlist places now. Left out, the demo's start is used. */
@@ -18,48 +19,42 @@ export function DemoOcs({ tab, published, requested, approved, roles, shortliste
   if (tab === "activity") return <Activity lines={activity} />;
   const counts = ocsCounts({ published, requested, approved, roles, shortlisted });
   return (
-    <div>
-      {/* The Overview tab names the page, so its heading is for screen readers. The line under it is what changed. */}
-      <About title="Overview">{visitLine(counts)}</About>
-      <div className="grid gap-4 md:grid-cols-3">
-        <Tile i={1} title="Students" stats={[{ value: counts.published, label: "Published" }]} />
-        <Tile
-          i={2}
-          title="Startups"
-          stats={[
-            { value: counts.startups, label: "Active" },
-            { value: counts.roles, label: "Roles searched" },
-          ]}
-        />
-        <Tile
-          i={3}
-          title="Intros"
-          stats={[
-            { value: counts.requested, label: "Requested", accent: true },
-            { value: counts.approved, label: "Approved" },
-          ]}
-        />
-      </div>
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <Panel
-          i={4}
-          title="From shortlist to hire"
-          aside={
-            <InfoTip label="How to read the funnel">
-              Each row is one step, from a shortlist to a hire. Shortlisted counts each person once for each role, and it includes the roles searched in this demo. A student you requested an intro for stays counted on that role, even after leaving its list. Your visit can also add an intro request and the student&apos;s yes. The steps after that are sample history and don&apos;t change.
-            </InfoTip>
-          }
-        >
-          <Funnel steps={counts.funnel} />
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]">
+      <Panel
+        as="h1"
+        title={
+          <FunnelTitle>
+            Each student counts once per role. They still count if they left a shortlist after an intro request.
+            The demo adds its shortlists, requests and approvals to fictional history. Booking a time doesn&apos;t count as attending an interview.
+          </FunnelTitle>
+        }
+        hint={<ApprovalLine approved={counts.approved} requested={counts.requested} sample />}
+      >
+        <StatusLine href={counts.visit.requested ? undefined : demoHref("startup", "role", "maya")}>
+          {visitLine(counts)}
+        </StatusLine>
+        <Funnel steps={counts.funnel} historyFrom={3} />
+      </Panel>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+        <Panel i={1} title="Participation">
+          <Participation rows={[
+            { label: "Published profiles", value: counts.published },
+            { label: "Active startups", value: counts.startups },
+            { label: "Roles searched", value: counts.roles },
+          ]} />
+          {!counts.visit.published && <p className="mt-2 text-small text-ink-3">The demo student isn&apos;t published right now.</p>}
         </Panel>
         <Panel
-          i={5}
-          title="Worth continuing"
-          aside={
-            <InfoTip label="About worth continuing">
-              After a first conversation, the student and the startup each say whether it was worth continuing. These are sample answers, and nothing in the demo adds to them.
-            </InfoTip>
+          i={2}
+          title={
+            <span className="flex items-center gap-2">
+              Worth continuing?
+              <InfoTip label="About worth continuing">
+                After the first conversation, the student and startup each say whether they want to keep talking. These answers come from the fictional history.
+              </InfoTip>
+            </span>
           }
+          hint="Sample answers after the first conversation."
         >
           <Side label="Students" {...OCS_HISTORY.worth.students} />
           <Side label="Startups" {...OCS_HISTORY.worth.startups} spaced />
@@ -94,7 +89,7 @@ function Activity({ lines }: { lines: string[] }) {
         <ul className="divide-y divide-hairline border-t border-hairline">
           {shown.map((line, idx) => (
             // Newest first, so counting from the oldest keeps each line's key as new ones arrive on top.
-            <li key={shown.length - idx} className="px-5 py-2.5 text-small text-ink sm:px-6">
+            <li key={shown.length - idx} className="px-5 py-2.5 text-small text-ink [overflow-wrap:anywhere] sm:px-6">
               {line}
             </li>
           ))}

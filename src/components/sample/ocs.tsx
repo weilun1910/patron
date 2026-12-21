@@ -1,28 +1,32 @@
 "use client";
 
-/**
- * The career office's tabs in the sample. Every count is worked out from the sample itself (./workflow.ts), so it
- * starts at zero intros and moves when the startup asks or the student answers. Counts only, and the activity lines
- * name the startup and the role, never a student.
- */
+/** Every count here comes from the fictional sample in this browser. There is no prior intro history. */
 import type { SampleState } from "@/core/patron-sample";
-import { InfoTip } from "../kit/info-tip";
-import { About, Panel, Tile } from "../kit/tool";
-import { Answer, Funnel, Split, StartupTable } from "../ocs/parts";
+import { Panel } from "../kit/tool";
+import { ApprovalLine, Funnel, FunnelTitle, Participation, StartupTable, StatusLine } from "../ocs/parts";
 import { STARTUP } from "../home/sample";
-import { ocsFigures } from "./workflow";
+import { ocsFigures, type OcsFigures } from "./workflow";
 
-const WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+function NextStep({ counts }: { counts: OcsFigures }) {
+  if (counts.scheduled) return <StatusLine>The sample records confirmed times. It doesn&apos;t track attendance or hires.</StatusLine>;
+  if (counts.approved) return <StatusLine>An interview counts as scheduled once the student accepts a time.</StatusLine>;
+  if (counts.requested) return <StatusLine>Only students can approve an intro.</StatusLine>;
+  return (
+    <StatusLine href="/sample/startups?tab=roles">
+      {counts.shortlisted ? "Try requesting an intro" : "Try another search as the startup"}
+    </StatusLine>
+  );
+}
 
 export function SampleOcs({ state, tab }: { state: SampleState; tab: string }) {
   const f = ocsFigures(state);
   if (tab === "activity") {
     return (
       <div className="space-y-4">
-        <Panel title="By startup" flush>
-          <StartupTable rows={[{ startupId: "sample", name: STARTUP.name, roles: f.roles, intros: f.requested, interviews: 0, hires: 0, sample: true }]} />
+        <Panel title="By startup" hint="Only confirmed times count as scheduled interviews." flush>
+          <StartupTable scheduled rows={[{ startupId: "sample", name: STARTUP.name, roles: f.roles, intros: f.requested, interviews: f.scheduled, hires: 0, sample: true }]} />
         </Panel>
-        <Panel title="Recent activity" hint="What happened in this sample, newest first." flush>
+        <Panel title="Recent activity" hint="Requests and replies in this sample, newest first." flush>
           {f.activity.length ? (
             <ul className="divide-y divide-hairline border-t border-hairline">
               {f.activity.map((line, i) => (
@@ -36,40 +40,38 @@ export function SampleOcs({ state, tab }: { state: SampleState; tab: string }) {
       </div>
     );
   }
+
   return (
-    <div>
-      <About title="Overview">
-        These counts come from this sample alone, with one startup and {WORDS[f.students] ?? f.students} sample students. They move when the startup asks for an intro and when the student answers.
-      </About>
-      <div className="grid gap-4 md:grid-cols-3">
-        <Tile i={1} title="Students" stats={[{ label: "Signed up", value: f.students }, { label: "Published", value: f.published }]} />
-        <Tile i={2} title="Startups" stats={[{ label: "Active", value: 1 }, { label: "Roles searched", value: f.roles }]} />
-        <Tile i={3} title="Intros" stats={[{ label: "Requested", value: f.requested, accent: true }, { label: "Approved", value: f.approved }]} />
-      </div>
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <Panel
-          i={4}
-          title="From shortlist to hire"
-          aside={
-            <InfoTip label="How to read the funnel">
-              Each row counts places at one step, from a shortlist to a hire. A student on two roles&apos; shortlists counts twice. A confirmed time counts as scheduled. The sample has no record of who attended or got hired.
-            </InfoTip>
-          }
-        >
-          <Funnel steps={[
-            { label: "Shortlisted", value: f.shortlisted },
-            { label: "Intros requested", value: f.requested },
-            { label: "Approved by the student", value: f.approved, tone: "yes" },
-            { label: "Interviews scheduled", value: f.scheduled },
-            { label: "Hires", value: 0, tone: "hire" },
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]">
+      <Panel
+        title={
+          <FunnelTitle>
+            Each student counts once per role, even if they left a shortlist after an intro request.
+            The sample counts confirmed interview times. It doesn&apos;t track attendance or hires.
+          </FunnelTitle>
+        }
+        hint={<ApprovalLine approved={f.approved} requested={f.requested} />}
+      >
+        <NextStep counts={f} />
+        <Funnel steps={[
+          { label: "Shortlisted", value: f.shortlisted },
+          { label: "Intros requested", value: f.requested },
+          { label: "Approved by the student", value: f.approved, tone: "yes" },
+          { label: "Interviews scheduled", value: f.scheduled },
+          { label: "Hires recorded", value: 0, tone: "hire" },
+        ]} />
+      </Panel>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+        <Panel i={1} title="Participation">
+          <Participation rows={[
+            { label: "Students signed up", value: f.students },
+            { label: "Published profiles", value: f.published },
+            { label: "Active startups", value: 1 },
+            { label: "Roles searched", value: f.roles },
           ]} />
         </Panel>
-        <Panel i={5} title="Worth continuing" hint="Nobody has answered yet. Students and startups answer this after a first conversation.">
-          <dl className="flex gap-8">
-            <Answer tone="yes" value={0} label="Yes" />
-            <Answer tone="no" value={0} label="No" />
-          </dl>
-          <Split yes={0} no={0} className="mt-3" />
+        <Panel i={2} title="Worth continuing?">
+          <p className="text-small text-ink-2">No answers yet. Students and startups answer after their first conversation.</p>
         </Panel>
       </div>
     </div>

@@ -5,6 +5,9 @@
  * Counts only. Nothing here takes a student's name, photo or anything else about one person.
  */
 import type { LogoRef } from "@/core/types";
+import Link from "next/link";
+import { IconArrowRight } from "../icons";
+import { InfoTip } from "../kit/info-tip";
 import { StartupLogo } from "@/components/faces";
 import { SampleTag, cx, timeAgo } from "@/components/ui";
 
@@ -19,45 +22,95 @@ const figure = (n: number) => n.toLocaleString("en-US");
 export interface FunnelStep {
   label: string;
   value: number;
-  /** `yes` is the step that is a student's yes (moss). `hire` is the one the rest led to (the page's one copper). */
   tone?: "yes" | "hire";
 }
 
-/**
- * The steps from a shortlist to a hire as horizontal bars, each as long as its share of the first step. The counts
- * stand in one column before the bars, so they can be read straight down. On a phone each label and its count share
- * a line and the bar runs the full width under them. Counts only, never percentages.
- */
-export function Funnel({ steps }: { steps: FunnelStep[] }) {
+/** One mark per place for a small set. Large sets use the same scale without forcing tiny marks. */
+function Track({ value, total, tone, i, remainder = "bg-sunken" }: { value: number; total: number; tone: string; i: number; remainder?: string }) {
+  return (
+    <span aria-hidden className="relative block h-2.5 sm:h-3.5">
+      <span className={cx("absolute inset-0", remainder)} />
+      {value > 0 && <span data-arrive="draw" style={{ ...order(i), width: `${(value / total) * 100}%` }} className={cx("absolute inset-y-0 left-0 min-w-px", tone)} />}
+      {total <= 40 && (
+        <span className="absolute inset-0 grid divide-x-2 divide-raised" style={{ gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))` }}>
+          {Array.from({ length: total }, (_, k) => <span key={k} />)}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** A role's latest search can be smaller than its historical requests. Compare counts on a common scale. */
+export function Funnel({ steps, historyFrom }: { steps: FunnelStep[]; historyFrom?: number }) {
   const base = Math.max(1, ...steps.map((s) => s.value));
   return (
-    <ol className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-3 sm:grid-cols-[auto_auto_minmax(0,1fr)] sm:gap-x-5 sm:gap-y-0">
-      {steps.map((s, idx) => {
-        const width = s.value > 0 ? Math.max(1.5, (s.value / base) * 100) : 0;
-        return (
-          <li key={s.label} className="col-span-full grid grid-cols-subgrid items-center gap-y-1.5 sm:h-8">
-            <span className="text-small text-ink-2 sm:pr-3">{s.label}</span>
-            <span className={cx("text-right text-body font-semibold tabular-nums", s.value === 0 ? "text-ink-4" : s.tone === "hire" ? "text-copper-ink" : "text-ink")}>{figure(s.value)}</span>
-            <span aria-hidden className="col-span-full block h-2.5 rounded-full bg-sunken sm:col-span-1">
-              {width > 0 ? <span data-arrive="draw" style={{ ...order(Math.min(1 + idx, 6)), width: `${width}%` }} className={cx("block h-full rounded-full", s.tone === "hire" ? "bg-copper" : s.tone === "yes" ? "bg-moss" : "bg-ink")} /> : null}
+    <ol className="grid flex-1 grid-cols-[minmax(0,1fr)_auto] gap-x-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:gap-x-5">
+      {steps.map((s, idx) => (
+        <li key={s.label} className="col-span-full grid grid-cols-subgrid content-center items-center gap-y-0.5 py-1 sm:min-h-10 sm:gap-y-1 sm:py-1.5">
+          {idx === historyFrom && (
+            <span className="col-span-full mb-0.5 flex items-center gap-3 text-label font-medium text-ink-3">
+              Fictional history only<span aria-hidden className="h-px flex-1 bg-hairline" />
             </span>
-          </li>
-        );
-      })}
+          )}
+          <span className={cx("text-small", s.tone === "hire" && s.value > 0 ? "font-semibold text-copper-ink" : "text-ink-2")}>{s.label}</span>
+          <span className="order-last col-span-full sm:order-none sm:col-span-1">
+            <Track value={s.value} total={base} tone={s.tone === "hire" ? "bg-copper" : s.tone === "yes" ? "bg-moss" : idx ? "bg-ember" : "bg-ink"} i={Math.min(1 + idx, 6)} />
+          </span>
+          <span className={cx("text-right text-small font-semibold tabular-nums sm:text-heading", s.value === 0 ? "text-ink-4" : s.tone === "hire" ? "text-copper-ink" : "text-ink")}>{figure(s.value)}</span>
+        </li>
+      ))}
     </ol>
+  );
+}
+
+/** Participation counts sit beside the outcomes, with their units next to each value. */
+export function Participation({ rows }: { rows: { label: string; value: number }[] }) {
+  return (
+    <dl className="divide-y divide-hairline border-t border-hairline">
+      {rows.map((row) => (
+        <div key={row.label} className="flex items-center justify-between gap-3 py-1.5 last:pb-0">
+          <dt className="text-small text-ink-2">{row.label}</dt>
+          <dd className="text-heading font-semibold tabular-nums text-ink">{figure(row.value)}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Keep the tip inline so the heading and its button share one row even on a small phone. */
+export function FunnelTitle({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="flex items-center gap-2">
+      From shortlist to hire
+      <InfoTip label="How to read the funnel">{children}</InfoTip>
+    </span>
+  );
+}
+
+export function ApprovalLine({ approved, requested, sample = false }: { approved: number; requested: number; sample?: boolean }) {
+  if (!requested) return <>No intro requests yet.</>;
+  if (requested === 1) return approved ? <>The student approved the only intro request.</> : <>One intro request so far. No approvals yet.</>;
+  return <>Students approved <strong className="font-semibold text-ink">{figure(approved)} of {figure(requested)}</strong> {sample ? "sample " : ""}intro requests.</>;
+}
+
+export function StatusLine({ children, href }: { children: React.ReactNode; href?: string }) {
+  const style = "mb-2 border-l-2 border-ember bg-ember-soft px-3 py-2 text-small text-ember-ink";
+  if (!href) return <p className={style} role="status">{children}</p>;
+  return (
+    <Link className={cx(style, "flex items-center justify-between gap-2 font-semibold underline-offset-2 hover:underline focus-visible:underline")} href={href}>
+      {children}
+      <IconArrowRight className="size-4 shrink-0" />
+    </Link>
   );
 }
 
 /* ---------- worth continuing ---------- */
 
-/** One bar split between the yes answers and the no answers. Counts only: the bar has no percentage on it. */
 export function Split({ yes, no, i = 0, className }: { yes: number; no: number; i?: number; className?: string }) {
   const total = yes + no;
-  const part = total ? (yes / total) * 100 : 0;
   return (
-    <div role="img" aria-label={`${figure(yes)} said yes, ${figure(no)} said no`} className={cx("flex h-2.5 w-full gap-1", className)}>
-      {yes > 0 ? <span data-arrive="draw" style={{ ...order(i), width: `${part}%` }} className="block h-full rounded-full bg-moss" /> : null}
-      {no > 0 ? <span data-arrive="rise" style={order(i + 1)} className="block h-full min-w-2.5 flex-1 rounded-full bg-ink-4" /> : null}
+    <div role="img" aria-label={`${figure(yes)} said yes, ${figure(no)} said no`} className={className}>
+      {total > 0 && <Track value={yes} total={total} tone="bg-moss" remainder="bg-ink-4" i={i} />}
     </div>
   );
 }
@@ -102,12 +155,13 @@ const ROW = "sm:grid sm:grid-cols-[minmax(10rem,1.7fr)_repeat(4,minmax(3.5rem,0.
  * Startups and what came of their roles. A table from a tablet up. On a phone each startup is its name with its four
  * counts under it, each count carrying its own label, so nothing scrolls sideways.
  */
-export function StartupTable({ rows }: { rows: StartupRow[] }) {
+export function StartupTable({ rows, scheduled = false }: { rows: StartupRow[]; scheduled?: boolean }) {
+  const columns = COLUMNS.map(([key, label]) => [key, key === "interviews" && scheduled ? "Scheduled" : label] as const);
   return (
     <div role="table" aria-label="By startup">
       <div role="row" className={cx("hidden border-y border-hairline px-6 py-2 text-label font-medium text-ink-3", ROW)}>
         <span role="columnheader">Startup</span>
-        {COLUMNS.map(([key, label]) => (
+        {columns.map(([key, label]) => (
           <span key={key} role="columnheader" className="text-right">
             {label}
           </span>
@@ -121,8 +175,8 @@ export function StartupTable({ rows }: { rows: StartupRow[] }) {
               <span className="truncate text-small font-medium text-ink">{s.name}</span>
               {s.sample ? <SampleTag className="shrink-0" /> : null}
             </span>
-            <div role="presentation" className="mt-2.5 grid grid-cols-[1fr_1fr_auto_1fr] gap-x-4 pl-[30px] sm:contents">
-              {COLUMNS.map(([key, label]) => {
+            <div role="presentation" className="mt-2.5 grid grid-cols-[1fr_1fr_auto_1fr] gap-x-2 min-[390px]:pl-[30px] sm:contents">
+              {columns.map(([key, label]) => {
                 const n = s[key];
                 return (
                   <span key={key} role="cell" className="sm:text-right">

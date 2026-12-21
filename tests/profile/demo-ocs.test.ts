@@ -1,6 +1,6 @@
 /**
  * The demo's career office counts: made-up history that leaves out the visitor, with what they do in the demo added
- * on top. The tiles and the funnel must tell the same story, and nothing the visitor does may add a conversation,
+ * on top. The headline and the funnel must tell the same story, and nothing the visitor does may add a conversation,
  * interview, offer or hire. Pure numbers and a static render, no storage and no database.
  */
 import { createElement } from "react";
@@ -75,7 +75,7 @@ describe("demo career office counts", () => {
     }
   });
 
-  it("tells the same story in the tiles and the funnel, and the funnel only narrows", () => {
+  it("tells the same story in the headline and the funnel, and the funnel only narrows", () => {
     for (const visit of VISITS) {
       const c = ocsCounts(visit);
       expect(step(visit, "Intros requested")).toBe(c.requested);
@@ -91,19 +91,15 @@ describe("demo career office counts", () => {
   });
 });
 
-describe("the line over the tiles", () => {
-  it("says what the numbers are before the visitor does anything", () => {
-    expect(visitLine(ocsCounts(IDLE))).toBe("These are sample counts from before your visit. When you request an intro as the startup, it's added here.");
+describe("the message above the funnel", () => {
+  it("offers a way to try an intro before the visitor makes a request", () => {
+    expect(visitLine(ocsCounts(IDLE))).toBe("Try requesting an intro");
   });
 
   it("says what the visit added", () => {
-    expect(visitLine(ocsCounts({ published: true, requested: 1, approved: 0 }))).toBe("Your visit added 1 intro request to these sample counts.");
-    expect(visitLine(ocsCounts({ published: true, requested: 1, approved: 1 }))).toBe("Your visit added 1 intro request and 1 approval to these sample counts.");
-    expect(visitLine(ocsCounts({ published: true, requested: 2, approved: 2 }))).toBe("Your visit added 2 intro requests and 2 approvals to these sample counts.");
-  });
-
-  it("says why the published count dropped", () => {
-    expect(visitLine(ocsCounts({ published: false, requested: 0, approved: 0 }))).toContain("isn't published right now");
+    expect(visitLine(ocsCounts({ published: true, requested: 1, approved: 0 }))).toBe("You added 1 request to the sample.");
+    expect(visitLine(ocsCounts({ published: true, requested: 1, approved: 1 }))).toBe("You added 1 request and 1 approval to the sample.");
+    expect(visitLine(ocsCounts({ published: true, requested: 2, approved: 2 }))).toBe("You added 2 requests and 2 approvals to the sample.");
   });
 
   it("follows the copy rules", () => {
@@ -120,21 +116,31 @@ describe("DemoOcs", () => {
     renderToStaticMarkup(createElement(DemoOcs, { tab: "overview", published: true, requested: 0, approved: 0, activity: [], ...props }));
   const times = (html: string, n: number) => (html.match(new RegExp(`>${n}<`, "g")) ?? []).length;
 
-  it("shows the same requested and approved counts in the tile and the funnel", () => {
+  it("compares approvals with requests in the headline and shows each total once in the chart", () => {
     const idle = render({});
-    expect(times(idle, 13)).toBeGreaterThanOrEqual(2);
+    expect(idle).toContain(">9 of 13<");
+    expect(idle).toContain('href="/demo/startup?tab=role&amp;person=maya"');
+    expect(times(idle, 13)).toBe(1);
     expect(times(idle, 14)).toBe(0);
     const asked = render({ requested: 1 });
-    expect(times(asked, 14)).toBeGreaterThanOrEqual(2);
+    expect(asked).toContain(">9 of 14<");
+    expect(asked).toContain("You added 1 request to the sample.");
+    expect(asked).not.toContain("Try requesting an intro");
+    expect(times(asked, 14)).toBe(1);
     expect(times(asked, 13)).toBe(0);
     const yes = render({ requested: 1, approved: 1 });
-    expect(times(yes, 10)).toBeGreaterThanOrEqual(2);
+    expect(yes).toContain(">10 of 14<");
+    expect(yes).toContain("You added 1 request and 1 approval to the sample.");
+    expect(times(yes, 10)).toBe(1);
+    expect(yes.indexOf("Fictional history only")).toBeGreaterThan(yes.indexOf("Approved by the student"));
+    expect(yes.indexOf("First conversations")).toBeGreaterThan(yes.indexOf("Fictional history only"));
     expect(yes).toContain("Intros requested");
     expect(yes).toContain("Approved by the student");
   });
 
-  it("drops the unpublished student from the published tile", () => {
-    expect(times(render({ published: false }), 25)).toBeGreaterThanOrEqual(1);
+  it("shows the change in participation when a student unpublishes", () => {
+    expect(render({ published: false })).toContain("isn&#x27;t published right now");
+    expect(times(render({ published: false }), 25)).toBe(1);
     expect(times(render({ published: false }), 26)).toBe(1);
   });
 
@@ -142,7 +148,8 @@ describe("DemoOcs", () => {
     const html = render({});
     expect(html).toContain('aria-label="How to read the funnel"');
     expect(html).toContain('aria-label="About worth continuing"');
-    expect(html).toContain("sample counts from before your visit");
+    expect(html).toContain("sample intro requests");
+    expect(html).toContain("Try requesting an intro");
   });
 
   it("lists the demo's activity newest first, and says so when there is none", () => {
