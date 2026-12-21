@@ -392,6 +392,7 @@ function IntroducedCard({ intro }: { intro: StudentIntro }) {
             You’re introduced. {startup.name} now has your name and Yale email.
           </span>
         </StatusLine>
+        <p className="mt-3 text-small text-ink-2">The startup can email you to arrange a conversation. Reply with a different time if needed.</p>
         <div className="mt-2 flex items-center gap-3 text-label text-ink-3">
           {intro.respondedAt ? <span>Approved {timeAgo(intro.respondedAt)}</span> : null}
           {site ? (

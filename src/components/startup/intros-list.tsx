@@ -19,6 +19,7 @@ import { Avatar } from "../faces";
 import { RevealFace } from "../face-reveal";
 import { Arrive, Raised, Well } from "../kit";
 import { PanelHead } from "../kit/tool";
+import { ProposalForm } from "../scheduling/proposal-form";
 
 type Stage = FounderIntro["stage"];
 /** Each role's requirements, by role id, for "Which part of the role was it about?". */
@@ -244,6 +245,7 @@ function IntroducedCard({ intro, startupId, primary, order, requirements }: { in
             </LinkButton>
           ) : null}
         </div>
+        {who && !intro.unavailable && <ProposalForm role={intro.role.title} email={who.email} />}
       </div>
 
       {/* Under the person below a wide screen, side by side from a tablet up. On a wide screen each is a column of the card's own grid. */}
