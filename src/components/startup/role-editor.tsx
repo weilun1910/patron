@@ -10,7 +10,7 @@ import { IconArrowUpRight, IconBothSides, IconEyeOff, IconLightbulb, IconLock, I
 import { dismissSuggestionAction } from "@/app/actions";
 import type { Requirement, Role, RoleSpec } from "@/core/types";
 import type { FounderNoteView } from "@/learning/lines";
-import { Button, Card, Heading, Hint, TextArea, TextInput, cx, roleTypeWord } from "../ui";
+import { Button, Card, Heading, Hint, TextArea, TextInput, buttonClass, cx, roleTypeWord } from "../ui";
 import { ErrorNote, Segmented, arrive, useAct } from "../ui-client";
 import { Arrive, Raised } from "../kit";
 import { PanelHead } from "../kit/tool";
@@ -238,11 +238,11 @@ export function RoleEditor({
               ) : null}
             </AnimatePresence>
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
-              <button type="button" onClick={() => setPosting((v) => !v)} aria-expanded={posting} className="rounded-sm text-small font-medium text-ink-2 underline decoration-line underline-offset-2 hover:text-ink">
+              <button type="button" onClick={() => setPosting((v) => !v)} aria-expanded={posting} className={buttonClass("quiet", "sm")}>
                 {posting ? "Show less" : "Show everything Patron read"}
               </button>
               {role.sourceUrl ? (
-                <a href={role.sourceUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 rounded-sm text-small font-medium text-ink-2 underline decoration-line underline-offset-2 hover:text-ink">
+                <a href={role.sourceUrl} target="_blank" rel="noreferrer" className={buttonClass("secondary", "sm")}>
                   Open the posting
                   <IconArrowUpRight className="size-3.5" />
                 </a>
@@ -287,7 +287,7 @@ export function RoleEditor({
               <p className="mt-3 text-label text-ink-2">
                 {blocked}{" "}
                 {!verified ? (
-                  <a href={startupHref} className="rounded-sm font-medium underline decoration-line underline-offset-2 hover:text-ink">
+                  <a href={startupHref} className={buttonClass("secondary", "sm")}>
                     Verify now
                   </a>
                 ) : null}

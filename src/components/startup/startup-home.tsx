@@ -35,7 +35,7 @@ export function StartupHome({ startup, rows, mine, roleHref, postHref }: {
           {
             label: "Website",
             value: (
-              <a href={startup.website!} target="_blank" rel="noreferrer" className="flex items-center gap-0.5 rounded-sm underline decoration-line underline-offset-2 transition-colors hover:decoration-ink-3">
+              <a href={startup.website!} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-line bg-raised px-3 py-1.5 text-small font-medium text-ink hover:border-ink-3">
                 {website}
                 <IconArrowUpRight className="size-3 text-ink-3" />
               </a>
@@ -64,64 +64,60 @@ export function StartupHome({ startup, rows, mine, roleHref, postHref }: {
             <CopyNote startupId={startup.id} name={startup.name} mine={mine} />
           </div>
         ) : null}
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
-          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
-            {startup.verified ? null : <VerifyCard startupId={startup.id} name={startup.name} domain={startup.domain} />}
-            <Panel
-              as="h1"
-              i={startup.verified ? 0 : 1}
-              flush={rows.length > 0}
-              title="Roles"
-              hint="Each role gets a short list of up to three people, with reasons tied to their real work."
-              aside={
-                startup.verified ? (
-                  <LinkButton href={postHref ?? `/startup/${startup.id}/roles/new`} variant="primary">
-                    <IconPlus className="size-4" />
-                    Post a role
-                  </LinkButton>
-                ) : (
-                  <Button variant="secondary" disabled>
-                    <IconPlus className="size-4" />
-                    Post a role
-                  </Button>
-                )
-              }
-            >
-              {/* Why the button is off, right under it. */}
-              {startup.verified ? null : <p className={rows.length ? "border-t border-hairline px-5 py-2.5 text-small text-ink-3 sm:px-6" : "mb-4 text-small text-ink-3"}>Verify first. Students only see requests from verified startups.</p>}
-              {rows.length ? (
-                <ul className="divide-y divide-hairline border-t border-hairline">
-                  {rows.map((r) => (
-                    <li key={r.role.id}>
-                      <RoleLine startupId={startup.id} row={r} href={roleHref?.(r.role.id)} />
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <div className="rounded-control border border-dashed border-line px-5 py-6">
-                  <p className="font-medium text-ink">No roles yet</p>
-                  <p className="mt-1 max-w-[68ch] text-ink-2">Paste a job link or the text of a posting. Patron turns it into a list of things the person should have done, then sends back a few people with reasons you can check against their work.</p>
-                </div>
-              )}
-            </Panel>
-            <p className="px-1 text-small text-ink-3">Posting roles is free. Patron charges $1,000 only when you hire someone you met here.</p>
-          </div>
-
+        <div className="mx-auto grid max-w-4xl gap-5">
+          {startup.verified ? null : <VerifyCard startupId={startup.id} name={startup.name} domain={startup.domain} />}
           <Panel
-            i={2}
-            title="Your startup"
-            aside={startup.isSample ? undefined : <EditStartup startupId={startup.id} name={startup.name} oneLiner={startup.oneLiner} stage={startup.stage} />}
+            as="h1"
+            flush={rows.length > 0}
+            title="Roles"
+            hint="Open a role to review its shortlist and candidate profiles."
+            aside={
+              startup.verified ? (
+                <LinkButton href={postHref ?? `/startup/${startup.id}/roles/new`} variant="primary">
+                  <IconPlus className="size-4" />
+                  Post a role
+                </LinkButton>
+              ) : (
+                <Button variant="secondary" disabled>
+                  <IconPlus className="size-4" />
+                  Post a role
+                </Button>
+              )
+            }
           >
-            <p className="text-ink-2">{startup.oneLiner}</p>
-            <dl className="mt-4 divide-y divide-hairline border-t border-hairline">
-              {facts.map((f) => (
-                <div key={f.label} className="flex min-h-10 items-center justify-between gap-4 py-2 text-small">
-                  <dt className="shrink-0 text-ink-3">{f.label}</dt>
-                  <dd className="min-w-0 text-right font-medium text-ink">{f.value}</dd>
-                </div>
-              ))}
-            </dl>
+            {startup.verified ? null : <p className={rows.length ? "border-t border-hairline px-5 py-2.5 text-small text-ink-3 sm:px-6" : "mb-4 text-small text-ink-3"}>Verify first. Students only see requests from verified startups.</p>}
+            {rows.length ? (
+              <ul className="divide-y divide-hairline border-t border-hairline">
+                {rows.map((r) => (
+                  <li key={r.role.id}>
+                    <RoleLine startupId={startup.id} row={r} href={roleHref?.(r.role.id)} />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="rounded-control border border-dashed border-line px-5 py-6">
+                <p className="font-medium text-ink">No roles yet</p>
+                <p className="mt-1 max-w-[58ch] text-small text-ink-2">Post a job link or paste a description to find people with relevant work.</p>
+              </div>
+            )}
           </Panel>
+          <details className="rounded-card border border-line bg-raised">
+            <summary className="cursor-pointer px-5 py-4 font-semibold text-ink sm:px-6">Startup details</summary>
+            <div className="border-t border-hairline px-5 pb-5 pt-4 sm:px-6">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <p className="text-ink-2">{startup.oneLiner}</p>
+                {startup.isSample ? null : <EditStartup startupId={startup.id} name={startup.name} oneLiner={startup.oneLiner} stage={startup.stage} />}
+              </div>
+              <dl className="mt-3 divide-y divide-hairline">
+                {facts.map((f) => (
+                  <div key={f.label} className="flex min-h-10 items-center justify-between gap-4 py-2 text-small">
+                    <dt className="shrink-0 text-ink-3">{f.label}</dt>
+                    <dd className="min-w-0 text-right font-medium text-ink">{f.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          </details>
         </div>
       </Board>
     </main>

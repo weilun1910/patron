@@ -6,6 +6,7 @@ import { useState } from "react";
 import type { Stage } from "@/core/types";
 import { createStartupAction } from "@/app/actions";
 import { Raised } from "../kit";
+import { IconVerified } from "../icons";
 import { Button, Field, TextInput } from "../ui";
 import { ErrorNote, Segmented, useAct } from "../ui-client";
 
@@ -95,7 +96,10 @@ export function AddStartupForm({ verifiedDomain }: { verifiedDomain: string }) {
             {problem("website")}
           </Field>
           <Field label="Work email domain" hint="From your verified company email">
-            <TextInput value={domain} readOnly aria-invalid={!!problems.domain} />
+            <div className="flex min-h-10 items-center gap-2 rounded-control border border-hairline bg-sunken px-3 text-small text-ink-2">
+              <IconVerified className="size-4 shrink-0 text-moss" />
+              <span className="wrap-anywhere">{domain}</span>
+            </div>
             {problem("domain")}
           </Field>
         </div>
@@ -126,7 +130,6 @@ export function AddStartupForm({ verifiedDomain }: { verifiedDomain: string }) {
         <Button type="submit" variant="primary" size="lg" disabled={busy || leaving}>
           {busy || leaving ? "Adding" : "Add startup"}
         </Button>
-        <p className="text-small text-ink-3">Posting is free. Patron charges $1,000 only when you hire someone you met here.</p>
       </div>
     </form>
   );

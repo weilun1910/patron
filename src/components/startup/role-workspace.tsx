@@ -14,7 +14,7 @@ import type { MatchRunView } from "@/server/startups";
 import { findPeopleAction, relaxRequirementAction, setNoteOnAction, updateRoleAction } from "@/app/actions";
 import type { RoleNote } from "@/learning/learned";
 import type { FounderNoteView } from "@/learning/lines";
-import { Button, Card, Pill, cx, plural, roleTypeWord, timeAgo } from "../ui";
+import { Button, Card, Pill, buttonClass, cx, plural, roleTypeWord, timeAgo } from "../ui";
 import { ErrorNote, arrive, fade, useAct, leave } from "../ui-client";
 import { Arrive, Raised, Well } from "../kit";
 import { Board, Head, PanelHead } from "../kit/tool";
@@ -248,7 +248,7 @@ export function RoleWorkspace({
   const notesLine = usedNotes ? (
     <p className="text-small text-ink-3">
       {usedNotes === 1 ? "This search used one note from your feedback." : `This search used ${usedNotes} notes from your feedback.`}{" "}
-      <Link href={`/startup/${startup.id}/learned`} className="rounded-sm font-medium text-ink-2 underline decoration-line underline-offset-2 hover:text-ink">
+      <Link href={`/startup/${startup.id}/learned`} className={buttonClass("quiet", "sm")}>
         See them
       </Link>
     </p>
