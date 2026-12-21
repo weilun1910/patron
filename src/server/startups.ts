@@ -95,6 +95,7 @@ export async function createStartup(input: {
   industry: string;
   website?: string | null;
   isSample?: boolean;
+  verified?: boolean;
   sourceNote?: string | null;
   fixtureKey?: string | null;
 }, writer: Pick<typeof db, "insert"> = db): Promise<Startup> {
@@ -103,11 +104,11 @@ export async function createStartup(input: {
   const row = {
     id: newId("su"),
     ...details,
-    domain: (hostOf(input.domain) ?? input.domain).trim().toLowerCase(),
+    domain: (input.verified ? input.domain : hostOf(input.domain) ?? input.domain).trim().toLowerCase(),
     website: input.website ?? null,
     headcount: input.headcount ?? null,
     industry: input.industry.trim(),
-    verified: false,
+    verified: input.verified ?? false,
     isSample: input.isSample ?? false,
     sourceNote: input.sourceNote ?? null,
     fixtureKey: input.fixtureKey ?? null,

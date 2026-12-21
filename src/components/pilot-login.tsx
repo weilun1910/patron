@@ -7,12 +7,15 @@ import type { PilotRole } from "@/core/pilot-auth";
 import { SAMPLE_EMAILS, sampleRole } from "@/core/patron-sample";
 import { Button, Field, TextInput } from "@/components/ui";
 
-export function PilotLogin({ role }: { role: PilotRole }) {
+export function PilotLogin({ role, mode = "signin" }: { role: PilotRole; mode?: "signin" | "signup" }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   const [sent, setSent] = useState(false);
+  const [localInbox, setLocalInbox] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [passwordMode, setPasswordMode] = useState(mode === "signin" && role !== "ocs");
+  const [password, setPassword] = useState("");
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const sample = sampleRole(email);
@@ -26,13 +29,21 @@ export function PilotLogin({ role }: { role: PilotRole }) {
       return;
     }
     setBusy(true);
+    setLocalInbox(false);
     setMessage("");
     setSent(false);
     try {
-      const res = await fetch("/api/auth/request", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, role }) });
+      const res = await fetch(passwordMode ? "/api/auth/password/login" : "/api/auth/request", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, role, ...(passwordMode ? { password } : {}) }),
+      });
       const data = await res.json();
+      if (passwordMode && res.ok && typeof data.path === "string" && /^\/(student|startup|ocs)(\/|$)/.test(data.path)) {
+        window.location.assign(data.path);
+        return;
+      }
       setMessage(data.message || "Sign-in is temporarily unavailable.");
       setSent(res.ok);
+      setLocalInbox(data.localInbox === true);
     } catch { setMessage("Sign-in is temporarily unavailable. Try again later."); }
     finally { setBusy(false); }
   }
@@ -41,7 +52,15 @@ export function PilotLogin({ role }: { role: PilotRole }) {
       <Field label={role === "startups" ? "Company email" : "Yale email"}>
         <TextInput type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={role === "startups" ? "name@company.com" : "name@yale.edu"} required />
       </Field>
-      <Button type="submit" variant="primary" size="lg" disabled={busy}>{busy ? "Sending link" : sampleRole(email) === role ? "Open sample dashboard" : "Sign in with email"}</Button>
+      {passwordMode && sampleRole(email) !== role && <Field label="Password">
+        <TextInput type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+      </Field>}
+      <Button type="submit" variant="primary" size="lg" disabled={busy}>{busy ? passwordMode ? "Signing in" : "Sending link" : sampleRole(email) === role ? "Open sample dashboard" : mode === "signup" ? "Send verification link" : passwordMode ? "Sign in" : "Send sign-in link"}</Button>
+      {mode === "signin" && role !== "ocs" && <button type="button" className="block text-small font-medium text-ink underline"
+        onClick={() => { setPasswordMode(!passwordMode); setMessage(""); setSent(false); }}>
+        {passwordMode ? "Use an email link instead" : "Sign in with a password"}
+      </button>}
+      {localInbox && <Link href="/dev-inbox" className="block text-small font-medium text-ink underline">Open local inbox</Link>}
       {message ? <p role="status" className={sent ? "text-small text-moss-ink" : "text-small text-rust"}>{message}</p> : null}
       <p className="border-t border-hairline pt-4 text-small text-ink-2">
         Exploring Patron? <Link href={`/sample/${role}`} className="font-medium text-ink underline">Try {SAMPLE_EMAILS[role]}</Link>. This opens fictional sample data without email.
@@ -60,7 +79,7 @@ export function VerifyPilotLink() {
     try {
       const res = await fetch("/api/auth/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) });
       const data = await res.json();
-      if (res.ok && typeof data.path === "string" && /^\/(student|startup|ocs)(\/|$)/.test(data.path)) {
+      if (res.ok && typeof data.path === "string" && /^\/(student|startup|ocs|account\/password)(\/|$)/.test(data.path)) {
         window.location.replace(data.path);
         return;
       }

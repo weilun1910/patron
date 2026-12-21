@@ -19,6 +19,7 @@ import * as startups from "@/server/startups";
 import * as owner from "@/server/ownership";
 import * as details from "@/server/student-details";
 import * as github from "@/server/private-repos";
+import { approveSampleIntro } from "@/server/sample-intros";
 import { actionRole, createPilotWorkspace } from "@/server/pilot-auth";
 
 async function guard<T>(fn: () => Promise<T>): Promise<T | Failed> {
@@ -239,6 +240,12 @@ export async function respondToIntroAction(introId: string, approve: boolean) {
     return { status: intro.status as Intro["status"] };
   });
 }
+export async function simulateSampleIntroAction(introId: string) {
+  return guard(async () => {
+    await owner.requireIntroEdit(introId, "startup");
+    return approveSampleIntro(introId);
+  });
+}
 export async function withdrawFromStartupAction(studentId: string, startupId: string) {
   return guard(async () => {
     await owner.requireStudentEdit(studentId);
@@ -262,7 +269,7 @@ export async function createStartupAction(input: { name: string; domain: string;
     return createPilotWorkspace("startups", (email, writer) => {
       const domain = email.split("@")[1];
       if (input.domain.trim().toLowerCase() !== domain) throw new Error("Use the domain from your verified company email.");
-      return startups.createStartup({ ...input, domain, isSample: false }, writer);
+      return startups.createStartup({ ...input, domain, isSample: false, verified: true }, writer);
     });
   });
 }

@@ -51,9 +51,7 @@ export default async function RevealedProfilePage({ params }: { params: Promise<
               }
               facts={
                 <>
-                  <a href={`mailto:${who.email}`} className="wrap-anywhere underline decoration-line underline-offset-2 hover:text-ink">
-                    {who.email}
-                  </a>
+                  <span className="wrap-anywhere">{who.email}</span>
                   <span className="wrap-anywhere">
                     Class of {who.classYear}, {who.major}. You asked to meet them for {intro.role.title}.
                   </span>
@@ -132,7 +130,7 @@ function Reasons({ intro }: { intro: FounderIntro }) {
                     <>
                       <span className="text-ink">{ev.revealed.title}</span>
                       {ev.revealed.url ? (
-                        <a href={ev.revealed.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-ink-3 underline decoration-line underline-offset-2 hover:text-ink">
+                        <a href={ev.revealed.url} target="_blank" rel="noreferrer" className={buttonClass("secondary", "sm")}>
                           Open
                           <IconArrowUpRight className="size-3" />
                         </a>

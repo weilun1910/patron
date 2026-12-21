@@ -15,7 +15,7 @@ export default async function NewStartup() {
         line="Students see this when you ask to meet them, before they decide whether to say yes."
       />
       <Board>
-        <Arrive i={2} className="max-w-[760px]">
+        <Arrive i={2} className="mx-auto max-w-[760px]">
           <AddStartupForm verifiedDomain={session.email.split("@")[1]} />
         </Arrive>
       </Board>

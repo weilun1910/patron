@@ -6,6 +6,7 @@ import { useState } from "react";
 import type { Stage } from "@/core/types";
 import { createStartupAction } from "@/app/actions";
 import { Raised } from "../kit";
+import { IconVerified } from "../icons";
 import { Button, Field, TextInput } from "../ui";
 import { ErrorNote, Segmented, useAct } from "../ui-client";
 
@@ -44,7 +45,7 @@ export function AddStartupForm({ verifiedDomain }: { verifiedDomain: string }) {
   const [website, setWebsite] = useState("");
   const domain = verifiedDomain;
   const [oneLiner, setOneLiner] = useState("");
-  const [stage, setStage] = useState<Stage>("seed");
+  const [stage, setStage] = useState<Stage | "">("");
   const [headcount, setHeadcount] = useState("");
   const [industry, setIndustry] = useState("");
   const [problems, setProblems] = useState<Record<string, string>>({});
@@ -62,8 +63,9 @@ export function AddStartupForm({ verifiedDomain }: { verifiedDomain: string }) {
     if (oneLiner.trim().length < 8) next.oneLiner = "Say what you do in a few words.";
     if (count !== null && (!Number.isInteger(count) || count < 1 || count > 100000)) next.headcount = "Use a whole number, like 12.";
     if (!industry.trim()) next.industry = "Add an industry, like fintech or dev tools.";
+    if (!stage) next.stage = "Choose your company's stage.";
     setProblems(next);
-    if (Object.keys(next).length) return;
+    if (Object.keys(next).length || !stage) return;
     act(
       () => createStartupAction({ name: name.trim(), domain: d, oneLiner: oneLiner.trim(), stage, headcount: count, industry: industry.trim(), website: site ?? undefined }),
       (startup) => {
@@ -94,7 +96,10 @@ export function AddStartupForm({ verifiedDomain }: { verifiedDomain: string }) {
             {problem("website")}
           </Field>
           <Field label="Work email domain" hint="From your verified company email">
-            <TextInput value={domain} readOnly aria-invalid={!!problems.domain} />
+            <div className="flex min-h-10 items-center gap-2 rounded-control border border-hairline bg-sunken px-3 text-small text-ink-2">
+              <IconVerified className="size-4 shrink-0 text-moss" />
+              <span className="wrap-anywhere">{domain}</span>
+            </div>
             {problem("domain")}
           </Field>
         </div>
@@ -105,7 +110,8 @@ export function AddStartupForm({ verifiedDomain }: { verifiedDomain: string }) {
         <div>
           <p className="text-small font-medium text-ink">Stage</p>
           <div className="-mx-1 mt-0.5 overflow-x-auto p-1">
-            <Segmented label="Stage" value={stage} onChange={setStage} options={STAGES} />
+            <Segmented<Stage | ""> label="Stage" value={stage} onChange={setStage} options={STAGES} />
+            {problem("stage")}
           </div>
         </div>
         <div className="grid gap-5 sm:grid-cols-[160px_1fr]">
@@ -124,7 +130,6 @@ export function AddStartupForm({ verifiedDomain }: { verifiedDomain: string }) {
         <Button type="submit" variant="primary" size="lg" disabled={busy || leaving}>
           {busy || leaving ? "Adding" : "Add startup"}
         </Button>
-        <p className="text-small text-ink-3">Posting is free. Patron charges $1,000 only when you hire someone you met here.</p>
       </div>
     </form>
   );

@@ -6,9 +6,29 @@ The homepage opens the Students, Startups and OCS sign-in pages. The separate `/
 
 Use `jane.doe@yale.edu` for Students, `john.doe@patron.com` for Startups, or `jack.doe@yale.edu` for OCS. Each opens its own fictional sample without sending email. Changes stay in the current browser and can be reset from any sample dashboard. The sample uses the public walkthrough's example work and shortlist. It never grants access to real dashboard routes or data.
 
-For live sign-in, Students and OCS need an exact `@yale.edu` address. OCS also requires approval in the configured list. Startups use a company email. Patron rejects common personal mailbox domains and sends a single-use link to verify inbox control. Domain filtering cannot establish whether a domain belongs to a company. Links expire after 15 minutes and create seven-day sessions.
+For live sign-up, Students use an exact `@yale.edu` address. Startups use a company email. Patron rejects common personal mailbox domains, with one test exception for `opusignotum@gmail.com`. That exception gets its own mailbox-specific workspace. OCS uses the existing approved-email link flow.
 
-A verified company email opens the non-sample workspace with the same domain or can create one. Everyone with a verified address at that domain shares access. Duplicate workspaces for a domain need administrator cleanup. Existing sample profiles and matching logic are unchanged.
+Sign up sends a single-use link that expires after 15 minutes. After opening and confirming the link, set a password of 12 to 128 characters. Later sign-ins use the email and password. An email link remains available from the sign-in screen. Sessions last seven days.
+
+A verified company email opens the non-sample workspace for its exact domain or can create one. Everyone with a verified address at that domain shares access. The first person enters the company details. New students enter their own details and link their work before publishing.
+
+## Fictional students for startup testing
+
+The local database can stage the fictional fixtures without model calls.
+
+```bash
+npm run stage:fictional
+```
+
+Staged profiles remain unpublished until the existing profile pipeline builds them. With `GEMINI_API_KEY` configured, run the following against the same database.
+
+```bash
+npm run seed:fictional
+```
+
+This uses the model and can incur charges. The script selects only fixtures marked `isSample: true` and skips private identity files. Completed profiles are published for matching. Shortlists label fictional candidates as Sample. A startup can simulate approval for a pending fictional intro. Real students must approve their own intros.
+
+For a local app on port 3100, set `PATRON_APP_URL=http://127.0.0.1:3100` and `DATABASE_URL=postgres://patron:patron@127.0.0.1:5433/patron` in the app environment. Set the email provider variables below before testing real delivery.
 
 ## Vercel setup
 
@@ -26,3 +46,57 @@ A verified company email opens the non-sample workspace with the same domain or 
 For local testing, set the same variables in `.env.local` with `PATRON_APP_URL=http://localhost:3000`, start Postgres, and run `npm run db:push` and `npm run dev`. Real email delivery still requires a configured provider. Existing Gemini and storage settings remain necessary for their respective dashboard workflows.
 
 The old browser edit links, passcode entry and admin routes cannot grant access in the pilot. The public demo does not expose real profile data or run live dashboard workflows.
+
+## Local verification inbox
+
+For local testing without a sending domain, set `PATRON_DEV_INBOX=1` in
+`.env.local`. Use a loopback `PATRON_APP_URL` and a loopback Postgres
+`DATABASE_URL`. Run the development server bound to loopback, for example
+
+```bash
+npx next dev -H 127.0.0.1 -p 3100
+```
+
+Request a sign-in link and select **Open local inbox**, or visit
+`http://127.0.0.1:3100/dev-inbox`. Links are single-use and expire after
+15 minutes. No email is delivered. Anyone who can access this local server
+can use the links, so never expose it to a network or use a real shared
+database. The inbox is disabled outside development and requires loopback
+app and database URLs. Remove the flag and restart to return to Resend.
+
+## Send through a personal Gmail account
+
+Patron supports the Gmail API using a single authorized sender. No Gmail
+password is stored. The setup script saves an OAuth refresh token to the
+ignored `.env.local` file.
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), create or
+   select a project and enable the Gmail API.
+2. Configure the Google Auth Platform consent screen for an external app.
+   While testing, add `patron.yale@gmail.com` as a test user. Include the
+   `https://www.googleapis.com/auth/gmail.send` scope.
+3. Create an OAuth client of type Web application. Add this exact authorized
+   redirect URI `http://127.0.0.1:4389/oauth2/callback`.
+4. Add the client ID and secret to `.env.local`, along with the sender.
+
+```env
+GMAIL_CLIENT_ID=your_client_id
+GMAIL_CLIENT_SECRET=your_client_secret
+PATRON_GMAIL_FROM=patron.yale@gmail.com
+```
+
+5. Run `npm run setup:gmail` from the project directory. Open the URL printed
+   in the terminal and authorize the sender account. The script verifies
+   the account and saves the refresh token and provider setting locally.
+6. Restart Patron. Request a verification link to test delivery. Gmail
+   provider mode disables the local inbox.
+
+Google may expire refresh tokens after seven days while an external app is
+in Testing. Run setup again if that happens. For longer-lived use, review
+Google's publishing and verification requirements. Gmail sending has quotas.
+For a public launch, use a transactional email provider with a verified domain.
+
+For a hosted deployment, set the same provider, sender, client ID, client
+secret and refresh token in the hosting project's secret environment
+variables. Never commit these values. Set `PATRON_APP_URL` to the public HTTPS
+origin and use a shared production database.

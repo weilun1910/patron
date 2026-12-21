@@ -203,9 +203,7 @@ function IntroducedCard({ intro, startupId, primary, order, requirements }: { in
             <p className="mt-0.5 text-small text-ink-2">
               {who ? (
                 <Reveal locked={locked} width={190} delay={delay}>
-                  <a href={`mailto:${who.email}`} className="underline decoration-line underline-offset-2 hover:text-ink">
-                    {who.email}
-                  </a>
+                  <span>{who.email}</span>
                 </Reveal>
               ) : (
                 <Redacted width={190} />
@@ -590,9 +588,7 @@ function EarlierRow({ intro, requirements }: { intro: FounderIntro; requirements
             <Pill>Declined</Pill>
           ) : null}
           {who ? (
-            <a href={`mailto:${who.email}`} className="text-small text-ink-3 underline decoration-line underline-offset-2 hover:text-ink">
-              {who.email}
-            </a>
+            <span className="text-small text-ink-3">{who.email}</span>
           ) : null}
           <span className="text-label text-ink-3" suppressHydrationWarning>{timeAgo(when)}</span>
         </div>

@@ -32,6 +32,10 @@ export function yaleEmail(value: unknown): string | null {
   return email?.endsWith("@yale.edu") ? email : null;
 }
 
+/** One explicitly authorized mailbox for testing startup verification. */
+export const STARTUP_TEST_EMAIL = "opusignotum@gmail.com";
+export const isStartupTestEmail = (value: unknown) => normalizedEmail(value) === STARTUP_TEST_EMAIL;
+
 // Common consumer mailbox providers cannot establish a company domain.
 const PERSONAL_DOMAINS = [
   "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "msn.com",
@@ -43,6 +47,7 @@ const PERSONAL_DOMAINS = [
 export function companyEmail(value: unknown): string | null {
   const email = normalizedEmail(value);
   if (!email) return null;
+  if (isStartupTestEmail(email)) return email;
   const domain = email.split("@")[1];
   if (PERSONAL_DOMAINS.some((blocked) => domain === blocked || domain.endsWith("." + blocked))) return null;
   return email;

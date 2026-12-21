@@ -9,17 +9,17 @@
  */
 import Link from "next/link";
 import { tidyQuote } from "@/lib/quote";
-import { useId, useRef, useState } from "react";
+import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { IconArrowUpRight, IconCheck, IconClock, IconDashedCircle, IconLock, IconMail } from "../icons";
 import { PRIVATE_NO_LINK, PRIVATE_TRUST_NOTE } from "@/core/private-copy";
 import type { EvidencePreview, FitLevel, Requirement } from "@/core/types";
 import type { FounderCandidate } from "@/match/views";
 import { wantsLine } from "@/core/activities";
-import { requestIntroAction, submitFeedbackAction } from "@/app/actions";
-import { Button, LEVEL_WORD, LevelBar, Pill, TextArea, TrustChip, buttonClass, cx, plural } from "../ui";
-import { ErrorNote, Reveal, arrive, settle, useAct, leave } from "../ui-client";
-import { Arrive, CardFoot, Mark, Raised, Statement, Well, raisedClass } from "../kit";
+import { requestIntroAction, simulateSampleIntroAction, submitFeedbackAction } from "@/app/actions";
+import { Button, LEVEL_WORD, LevelBar, Pill, SampleTag, TextArea, TrustChip, buttonClass, cx } from "../ui";
+import { ErrorNote, Reveal, arrive, useAct, leave } from "../ui-client";
+import { Arrive, CardFoot, Mark, Raised, Statement, Well } from "../kit";
 import { ReasonResult } from "./note-card";
 import { ReasonPicker, useReason } from "./reason-picker";
 import { Avatar } from "../faces";
@@ -40,69 +40,58 @@ export function CandidateShortlist({
   /** The results arrived while the founder watched the search, so they come in a beat after it settles. */
   fresh?: boolean;
 }) {
-  const [selected, setSelected] = useState<string | null>(candidates[0]?.id ?? null);
-  const ring = useId();
-  const reading = useRef<HTMLDivElement>(null);
-  const current = candidates.find((c) => c.id === selected) ?? candidates[0];
-  if (!current) return null;
-  // The panel's heading comes first.
-  const first = fresh ? 3 : 1;
-
-  const pick = (id: string) => {
-    setSelected(id);
-    // On a phone the reading is under the list. Bring it up, or a tap would seem to do nothing.
-    const el = reading.current;
-    if (!el || id === current.id) return;
-    if (el.getBoundingClientRect().top < window.innerHeight * 0.7) return;
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
-  };
+  const [selected, setSelected] = useState<string | null>(null);
+  const current = candidates.find((c) => c.id === selected);
+  if (!candidates.length) return null;
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-x-5 gap-y-5 lg:grid-cols-[320px_minmax(0,1fr)]">
-      <ul className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:sticky lg:top-20 lg:self-start">
-        {candidates.map((c, i) => {
-          const on = c.id === current.id;
-          return (
-            <Arrive as="li" key={c.id} i={first + i}>
-              <button type="button" onClick={() => pick(c.id)} aria-pressed={on} className={raisedClass({ lift: true, extra: "relative block w-full p-4 text-left" })}>
-                {on ? <motion.span layoutId={`shortlist-on-${ring}`} transition={settle} className="pointer-events-none absolute inset-0 rounded-card ring-2 ring-ink" /> : null}
-                <span className="flex items-center gap-3">
-                  {c.revealed ? (
-                    <Avatar name={c.revealed.name} photo={c.revealed.photo} size={28} />
-                  ) : (
-                    // Before a yes there is no face to show: a dark disc with the alias's letter.
-                    <span className="grid size-7 shrink-0 place-items-center rounded-full bg-ink text-label font-semibold leading-none text-on-ink">{letter(c.alias)}</span>
-                  )}
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold text-ink">{c.revealed ? c.revealed.name : c.alias}</span>
-                    <IntroWord c={c} />
-                  </span>
+    <>
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {candidates.map((c, i) => (
+          <Arrive as="li" key={c.id} i={(fresh ? 3 : 1) + i}>
+            <button
+              type="button"
+              onClick={() => setSelected(c.id)}
+              aria-haspopup="dialog"
+              className="group flex h-full w-full flex-col rounded-card border border-line bg-raised p-5 text-left transition-colors hover:border-ink-3"
+            >
+              <span className="flex items-center gap-3">
+                {c.revealed ? (
+                  <Avatar name={c.revealed.name} photo={c.revealed.photo} size={28} />
+                ) : (
+                  <span className="grid size-7 shrink-0 place-items-center rounded-full bg-ink text-label font-semibold leading-none text-on-ink">{letter(c.alias)}</span>
+                )}
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold text-ink">{c.revealed ? c.revealed.name : c.alias}</span>
+                  {c.sample && <SampleTag />}
+                  <IntroWord c={c} />
                 </span>
-                <span className="mt-3 line-clamp-2 block text-small text-ink-2">{c.headline}</span>
-                <span className="mt-3.5 flex items-end gap-[3px]" aria-hidden>
-                  {requirements.map((r) => {
-                    const level = c.requirementResults.find((x) => x.requirementId === r.id)?.level ?? 0;
-                    return <span key={r.id} title={`${r.text}: ${LEVEL_WORD[level as FitLevel]}`} className={cx("w-[7px] rounded-[2px]", level === 3 ? "h-4 bg-moss" : level === 2 ? "h-3 bg-moss/70" : level === 1 ? "h-2 bg-ink-4" : "h-1 bg-line")} />;
-                  })}
-                  <span className="ml-2 text-label text-ink-3">against your {plural(requirements.length, "requirement")}</span>
-                </span>
-              </button>
-            </Arrive>
-          );
-        })}
+              </span>
+              <span className="mt-3 block flex-1 text-small text-ink-2">{c.headline}</span>
+              <span className="mt-4 inline-flex items-center gap-1 text-small font-medium text-ink">
+                View profile <IconArrowUpRight className="size-4 text-ink-3" />
+              </span>
+            </button>
+          </Arrive>
+        ))}
       </ul>
-
-      <Arrive i={first + 1} className="min-w-0">
-        <div ref={reading} className="scroll-mt-20">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div key={current.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4, transition: leave }} transition={arrive}>
-              <CandidateDetail c={current} requirements={requirements} startupId={startupId} />
-            </motion.div>
-          </AnimatePresence>
-        </div>
-      </Arrive>
-    </div>
+      {current && (
+        <dialog
+          aria-label={`${current.revealed?.name ?? current.alias} profile`}
+          ref={(el) => { if (el && !el.open) el.showModal(); }}
+          onClose={() => setSelected(null)}
+          onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close(); }}
+          className="fixed inset-0 m-auto max-h-[90vh] w-[min(94vw,900px)] overflow-y-auto rounded-card border-0 bg-paper p-0 text-ink shadow-lg backdrop:bg-night/70"
+        >
+          <div className="sticky top-0 z-10 flex items-center justify-between border-b border-hairline bg-paper px-4 py-2">
+            <Button variant="quiet" onClick={(event) => event.currentTarget.closest("dialog")?.close()}>Back to shortlist</Button>
+          </div>
+          <div className="p-3 sm:p-5">
+            <CandidateDetail c={current} requirements={requirements} startupId={startupId} />
+          </div>
+        </dialog>
+      )}
+    </>
   );
 }
 
@@ -146,7 +135,7 @@ function CandidateDetail({ c, requirements, startupId }: { c: FounderCandidate; 
           <div className="flex min-w-0 items-center gap-4">
             <RevealFace locked={!rev} name={rev?.name ?? ""} photo={rev?.photo} size={64} />
             <div className="min-w-0">
-              <p className="text-small font-medium text-ink-3">{c.alias}</p>
+              <p className="flex items-center gap-2 text-small font-medium text-ink-3">{c.alias} {c.sample && <SampleTag />}</p>
               <div className="mt-0.5 text-heading font-semibold text-ink">
                 <Reveal locked={!rev} width={184}>
                   {rev?.name}
@@ -155,9 +144,7 @@ function CandidateDetail({ c, requirements, startupId }: { c: FounderCandidate; 
               <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-small text-ink-2">
                 <Reveal locked={!rev} width={150} delay={0.08}>
                   {rev ? (
-                    <a href={`mailto:${rev.email}`} className="underline decoration-line underline-offset-2 hover:text-ink">
-                      {rev.email}
-                    </a>
+                    <span>{rev.email}</span>
                   ) : null}
                 </Reveal>
                 <Reveal locked={!rev} width={112} delay={0.16}>
@@ -320,8 +307,8 @@ function EvidenceRow({ ev, delay, count = 1, quotes, kept }: { ev: EvidencePrevi
           <Reveal locked={!r} width={74} delay={delay}>
             {r ? (
               r.url ? (
-                <a href={r.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 rounded-sm font-medium text-ink-2 underline decoration-line underline-offset-2 hover:text-ink">
-                  {r.title || "Open"}
+                <a href={r.url} target="_blank" rel="noreferrer" aria-label={`Open source: ${r.title || "evidence"}`} className={buttonClass("secondary", "sm")}>
+                  Open source
                   <IconArrowUpRight className="size-3" />
                 </a>
               ) : (
@@ -391,7 +378,11 @@ function IntroPanel({ c, first, startupId }: { c: FounderCandidate; first: strin
           <IconClock className="-ml-0.5 size-3.5" />
           Waiting for their reply
         </Pill>
-        <p className="mt-2 text-label text-ink-3">They can see your company, the role and what caught your eye. Their name appears here if they say yes.</p>
+        {c.sample ? <>
+          <p className="mt-2 text-label text-ink-3">This is a fictional student. You can simulate their approval to explore the intro flow.</p>
+          <Button className="mt-3" disabled={busy} onClick={() => act(() => simulateSampleIntroAction(c.intro!.id))}>Simulate sample approval</Button>
+          <ErrorNote>{error}</ErrorNote>
+        </> : <p className="mt-2 text-label text-ink-3">They can see your company, the role and what caught your eye. Their name appears here if they say yes.</p>}
       </>
     );
   } else if (status === "declined") {
@@ -465,7 +456,7 @@ function Feedback({ c, requirements }: { c: FounderCandidate; requirements: Requ
           <Pill tone={f.verdict === "would_interview" ? "moss" : "neutral"}>{f.verdict === "would_interview" ? "You’d interview them" : "You said not a fit"}</Pill>
           {f.reason ? <span className="min-w-0 text-small text-ink-2">{f.reason}</span> : null}
           <span className="flex-1" />
-          <button type="button" onClick={() => setEditing(true)} className="rounded-sm text-label font-medium text-ink-2 underline decoration-line underline-offset-2 hover:text-ink">
+          <button type="button" onClick={() => setEditing(true)} className={buttonClass("quiet", "sm")}>
             Change
           </button>
         </div>

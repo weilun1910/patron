@@ -14,7 +14,7 @@ import { classLabel } from "@/core/anon";
 import { YaleMajorList } from "./yale-majors";
 
 type Year = "2027" | "2028";
-type Problem = Partial<Record<"name" | "email" | "major", string>>;
+type Problem = Partial<Record<"name" | "email" | "major" | "year", string>>;
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -31,16 +31,16 @@ export function OnboardingForm({ verifiedEmail }: { verifiedEmail: string }) {
   const [act, pending, error] = useAct();
   const [name, setName] = useState("");
   const email = verifiedEmail;
-  const [year, setYear] = useState<Year>("2027");
+  const [year, setYear] = useState<Year | "">("");
   const [major, setMajor] = useState("");
   const [tried, setTried] = useState(false);
 
-  const problems = tried ? check({ name, email, major }) : {};
+  const problems: Problem = tried ? { ...check({ name, email, major }), ...(!year ? { year: "Choose your class year." } : {}) } : {};
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setTried(true);
-    if (Object.keys(check({ name, email, major })).length) return;
+    if (!year || Object.keys(check({ name, email, major })).length) return;
     act(
       () => createStudentAction({ name: name.trim(), email: email.trim().toLowerCase(), classYear: Number(year), major: major.trim() }),
       (student) => router.push(`/student/${student.id}`),
@@ -71,7 +71,7 @@ export function OnboardingForm({ verifiedEmail }: { verifiedEmail: string }) {
         <div>
           <p className="text-small font-medium text-ink">Class year</p>
           <div className="mt-1.5">
-            <Segmented
+            <Segmented<Year | "">
               value={year}
               onChange={setYear}
               options={[
@@ -79,6 +79,7 @@ export function OnboardingForm({ verifiedEmail }: { verifiedEmail: string }) {
                 { value: "2028", label: `2028 (${classLabel(2028)})` },
               ]}
             />
+            <FieldProblem>{problems.year}</FieldProblem>
           </div>
         </div>
 

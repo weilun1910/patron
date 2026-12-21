@@ -4,9 +4,17 @@ Patron matches Yale juniors and seniors to small startups using evidence of work
 
 Read [product-spec.md](product-spec.md) for the product decisions, [design.md](design.md) for the look, and [running.md](running.md) to start the app. The shared types are in `src/core/types.ts`. They are written as zod schemas, which means each type can also check data at runtime. Add a new field there as optional, so older rows still parse.
 
+The sample startup workspace uses a responsive split view for its candidate list and profile. On narrow screens the profile has a back control. The live startup home uses an expandable details section below roles. `CandidateShortlist` opens the existing consent-filtered candidate detail in a native dialog, which closes with the back control, Escape or a backdrop click. The demo routes and server actions are unchanged.
+
 ## Pilot sign-in
 
 The public landing page links to three role sign-in pages. `src/server/pilot-auth.ts` issues single-use email links, stores only token hashes, and resolves current role and workspace access on the server. A verified session cookie is required for dashboard data and actions. Students and OCS use Yale email, with OCS access checked against the approved list. Startup access follows the verified company email domain. The public sample accounts open isolated fictional views and never grant live sessions. `/demo` retains the original homepage walkthrough and has its own role routes under `/demo/[role]`. The shared demo header links back to `/` for sign-in. The demo uses public sample data, including the validated Omar profile recording, and stores its changes separately in browser storage. Its role switcher never requests a pilot session or live dashboard data. The demo search uses the existing sample scorer. `ProfileExplorer` provides a simple work list and an expandable `ProfileFlow` map for the student workspace and sample. The sample graph uses `sampleProfile` and `sampleHidden` to reflect source and work switches without server calls. Live work switches use the existing visibility action. Live source switches use the existing read permission action, which clears evidence when reading is turned off. See [Pilot sign-in](pilot-sign-in.md) for setup. Older sections below describe the previous browser-key and admin flows, which the pilot disables.
+
+The public `/sample/startups` dashboard uses browser storage through `src/components/sample-dashboard.tsx`. Its startup workspace derives qualities from description lines, stores priorities and candidate decisions locally, and scores the available sample profiles with the existing sample scorer. Changed quality text receives a new ID so it cannot inherit unrelated evidence. The separate `/demo` workspace and server actions are unchanged by these controls.
+
+The startup sign-up page at `/signup/startups` uses the existing pilot email-link request and verification flow. A verified startup email opens workspace setup or the existing domain workspace. The sample role controls live on the learned tab and save to browser storage.
+
+Students and startups verify their email with a single-use link, then set a salted scrypt password. Password sign-in has database-backed attempt limits. Company sessions resolve by exact email domain. The one allowed Gmail test mailbox resolves through `pilot_startup_accounts` instead. Fictional fixture sources can be staged unpublished, then built with the existing profile pipeline and published for matching. Sample intro approval can be simulated only by the owning startup for a fictional student.
 
 ## The stack
 
@@ -442,3 +450,8 @@ The admin side:
 - **`npm run record -- <studentId or runId> --out <file>`** (`scripts/record.ts`) writes a finished profile build or re-check to a file for `RunPlayer` to play with no database. It refuses a run that hasn't finished, and it refuses a search in its admin form, because that holds evidence for people who never made the shortlist. With `--public` it writes the narrow public form (`src/core/public-recording.ts`): a sample student's profile build, or a search by run id or role id whose startup and whole pool are samples, with people renamed "Candidate A" in the data itself. A real student's profile build needs `--allow-real` as well. A search has no such override. No real student's recording is kept in the repo.
 
 What a search shows live. Since 9 Dec 2026 a search saves each person's levels and cited evidence as soon as their judge returns (`saveJudgement` in `src/match/run.ts`, one short transaction that checks the run is still running and still holds its lease). So the Live tab shows a running search's threads and quotes as they arrive. The ranks and the shortlist are written in one transaction at the end, which replaces the rows saved on the way. Progress events still carry only aliases, counts and scores, because founders poll the same events route.
+
+For local development, an opt-in verification inbox captures single-use
+links under the ignored `data/dev-inbox` directory. It requires development
+mode, a loopback app origin and a loopback database. See
+[pilot sign-in](pilot-sign-in.md) for the local-only security restrictions.

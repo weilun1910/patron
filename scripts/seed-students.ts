@@ -39,11 +39,15 @@ interface FixtureStudent {
   sources: Array<{ kind: SourceKind; label: string; locator: string; access?: "private"; review?: "approved" | "pending" }>;
 }
 
-function loadFixtures(only: string[]): FixtureStudent[] {
+function loadFixtures(only: string[], fictionalOnly = false): FixtureStudent[] {
   return fs
     .readdirSync(FIX)
     .filter((d) => fs.existsSync(path.join(FIX, d, "student.json")))
     .filter((d) => !only.length || only.includes(d))
+    .filter((d) => !fictionalOnly || (
+      JSON.parse(fs.readFileSync(path.join(FIX, d, "student.json"), "utf8")).isSample === true
+      && !fs.existsSync(path.join(FIX, d, "private", "identity.json"))
+    ))
     .sort((a, b) => (a === "felix" ? -1 : b === "felix" ? 1 : a.localeCompare(b)))
     .map((d) => {
       const s = JSON.parse(fs.readFileSync(path.join(FIX, d, "student.json"), "utf8")) as FixtureStudent;
@@ -108,8 +112,11 @@ async function estimateCalls(f: FixtureStudent): Promise<{ text: number; embed: 
 }
 
 async function main() {
-  await ready();
   const args = process.argv.slice(2);
+  if (args.includes("--fictional-only") && !process.env.GEMINI_API_KEY) {
+    throw new Error("Set GEMINI_API_KEY to build fictional profiles with the existing profile pipeline.");
+  }
+  await ready();
   const only = args.filter((a) => !a.startsWith("--"));
   const conc = Number(args.find((a) => a.startsWith("--concurrency="))?.split("=")[1] ?? 2);
   const force = args.includes("--yes");
@@ -117,8 +124,11 @@ async function main() {
   const spend0 = await spendSoFar();
   // A profile removed on the admin page stays removed: the seed neither rebuilds it nor brings it back.
   const removed = new Set((await db.select({ id: students.id }).from(students).where(isNotNull(students.removedAt))).map((r) => r.id));
-  const loaded = loadFixtures(only);
-  const all = loaded.filter((f) => !removed.has(`stu_${f.id}`));
+  const loaded = loadFixtures(only, args.includes("--fictional-only"));
+  const nonSampleIds = args.includes("--fictional-only")
+    ? new Set((await db.select({ id: students.id }).from(students).where(eq(students.isSample, false))).map((s) => s.id))
+    : new Set<string>();
+  const all = loaded.filter((f) => !removed.has(`stu_${f.id}`) && !nonSampleIds.has(`stu_${f.id}`));
   const skipped = loaded.filter((f) => removed.has(`stu_${f.id}`)).map((f) => f.id);
   if (skipped.length) console.log(`[seed:students] skipping ${skipped.join(", ")}: removed on the admin page. Put them back there to seed them again.`);
   console.log(`[seed:students] ${all.length} fixture students: ${all.map((f) => f.id).join(", ")}`);
@@ -166,6 +176,9 @@ async function main() {
           const approve = f.sources.filter((s) => s.access === "private" && s.review === "approved").map((s) => resolveLocator(f.id, s.kind, s.locator));
           const approvePrivate = approve.length ? (await db.select({ id: sources.id, locator: sources.locator }).from(sources).where(eq(sources.studentId, sid))).filter((r) => approve.includes(r.locator)).map((r) => r.id) : [];
           const stats = await buildProfile(sid, runId, { log: (s) => lines.push(s), allowFixtures: true, approvePrivate });
+          if (args.includes("--fictional-only")) {
+            await db.update(students).set({ published: true }).where(and(eq(students.id, sid), eq(students.isSample, true)));
+          }
           console.log(`\n[${f.id}] done: ${stats.nodes} nodes, ${stats.edges} edges, ${stats.evidence} evidence, grounding ${(stats.groundingRate * 100).toFixed(1)}%, $${stats.costUsd}, ${(stats.ms / 1000).toFixed(0)}s\n${lines.join("\n")}`);
           results.push({ id: f.id, ok: true, stats });
         } catch (e) {

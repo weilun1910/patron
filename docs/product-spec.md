@@ -2,9 +2,15 @@
 
 Digest of the team's PIVOT doc (Problem, Solution, Launch, Roadmap and "for felix" tabs, read 8 Dec 2026) plus Felix's calls for the build. When this file and your own instinct disagree, this file wins.
 
+The sample shortlist shows candidates beside their profile on wider screens and offers a back control on smaller screens. The signed-in startup home centers roles and keeps company details in an expandable section. Candidate cards open a profile dialog with a return to the shortlist. Role and source navigation use compact controls.
+
 ## Yale sign-in pilot
 
 The public landing page offers Students, Startups and OCS in that order, with a separate Demo link. Each role has its own email sign-in page. Students and OCS verify an `@yale.edu` inbox. OCS additionally requires approval on the official list. Startups verify a company email and share their domain’s workspace. A verified account opens its existing role dashboard or the appropriate first-time setup. Dashboard data and actions require server-side authorization. The Demo opens Felix’s film and interactive walkthrough. A “Back to sign-in” link returns to the public landing page from any demo view. Its role switcher opens independent sample workspaces without sign-in. The demo student workspace shows the full source, work and evidence map. Signed-in student profiles open in a simple view with switches to include work in matching. “See how it works” opens the map there. Turning off source reading clears that source’s evidence in a live workspace, and reading it again requires a new check. See [Pilot sign-in](pilot-sign-in.md) for setup.
+
+The startup sample dashboard opens each shortlisted profile for review. Founders can approve someone for an interview or request an intro from the profile. A student's approval still controls when their name appears. The role description produces sample qualities with priority and importance controls on What Patron learned. Startup sign-up uses a company email verification link to reach workspace setup. The shortlist updates from those choices. Changes stay in the browser.
+
+Students and startups verify their email and set a password. A new workspace starts with the person's own details and work or role postings. Verified company colleagues share a workspace by exact email domain. The designated Gmail test mailbox has its own workspace. Fictional student recommendations carry the Sample tag and can be used to simulate an intro.
 
 ## What Patron is
 
@@ -165,3 +171,6 @@ The same player can play a saved profile build anywhere, with no database, so a 
 On Felix's laptop the admin page is open. Online it only exists when he sets an admin passcode on Vercel, and it asks for that passcode once per browser.
 
 Online, Felix can open any profile or startup with edit rights from its admin page, to fix something for someone. Each time is logged, and it lasts two hours.
+
+Local development can capture verification links in a development inbox
+for testing. This mode sends no email and is unavailable in production.

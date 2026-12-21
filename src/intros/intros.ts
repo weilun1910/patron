@@ -413,6 +413,7 @@ export function cardViewFor(
     unavailable: approved && !published ? PAUSED : null,
     wants,
   });
+  view.sample = b?.student.isSample === true;
   view.canViewProfile = published && intro?.status === "approved";
   view.sourceNote = note;
   return view;
