@@ -78,6 +78,41 @@ function SheetEdge({ by }: { by: "section" | "page" }) {
   );
 }
 
+/** In the walkthrough the identity doubles as a profile switch on phones. Wider screens keep it by the home link. */
+export function WorkspaceOpening({ back, mobile, mark, title, tag, lead, nav }: {
+  back: React.ReactNode;
+  mobile: React.ReactNode;
+  mark?: React.ReactNode;
+  title: React.ReactNode;
+  tag: React.ReactNode;
+  lead?: React.ReactNode;
+  nav: React.ReactNode;
+}) {
+  return (
+    <>
+      <div data-opening="section" data-nav-at="foot" className="night bg-night">
+        <header className="flex min-h-14 items-center justify-between gap-2 px-4 pt-2 sm:hidden">
+          {mobile}
+          {tag}
+        </header>
+        <Arrive as="header" className={cx(WIDE, "hidden items-center gap-3 py-3 sm:flex")}>
+          {mark}
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-3">
+              <p className="font-serif text-statement">{title}</p>
+              {tag}
+            </div>
+            {lead && <p className="text-small text-ink-2">{lead}</p>}
+          </div>
+          {back}
+        </Arrive>
+        <Arrive i={1} className="mx-auto w-full max-w-[1200px] px-4 pb-0.5 sm:px-6">{nav}</Arrive>
+      </div>
+      <SheetEdge by="section" />
+    </>
+  );
+}
+
 /**
  * How a page opens: its title in the serif on the night ground, and then the paper sheet. Everything after it in
  * the page is on paper.
@@ -92,7 +127,6 @@ function SheetEdge({ by }: { by: "section" | "page" }) {
  * - `tall` is for a page someone lands on. Leave it off for a page inside a section.
  * - `tone="paper"` puts the title on the sheet instead, for a page that is a form or a record with nothing to
  *   announce. The top bar is still night, and the sheet still comes up under it.
- * - `mobileHeader` replaces the identity row on phones when the name is also a profile switch.
  * - `compact` is for a layout whose pages are tools (a startup's pages): the mark at 40 and the name at title size,
  *   so the header says whose pages these are and the work starts on the first screen. Give it `navAt="foot"`.
  */
@@ -101,7 +135,6 @@ export function Opening({
   tone = "night",
   tall,
   compact,
-  mobileHeader,
   nav,
   navAt = "top",
   notes,
@@ -117,7 +150,6 @@ export function Opening({
   tone?: "night" | "paper";
   tall?: boolean;
   compact?: boolean;
-  mobileHeader?: React.ReactNode;
   nav?: React.ReactNode;
   navAt?: "top" | "foot";
   notes?: React.ReactNode;
@@ -172,9 +204,8 @@ export function Opening({
     <div data-opening={part} data-nav-at={navAt} className={tone === "night" ? "night bg-night" : "bg-paper"}>
       {nav && navAt === "top" ? <div className={cx(WIDE, tone === "night" ? "pt-1.5" : "pt-0")}>{nav}</div> : null}
       {notes ? <div className={cx(WIDE, "flow-root pt-3", dashboard && "max-sm:empty:hidden")}>{notes}</div> : null}
-      {mobileHeader && <header className="flex min-h-14 items-center justify-between gap-2 px-4 pt-2 sm:hidden">{mobileHeader}</header>}
       {eyebrow || body ? (
-        <header className={cx(WIDE, Boolean(mobileHeader) && "max-sm:hidden", dashboard && "max-sm:px-4 max-sm:pt-2 max-sm:pb-0", body ? headerPadding : "py-1.5")}>
+        <header className={cx(WIDE, dashboard && "max-sm:px-4 max-sm:pt-2 max-sm:pb-0", body ? headerPadding : "py-1.5")}>
           {eyebrow ? <Arrive className={cx("text-small text-ink-3", body && (compact ? "mb-2.5" : "mb-3"))}>{eyebrow}</Arrive> : null}
           {body ? (
             <div className={cx(Boolean(aside) && (compact ? "lg:flex lg:items-end lg:justify-between lg:gap-10" : "lg:flex lg:items-end lg:justify-between lg:gap-16"))}>

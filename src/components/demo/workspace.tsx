@@ -13,7 +13,7 @@ import { useMemo, useState } from "react";
 import type { Role, Startup } from "@/core/types";
 import { FILTER_REASONS } from "@/match/eligibility";
 import { DemoViewer } from "../demo-header";
-import { BackLink, Opening } from "../kit";
+import { BackLink, WorkspaceOpening } from "../kit";
 import { Button, EmptyState, LinkButton, SampleTag, cx } from "../ui";
 import { Avatar, StartupLogo } from "../faces";
 import { StartupHome } from "../startup/startup-home";
@@ -96,7 +96,7 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
   const missing = role === "startup" && tab === "role" && Boolean(item) && !asked;
 
   const nav = (
-    <nav aria-label="Demo dashboard tabs" className="-mx-1 flex flex-wrap items-center gap-x-1 min-[375px]:-mx-1.5 min-[375px]:gap-x-2 sm:mx-0 sm:gap-x-1">
+    <nav aria-label="Demo dashboard tabs" className="-mx-1 flex flex-wrap items-center gap-x-1 min-[375px]:-mx-1.5 min-[375px]:gap-x-2 sm:-mx-3 sm:gap-x-1">
       {names.map(([id, label]) => {
         const count = role === "student" && id === "intros" && person === "maya" ? waiting : 0;
         return (
@@ -129,22 +129,16 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
 
   return (
     <>
-      <Opening
-        part="section"
-        compact
-        eyebrow={<BackLink href="/demo">Demo home</BackLink>}
-        mobileHeader={<>
-          {role === "ocs" ? <p className="font-serif text-statement">Yale OCS</p> : <DemoViewer mobile role={role} person={person} state={state} />}
-          <SampleTag />
-        </>}
+      <WorkspaceOpening
+        back={<BackLink href="/demo">Demo home</BackLink>}
+        mobile={role === "ocs" ? <p className="font-serif text-statement">Yale OCS</p> : <DemoViewer mobile role={role} person={person} state={state} />}
         nav={nav}
-        navAt="foot"
-        mark={role === "student" ? <Avatar name={who.name} photo={person === "omar" ? "/people/1fiw3bxo.jpg" : null} size={64} /> : role === "startup" ? <StartupLogo name={STARTUP.name} size={40} /> : undefined}
+        mark={role === "student" ? <Avatar name={who.name} photo={person === "omar" ? "/people/1fiw3bxo.jpg" : null} size={40} /> : role === "startup" ? <StartupLogo name={STARTUP.name} size={40} /> : undefined}
         title={role === "student" ? who.name : role === "startup" ? STARTUP.name : "Yale OCS"}
         tag={<SampleTag />}
         lead={role === "student" ? `${who.major}, class of ${who.year}` : undefined}
       />
-      <div data-sheet className="mx-auto w-full max-w-[1200px] px-4 pb-10 pt-1 sm:px-6 sm:pt-6">
+      <div data-sheet className="mx-auto w-full max-w-[1200px] px-4 pb-10 pt-1 sm:px-6 sm:pt-2">
         {role === "ocs" ? (
           // Counts and lines only. No name or email is ever handed to the career office view.
           <main>
