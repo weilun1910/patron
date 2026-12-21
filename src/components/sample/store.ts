@@ -17,8 +17,10 @@ const initial = JSON.stringify(INITIAL_SAMPLE);
 /** Used when the browser won't give us local storage, so the sample still works until the tab closes. */
 let fallback = initial;
 let resets = "0";
+let storageBlocked = false;
 
 function snapshot(): string {
+  if (storageBlocked) return fallback;
   try {
     return window.localStorage.getItem(KEY) ?? fallback;
   } catch {
@@ -39,8 +41,10 @@ function write(state: SampleState) {
   fallback = JSON.stringify(state);
   try {
     window.localStorage.setItem(KEY, fallback);
+    storageBlocked = false;
   } catch {
-    /* Keep the sample in memory. */
+    // A full storage area can still return the old value. Prefer this tab's latest copy.
+    storageBlocked = true;
   }
   window.dispatchEvent(new Event(EVENT));
 }
@@ -73,6 +77,11 @@ export function onSampleReset(notify: () => void) {
     window.removeEventListener("storage", fromOtherTab);
     window.removeEventListener(RESET_EVENT, notify);
   };
+}
+
+/** Reset unsaved form fields and selections too, even when the persisted data was already at its defaults. */
+export function useSampleResets() {
+  return useSyncExternalStore(onSampleReset, sampleResets, () => "0");
 }
 
 export function resetSample() {

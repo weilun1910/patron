@@ -5,9 +5,10 @@
  * intro requests, and what she's open to. Everything a founder could learn about her follows from these switches
  * through ./workflow.ts, so a change here shows up on the startup's shortlist at once.
  */
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { SAMPLE_OPEN_TO, openToCovers, type SampleOpenTo, type SampleRoleState, type SampleState } from "@/core/patron-sample";
+import { decisionKey, SAMPLE_OPEN_TO, openToCovers, type SampleOpenTo, type SampleRoleState, type SampleState } from "@/core/patron-sample";
 import type { EvidencePreview } from "@/core/types";
 import { IconCheck, IconDocument } from "../icons";
 import { Raised } from "../kit";
@@ -15,12 +16,13 @@ import { InfoTip } from "../kit/info-tip";
 import { Panel } from "../kit/tool";
 import { SampleProfileExplorer } from "../home/sample-profile-explorer";
 import { PreviewCard } from "../student/preview-card";
-import { Button, EmptyState, LEVEL_WORD, Pill, TrustChip, roleTypeWord } from "../ui";
+import { Button, EmptyState, LEVEL_WORD, Pill, TextInput, TrustChip, roleTypeWord } from "../ui";
 import { Segmented, rise } from "../ui-client";
+import { proposalLabel, type InterviewProposal } from "../scheduling/proposal";
 import { STARTUP } from "../home/sample";
 import { changeSample, onSampleReset, sampleResets } from "./store";
 import {
-  JANE, JANE_CARD, RESUME_LINES, SOURCE_LABELS, addResume, anonymous, answerIntro, canApprove, introRoles, janeCard, janeStanding, janeWork, notLinked, resumeImpact,
+  JANE, JANE_CARD, RESUME_LINES, SOURCE_LABELS, acceptTime, addResume, anonymous, answerIntro, canApprove, candidateLink, introRoles, janeCard, janeStanding, janeWork, notLinked, resumeImpact,
   setExcludedSources, setExcludedWork, setOpenTo, setPublished, type ResumeImpact,
 } from "./workflow";
 
@@ -106,10 +108,37 @@ export function StudentWork({ state }: { state: SampleState }) {
         notLinked={unlinked}
         onExcludedSources={(ids) => changeSample((s) => setExcludedSources(s, ids))}
         onExcludedWork={(ids) => changeSample((s) => setExcludedWork(s, ids))}
-        sourcesFooter={footer}
+        sourcesFooter={<>{footer}<SampleSources state={state} /></>}
       />
     </>
   );
+}
+
+/** Extra labels are local examples. Only the prepared sources have work for Patron to read. */
+function SampleSources({ state }: { state: SampleState }) {
+  const labels = state.sources.slice(SOURCE_LABELS.length);
+  const [problem, setProblem] = useState("");
+  return <details className="mt-3 rounded-card border border-hairline p-3.5">
+    <summary className="cursor-pointer text-small font-medium">Add sample source</summary>
+    <p className="mt-2 text-label text-ink-3">Only you see these names. Patron has no work to read from them in this sample.</p>
+    {labels.map((label) => <div key={label} className="mt-2 flex items-center justify-between gap-2 text-small">
+      <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
+      <Button size="sm" variant="quiet" aria-label={`Remove ${label}`} onClick={() => changeSample((s) => ({ ...s, sources: s.sources.filter((source) => source !== label) }))}>Remove</Button>
+    </div>)}
+    <form className="mt-3 space-y-2" onSubmit={(e) => {
+      e.preventDefault();
+      const label = String(new FormData(e.currentTarget).get("source") ?? "").trim().slice(0, 100);
+      if (!label || state.sources.includes(label)) return setProblem("Give the source a new name.");
+      if (state.sources.length >= 100) return setProblem("Remove a sample source to add another.");
+      changeSample((s) => s.sources.includes(label) ? s : { ...s, sources: [...s.sources, label] });
+      setProblem("");
+      e.currentTarget.reset();
+    }}>
+      <TextInput aria-label="Sample source name" name="source" placeholder="Sample source name" required maxLength={100} />
+      <Button size="sm" type="submit" variant="primary">Add sample source</Button>
+      {problem && <p role="alert" className="text-small text-rust">{problem}</p>}
+    </form>
+  </details>;
 }
 
 /** Patron's fixed reading of the resume, line by line, and what adding it changed. */
@@ -235,8 +264,11 @@ function standingLine(state: SampleState, role: SampleRoleState): string {
 
 /* ---------- intros ---------- */
 
-export function StudentIntros({ state }: { state: SampleState }) {
-  const list = introRoles(state);
+export function StudentIntros({ state, candidateId = "c1", roleId }: { state: SampleState; candidateId?: string; roleId?: string }) {
+  const list = introRoles(state, candidateId);
+  if (roleId) list.sort((a, b) => Number(b.role.id === roleId) - Number(a.role.id === roleId));
+  const jane = candidateId === "c1";
+  const available = !jane || state.published;
   if (!list.length) {
     return (
       <EmptyState title="No intro requests yet">
@@ -246,7 +278,7 @@ export function StudentIntros({ state }: { state: SampleState }) {
   }
   return (
     <ul className="space-y-3">
-      {list.map(({ role, status }) => (
+      {list.map(({ role, status, key }) => (
         <li key={role.id}>
           <Raised as="article" className="p-4 sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -258,27 +290,45 @@ export function StudentIntros({ state }: { state: SampleState }) {
             </div>
             {status === "requested" ? (
               <>
-                <p className="mt-3 text-small text-ink-2">{STARTUP.name} read your card without your name and wants to meet. If you approve, they get your name, your email and the work you include in matching.</p>
+                <p className="mt-3 text-small text-ink-2">{STARTUP.name} read your card without your name and wants to meet. {jane ? "If you approve, they get your name, your email and the work you include in matching." : "This sample keeps your alias even after you approve."}</p>
                 <div className="mt-4 flex flex-wrap items-center gap-2">
-                  <Button variant="approve" disabled={!canApprove(state, role.id)} onClick={() => changeSample((s) => answerIntro(s, role.id, "approved"))}>Approve intro</Button>
-                  <Button onClick={() => changeSample((s) => answerIntro(s, role.id, "declined"))}>Decline</Button>
+                  <Button variant="approve" disabled={!canApprove(state, role.id, candidateId)} onClick={() => changeSample((s) => answerIntro(s, role.id, "approved", candidateId))}>Approve intro</Button>
+                  <Button onClick={() => changeSample((s) => answerIntro(s, role.id, "declined", candidateId))}>Decline</Button>
                 </div>
-                {!state.published ? <p className="mt-2 text-label text-ink-3">Publish your profile to approve. Approving shares it, so it has to be published.</p> : null}
+                {!available ? <p className="mt-2 text-label text-ink-3">Publish your profile to approve. Approving shares it, so it has to be published.</p> : null}
               </>
             ) : status === "approved" ? (
               <p className="mt-3 text-small text-ink-2">
-                {state.published
+                {!jane ? `${STARTUP.name} can now propose a time to meet.` : state.published
                   ? `${STARTUP.name} can see your name, your email and the work you include right now. Switch work off and it leaves their view too.`
                   : `Your profile isn't published, so ${STARTUP.name} sees nothing about you right now.`}
               </p>
             ) : (
               <p className="mt-3 text-small text-ink-2">{STARTUP.name} isn&apos;t told why, and your name stays hidden.</p>
             )}
+            {available && status === "approved" && state.decisions[key]?.schedule &&
+              <StudentSchedule key={state.decisions[key].schedule.startsAt} roleId={role.id} candidateId={candidateId} schedule={state.decisions[key].schedule} />}
+            <Link className="mt-3 inline-block text-small font-medium text-ember underline underline-offset-2"
+              href={`/sample/startups?tab=intros${candidateLink(role.id, candidateId)}`}>View as startup</Link>
           </Raised>
         </li>
       ))}
     </ul>
   );
+}
+
+function StudentSchedule({ roleId, candidateId, schedule }: { roleId: string; candidateId: string; schedule: InterviewProposal }) {
+  const [problem, setProblem] = useState("");
+  const confirmed = schedule.status === "accepted";
+  return <div className="mt-4 space-y-2 rounded-card border border-line p-4">
+    <p role="status" className="font-semibold text-ink">Interview {confirmed ? "confirmed" : "proposed"}</p>
+    <p className="text-small text-ink-2">{proposalLabel(schedule)} - 30 minutes</p>
+    {!confirmed && <Button variant="approve" onClick={() => {
+      const result = changeSample((s) => acceptTime(s, roleId, candidateId, schedule.startsAt));
+      if (result.decisions[decisionKey(roleId, candidateId)]?.schedule?.status !== "accepted") setProblem("That time is no longer available. The startup can propose a new one.");
+    }}>Accept time</Button>}
+    {!confirmed && problem && <p role="alert" className="text-small text-rust">{problem}</p>}
+  </div>;
 }
 
 /* ---------- preferences ---------- */

@@ -6,6 +6,7 @@
  * back to how the sample starts.
  */
 import Link from "next/link";
+import { useState } from "react";
 import type { PilotRole } from "@/core/pilot-auth";
 import { SAMPLE_EMAILS, SAMPLE_TABS } from "@/core/patron-sample";
 import { Board, Strip } from "@/components/kit/tool";
@@ -13,9 +14,9 @@ import { Button, SampleTag } from "@/components/ui";
 import { STARTUP } from "@/components/home/sample";
 import { FounderIntros, FounderLearned, FounderRoles } from "@/components/sample/founder";
 import { SampleOcs } from "@/components/sample/ocs";
-import { resetSample, useSampleState } from "@/components/sample/store";
+import { resetSample, useSampleResets, useSampleState } from "@/components/sample/store";
 import { StudentIntros, StudentPreferences, StudentPreview, StudentWork } from "@/components/sample/student";
-import { JANE, introRoles } from "@/components/sample/workflow";
+import { JANE, candidateAlias, candidateLink, introRoles, roleOf, sampleTarget } from "@/components/sample/workflow";
 
 const roleNames: Record<PilotRole, string> = { students: "Students", startups: "Startups", ocs: "OCS" };
 const tabNames: Record<string, string> = {
@@ -23,17 +24,30 @@ const tabNames: Record<string, string> = {
   roles: "Roles", learned: "What Patron learned", overview: "Overview", activity: "Activity",
 };
 
-export function SampleDashboard({ role, tab }: { role: PilotRole; tab: string; candidateId?: string }) {
+type DashboardProps = { role: PilotRole; tab: string; candidateId?: string };
+
+export function SampleDashboard(props: DashboardProps) {
+  const resets = useSampleResets();
+  return <Dashboard key={`${resets}/${props.role}/${props.tab}/${props.candidateId}`} {...props} />;
+}
+
+function Dashboard({ role, tab, candidateId }: DashboardProps) {
   const state = useSampleState();
-  const waiting = introRoles(state).filter((i) => i.status === "requested").length;
+  const target = sampleTarget(candidateId);
+  const [openId, setOpenId] = useState(target.roleId);
+  const selectedRole = roleOf(state, openId) ?? state.roles[0];
+  const student = tab === "intros" && role === "students" ? target.candidateId ?? "c1" : "c1";
+  const other = student !== "c1";
+  const waiting = introRoles(state, student).filter((i) => i.status === "requested").length;
   const nav = (
     <nav aria-label="Sample dashboard tabs" className="no-scrollbar flex gap-1 overflow-x-auto">
-      {SAMPLE_TABS[role].map((item) => (
+      {other && <Link href="/sample/students" className="shrink-0 px-3 py-3 text-small font-medium text-ember underline">Back to student dashboard</Link>}
+      {SAMPLE_TABS[role].filter((item) => !other || item === "intros").map((item) => (
         <Link
           key={item}
-          href={`/sample/${role}?tab=${item}`}
+          href={`/sample/${role}?tab=${item}${role === "startups" ? candidateLink(selectedRole.id) : other ? candidateLink(target.roleId, student) : ""}`}
           aria-current={item === tab ? "page" : undefined}
-          className={`flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-3 text-small font-medium ${item === tab ? "border-copper text-copper" : "border-transparent text-ink-3 hover:text-ink"}`}
+          className={`flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-3 text-small font-medium ${item === tab ? "border-ember text-ember" : "border-transparent text-ink-3 hover:text-ink"}`}
         >
           {tabNames[item]}
           {role === "students" && item === "intros" && waiting ? (
@@ -49,19 +63,19 @@ export function SampleDashboard({ role, tab }: { role: PilotRole; tab: string; c
   return (
     <main>
       <Strip
-        title={role === "students" ? JANE.name : role === "startups" ? STARTUP.name : "Yale OCS"}
-        line={`Fictional sample, signed in as ${SAMPLE_EMAILS[role]}. Changes stay in this browser until you reset the sample.`}
+        title={other ? candidateAlias(student) : role === "students" ? JANE.name : role === "startups" ? STARTUP.name : "Yale OCS"}
+        line={other ? "Fictional candidate. Changes stay in this browser." : `Fictional sample - ${SAMPLE_EMAILS[role]}. Changes stay in this browser.`}
         aside={<SampleTag />}
         nav={nav}
       />
       <Board>
         {role === "students" && tab === "work" ? <StudentWork state={state} /> : null}
         {role === "students" && tab === "preview" ? <StudentPreview state={state} /> : null}
-        {role === "students" && tab === "intros" ? <StudentIntros state={state} /> : null}
+        {role === "students" && tab === "intros" ? <StudentIntros state={state} candidateId={student} roleId={target.candidateId && target.roleId} /> : null}
         {role === "students" && tab === "preferences" ? <StudentPreferences state={state} /> : null}
-        {role === "startups" && tab === "roles" ? <FounderRoles state={state} /> : null}
-        {role === "startups" && tab === "intros" ? <FounderIntros state={state} /> : null}
-        {role === "startups" && tab === "learned" ? <FounderLearned state={state} /> : null}
+        {role === "startups" && tab === "roles" ? <FounderRoles state={state} role={selectedRole} setOpenId={setOpenId} candidateId={target.roleId === selectedRole.id ? target.candidateId : undefined} /> : null}
+        {role === "startups" && tab === "intros" ? <FounderIntros state={state} candidateId={target.candidateId} roleId={target.roleId} /> : null}
+        {role === "startups" && tab === "learned" ? <FounderLearned state={state} role={selectedRole} setOpenId={setOpenId} /> : null}
         {role === "ocs" ? <SampleOcs state={state} tab={tab} /> : null}
         <footer className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-hairline pt-5 text-small">
           <span className="text-ink-3">Sample views</span>

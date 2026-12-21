@@ -52,7 +52,7 @@ export function SampleOcs({ state, tab }: { state: SampleState; tab: string }) {
           title="From shortlist to hire"
           aside={
             <InfoTip label="How to read the funnel">
-              Each row counts places at one step, from a shortlist to a hire. A student on two roles&apos; shortlists counts twice. The sample stops at the intro, so interviews and hires stay at zero.
+              Each row counts places at one step, from a shortlist to a hire. A student on two roles&apos; shortlists counts twice. A confirmed time counts as scheduled. The sample has no record of who attended or got hired.
             </InfoTip>
           }
         >
@@ -60,7 +60,7 @@ export function SampleOcs({ state, tab }: { state: SampleState; tab: string }) {
             { label: "Shortlisted", value: f.shortlisted },
             { label: "Intros requested", value: f.requested },
             { label: "Approved by the student", value: f.approved, tone: "yes" },
-            { label: "Interviews", value: 0 },
+            { label: "Interviews scheduled", value: f.scheduled },
             { label: "Hires", value: 0, tone: "hire" },
           ]} />
         </Panel>
