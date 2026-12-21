@@ -6,6 +6,7 @@ import { db, ready } from "@/db/client";
 import { pilotChallenges, pilotSessions, pilotPasswords, pilotLoginLimits, pilotStartupAccounts, startups, students } from "@/db/schema";
 import { hashPassword, validPassword, verifyPassword } from "@/core/passwords";
 import { captureDevMessage, localInboxEnabled, removeDevMessage } from "@/server/dev-inbox";
+import { gmailConfigured, sendGmail } from "@/server/gmail-send";
 import { appOrigin, emailForRole, isStartupTestEmail, LINK_MINUTES, newToken, PILOT_COOKIE, pilotRole, roleAllowed, SESSION_SECONDS, tokenHash, validToken, type PilotRole } from "@/core/pilot-auth";
 
 export type PilotSession = { email: string; role: PilotRole; subjectId: string | null };
@@ -85,7 +86,8 @@ export async function requestPilotLink(emailInput: unknown, roleInput: unknown, 
   const key = process.env.RESEND_API_KEY;
   const from = process.env.PATRON_AUTH_FROM;
   const localInbox = localInboxEnabled(host);
-  if (!origin || (!localInbox && (!key || !from))) return { status: 503, message: "Email sign-in is not configured yet. Contact the pilot administrator." };
+  const useGmail = process.env.PATRON_EMAIL_PROVIDER === "gmail";
+  if (!origin || (!localInbox && (useGmail ? !gmailConfigured() : (!key || !from)))) return { status: 503, message: "Email sign-in is not configured yet. Contact the pilot administrator." };
   try { await subjectFor(role, email); }
   catch { return { status: 403, message: "This invitation needs help from the pilot administrator." }; }
   const token = newToken();
@@ -108,9 +110,15 @@ export async function requestPilotLink(emailInput: unknown, roleInput: unknown, 
       await captureDevMessage(email, role, token);
       return { status: 200, message: "Verification link captured in the local inbox. It expires in 15 minutes." };
     }
+    const subject = "Your Patron sign-in link";
+    const text = `Open this link to sign in to Patron as ${role}. It expires in ${LINK_MINUTES} minutes.\n\n${origin}/login/verify#${token}\n\nIf you did not request it, ignore this email.`;
+    if (useGmail) {
+      await sendGmail(email, subject, text);
+      return { status: 200, message: "Check your inbox for a sign-in link. It expires in 15 minutes." };
+    }
     const result = await fetch("https://api.resend.com/emails", {
       method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from, to: [email], subject: "Your Patron sign-in link", text: `Open this link to sign in to Patron as ${role}. It expires in ${LINK_MINUTES} minutes.\n\n${origin}/login/verify#${token}\n\nIf you did not request it, ignore this email.` }),
+      body: JSON.stringify({ from, to: [email], subject, text }),
       signal: AbortSignal.timeout(10_000),
     });
     if (!result.ok) throw new Error("Email delivery failed");

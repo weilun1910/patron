@@ -25,7 +25,8 @@
     "spend": "tsx scripts/spend.ts",
     "owner-link": "tsx scripts/owner-link.ts",
     "record": "tsx scripts/record.ts",
-    "convert:feedback": "tsx scripts/convert-feedback-to-notes.ts"
+    "convert:feedback": "tsx scripts/convert-feedback-to-notes.ts",
+    "setup:gmail": "tsx scripts/setup-gmail.ts"
   },
   "dependencies": {
     "@google/genai": "^3.8.0",

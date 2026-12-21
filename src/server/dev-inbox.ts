@@ -8,6 +8,7 @@ const directory = path.join(process.cwd(), "data", "dev-inbox");
 
 /** Never enable a local mailbox on a production build or non-loopback origin. */
 export function localInboxEnabled(host: string | null, env: Record<string, string | undefined> = process.env): boolean {
+  if (env.PATRON_EMAIL_PROVIDER === "gmail") return false;
   if (env.NODE_ENV !== "development" || env.PATRON_DEV_INBOX !== "1" || !host) return false;
   const origin = appOrigin(env);
   if (!origin) return false;

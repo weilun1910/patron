@@ -63,3 +63,40 @@ Request a sign-in link and select **Open local inbox**, or visit
 can use the links, so never expose it to a network or use a real shared
 database. The inbox is disabled outside development and requires loopback
 app and database URLs. Remove the flag and restart to return to Resend.
+
+## Send through a personal Gmail account
+
+Patron supports the Gmail API using a single authorized sender. No Gmail
+password is stored. The setup script saves an OAuth refresh token to the
+ignored `.env.local` file.
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), create or
+   select a project and enable the Gmail API.
+2. Configure the Google Auth Platform consent screen for an external app.
+   While testing, add `patron.yale@gmail.com` as a test user. Include the
+   `https://www.googleapis.com/auth/gmail.send` scope.
+3. Create an OAuth client of type Web application. Add this exact authorized
+   redirect URI `http://127.0.0.1:4389/oauth2/callback`.
+4. Add the client ID and secret to `.env.local`, along with the sender.
+
+```env
+GMAIL_CLIENT_ID=your_client_id
+GMAIL_CLIENT_SECRET=your_client_secret
+PATRON_GMAIL_FROM=patron.yale@gmail.com
+```
+
+5. Run `npm run setup:gmail` from the project directory. Open the URL printed
+   in the terminal and authorize the sender account. The script verifies
+   the account and saves the refresh token and provider setting locally.
+6. Restart Patron. Request a verification link to test delivery. Gmail
+   provider mode disables the local inbox.
+
+Google may expire refresh tokens after seven days while an external app is
+in Testing. Run setup again if that happens. For longer-lived use, review
+Google's publishing and verification requirements. Gmail sending has quotas.
+For a public launch, use a transactional email provider with a verified domain.
+
+For a hosted deployment, set the same provider, sender, client ID, client
+secret and refresh token in the hosting project's secret environment
+variables. Never commit these values. Set `PATRON_APP_URL` to the public HTTPS
+origin and use a shared production database.
