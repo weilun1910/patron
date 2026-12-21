@@ -15,11 +15,13 @@
  *
  * Nothing here touches the signed-in pilot, the /sample pages or a server.
  */
-import type { Requirement } from "@/core/types";
+import type { Activity, Requirement } from "@/core/types";
 import { CANDIDATES, REQUIREMENTS, ROLE } from "../home/sample";
 import type { Edits } from "../home/walkthrough";
 import type { DemoPerson } from "./graph";
-import { isInteractive, matchDemo } from "./matching";
+import { isInteractive, matchDemo, type MatchOptions } from "./matching";
+import { cleanActivities } from "@/core/activities";
+import { INITIAL_FIT, SAMPLE_WORK, readFit, type DemoFit } from "./fit";
 
 export type IntroStatus = "idle" | "requested" | "approved" | "declined";
 /** A status an intro can be moved to. Idle is where it starts and is never recorded. */
@@ -42,6 +44,8 @@ export interface PostedRole {
   /** The post as typed. Shown back as context and never turned into requirements. */
   text: string;
   roleType: DemoRoleType;
+  activities: Activity[];
+  firstAsked: Activity[];
   /** Changes to the sample requirements, by requirement id. */
   edits: Edits;
   /** The founder said they checked the requirements. A draft can't be searched before this. */
@@ -50,6 +54,8 @@ export interface PostedRole {
 }
 
 export interface DemoState {
+  /** Maya alone can receive an intro in this demo. */
+  fit: DemoFit;
   /** Sources each student switched off. */
   off: Record<DemoPerson, string[]>;
   /** Work each student left out of matching. */
@@ -67,9 +73,10 @@ export interface DemoState {
   drafts: number;
 }
 
-const sampleRole = (): PostedRole => ({ id: SAMPLE_ROLE_ID, title: ROLE.title, text: ROLE.summary, roleType: "full_time", edits: {}, reviewed: true, searched: true });
+const sampleRole = (): PostedRole => ({ id: SAMPLE_ROLE_ID, title: ROLE.title, text: ROLE.summary, roleType: "full_time", activities: SAMPLE_WORK, firstAsked: SAMPLE_WORK, edits: {}, reviewed: true, searched: true });
 
 export const INITIAL_DEMO: DemoState = {
+  fit: INITIAL_FIT,
   off: { omar: [], maya: [] },
   excluded: { omar: [], maya: [] },
   published: { omar: true, maya: true },
@@ -118,14 +125,16 @@ function readRole(value: unknown, sample: boolean): PostedRole | null {
   const edits = tidyEdits(value.edits);
   // A role with no must have can't be searched, so a saved copy without one goes back to the post as written.
   const kept = hasMust(edits) ? edits : {};
-  if (sample) return { ...sampleRole(), roleType: roleTypeOf(value.roleType), edits: kept };
+  const activities = Array.isArray(value.activities) ? cleanActivities(value.activities) : SAMPLE_WORK;
+  const firstAsked = sample ? SAMPLE_WORK : cleanActivities(Array.isArray(value.firstAsked) ? value.firstAsked : []);
+  if (sample) return { ...sampleRole(), activities, firstAsked, roleType: roleTypeOf(value.roleType), edits: kept };
   const { id, title: savedTitle, text: savedText } = value;
   if (typeof id !== "string" || !/^draft-\d{1,6}$/.test(id)) return null;
   const title = typeof savedTitle === "string" ? savedTitle.trim().slice(0, TITLE_MAX) : "";
   const text = typeof savedText === "string" ? savedText.trim().slice(0, TEXT_MAX) : "";
   if (!title || !text) return null;
   const reviewed = value.reviewed === true;
-  return { id, title, text, roleType: roleTypeOf(value.roleType), edits: kept, reviewed, searched: reviewed && value.searched === true };
+  return { id, title, text, activities, firstAsked, roleType: roleTypeOf(value.roleType), edits: kept, reviewed, searched: reviewed && value.searched === true };
 }
 
 /**
@@ -176,6 +185,7 @@ export function parseDemoState(raw: string | null | undefined): DemoState {
   const counted = typeof savedCount === "number" && Number.isInteger(savedCount) && savedCount >= 0 && savedCount < 1_000_000 ? savedCount : 0;
 
   return {
+    fit: isRecord(saved.fit) ? readFit(saved.fit) : INITIAL_FIT,
     off: perPerson<string[]>(saved.off, strings),
     excluded: perPerson<string[]>(saved.excluded, strings),
     published: perPerson<boolean>(saved.published, (value) => value !== false),
@@ -209,6 +219,10 @@ export function setPublished(state: DemoState, person: DemoPerson, on: boolean):
 
 export function setOpenTo(state: DemoState, person: DemoPerson, value: OpenTo): DemoState {
   return isOpenTo(value) ? { ...state, openTo: { ...state.openTo, [person]: value } } : state;
+}
+
+export function updateFit(state: DemoState, patch: Partial<DemoFit>): DemoState {
+  return { ...state, fit: readFit({ ...state.fit, ...patch }) };
 }
 
 export function setNote(state: DemoState, on: boolean): DemoState {
@@ -259,6 +273,10 @@ export function resetRequirements(state: DemoState, roleId: string): DemoState {
   return withRole(state, roleId, (role) => (isEditedRole(role) ? { ...role, edits: {} } : role));
 }
 
+export function setRoleWork(state: DemoState, roleId: string, activities: Activity[]): DemoState {
+  return withRole(state, roleId, (role) => ({ ...role, activities: cleanActivities(activities) }));
+}
+
 export function setRoleType(state: DemoState, roleId: string, roleType: DemoRoleType): DemoState {
   return withRole(state, roleId, (role) => (role.roleType === roleTypeOf(roleType) ? role : { ...role, roleType: roleTypeOf(roleType) }));
 }
@@ -275,7 +293,7 @@ export function saveDraft(state: DemoState, input: { title: string; text: string
   if (draftCount(state) >= MAX_DRAFTS) return { state, id: null, problem: "The demo keeps up to five drafts. Reset the demo to clear them." };
   const drafts = state.drafts + 1;
   const id = `draft-${drafts}`;
-  const role: PostedRole = { id, title, text, roleType: roleTypeOf(input.roleType), edits: {}, reviewed: false, searched: false };
+  const role: PostedRole = { id, title, text, activities: SAMPLE_WORK, firstAsked: [], roleType: roleTypeOf(input.roleType), edits: {}, reviewed: false, searched: false };
   return { state: { ...state, drafts, roles: [...state.roles, role] }, id, problem: null };
 }
 
@@ -286,7 +304,7 @@ export function setReviewed(state: DemoState, roleId: string, on: boolean): Demo
 
 /** Opens a role to the search. Refused until the founder has checked the requirements. */
 export function searchRole(state: DemoState, roleId: string): DemoState {
-  return withRole(state, roleId, (role) => (role.reviewed && !role.searched ? { ...role, searched: true } : role));
+  return withRole(state, roleId, (role) => (role.reviewed && !role.searched ? { ...role, searched: true, firstAsked: role.activities } : role));
 }
 
 /* ---------- intros ---------- */
@@ -303,7 +321,7 @@ export function introOf(state: DemoState, roleId: string): IntroStatus {
 export function canRequest(state: DemoState, roleId: string): boolean {
   const role = roleOf(state, roleId);
   if (!role?.searched || introOf(state, roleId) !== "idle" || !state.published.maya) return false;
-  return matchDemo(mayaOptions(state, role)).shortlist.some((c) => c.id === CANDIDATES[0].id && isInteractive(c));
+  return matchDemo(demoOptions(state, role)).shortlist.some((c) => c.id === CANDIDATES[0].id && isInteractive(c));
 }
 
 const moved = (state: DemoState, roleId: string, status: IntroMove): DemoState => ({
@@ -400,6 +418,12 @@ export function mayaOptions(state: DemoState, role: PostedRole): { published: bo
     roleType: role.roleType,
     edits: role.edits,
   };
+}
+
+/** Only the demo has these extra choices. Other recorded samples keep their original neutral ranking. */
+export function demoOptions(state: DemoState, role: PostedRole): MatchOptions {
+  const { activities, dealbreakers } = state.fit;
+  return { ...mayaOptions(state, role), activities, dealbreakers, roleActivities: role.activities };
 }
 
 const ACTIVITY: Record<IntroMove, (title: string) => string> = {

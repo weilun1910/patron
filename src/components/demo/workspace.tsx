@@ -25,14 +25,16 @@ import { DemoOcs } from "./ocs";
 import { shortlistPlaces } from "./ocs-counts";
 import type { Act, DemoSearch } from "./parts";
 import { MAYA_CARD, founderShortlist, mayaVisible } from "./reveal";
-import { SAMPLE_ROLE_ID, founderSees, introOf, isSampleRole, mayaOptions, ocsFigures, requirementsFor, roleOf, waitingOnMaya, type Reach } from "./state";
+import { SAMPLE_ROLE_ID, founderSees, introOf, isSampleRole, demoOptions, ocsFigures, requirementsFor, roleOf, waitingOnMaya, type Reach } from "./state";
 import { changeDemo, resetDemo, useDemoReady, useDemoState } from "./store";
+import { StudentSetup } from "./choices";
 import { StudentIntros, StudentPreferences, StudentPreview, StudentWork } from "./student";
 
 export type { DemoRole } from "./links";
 
 const STUDENT_TABS: Array<[string, string]> = [
   ["work", "Your work"],
+  ["setup", "Sample setup"],
   ["preview", "What startups see"],
   ["intros", "Intros"],
   ["preferences", "Preferences"],
@@ -58,7 +60,7 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
     const out = new Map<string, DemoSearch>();
     for (const posted of state.roles) {
       if (!posted.searched) continue;
-      const found = matchDemo(mayaOptions(state, posted));
+      const found = matchDemo(demoOptions(state, posted));
       // Candidate A's card has nothing to open until this role's own intro is approved and she is still published.
       out.set(posted.id, { ...found, shortlist: founderShortlist(found.shortlist, state.published.maya, visible, founderSees(state, posted.id) === "revealed") });
     }
@@ -68,7 +70,7 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
   // Where each search leaves Maya, with the reason in Patron's own words. Only her screens show the reason.
   const reach: Reach[] = searched.map((r) => {
     const on = (searches.get(r.id)?.shortlist ?? []).some((c) => c.id === MAYA_CARD.id);
-    const read = availability(mayaOptions(state, r));
+    const read = availability(demoOptions(state, r));
     return { id: r.id, title: r.title, roleType: r.roleType, on, reason: on ? null : read.ok ? "Read, but not on the shortlist" : FILTER_REASONS[read.reason] };
   });
   const waiting = waitingOnMaya(state).length;
@@ -78,7 +80,7 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
   const open = asked ?? state.roles[0];
   const names: Array<[string, string]> =
     role === "student"
-      ? STUDENT_TABS
+      ? STUDENT_TABS.filter(([id]) => id !== "setup" || person === "maya")
       : role === "ocs"
         ? OCS_TABS
         : [
@@ -91,7 +93,7 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
   const missing = role === "startup" && tab === "role" && Boolean(item) && !asked;
 
   const nav = (
-    <nav aria-label="Demo dashboard tabs" className="no-scrollbar flex items-center gap-1 overflow-x-auto">
+    <nav aria-label="Demo dashboard tabs" className="flex flex-wrap items-center gap-x-1">
       {names.map(([id, label]) => {
         const count = role === "student" && id === "intros" && person === "maya" ? waiting : 0;
         return (
@@ -99,7 +101,7 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
             key={id}
             href={demoHref(role, id, person, id === "role" && !isSampleRole(open) ? open.id : undefined)}
             aria-current={tab === id ? "page" : undefined}
-            className={cx("flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-small font-medium", tab === id ? "border-copper text-copper" : "border-transparent text-ink-3 hover:text-ink")}
+            className={cx("flex shrink-0 items-center gap-1.5 border-b-2 px-2 py-2 sm:px-3 sm:py-2.5 text-small font-medium", tab === id ? "border-copper text-copper" : "border-transparent text-ink-3 hover:text-ink")}
           >
             <span className="max-w-[24ch] truncate">{label}</span>
             {count ? (
@@ -119,7 +121,7 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
   // role they were asked about, even after leaving its list. Only ids are passed, never a name.
   const places = shortlistPlaces(searched.map((r) => ({ listed: (searches.get(r.id)?.shortlist ?? []).map((c) => c.id), asked: introOf(state, r.id) === "idle" ? null : MAYA_CARD.id })));
   // What the note changes comes from running each search both ways, so the screen never guesses.
-  const effects: NoteEffect[] = role === "startup" && tab === "learned" ? searched.map((r) => ({ id: r.id, title: r.title, line: noteEffect(mayaOptions(state, r)) })) : [];
+  const effects: NoteEffect[] = role === "startup" && tab === "learned" ? searched.map((r) => ({ id: r.id, title: r.title, line: noteEffect(demoOptions(state, r)) })) : [];
 
   return (
     <>
@@ -181,6 +183,7 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
           />
         ) : (
           <main>
+            {role === "student" && tab === "setup" ? <StudentSetup state={state} act={act} /> : null}
             {role === "student" && tab === "work" ? <StudentWork key={person} state={state} person={person} reach={reach} act={act} /> : null}
             {role === "student" && tab === "preview" ? <StudentPreview key={person} state={state} person={person} name={who.name} visible={visible} act={act} /> : null}
             {role === "student" && tab === "intros" ? <StudentIntros state={state} person={person} visible={visible} act={act} /> : null}

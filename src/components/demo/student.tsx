@@ -12,17 +12,21 @@ import { InfoTip } from "../kit/info-tip";
 import { StatusLine } from "../kit/student";
 import { Head, Panel, Tile } from "../kit/tool";
 import { Button, EmptyState, LinkButton, Pill, roleTypeWord } from "../ui";
-import { Segmented } from "../ui-client";
+import { StudentChoices, PrivateChoices } from "./choices";
+import { pinnedLines, SAMPLE_STYLE } from "./fit";
+import { companyCard } from "@/core/company-card";
+import { PracticeList } from "../practice-list";
 import { EvidenceDrawer } from "../student/evidence-drawer";
 import { PreviewCard, type PreviewLink } from "../student/preview-card";
-import { ProfileFlow, type FlowTarget } from "../student/profile-flow";
+import type { FlowTarget } from "../student/profile-flow";
+import { ProfileExplorer } from "../student/profile-explorer";
 import type { FlowModel } from "../student/profile-model";
 import { ROLE, STARTUP, STUDENT } from "../home/sample";
 import { demoGraph, type DemoPerson } from "./graph";
 import { demoHref } from "./links";
 import { TextLink, type Act } from "./parts";
 import { MAYA_CARD, type MayaVisible } from "./reveal";
-import { OPEN_TO, answerIntro, introRoles, isSampleRole, reachLine, setOpenTo, setPublished, toggleSource, toggleWork, waitingOnMaya, type DemoState, type IntroMove, type PostedRole, type Reach } from "./state";
+import { answerIntro, introRoles, isSampleRole, reachLine, updateFit, setPublished, toggleSource, toggleWork, waitingOnMaya, type DemoState, type IntroMove, type PostedRole, type Reach } from "./state";
 
 /** Made-up addresses for the two sample students. */
 const EMAIL: Record<DemoPerson, string> = { maya: STUDENT.email, omar: "omar.haddad@yale.edu" };
@@ -42,9 +46,16 @@ export function StudentWork({ state, person, reach, act }: { state: DemoState; p
   const [target, setTarget] = useState<FlowTarget | null>(null);
   const published = state.published[person];
   const onList = reach.some((r) => r.on);
+  const unavailable = new Set(model.work.filter((work) => !model.workSources.get(work.id)?.size).map((work) => work.id));
+  const pinned = new Set(state.fit.pins.filter((id) => !hidden.has(id)));
   return (
     <>
-      <Head title="What your work shows" line="Patron matches you on the work you leave visible.">
+      <Head title="What your work shows" line="Patron matches you on the work you leave visible." aside={person === "maya" ? (
+        <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center">
+          <LinkButton href={demoHref("startup", "role", person)} variant="primary">See the startup’s shortlist</LinkButton>
+          <LinkButton href={demoHref("student", "setup", person)} variant="secondary">Try sample setup</LinkButton>
+        </div>
+      ) : null}>
         <div className="flex flex-wrap items-center gap-3">
           <Pill tone={published ? "moss" : "neutral"} dot>
             {published ? "Matching anonymously" : "Not matching yet"}
@@ -64,6 +75,10 @@ export function StudentWork({ state, person, reach, act }: { state: DemoState; p
             <StatusLine as="p" tone={published && onList ? "moss" : "plain"} className="mt-2 px-3 py-2 text-small">
               <span role="status">{reachLine(published, reach)}</span>
             </StatusLine>
+            <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-small">
+              <TextLink href={demoHref("student", "preview", person)}>Preview your anonymous card</TextLink>
+              <TextLink href={demoHref("student", "preferences", person)}>Edit your preferences</TextLink>
+            </p>
           </div>
         ) : (
           <StatusLine as="p" className="px-3 py-2 text-small">
@@ -79,15 +94,16 @@ export function StudentWork({ state, person, reach, act }: { state: DemoState; p
           ]}
         />
       </div>
-      <div className="no-scrollbar -mx-6 mt-4 overflow-x-auto px-6 py-3 lg:mx-0 lg:overflow-visible lg:px-0">
-        <ProfileFlow
-          model={model}
-          hidden={hidden}
-          onOpen={setTarget}
-          onToggleWork={(id, visible) => act((s) => toggleWork(s, person, id, visible))}
-          onToggleSource={(id, allowed) => act((s) => toggleSource(s, person, id, allowed))}
-        />
-      </div>
+      <ProfileExplorer
+        model={model}
+        hidden={hidden}
+        unavailableWork={unavailable}
+        pinned={person === "maya" ? pinned : undefined}
+        onPinWork={person === "maya" ? (id, on) => act((s) => updateFit(s, { pins: on ? [...s.fit.pins, id] : s.fit.pins.filter((pin) => pin !== id) })) : undefined}
+        onOpen={setTarget}
+        onToggleWork={(id, visible) => act((s) => toggleWork(s, person, id, visible))}
+        onToggleSource={(id, allowed) => act((s) => toggleSource(s, person, id, allowed))}
+      />
       <EvidenceDrawer readOnly target={target} model={model} hidden={hidden} onClose={() => setTarget(null)} />
     </>
   );
@@ -166,19 +182,21 @@ function mayaPreview(visible: MayaVisible): { evidence: EvidencePreview[]; links
 export function StudentPreview({ state, person, name, visible, act }: { state: DemoState; person: DemoPerson; name: string; visible: MayaVisible; act: Act }) {
   const { model, hidden } = useGraph(state, person);
   const published = state.published[person];
+  const pins = person === "maya" ? pinnedLines(state.fit.pins, visible, false) : [];
   const card = useMemo(() => (person === "maya" ? mayaPreview(visible) : plainPreview(model, hidden)), [person, visible, model, hidden]);
   return (
     <>
-      <Head title="What startups see" line="A founder reads this card before you say yes. Your name, email and links stay locked until then." />
+      <Head title="What startups see" line="Your name, email and links stay locked until you say yes."
+        aside={person === "maya" ? <LinkButton href={demoHref("startup", "role", person)} variant="primary">See the startup’s shortlist</LinkButton> : null} />
       {published ? (
         <PreviewCard
           name={name}
           email={EMAIL[person]}
           headline={person === "maya" ? (visible.anonymous?.headline ?? visible.headline) : "Work and skills backed by evidence from linked sources."}
-          bullets={person === "maya" ? (visible.anonymous?.why.map((line) => line.text) ?? []) : model.signals.filter((s) => (model.into.get(s.id) ?? []).some((edge) => !hidden.has(edge.from))).map((s) => s.label)}
+          bullets={person === "maya" ? [...pins.map((p) => p.text), ...(visible.anonymous?.why.map((line) => line.text) ?? [])] : model.signals.filter((s) => (model.into.get(s.id) ?? []).some((edge) => !hidden.has(edge.from))).map((s) => s.label)}
           evidence={card.evidence}
           links={card.links}
-          work={model.work.filter((w) => !hidden.has(w.id)).map((w) => ({ id: w.id, type: w.type, label: w.label, url: null }))}
+          work={model.work.filter((w) => !hidden.has(w.id)).sort((a, b) => person === "maya" ? Number(state.fit.pins.includes(b.id)) - Number(state.fit.pins.includes(a.id)) : 0).map((w) => ({ id: w.id, type: w.type, label: w.label, url: null }))}
         />
       ) : (
         <EmptyState
@@ -228,7 +246,7 @@ export function StudentIntros({ state, person, visible, act }: { state: DemoStat
         <ul className="space-y-4">
           {rows.map(({ role, status }) => (
             <li key={role.id}>
-              <Request role={role} status={status} published={state.published.maya} visible={visible} act={act} />
+              <Request state={state} role={role} status={status} published={state.published.maya} visible={visible} act={act} />
             </li>
           ))}
         </ul>
@@ -248,7 +266,7 @@ export function StudentIntros({ state, person, visible, act }: { state: DemoStat
   );
 }
 
-function Request({ role, status, published, visible, act }: { role: PostedRole; status: IntroMove; published: boolean; visible: MayaVisible; act: Act }) {
+function Request({ state, role, status, published, visible, act }: { state: DemoState; role: PostedRole; status: IntroMove; published: boolean; visible: MayaVisible; act: Act }) {
   const team = `the team at ${STARTUP.name}`;
   return (
     <article className="rounded-card border border-hairline bg-surface p-4 sm:p-5">
@@ -283,6 +301,7 @@ function Request({ role, status, published, visible, act }: { role: PostedRole; 
           )}
         </div>
       </div>
+      {status === "requested" && <CompanyComparison state={state} role={role} />}
       <div className="mt-4 border-t border-hairline pt-4" role="status">
         {status === "requested" ? (
           <>
@@ -329,16 +348,39 @@ function Request({ role, status, published, visible, act }: { role: PostedRole; 
   );
 }
 
+function CompanyComparison({ state, role }: { state: DemoState; role: PostedRole }) {
+  const card = companyCard({ preferences: state.fit, roleActivities: role.activities, workStyle: SAMPLE_STYLE, industries: [] });
+  return (
+    <div className="mt-4 border-t border-hairline pt-4 text-small">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-semibold text-ink">How this fits what you want</h3>
+        <span className="text-label text-ink-3">Only you see this comparison</span>
+      </div>
+      <ul className="mt-2 space-y-1">
+        {card.interest.map((line) => <li key={line} className="text-moss-ink">{line}</li>)}
+        {card.mismatches.map((line) => <li key={line} className="text-copper">{line}</li>)}
+      </ul>
+      <details className="mt-2">
+        <summary className="cursor-pointer py-1 font-medium text-ink">What the team says about working here</summary>
+        <div className="mt-2 space-y-2">
+          <PracticeList practices={card.practices} />
+          <p className="text-ink-2">{card.notFor}</p>
+          {card.unknown.length > 0 && <p className="text-ink-2">Ask about {card.unknown.join(", ")}.</p>}
+          <TextLink href={demoHref("student", "preferences", "maya")}>Change your preferences</TextLink>
+        </div>
+      </details>
+    </div>
+  );
+}
+
 /* ---------- preferences ---------- */
 
 export function StudentPreferences({ state, person, reach, act }: { state: DemoState; person: DemoPerson; reach: Reach[]; act: Act }) {
   const published = state.published[person];
   return (
     <Panel as="h1" title="What you want next" hint="Choose the kind of role you are open to. Patron only sends you to roles of that kind.">
-      <p className="text-small font-medium text-ink">Open to</p>
-      <div className="mt-2">
-        <Segmented label="Open to" value={state.openTo[person]} onChange={(value) => act((s) => setOpenTo(s, person, value))} options={OPEN_TO.map((value) => ({ value, label: value }))} />
-      </div>
+      <StudentChoices state={state} act={act} person={person} />
+      {person === "maya" && <PrivateChoices state={state} act={act} />}
       {person === "maya" ? (
         <>
           <div className="mt-6 flex items-center gap-1.5">
@@ -364,6 +406,9 @@ export function StudentPreferences({ state, person, reach, act }: { state: DemoS
                 </li>
               ))}
             </ul>
+          </div>
+          <div className="mt-4">
+            <LinkButton href={demoHref("student", "work", person)} variant="primary">View sample profile</LinkButton>
           </div>
         </>
       ) : (
