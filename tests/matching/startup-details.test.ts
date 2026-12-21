@@ -14,7 +14,7 @@ describe("editable startup details", () => {
   });
 
   it.each([
-    [{ name: "   " }, "Add your company's name."],
+    [{ name: "   " }, "Add your company’s name."],
     [{ oneLiner: " 1234567 " }, "Say what you do in a few words."],
     [{ oneLiner: 42 }, "Say what you do in a few words."],
     [{ oneLiner: "a".repeat(141) }, "Keep the description to 140 characters."],

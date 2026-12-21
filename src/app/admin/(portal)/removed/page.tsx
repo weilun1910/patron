@@ -17,7 +17,7 @@ export default async function AdminRemoved() {
   }
   return (
     <Board>
-      <About title="Removed">Nobody can see, pick or search what&apos;s here. Put one back and it returns as it was, with its sources, roles and intros.</About>
+      <About title="Removed">Nobody can see, pick or search what’s here. Put one back and it returns as it was, with its sources, roles and intros.</About>
       {data ? (
         <div className="grid gap-7">
           <section>
@@ -30,7 +30,7 @@ export default async function AdminRemoved() {
           </section>
         </div>
       ) : (
-        <EmptyState title="Patron couldn't load what you removed">Reload the page in a moment.</EmptyState>
+        <EmptyState title="Patron couldn’t load what you removed">Reload the page in a moment.</EmptyState>
       )}
     </Board>
   );

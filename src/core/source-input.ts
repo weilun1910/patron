@@ -27,7 +27,7 @@ export function normalizeSourceInput(studentId: string, input: SourceInput, stor
       try {
         url = new URL(locator);
       } catch {
-        throw new Error("That doesn't look like a link.");
+        throw new Error("That doesn’t look like a link.");
       }
       label ||= url.host.replace(/^www\./, "") + (url.pathname === "/" ? "" : url.pathname);
       break;
@@ -41,13 +41,13 @@ export function normalizeSourceInput(studentId: string, input: SourceInput, stor
       const own = `data/uploads/${studentId}/`;
       // A label edit may refer to the same PDF from before uploads had per-student folders.
       if (locator !== storedLocator && (!locator.startsWith(own) || !/^[a-zA-Z0-9_-][a-zA-Z0-9._-]*$/.test(locator.slice(own.length)))) {
-        throw new Error("Upload the PDF again. Patron couldn't find that file.");
+        throw new Error("Upload the PDF again. Patron couldn’t find that file.");
       }
       label ||= locator.split("/").pop() || locator;
       break;
     }
     default:
-      throw new Error("Patron can't read that kind of source yet.");
+      throw new Error("Patron can’t read that kind of source yet.");
   }
   return { kind, label, locator };
 }

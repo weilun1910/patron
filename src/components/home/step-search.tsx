@@ -35,10 +35,10 @@ function verdict(person: Judged, requirements: Requirement[]): string {
   const who = person.alias;
   if (person.missingMusts.length === 1) {
     const level = FIRST.levels.find((l) => l.requirementId === person.missingMusts[0])?.level ?? 0;
-    return `${musts === 1 ? "The" : "A"} must have came out ${LEVEL_WORD[level]}, so ${who} doesn't clear the bar.`;
+    return `${musts === 1 ? "The" : "A"} must have came out ${LEVEL_WORD[level]}, so ${who} doesn’t clear the bar.`;
   }
-  if (person.missingMusts.length > 1) return `${COUNT_WORD[person.missingMusts.length] ?? person.missingMusts.length} must haves came out below Solid, so ${who} doesn't clear the bar.`;
-  if (!person.qualified) return `${every} came out Solid or Strong, but with these weights the levels average out too low, so ${who} doesn't clear the bar.`;
+  if (person.missingMusts.length > 1) return `${COUNT_WORD[person.missingMusts.length] ?? person.missingMusts.length} must haves came out below Solid, so ${who} doesn’t clear the bar.`;
+  if (!person.qualified) return `${every} came out Solid or Strong, but with these weights the levels average out too low, so ${who} doesn’t clear the bar.`;
   return `${every} came out Solid or Strong, and the levels come out nearly Solid on average, so ${who} clears the bar.`;
 }
 
@@ -62,10 +62,10 @@ export function StepSearch({ search, edited }: { search: SampleSearch; edited: b
       n={5}
       who="patron"
       title="Patron matches on real work and traits instead of keywords."
-      lead="Preferences are checked on both sides first. Then Patron reads each person's work against every requirement, and only sends someone when every must have comes out Solid or Strong."
+      lead="Preferences are checked on both sides first. Then Patron reads each person’s work against every requirement, and only sends someone when every must have comes out Solid or Strong."
     >
       <div ref={ref}>
-        <Panel caption={edited ? "Patron's search, with your changes" : "Patron's search"} replay={{ ...replay, done: settled }}>
+        <Panel caption={edited ? "Patron’s search, with your changes" : "Patron’s search"} replay={{ ...replay, done: settled }}>
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-8 gap-y-6 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
             <MatchFunnel key={run} id={`hv2-search-${run}`} state={state} requirements={search.requirements.length} />
 
@@ -73,7 +73,7 @@ export function StepSearch({ search, edited }: { search: SampleSearch; edited: b
               <div className="flex items-center gap-2.5">
                 <span className="grid size-6 place-items-center rounded-full bg-ink text-[11px] font-semibold text-paper">A</span>
                 <p className="text-small font-semibold text-ink">How Patron read {FIRST.alias}</p>
-                <InfoTip label={`About how Patron read ${FIRST.alias}`}>Each requirement gets a level from the evidence. The level is a judgment, so it&apos;s a word and never a percentage.</InfoTip>
+                <InfoTip label={`About how Patron read ${FIRST.alias}`}>Each requirement gets a level from the evidence. The level is a judgment, so it’s a word and never a percentage.</InfoTip>
               </div>
               <ul className="mt-3 divide-y divide-hairline border-y border-hairline">
                 {FIRST.levels.map((l, i) => {

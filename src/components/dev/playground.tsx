@@ -28,7 +28,7 @@ function script(kind: Script): Array<{ type: string; data: Record<string, unknow
     { type: "filter.applied", data: { eligible: 31, filteredBy: { not_open_to_type: 9, stage_preference: 4, domain_preference: 2, at_intro_cap: 1, blocked_company: 1 } } },
   ];
   if (kind === "failed") {
-    out.push({ type: "run.failed", data: { message: "Patron's model is busy right now. Give it a minute and try again." } });
+    out.push({ type: "run.failed", data: { message: "Patron’s model is busy right now. Give it a minute and try again." } });
     return out;
   }
   out.push({ type: "retrieval.done", data: { considered: 31, kept: 6 } });
@@ -202,7 +202,7 @@ export function Playground({ play }: { play?: Script }) {
       {state.phase === "done" && kind === "nobody" ? (
         <div className="mt-8 max-w-[640px]">
           <h2 className="text-heading font-semibold text-ink">Nobody cleared the bar this time</h2>
-          <p className="mt-1.5 text-ink-2">Patron read 6 people closely and none showed enough of what this role needs in work it could check. So Patron didn&apos;t send anyone, because it only sends people who clear the bar.</p>
+          <p className="mt-1.5 text-ink-2">Patron read 6 people closely and none showed enough of what this role needs in work it could check. So Patron didn’t send anyone, because it only sends people who clear the bar.</p>
           <BlockerPanel blocker={{ missed: 6, of: 6 }} text={REQUIREMENTS[REQUIREMENTS.length - 1].text} onRelax={() => setTurn((t) => t + 1)} onEdit={() => {}} />
         </div>
       ) : null}

@@ -43,7 +43,7 @@ export { privateReposState, type PrivateReposOff };
 
 export function requirePrivateRepos(env: Env = process.env): GithubAppConfig {
   const s = privateReposState(env);
-  if (!s.on) throw new Error("Private repos aren't turned on for this copy of Patron yet.");
+  if (!s.on) throw new Error("Private repos aren’t turned on for this copy of Patron yet.");
   return s.cfg;
 }
 
@@ -275,7 +275,7 @@ export async function previewPrivateRepoFiles(
   try {
     token = await installationToken(cfg, c.installationId, repoId);
   } catch (e) {
-    if (e instanceof GithubAppError && [401, 403, 404, 422].includes(e.status)) throw new Error("Patron can't see that repo anymore. Pick it again on GitHub.");
+    if (e instanceof GithubAppError && [401, 403, 404, 422].includes(e.status)) throw new Error("Patron can’t see that repo anymore. Pick it again on GitHub.");
     throw e;
   }
   const files = await listPrivateRepoFiles({ token, login: c.githubLogin, repoId });
@@ -284,16 +284,16 @@ export async function previewPrivateRepoFiles(
 }
 
 async function addableRepo(studentId: string, repoId: string, cfg: GithubAppConfig) {
-  if (!/^\d{1,20}$/.test(repoId)) throw new Error("Patron couldn't find that repo.");
+  if (!/^\d{1,20}$/.test(repoId)) throw new Error("Patron couldn’t find that repo.");
   const c = await getConnection(studentId);
   if (!c) throw new Error("Connect GitHub first.");
-  if (c.status !== "active") throw new Error("Patron is paused on your GitHub account, so it can't add repos right now.");
+  if (c.status !== "active") throw new Error("Patron is paused on your GitHub account, so it can’t add repos right now.");
   const r = (await installRepos(cfg, c)).find((x) => String(x.id) === repoId);
-  if (!r) throw new Error("Patron can't see that repo anymore. Pick it again on GitHub.");
+  if (!r) throw new Error("Patron can’t see that repo anymore. Pick it again on GitHub.");
   const state = repoCheck(r, c.githubUserId);
-  if (state === "fork") throw new Error("Patron doesn't read forks, because most of the code in them is someone else's.");
-  if (state === "public") throw new Error("This one's public, so add it in the box above.");
-  if (state !== "addable") throw new Error("Patron couldn't add that repo.");
+  if (state === "fork") throw new Error("Patron doesn’t read forks, because most of the code in them is someone else’s.");
+  if (state === "public") throw new Error("This one’s public, so add it in the box above.");
+  if (state !== "addable") throw new Error("Patron couldn’t add that repo.");
   return { c, r };
 }
 
@@ -403,7 +403,7 @@ export async function forgetInstallation(installationId: string, cfg?: GithubApp
  */
 export async function readPrivateSource(src: { studentId: string; repoId: string | null; skipPaths?: string[] | null }, ctx: ReadContext): Promise<FetchedArtifact[]> {
   const s = privateReposState();
-  if (!s.on) throw new SkipSourceError("Private repos aren't turned on for this copy of Patron yet.");
+  if (!s.on) throw new SkipSourceError("Private repos aren’t turned on for this copy of Patron yet.");
   const c = await getConnection(src.studentId);
   if (!c || c.status !== "active" || !src.repoId) throw new NoAccessError();
   let token: string;

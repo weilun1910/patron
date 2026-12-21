@@ -197,7 +197,7 @@ export async function readGithubRepo(locator: string, ctx: ReadContext): Promise
 /** Patron can't open a private repo it could open before (taken out of the install, uninstalled, paused, deleted). */
 export class NoAccessError extends SkipSourceError {
   constructor() {
-    super("Patron can't open this repo anymore. Founders won't see anything from it until it's back, or you can remove it.");
+    super("Patron can’t open this repo anymore. Founders won’t see anything from it until it’s back, or you can remove it.");
     this.name = "NoAccessError";
   }
 }
@@ -245,8 +245,8 @@ async function openPrivateRepo(g: NonNullable<ReadContext["github"]>): Promise<P
   });
   if (!info || String(info.id) !== g.repoId) throw new NoAccessError();
   if (isBanned(info.owner.login) || isBanned(info.name) || isBanned(info.full_name) || isBanned(info.description)) throw new SkipSourceError("This repository is excluded.");
-  if (!info.private) throw new SkipSourceError("This one's public now, so add it in the box for public repos instead.");
-  if (info.fork) throw new SkipSourceError("Patron doesn't read forks, because most of the code in them is someone else's.");
+  if (!info.private) throw new SkipSourceError("This one’s public now, so add it in the box for public repos instead.");
+  if (info.fork) throw new SkipSourceError("Patron doesn’t read forks, because most of the code in them is someone else’s.");
   if (info.owner.type !== "User" || info.owner.login.toLowerCase() !== g.login.toLowerCase()) throw new SkipSourceError("Patron only reads private repos on your own GitHub account.");
   return info;
 }
@@ -301,7 +301,7 @@ export async function listPrivateRepoFiles(g: NonNullable<ReadContext["github"]>
 
 export async function readPrivateRepo(ctx: ReadContext): Promise<FetchedArtifact[]> {
   const g = ctx.github;
-  if (!g) throw new SkipSourceError("Patron can't read this private repo yet.");
+  if (!g) throw new SkipSourceError("Patron can’t read this private repo yet.");
   const info = await openPrivateRepo(g);
   const full = info.full_name;
   const ref = info.default_branch;

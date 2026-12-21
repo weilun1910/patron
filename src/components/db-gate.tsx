@@ -11,10 +11,10 @@ import { PlainPage } from "./kit/plain";
 export function DbGate({ error, local, children }: { error: string; local: boolean; children: React.ReactNode }) {
   const pathname = usePathname();
   if (pathname === "/") return <>{children}</>;
-  if (!local) return <PlainPage title="Patron can't reach its database" lead="This page needs it. Try again in a minute. The home page still works." />;
+  if (!local) return <PlainPage title="Patron can’t reach its database" lead="This page needs it. Try again in a minute. The home page still works." />;
   return (
     <PlainPage
-      title="Patron can't reach its database"
+      title="Patron can’t reach its database"
       lead={
         <>
           Start it with <code className="rounded bg-sunken px-1.5 py-0.5 font-mono text-small text-ink">npm run db</code> in another terminal, then reload this page.

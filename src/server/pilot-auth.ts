@@ -124,7 +124,7 @@ export async function requestPilotLink(emailInput: unknown, roleInput: unknown, 
     if (!result.ok) throw new Error("Email delivery failed");
   } catch {
     await db.delete(pilotChallenges).where(eq(pilotChallenges.tokenHash, hash));
-    return { status: 503, message: "Patron couldn't send the link. Please try again later." };
+    return { status: 503, message: "Patron couldn’t send the link. Please try again later." };
   }
   return { status: 200, message: "Check your inbox for a sign-in link. It expires in 15 minutes." };
 }

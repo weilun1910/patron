@@ -24,13 +24,13 @@ type Tab = "profile" | "search";
 const TABS: Array<{ id: Tab; label: string; info?: string }> = [
   {
     id: "profile",
-    label: "A student's profile",
-    info: "This is a sample student's profile, but a real run.",
+    label: "A student’s profile",
+    info: "This is a sample student’s profile, but a real run.",
   },
   {
     id: "search",
-    label: "A startup's search",
-    info: "This is a sample startup's search. A student makes the shortlist when their own work backs up what the role asks for.",
+    label: "A startup’s search",
+    info: "This is a sample startup’s search. A student makes the shortlist when their own work backs up what the role asks for.",
   },
 ];
 

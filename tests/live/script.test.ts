@@ -52,13 +52,13 @@ describe("sources read at once", () => {
     // After the first source is done, the second is still counting.
     const mid = linesUpTo(rec(together), 8, false);
     expect(mid.map((l) => [l.text, l.sub ?? null, l.state])).toEqual([
-      ["Starting Quinn's profile", "2 sources", "done"],
+      ["Starting Quinn’s profile", "2 sources", "done"],
       ["Found 2 quotes in ledger", null, "done"],
       ["Reading the page Bookkeeping notes", "2 quotes so far", "now"],
     ]);
     const end = linesUpTo(rec(together), together.length - 1, false);
     expect(end.map((l) => [l.text, l.state])).toEqual([
-      ["Starting Quinn's profile", "done"],
+      ["Starting Quinn’s profile", "done"],
       ["Found 2 quotes in ledger", "done"],
       ["Found 3 quotes in Bookkeeping notes", "done"],
       ["Sorting 5 quotes into pieces of work", "now"],

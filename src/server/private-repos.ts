@@ -41,7 +41,7 @@ export async function privateRepoStatus(studentId: string): Promise<PrivateRepoS
 export async function checkPrivateSource(sourceId: string) {
   await ready();
   const [src] = await db.select().from(sources).where(eq(sources.id, sourceId)).limit(1);
-  if (!src || src.access !== "private") throw new Error("Patron couldn't find that repo.");
+  if (!src || src.access !== "private") throw new Error("Patron couldn’t find that repo.");
   if ((await refreshPrivateAccess(src.studentId)).changed) await privateAccessChanged(src.studentId);
   const [now] = await db.select().from(sources).where(eq(sources.id, sourceId)).limit(1);
   return toSource(now);

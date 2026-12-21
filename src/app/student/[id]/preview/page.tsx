@@ -57,7 +57,7 @@ export default async function PreviewPage({ params }: { params: Promise<{ id: st
   return (
     <div>
       <Title>What a startup sees before you say yes</Title>
-      <p className="mt-1.5 max-w-[640px] text-ink-2">Founders see a card like this in their shortlist, with reasons written for their role, and it&apos;s all they have when they decide whether to ask for an intro. Your name, email and links stay hidden until you approve.</p>
+      <p className="mt-1.5 max-w-[640px] text-ink-2">Founders see a card like this in their shortlist, with reasons written for their role, and it’s all they have when they decide whether to ask for an intro. Your name, email and links stay hidden until you approve.</p>
 
       <div className="mt-9 grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div>
@@ -73,7 +73,7 @@ export default async function PreviewPage({ params }: { params: Promise<{ id: st
               work={work}
             />
           ) : (
-            <EmptyState title="Your summary isn't written yet" action={<LinkButton href={`/student/${id}`}>Go to Your work</LinkButton>}>
+            <EmptyState title="Your summary isn’t written yet" action={<LinkButton href={`/student/${id}`}>Go to Your work</LinkButton>}>
               Patron writes it after it reads your work. Add a source on Your work and press Read my work, then come back to see the card founders get.
             </EmptyState>
           )}
@@ -101,7 +101,7 @@ async function AnonymousPreview({ id }: { id: string }) {
   return (
     <div>
       <Title>What a startup sees before this student says yes</Title>
-      <p className="mt-1.5 max-w-[640px] text-ink-2">Founders see a card like this in their shortlist, with reasons written for their role. The student&apos;s name, email and links stay hidden until they approve an intro.</p>
+      <p className="mt-1.5 max-w-[640px] text-ink-2">Founders see a card like this in their shortlist, with reasons written for their role. The student’s name, email and links stay hidden until they approve an intro.</p>
       <div className="mt-9 grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         {preview?.headline ? (
           <PreviewCard
@@ -115,7 +115,7 @@ async function AnonymousPreview({ id }: { id: string }) {
             work={[]}
           />
         ) : (
-          <EmptyState title="This student hasn't shared a summary yet">Their card shows up here once they publish it to startups.</EmptyState>
+          <EmptyState title="This student hasn’t shared a summary yet">Their card shows up here once they publish it to startups.</EmptyState>
         )}
         <div className="lg:sticky lg:top-[76px]">
           <HiddenUntilApproved theirs />

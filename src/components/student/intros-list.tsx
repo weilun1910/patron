@@ -16,6 +16,7 @@ import { StartupLogo } from "../faces";
 import { CardFoot, Raised, Well } from "../kit";
 import { Tile } from "../kit/tool";
 import { StatusLine } from "../kit/student";
+import { PracticeList } from "../practice-list";
 
 const STAGE_DONE: Record<string, string> = { conversation: "Talked", interviewed: "Interviewed", offer: "Offer", hired: "Hired" };
 
@@ -92,7 +93,7 @@ export function IntrosView({ studentId, published, intros, sample = false }: { s
         >
           <p>Startups ask for an intro after reading an anonymized shortlist for one of their roles. Nothing arrives until your profile is published.</p>
           <p className="mt-2 text-small text-ink-3">
-            {published ? "You're published, so a request will show up here as soon as a founder asks." : "You haven't published yet. Do it from Your work when you're happy with what Patron found."}
+            {published ? "You’re published, so a request will show up here as soon as a founder asks." : "You haven’t published yet. Do it from Your work when you’re happy with what Patron found."}
           </p>
         </EmptyState>
       ) : (
@@ -221,7 +222,7 @@ function WaitingCard({ intro }: { intro: StudentIntro }) {
             {role.summary ? <p className="mt-2.5 text-small leading-relaxed text-ink-2">{role.summary}</p> : null}
             {role.outcomes.length ? (
               <>
-                <p className="mt-4 text-label font-medium text-ink-3">What you&apos;d do in the first months</p>
+                <p className="mt-4 text-label font-medium text-ink-3">What you’d do in the first months</p>
                 <ul className="mt-1.5 space-y-1.5">
                   {role.outcomes.slice(0, 5).map((o, k) => (
                     <li key={k} className="flex gap-2.5 text-small text-ink-2">
@@ -273,6 +274,7 @@ function WaitingCard({ intro }: { intro: StudentIntro }) {
             )}
           </div>
         </div>
+        <CompanyPart company={intro.company} name={startup.name} />
       </div>
 
       {/*
@@ -292,7 +294,7 @@ function WaitingCard({ intro }: { intro: StudentIntro }) {
             </Button>
           </div>
           <p className="min-w-0 flex-1 basis-[300px] text-label text-ink-3">
-            Approving shares your name, Yale email and full profile with {startup.name}. Declining shares nothing, and they aren&apos;t told why.
+            Approving shares your name, Yale email and full profile with {startup.name}. Declining shares nothing, and they aren’t told why.
           </p>
         </div>
         {!intro.canApprove ? (
@@ -301,6 +303,60 @@ function WaitingCard({ intro }: { intro: StudentIntro }) {
         <ErrorNote>{error}</ErrorNote>
       </CardFoot>
     </Raised>
+  );
+}
+
+/** What the company says about working there, set beside what the student picked. Only the student sees the right side. */
+function CompanyPart({ company, name }: { company: StudentIntro["company"]; name: string }) {
+  const { practices, notFor, interest, mismatches, unknown } = company;
+  return (
+    <div className="mt-7 grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-7 border-t border-hairline pt-6 md:grid-cols-2">
+      <div className="min-w-0">
+        <Eyebrow>What it’s like there</Eyebrow>
+        {practices.length ? (
+          <div className="mt-2">
+            <PracticeList practices={practices} />
+          </div>
+        ) : (
+          <p className="mt-2 text-small text-ink-3">{name} hasn’t said yet.</p>
+        )}
+        {notFor ? (
+          <Well as="figure" className="mt-4 px-3.5 py-3">
+            <figcaption className="text-label text-ink-3">What isn’t for everyone</figcaption>
+            <blockquote className="mt-1 text-small leading-relaxed text-ink">{notFor}</blockquote>
+          </Well>
+        ) : null}
+        {practices.length || notFor ? <p className="mt-3 text-label text-ink-3">This is from the founder. Patron hasn’t checked it.</p> : null}
+      </div>
+      <div className="min-w-0 space-y-5">
+        <CompanyLines title="Why you might be interested" lines={interest} />
+        <CompanyLines title="What might not suit you" lines={mismatches} />
+        {unknown.length ? (
+          <div>
+            <Eyebrow>Still unknown</Eyebrow>
+            <p className="mt-2 text-small text-ink-2">Ask about {unknown.length > 1 ? `${unknown.slice(0, -1).join(", ")} or ${unknown[unknown.length - 1]}` : unknown[0]}.</p>
+          </div>
+        ) : null}
+        <p className="text-label text-ink-3">Only you can see this comparison.</p>
+      </div>
+    </div>
+  );
+}
+
+function CompanyLines({ title, lines }: { title: string; lines: string[] }) {
+  if (!lines.length) return null;
+  return (
+    <div>
+      <Eyebrow>{title}</Eyebrow>
+      <ul className="mt-2 space-y-1.5">
+        {lines.map((l) => (
+          <li key={l} className="flex gap-2.5 text-small text-ink-2">
+            <span className="mt-[8px] size-1 shrink-0 rounded-full bg-ink-4" />
+            <span className="min-w-0">{l}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -333,7 +389,7 @@ function IntroducedCard({ intro }: { intro: StudentIntro }) {
         <StatusLine as="p" tone="moss" className="mt-4 flex items-start gap-2 px-3 py-2 text-small font-medium">
           <IconCheck className="mt-0.5 size-3.5 shrink-0" strokeWidth={2} />
           <span className="min-w-0">
-            You&apos;re introduced. {startup.name} now has your name and Yale email.
+            You’re introduced. {startup.name} now has your name and Yale email.
           </span>
         </StatusLine>
         <div className="mt-2 flex items-center gap-3 text-label text-ink-3">
@@ -370,10 +426,10 @@ function CheckIn({ intro }: { intro: StudentIntro }) {
           {mine.worthContinuing ? <IconCheck className="size-3" strokeWidth={2.6} /> : <IconClose className="size-3" strokeWidth={2} />}
         </span>
         <div className="min-w-0">
-          <p className="text-small text-ink">You said it {mine.worthContinuing ? "was" : "wasn't"} worth continuing.</p>
+          <p className="text-small text-ink">You said it {mine.worthContinuing ? "was" : "wasn’t"} worth continuing.</p>
           {mine.note ? <p className="mt-1.5 border-l-2 border-line pl-3 text-small text-ink-2">{mine.note}</p> : null}
           <p className="mt-1.5 text-small text-ink-3">
-            {theirs ? `${name} said it ${theirs.worthContinuing ? "was" : "wasn't"} worth continuing.` : `${name} hasn't answered yet.`}
+            {theirs ? `${name} said it ${theirs.worthContinuing ? "was" : "wasn’t"} worth continuing.` : `${name} hasn’t answered yet.`}
           </p>
         </div>
       </div>
@@ -436,8 +492,8 @@ function Choice({ active, onClick, children }: { active: boolean; onClick: () =>
 function whatHappened(i: StudentIntro): string {
   if (i.status === "declined") return "You declined";
   if (i.status === "withdrawn") return "You withdrew before answering";
-  if (i.checkIn.mine && !i.checkIn.mine.worthContinuing) return "You said it wasn't worth continuing";
-  if (i.checkIn.theirs && !i.checkIn.theirs.worthContinuing) return `${i.startup.name} said it wasn't worth continuing`;
+  if (i.checkIn.mine && !i.checkIn.mine.worthContinuing) return "You said it wasn’t worth continuing";
+  if (i.checkIn.theirs && !i.checkIn.theirs.worthContinuing) return `${i.startup.name} said it wasn’t worth continuing`;
   if (i.ending) return studentEndingLine(i.startup.name, i.ending);
   if (i.stage === "hired") return "You were hired";
   return "The intro ended";

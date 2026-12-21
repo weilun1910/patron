@@ -30,7 +30,7 @@ export function GraphCheck({ recording }: { recording: Recording }) {
           onChange={setPacing}
           options={[
             { value: "own", label: "Its own pacing" },
-            { value: "player", label: "RunPlayer's pacing" },
+            { value: "player", label: "RunPlayer’s pacing" },
           ]}
         />
       </div>

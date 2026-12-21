@@ -16,9 +16,9 @@ export default async function AdminEnter({ searchParams }: { searchParams: Promi
     <PasscodePage
       eyebrow="Admin"
       title="Type the admin passcode"
-      lead="It's the one set on Vercel. This browser remembers it for 30 days."
+      lead="It’s the one set on Vercel. This browser remembers it for 30 days."
       action="/api/admin/enter"
-      wrong={wrong ? "That passcode isn't right." : null}
+      wrong={wrong ? "That passcode isn’t right." : null}
       submit="Open the admin page"
     />
   );

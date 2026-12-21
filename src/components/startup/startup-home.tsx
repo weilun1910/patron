@@ -14,6 +14,7 @@ import { Working } from "../ui-client";
 import { VerifyCard } from "./home-verify";
 import { CopyNote } from "./copy-note";
 import { EditStartup } from "./edit-startup";
+import { WorkStylePanel } from "./work-style";
 
 export interface RoleRow {
   role: Role;
@@ -118,6 +119,7 @@ export function StartupHome({ startup, rows, mine, roleHref, postHref }: {
               </dl>
             </div>
           </details>
+          {startup.isSample && !startup.workStyle ? null : <WorkStylePanel startupId={startup.id} saved={startup.workStyle ?? null} canEdit={!startup.isSample} />}
         </div>
       </Board>
     </main>

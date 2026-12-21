@@ -36,7 +36,7 @@ function ReviewBody({ sourceId, onClose }: { sourceId: string; onClose: () => vo
         setData({ label: r.source.label, items: r.items, filesRead: r.filesRead });
         setLeaveOut(new Set(r.items.filter((i) => i.review === "hidden").map((i) => i.id)));
       })
-      .catch((e) => live && setLoadError(e instanceof Error ? e.message : "Patron couldn't load what it found. Try again in a minute."));
+      .catch((e) => live && setLoadError(e instanceof Error ? e.message : "Patron couldn’t load what it found. Try again in a minute."));
     return () => {
       live = false;
     };
@@ -45,7 +45,7 @@ function ReviewBody({ sourceId, onClose }: { sourceId: string; onClose: () => vo
   if (loadError) return <ErrorNote>{loadError}</ErrorNote>;
   if (!data) return <Working>Loading what Patron found</Working>;
   if (!data.items.length) {
-    return <p className="text-small text-ink-2">Patron couldn&apos;t find anything here it could use without giving away what the project is. You can remove it, or describe the work yourself instead.</p>;
+    return <p className="text-small text-ink-2">Patron couldn’t find anything here it could use without giving away what the project is. You can remove it, or describe the work yourself instead.</p>;
   }
   if (saved) return <p className="rounded-control bg-moss-soft px-3 py-2 text-small text-moss-ink">Added. Patron is updating your profile, which takes about a minute.</p>;
 
@@ -61,7 +61,7 @@ function ReviewBody({ sourceId, onClose }: { sourceId: string; onClose: () => vo
   return (
     <div className="text-small">
       <p className="text-ink-2">
-        If you use these, founders see each line in bold with a label saying Patron read it in a private repo. The quote under it is only for you, so you can check Patron got it right. Leave out anything you&apos;d rather keep to yourself.
+        If you use these, founders see each line in bold with a label saying Patron read it in a private repo. The quote under it is only for you, so you can check Patron got it right. Leave out anything you’d rather keep to yourself.
       </p>
 
       <ul className="mt-4 space-y-2.5">
@@ -99,7 +99,7 @@ function ReviewBody({ sourceId, onClose }: { sourceId: string; onClose: () => vo
       ) : null}
 
       <div className="mt-5 border-t border-hairline pt-3">
-        {allOut ? <p className="mb-2.5 text-ink-2">You&apos;ve left everything out, so nothing from this repo goes into your profile.</p> : null}
+        {allOut ? <p className="mb-2.5 text-ink-2">You’ve left everything out, so nothing from this repo goes into your profile.</p> : null}
         {!allOut && leaveOut.size ? <p className="mb-2.5 text-label text-ink-3">Using {plural(data.items.length - leaveOut.size, "line")}, leaving out {leaveOut.size}.</p> : null}
         <div className="flex items-center gap-1.5">
           <Button variant="primary" disabled={busy} onClick={() => act(() => keepPrivateFindingsAction(sourceId, [...leaveOut]), () => setSaved(true))}>

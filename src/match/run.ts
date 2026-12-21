@@ -2,8 +2,9 @@
  * Match run bookkeeping: creates the run row, runs the pipeline in the background, persists candidates,
  * view logs and stats, and writes run events. Works from a Next.js route handler / server action and from scripts.
  */
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Ai } from "../ai/gemini";
+import { readSavedWants, withinFirstAsked, type SavedWants } from "../core/activities";
 import { id as newId } from "../core/ids";
 import type { MatchRun, Requirement, RoleSpec } from "../core/types";
 import { db, ready } from "../db/client";
@@ -108,7 +109,7 @@ async function createRun(
     if (role.status !== "open" && role.status !== "matched") throw new Error("Open the role before matching");
     const [startup] = await tx.select().from(startups).where(eq(startups.id, role.startupId));
     if (!startup) throw new Error("Startup not found");
-    if (startup.removedAt) throw new Error("This startup was removed from Patron, so its roles can't be searched.");
+    if (startup.removedAt) throw new Error("This startup was removed from Patron, so its roles can’t be searched.");
     if (opts.founder) {
       if (!startup.verified) throw new Error("Verify your work email before searching.");
       const running = await tx.select().from(matchRuns).where(and(eq(matchRuns.roleId, roleId), eq(matchRuns.status, "running"))).orderBy(desc(matchRuns.startedAt));
@@ -151,7 +152,7 @@ async function execute(runId: string, role: typeof roles.$inferSelect, startup: 
         {
           runId,
           role: { id: role.id, title: role.title, type: role.type as "internship" | "full_time", spec: role.spec as RoleSpec, shortlistSize: role.shortlistSize },
-          startup: { id: startup.id, name: startup.name, previousNames: startup.previousNames, domain: startup.domain, website: startup.website, stage: startup.stage as never, industry: startup.industry, oneLiner: startup.oneLiner },
+          startup: { id: startup.id, name: startup.name, previousNames: startup.previousNames, domain: startup.domain, website: startup.website, stage: startup.stage as never, industry: startup.industry, oneLiner: startup.oneLiner, workStyle: startup.workStyle },
           pool,
           feedback: inputs.feedback,
           companyNotes: inputs.companyNotes,
@@ -195,7 +196,7 @@ async function execute(runId: string, role: typeof roles.$inferSelect, startup: 
 
 function publicMessage(m: string): string {
   if (/spend cap/i.test(m)) return "Matching stopped: the AI budget for tonight is used up.";
-  if (/out of quota/i.test(m)) return "Matching paused: Patron's AI quota for today is used up. It resets at midnight Pacific time (3 AM Eastern).";
+  if (/out of quota/i.test(m)) return "Matching paused: Patron’s AI quota for today is used up. It resets at midnight Pacific time (3 AM Eastern).";
   if (/timeout|timed out|503|overload|high demand/i.test(m)) return "Matching failed: the AI model was overloaded. Try again in a minute.";
   return "Matching failed. Try again.";
 }
@@ -227,6 +228,23 @@ async function saveJudgement(runId: string, roleId: string, j: LiveJudgement): P
   });
 }
 
+/** What the first search that showed this role's founder each student asked about (see withinFirstAsked). */
+async function firstWantsFor(tx: Tx, roleId: string, studentIds: string[]): Promise<Map<string, SavedWants>> {
+  const out = new Map<string, SavedWants>();
+  if (!studentIds.length) return out;
+  // "withdrawn" rows were shortlisted once, so the founder may have seen them.
+  const rows = await tx
+    .select({ studentId: candidates.studentId, debug: candidates.debug })
+    .from(candidates)
+    .where(and(eq(candidates.roleId, roleId), inArray(candidates.studentId, studentIds), inArray(candidates.verdict, ["shortlisted", "withdrawn"])))
+    .orderBy(asc(candidates.createdAt), asc(candidates.id));
+  for (const row of rows) {
+    const w = readSavedWants(row.debug?.wants);
+    if (w && !out.has(row.studentId)) out.set(row.studentId, w);
+  }
+  return out;
+}
+
 /**
  * Saves a finished run in one transaction, only while the run is still "running". A worker that went silent and
  * was replaced (or whose list was superseded) finds its run closed and writes nothing. Returns false then. So does a
@@ -240,6 +258,7 @@ async function persist(runId: string, role: typeof roles.$inferSelect, startupId
     // Replace the live rows atomically with exactly this pass's complete result. This also clears rows
     // for students who left the pool between passes, even when the resumed search has no candidates.
     await db.delete(candidates).where(eq(candidates.matchRunId, runId));
+    const firstWants = await firstWantsFor(db, role.id, r.candidates.filter((c) => c.verdict === "shortlisted").map((c) => c.studentId));
     if (r.candidates.length) {
       await db.insert(candidates).values(
         r.candidates.map((c) => ({
@@ -259,7 +278,7 @@ async function persist(runId: string, role: typeof roles.$inferSelect, startupId
           gaps: c.gaps,
           requirementResults: c.requirementResults,
           previews: c.previews,
-          debug: (c.debug ?? null) as Record<string, unknown> | null,
+          debug: (c.debug ? { ...c.debug, wants: c.debug.wants ? withinFirstAsked(c.debug.wants, firstWants.get(c.studentId)) : null } : null) as Record<string, unknown> | null,
         })),
       );
     }

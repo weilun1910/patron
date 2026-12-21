@@ -114,7 +114,7 @@ export interface Line {
   tone?: "good" | "quiet" | "warn";
 }
 
-const possessive = (name: string) => (name.endsWith("s") ? `${name}'` : `${name}'s`);
+const possessive = (name: string) => (name.endsWith("s") ? `${name}’` : `${name}’s`);
 
 const SOURCE_WORD: Record<string, string> = { github_repo: "the repo", url: "the page", pdf: "", text: "the note", sample_pack: "" };
 
@@ -196,7 +196,7 @@ export function linesUpTo(rec: Recording, upto: number, hideNames: boolean): Lin
         const src = rec.sources.find((x) => x.id === step.sourceId);
         const title = src?.private ? "a private repo" : (src?.title ?? "a source");
         const line = reading.get(step.sourceId)?.line ?? null;
-        const text = step.failed ? `Couldn't read ${title}` : step.unchanged ? `Nothing new in ${title}` : step.quotes ? `Found ${count(step.quotes, "quote")} in ${title}` : `Found nothing to quote in ${title}`;
+        const text = step.failed ? `Couldn’t read ${title}` : step.unchanged ? `Nothing new in ${title}` : step.quotes ? `Found ${count(step.quotes, "quote")} in ${title}` : `Found nothing to quote in ${title}`;
         if (line) {
           line.text = text;
           line.sub = step.failed ? step.failed : undefined;
@@ -242,7 +242,7 @@ export function linesUpTo(rec: Recording, upto: number, hideNames: boolean): Lin
         break;
       case "role":
         finish();
-        out.push({ at: i, state: "now", text: `Reading the role's ${count(step.requirements.length, "requirement")}`, sub: `${step.requirements.filter((r) => r.kind === "must").length} must-haves` });
+        out.push({ at: i, state: "now", text: `Reading the role’s ${count(step.requirements.length, "requirement")}`, sub: `${step.requirements.filter((r) => r.kind === "must").length} must-haves` });
         break;
       case "filter": {
         finish();

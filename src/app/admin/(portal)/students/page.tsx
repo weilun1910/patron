@@ -29,7 +29,7 @@ export default async function AdminStudents() {
       >
         Everyone with a profile on Patron, newest first. When you remove someone, they leave every list, search and shortlist until you put them back.
       </About>
-      {rows ? <StudentList rows={rows} empty="Nobody has made a profile yet." /> : <EmptyState title="Patron couldn't load the students">Reload the page in a moment.</EmptyState>}
+      {rows ? <StudentList rows={rows} empty="Nobody has made a profile yet." /> : <EmptyState title="Patron couldn’t load the students">Reload the page in a moment.</EmptyState>}
     </Board>
   );
 }

@@ -56,10 +56,10 @@ function poolLine(plan: GraphPlan, f: Frame, st: Story): string {
 
 /** What the band says in plain words when there is no sentence to read. */
 function narrationAt(plan: GraphPlan, f: Frame, st: Story, name: (alias: string) => string): string {
-  if (st.done) return plan.hero ? "" : "Nobody's work covered every must-have, so nobody is shortlisted.";
-  if (f.cur <= plan.roleAt) return `Patron reads ${plan.startup}'s job post for ${plan.title} and pulls out ${plan.reqs.length} requirements.`;
+  if (st.done) return plan.hero ? "" : "Nobody’s work covered every must-have, so nobody is shortlisted.";
+  if (f.cur <= plan.roleAt) return `Patron reads ${plan.startup}’s job post for ${plan.title} and pulls out ${plan.reqs.length} requirements.`;
   if (f.cur === plan.filterAt) return st.filterP < 0.45 || !plan.left ? `Patron starts with ${students(plan.pool)}.` : `${plan.left} ruled this role out in their own settings, so their work stays unread.`;
-  if (st.active) return `Reading ${name(st.active.alias)}'s work.`;
+  if (st.active) return `Reading ${name(st.active.alias)}’s work.`;
   return `Now it reads the work of the other ${plan.people.length}.`;
 }
 
@@ -359,12 +359,12 @@ function Wide({ plan, f, rest, name, stage, sel, onPick }: ViewProps & { stage: 
         ) : reading ? (
           <figure style={{ opacity: readP }}>
             <blockquote className={cx("text-pretty font-serif", reading.kind === "quote" ? "text-ink" : "text-ink-2")} style={{ fontSize: band.px, lineHeight: `${band.lh}px` }}>
-              {reading.kind === "quote" ? `"${reading.text}"` : `Nothing in ${name(reading.level.alias)}'s work shows this one.`}
+              {reading.kind === "quote" ? `"${reading.text}"` : `Nothing in ${name(reading.level.alias)}’s work shows this one.`}
             </blockquote>
             <figcaption className="mt-2 text-[13.5px] leading-5 text-ink-2">
               {reading.kind === "quote" ? (
                 <>
-                  From a piece of <span className="font-medium text-ink">{name(reading.level.alias)}</span>&apos;s work. <span className={tone === "ink" ? "text-ink-2" : "text-ember-ink"}>{fitWords(plan, reading.level)}.</span>
+                  From a piece of <span className="font-medium text-ink">{name(reading.level.alias)}</span>’s work. <span className={tone === "ink" ? "text-ink-2" : "text-ember-ink"}>{fitWords(plan, reading.level)}.</span>
                 </>
               ) : (
                 <span className="text-ember-ink">
@@ -489,8 +489,8 @@ function Column({ plan, f, rest, name, width, sel, onPick }: ViewProps & { width
               <span aria-hidden className={cx("absolute -left-[29px] top-[5px] size-[9px] rounded-[1.5px] border-[1.5px]", reading?.kind === "quote" ? (tone === "ink" ? "border-ink bg-ink" : "border-ember bg-ember") : reading ? "border-ember bg-surface" : "border-line bg-surface")} style={{ opacity: st.filterP > 0 || reading ? 1 : 0 }} />
               {reading ? (
                 <figure style={{ opacity: readP }}>
-                  <p className={cx("text-[12.5px] leading-5", tone === "ink" ? quiet : "text-ember-ink")}>{reading.kind === "quote" ? `A piece of ${name(reading.level.alias)}'s work` : "No piece of work"}</p>
-                  <blockquote className={cx("mt-1 text-pretty font-serif text-[18px] leading-[25px]", reading.kind === "quote" ? "text-ink" : "text-ink-2")}>{reading.kind === "quote" ? `"${reading.text}"` : `Nothing in ${name(reading.level.alias)}'s work shows this one.`}</blockquote>
+                  <p className={cx("text-[12.5px] leading-5", tone === "ink" ? quiet : "text-ember-ink")}>{reading.kind === "quote" ? `A piece of ${name(reading.level.alias)}’s work` : "No piece of work"}</p>
+                  <blockquote className={cx("mt-1 text-pretty font-serif text-[18px] leading-[25px]", reading.kind === "quote" ? "text-ink" : "text-ink-2")}>{reading.kind === "quote" ? `"${reading.text}"` : `Nothing in ${name(reading.level.alias)}’s work shows this one.`}</blockquote>
                   <figcaption className={cx("mt-2 text-[13.5px] leading-5", tone === "ink" ? "text-ink-2" : "text-ember-ink")}>{fitWords(plan, reading.level)}</figcaption>
                 </figure>
               ) : (

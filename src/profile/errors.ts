@@ -27,11 +27,11 @@ export function plainError(e: unknown, fallback = "Something went wrong. Try aga
   if (isBusyError(e)) return BUSY_MESSAGE;
   const msg = e instanceof Error ? e.message : String(e);
   if (/^GitHub (403|429)\b/.test(msg)) return "GitHub is limiting requests right now. Try again in a few minutes.";
-  if (/^GitHub (404|451)\b/.test(msg)) return "Patron couldn't find this repository, or it isn't public.";
-  if (/^HTTP 4\d\d\b/.test(msg)) return "Patron couldn't open this page. Check the link, and make sure it's public.";
-  if (/^HTTP 5\d\d\b/.test(msg)) return "This site didn't respond properly. Try again later.";
-  if (/^Not an HTML page/.test(msg)) return "This link isn't a web page Patron can read. Upload it as a PDF instead.";
-  if (/fetch failed|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|certificate|socket/i.test(msg)) return "Patron couldn't reach this site. Check the link and try again.";
+  if (/^GitHub (404|451)\b/.test(msg)) return "Patron couldn’t find this repository, or it isn’t public.";
+  if (/^HTTP 4\d\d\b/.test(msg)) return "Patron couldn’t open this page. Check the link, and make sure it’s public.";
+  if (/^HTTP 5\d\d\b/.test(msg)) return "This site didn’t respond properly. Try again later.";
+  if (/^Not an HTML page/.test(msg)) return "This link isn’t a web page Patron can read. Upload it as a PDF instead.";
+  if (/fetch failed|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|certificate|socket/i.test(msg)) return "Patron couldn’t reach this site. Check the link and try again.";
   if (/^Student not found/.test(msg)) return "This profile no longer exists.";
   return fallback;
 }
@@ -39,5 +39,5 @@ export function plainError(e: unknown, fallback = "Something went wrong. Try aga
 /** The run-level message when every source failed: busy if any failure was a quota or busy case. */
 export function allSourcesFailedMessage(errors: unknown[]): string {
   if (errors.some(isBusyError)) return BUSY_MESSAGE;
-  return "Patron couldn't read any of your sources. Check them and try again.";
+  return "Patron couldn’t read any of your sources. Check them and try again.";
 }

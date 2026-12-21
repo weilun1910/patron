@@ -7,6 +7,7 @@
  * Notes belong to the company. The person a reason was about is only read here, to check the note never points to
  * them, and never stored with the note.
  */
+import { isPicked } from "./reasons";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Ai } from "../ai/gemini";
 import { id as newId } from "../core/ids";
@@ -237,6 +238,8 @@ export async function learnFrom(ai: Ai, src: ReasonSource, opts: LearnOpts = {})
     return resultOf(ctx.lineMoment, { reason: text, usedInMatching, why }, notes, repeated);
   };
   if (!text) return done(false, null, null);
+  // One from the dropdown says what was wrong but not with what, so it needs a requirement beside it. Costs no call.
+  if (isPicked(text) && !ctx.tag.requirementId) return done(false, null, VAGUE_WHY);
 
   const screened = await screenReason(ai, text, src.kind === "feedback" ? "guard:feedback" : "guard:outcome", opts);
   if (!screened.criterion) return done(false, null, screened.why);
@@ -361,12 +364,12 @@ export async function editNote(ai: Ai, noteId: string, text: string, opts: { int
   const n = await noteRow(noteId);
   const t = (text ?? "").trim();
   const [g] = await guardFounderText(ai, [t], "guard:note", opts);
-  if (!g.usable) throw new Error(`Patron can't use this note. ${g.why ?? "It isn't about the work."}`);
-  if (g.checked === false) throw new Error(`Patron can't use this note. ${BUSY_WHY}`);
-  if (NOT_WORK.test(t)) throw new Error(`Patron can't use this note. ${GRADES_WHY}`);
+  if (!g.usable) throw new Error(`Patron can’t use this note. ${g.why ?? "It isn’t about the work."}`);
+  if (g.checked === false) throw new Error(`Patron can’t use this note. ${BUSY_WHY}`);
+  if (NOT_WORK.test(t)) throw new Error(`Patron can’t use this note. ${GRADES_WHY}`);
   for (const terms of await termsForSources(n)) {
     const p = textProblem(t, terms, { reading: n.kind === "reading" });
-    if (p) throw new Error(`Patron can't use this note. ${p}`);
+    if (p) throw new Error(`Patron can’t use this note. ${p}`);
   }
   const [u] = await db.update(learningNotes).set({ text: t, edited: true, updatedAt: new Date() }).where(eq(learningNotes.id, noteId)).returning();
   return (await noteViews([u]))[0];
@@ -442,6 +445,6 @@ export async function settleSuggestions(roleId: string, spec: RoleSpec): Promise
 /** Marks a suggestion added or set aside. Only an open one changes. */
 export async function answerSuggestion(noteId: string, status: "applied" | "dismissed"): Promise<void> {
   const n = await noteRow(noteId);
-  if (n.kind === "reading") throw new Error("This note isn't a suggestion.");
+  if (n.kind === "reading") throw new Error("This note isn’t a suggestion.");
   await db.update(learningNotes).set({ status, updatedAt: new Date() }).where(and(eq(learningNotes.id, noteId), eq(learningNotes.status, "open")));
 }

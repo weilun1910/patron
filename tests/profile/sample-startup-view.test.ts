@@ -19,10 +19,10 @@ describe("sample startup workspace", () => {
   });
   it("opens a linked profile without revealing an unapproved identity", () => {
     const html = renderToStaticMarkup(createElement(SampleStartupWorkspace, { state: INITIAL_SAMPLE, save: () => {}, candidateId: "c2" }));
-    expect(html).toContain("<dialog");
+    expect(html).toContain('aria-label="Candidate B profile"');
     expect(html).toContain("Request intro");
     expect(html).toContain("Approve for interview");
-    expect(html).toContain("Close candidate profile");
+    expect(html).toContain("Back to shortlist");
     expect(html).not.toContain("jane.doe@yale.edu");
   });
 });

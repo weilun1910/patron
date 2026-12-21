@@ -81,6 +81,6 @@ describe("plainError", () => {
   });
   it("says busy when any failure was a quota case", () => {
     expect(allSourcesFailedMessage([new Error("HTTP 404 for x"), new Error("429 quota")])).toBe(BUSY_MESSAGE);
-    expect(allSourcesFailedMessage([new Error("HTTP 404 for x")])).toMatch(/couldn't read any/);
+    expect(allSourcesFailedMessage([new Error("HTTP 404 for x")])).toMatch(/couldn’t read any/);
   });
 });

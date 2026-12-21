@@ -74,7 +74,7 @@ export function Journey() {
                 : `${linked} of ${LINKED.length} sources ${linked === 1 ? "goes" : "go"} to Patron. The steps below still use all ${LINKED.length}`}
           </Handoff>
           <StepRead />
-          <Handoff>12 quotes from 4 sources become Maya&apos;s profile</Handoff>
+          <Handoff>12 quotes from 4 sources become Maya’s profile</Handoff>
           <StepProfile off={profileOff} hiddenWork={hiddenWork} onOff={setProfileOff} onHiddenWork={setHiddenWork} />
           <Handoff>
             {!profileChanged

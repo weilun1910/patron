@@ -75,7 +75,7 @@ export const KEPT: Array<{ quote: string; claim: string; text: string; shows: st
   { quote: "q3", claim: "Added text reminders and measured the drop in no-shows.", text: "No-shows dropped from 18% to 7% after I added text reminders.", shows: "Measured the result", where: "README.md, What changed after launch" },
 ];
 
-export const DROPPED = { claim: "Led a team of five engineers.", why: "These words aren't anywhere in the README, so the claim was dropped." };
+export const DROPPED = { claim: "Led a team of five engineers.", why: "These words aren’t anywhere in the README, so the claim was dropped." };
 
 /* ---------- step 3: the profile, in the shape the real profile view takes ---------- */
 
@@ -109,7 +109,7 @@ export const EVIDENCE: EvidenceLite[] = [
   ev("e3", "a1", "verified", "measured_result", KEPT[2].claim, KEPT[2].text, "What changed after launch"),
   ev("e4", "a2", "verified", "customer_work", "Watched volunteers use the tool for six shifts and wrote down where they got stuck.", "I sat at the front desk for six Saturday shifts and wrote down every place a volunteer got stuck.", "What I learned at the desk"),
   ev("e5", "a2", "verified", "built", "Started the project on her own while volunteering at a clinic.", "I started it after my second month volunteering, when the paper sign-up sheet went missing twice in one week.", "Why I built it"),
-  ev("e9", "a2", "verified", "built", "Built it in TypeScript and React on Postgres.", "The whole thing is TypeScript and React, with Postgres underneath.", "How it's built"),
+  ev("e9", "a2", "verified", "built", "Built it in TypeScript and React on Postgres.", "The whole thing is TypeScript and React, with Postgres underneath.", "How it’s built"),
   ev("e6", "a3", "verified", "measured_result", "Tested a tagging scheme on 600 triage notes and measured how often two readers agreed.", "Two readers agreed on 91% of the 600 notes after the second round of tagging.", "Results"),
   ev("e7", "a3", "verified", "researched", "Interviewed fourteen volunteers about how they write triage notes.", "I interviewed fourteen volunteers about what they write down and what they leave out.", "Method"),
   ev("e8", "a4", "self_reported", "built", "Rebuilt a quarterly performance report as one spreadsheet model.", "I rebuilt the quarterly performance report so it runs from one spreadsheet model.", ""),
@@ -164,7 +164,7 @@ export const POST_LINES: Array<{ text: string; to: { req: string } | { out: numb
   { text: "Ship production features in TypeScript and React, from first sketch to release", to: { req: "r1" } },
   { text: "Spend time with front-desk staff at our clinics and turn what you see into fixes", to: { req: "r2" } },
   { text: "Own what you ship, including when it breaks at 7am on a Monday", to: { req: "r3" } },
-  { text: "Bonus: you've integrated with an EHR or a billing system", to: { req: "r4" } },
+  { text: "Bonus: you’ve integrated with an EHR or a billing system", to: { req: "r4" } },
   { text: "Degree from a top-tier CS program, 3.5+ GPA", to: { out: 0 } },
   { text: "A culture fit for a scrappy, fast-moving team", to: { out: 1 } },
 ];
@@ -224,11 +224,11 @@ export const CANDIDATES: SampleCandidate[] = [
     why: [
       {
         text: "Built and launched a scheduling tool that three clinics have run every shift on for more than a year.",
-        evidence: [{ trust: "verified", sourceType: "GitHub repo", description: "A TypeScript repo with 300+ commits over a year, most of them the candidate's", title: "clinic-scheduler", quote: "Three clinics have run every shift on it since September 2025." }],
+        evidence: [{ trust: "verified", sourceType: "GitHub repo", description: "A TypeScript repo with 300+ commits over a year, most of them the candidate’s", title: "clinic-scheduler", quote: "Three clinics have run every shift on it since September 2025." }],
       },
       {
         text: "Sat with the people using it for six shifts and wrote down every place they got stuck.",
-        evidence: [{ trust: "verified", sourceType: "Blog post", description: "A post on the candidate's own site about a year of running the tool", title: "A year of clinic-scheduler", quote: "I sat at the front desk for six Saturday shifts and wrote down every place a volunteer got stuck." }],
+        evidence: [{ trust: "verified", sourceType: "Blog post", description: "A post on the candidate’s own site about a year of running the tool", title: "A year of clinic-scheduler", quote: "I sat at the front desk for six Saturday shifts and wrote down every place a volunteer got stuck." }],
       },
       {
         text: "Added text reminders and measured the change, with no-shows falling from 18% to 7%.",
@@ -241,7 +241,7 @@ export const CANDIDATES: SampleCandidate[] = [
       { requirementId: "r3", level: 2, note: "The shift picker was rewritten after double-booking showed up in use." },
       { requirementId: "r4", level: 0, note: "Nothing in the work Patron read." },
     ],
-    gaps: ["No sign yet of connecting a product to an EHR, a billing system or another outside system.", "A summer at an endowment office is described in the candidate's own words, with nothing Patron could open."],
+    gaps: ["No sign yet of connecting a product to an EHR, a billing system or another outside system.", "A summer at an endowment office is described in the candidate’s own words, with nothing Patron could open."],
   },
   {
     id: "c2",
@@ -250,7 +250,7 @@ export const CANDIDATES: SampleCandidate[] = [
     why: [
       {
         text: "Redesigned the ordering flow of an app that about 900 students use each week, and shipped it with the team.",
-        evidence: [{ trust: "verified", sourceType: "Live site", description: "A live web app with a public changelog that names the candidate's releases", title: "dining.example changelog", quote: "Version 3.2 ships the new order flow, used by about 900 students a week." }],
+        evidence: [{ trust: "verified", sourceType: "Live site", description: "A live web app with a public changelog that names the candidate’s releases", title: "dining.example changelog", quote: "Version 3.2 ships the new order flow, used by about 900 students a week." }],
       },
       {
         text: "Ran hallway tests with 20 students and cut the order flow from seven taps to three.",
@@ -258,12 +258,12 @@ export const CANDIDATES: SampleCandidate[] = [
       },
     ],
     levels: [
-      { requirementId: "r1", level: 2, note: "A team product, with the candidate's own releases named in the changelog." },
+      { requirementId: "r1", level: 2, note: "A team product, with the candidate’s own releases named in the changelog." },
       { requirementId: "r2", level: 3, note: "Test notes from 20 sessions and the redesign that followed." },
       { requirementId: "r3", level: 2, note: "The changelog lists fixes the candidate shipped after the new flow went live." },
       { requirementId: "r4", level: 0, note: "Nothing in the work Patron read." },
     ],
-    gaps: ["Most of the code is a team's. Patron could confirm the design work and 40 of the repo's commits as the candidate's.", "No sign yet of connecting a product to an EHR, a billing system or another outside system."],
+    gaps: ["Most of the code is a team’s. Patron could confirm the design work and 40 of the repo’s commits as the candidate’s.", "No sign yet of connecting a product to an EHR, a billing system or another outside system."],
   },
   {
     id: "c3",
@@ -272,11 +272,11 @@ export const CANDIDATES: SampleCandidate[] = [
     why: [
       {
         text: "Built a shift-swap bot that 60 hospital volunteers used for two semesters, and fixed it as problems came up.",
-        evidence: [{ trust: "verified", sourceType: "GitHub repo", description: "A Python repo with 150+ commits, all of them the candidate's", title: "swapbot", quote: "60 volunteers swapped 410 shifts through the bot across two semesters." }],
+        evidence: [{ trust: "verified", sourceType: "GitHub repo", description: "A Python repo with 150+ commits, all of them the candidate’s", title: "swapbot", quote: "60 volunteers swapped 410 shifts through the bot across two semesters." }],
       },
       {
-        text: "Connected the bot to the hospital's scheduling export and handled the weeks when the export was wrong.",
-        evidence: [{ trust: "self_reported", sourceType: "Self-described", description: "Described in the candidate's own words. There was nothing for Patron to open.", title: "In their words", quote: "I wrote the import from the hospital's weekly scheduling export and a check for weeks when it was wrong." }],
+        text: "Connected the bot to the hospital’s scheduling export and handled the weeks when the export was wrong.",
+        evidence: [{ trust: "self_reported", sourceType: "Self-described", description: "Described in the candidate’s own words. There was nothing for Patron to open.", title: "In their words", quote: "I wrote the import from the hospital’s weekly scheduling export and a check for weeks when it was wrong." }],
       },
     ],
     levels: [
@@ -285,7 +285,7 @@ export const CANDIDATES: SampleCandidate[] = [
       { requirementId: "r3", level: 2, note: "Fixes continue across both semesters it ran." },
       { requirementId: "r4", level: 1, note: "The integration is self-described, so it can show some sign at most." },
     ],
-    gaps: ["The link to the hospital's scheduling export is self-described. Ask to see it."],
+    gaps: ["The link to the hospital’s scheduling export is self-described. Ask to see it."],
   },
 ];
 

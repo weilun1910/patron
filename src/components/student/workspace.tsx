@@ -14,6 +14,7 @@ import {
   removeSourceAction,
   resolveSuggestionAction,
   setNodeVisibleAction,
+  setNodePinnedAction,
   setPublishedAction,
   setSourceReadAllowedAction,
   startProfileBuildAction,
@@ -50,7 +51,7 @@ function recheckLine(stats: { suggestions?: number; autoApplied?: boolean; faile
   if (typeof n !== "number") return "Done.";
   const failed = stats?.failedSources ?? 0;
   // Say what Patron couldn't read, so "nothing new" is never taken to cover a source it never reached.
-  const unread = failed ? ` Patron couldn't re-read ${failed === 1 ? "one source" : `${failed} sources`}, so ${failed === 1 ? "it wasn't" : "those weren't"} checked.` : "";
+  const unread = failed ? ` Patron couldn’t re-read ${failed === 1 ? "one source" : `${failed} sources`}, so ${failed === 1 ? "it wasn’t" : "those weren’t"} checked.` : "";
   if (n === 0) return `Done. Nothing new to suggest from what Patron re-read.${unread}`;
   const what = n === 1 ? "one change" : `${n} changes`;
   return (stats?.autoApplied ? `Done. Patron found ${what} and applied ${n === 1 ? "it" : "them"} to your profile.` : `Done. Patron found ${what}, listed below for you to accept or dismiss.`) + unread;
@@ -131,7 +132,7 @@ function reduceRun(events: RunEvent[]) {
       case "source.failed": {
         const row = src(String(d.sourceId));
         row.state = "failed";
-        row.message = String(d.message ?? "Couldn't read this");
+        row.message = String(d.message ?? "Couldn’t read this");
         break;
       }
       case "graph.consolidating":
@@ -200,6 +201,7 @@ export function StudentWorkspace({
   // Optimistic copies, so a toggle moves the moment it is pressed.
   const [workOverride, setWorkOverride] = useState<Map<string, boolean>>(new Map());
   const [sourceOverride, setSourceOverride] = useState<Map<string, boolean>>(new Map());
+  const [pinOverride, setPinOverride] = useState<Map<string, boolean>>(new Map());
   // When the page's data comes back, a switch lets go of its own copy only once the data agrees with it.
   // Clearing them all would flip back a second switch that is still saving. A save that fails removes its own.
   const [seen, setSeen] = useState(graph);
@@ -209,15 +211,17 @@ export function StudentWorkspace({
     const reads = new Map(graph.sources.map((x) => [x.id, x.readAllowed]));
     if (workOverride.size) setWorkOverride(new Map([...workOverride].filter(([id, v]) => works.has(id) && works.get(id) !== v)));
     if (sourceOverride.size) setSourceOverride(new Map([...sourceOverride].filter(([id, v]) => reads.has(id) && reads.get(id) !== v)));
+    const pins = new Map(graph.nodes.map((n) => [n.id, (n.meta as Record<string, unknown> | undefined)?.userPinned === true]));
+    if (pinOverride.size) setPinOverride(new Map([...pinOverride].filter(([id, v]) => pins.has(id) && pins.get(id) !== v)));
   }
 
   // Each press of a switch gets a number, and only the latest press for that switch may take its copy
   // away. An earlier save that fails, or settles late, can't undo a newer choice.
   const presses = useRef(new Map<string, number>());
-  const toggle = (id: string, value: boolean, set: typeof setWorkOverride, save: () => Promise<unknown>) => {
-    const n = (presses.current.get(id) ?? 0) + 1;
-    presses.current.set(id, n);
-    const latest = () => presses.current.get(id) === n;
+  const toggle = (id: string, value: boolean, set: typeof setWorkOverride, save: () => Promise<unknown>, press = id) => {
+    const n = (presses.current.get(press) ?? 0) + 1;
+    presses.current.set(press, n);
+    const latest = () => presses.current.get(press) === n;
     set((m) => new Map(m).set(id, value));
     act(async () => {
       try {
@@ -295,6 +299,14 @@ export function StudentWorkspace({
     for (const n of model.work) if (!(workOverride.has(n.id) ? workOverride.get(n.id)! : n.visible)) out.add(n.id);
     return out;
   }, [model.work, workOverride]);
+  const pinned = useMemo(() => {
+    const out = new Set<string>();
+    for (const n of model.work) {
+      const on = pinOverride.has(n.id) ? pinOverride.get(n.id)! : (n.meta as Record<string, unknown> | undefined)?.userPinned === true;
+      if (on && !hidden.has(n.id)) out.add(n.id);
+    }
+    return out;
+  }, [model.work, pinOverride, hidden]);
 
   const hasWork = graph.nodes.some((n) => ["project", "experience", "writing", "course"].includes(n.type));
   const readable = sources.filter((s) => s.readAllowed).length;
@@ -350,7 +362,7 @@ export function StudentWorkspace({
             {theirs
               ? hasWork
                 ? "Patron matches them on the work they leave visible."
-                : "Patron hasn't read this profile's sources yet."
+                : "Patron hasn’t read this profile’s sources yet."
               : hasWork && !building
                 ? "Patron matches you on the work you leave visible."
                 : "Add links to your work and Patron will read them. It pulls out what you did and quotes the exact line behind each claim, so you can check every one."}
@@ -419,6 +431,8 @@ export function StudentWorkspace({
           showGraph={!!run}
           onOpen={setTarget}
           onToggleWork={(id, visible) => toggle(id, visible, setWorkOverride, () => setNodeVisibleAction(id, visible))}
+          pinned={pinned}
+          onPinWork={graph.student.isSample ? undefined : (id, on) => toggle(id, on, setPinOverride, () => setNodePinnedAction(id, on), `pin:${id}`)}
           onToggleSource={(id, allowed) => toggle(id, allowed, setSourceOverride, () => setSourceReadAllowedAction(id, allowed))}
           waitingCheck={(s) => s.access === "private" && (graph.privateReview?.[s.id]?.pending ?? 0) > 0}
           sourceExtra={(s) =>
@@ -440,7 +454,7 @@ export function StudentWorkspace({
             <Slot className="px-5 py-8">
               <p className="font-medium text-ink">Nothing read yet</p>
               <p className="mt-1 text-small text-ink-2">
-                {readOnly ? "Patron hasn't read this profile's sources yet." : sources.length ? "Press Read my work. It takes about a minute, and you can watch it happen." : "Add a repo, a portfolio link or a paper on the left to start."}
+                {readOnly ? "Patron hasn’t read this profile’s sources yet." : sources.length ? "Press Read my work. It takes about a minute, and you can watch it happen." : "Add a repo, a portfolio link or a paper on the left to start."}
               </p>
             </Slot>
           }

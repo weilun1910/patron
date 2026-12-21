@@ -10,6 +10,8 @@ import { createStudentAction } from "@/app/actions";
 import { CardFoot, raisedClass } from "../kit";
 import { Button, Field, TextInput, cx } from "../ui";
 import { ErrorNote, Segmented, useAct } from "../ui-client";
+import { classLabel } from "@/core/anon";
+import { YaleMajorList } from "./yale-majors";
 
 type Year = "2027" | "2028";
 type Problem = Partial<Record<"name" | "email" | "major" | "year", string>>;
@@ -19,8 +21,8 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 function check(v: { name: string; email: string; major: string }): Problem {
   const out: Problem = {};
   if (!v.name.trim()) out.name = "Add your name. Startups only see it after you approve an intro.";
-  if (!EMAIL.test(v.email.trim())) out.email = "That doesn't look like an email address.";
-  if (!v.major.trim()) out.major = "Add your major, or what you're planning to major in.";
+  if (!EMAIL.test(v.email.trim())) out.email = "That doesn’t look like an email address.";
+  if (!v.major.trim()) out.major = "Add your major, or what you’re planning to major in.";
   return out;
 }
 
@@ -73,8 +75,8 @@ export function OnboardingForm({ verifiedEmail }: { verifiedEmail: string }) {
               value={year}
               onChange={setYear}
               options={[
-                { value: "2027", label: "2027" },
-                { value: "2028", label: "2028" },
+                { value: "2027", label: `2027 (${classLabel(2027)})` },
+                { value: "2028", label: `2028 (${classLabel(2028)})` },
               ]}
             />
             <FieldProblem>{problems.year}</FieldProblem>
@@ -82,7 +84,8 @@ export function OnboardingForm({ verifiedEmail }: { verifiedEmail: string }) {
         </div>
 
         <Field label="Major">
-          <TextInput value={major} onChange={(e) => setMajor(e.target.value)} placeholder="Computer Science, Economics, History of Art" aria-invalid={!!problems.major} className={cx(problems.major && "border-rust")} />
+          <TextInput value={major} onChange={(e) => setMajor(e.target.value)} list="yale-majors" autoComplete="off" placeholder="Computer Science, Economics, History of Art" aria-invalid={!!problems.major} className={cx(problems.major && "border-rust")} />
+          <YaleMajorList id="yale-majors" />
           <FieldProblem>{problems.major}</FieldProblem>
         </Field>
       </div>

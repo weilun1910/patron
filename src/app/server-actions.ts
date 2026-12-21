@@ -185,6 +185,12 @@ export async function setNodeVisibleAction(nodeId: string, visible: boolean) {
     await students.setNodeVisible(nodeId, visible);
   });
 }
+export async function setNodePinnedAction(nodeId: string, pinned: boolean) {
+  return guard(async () => {
+    await owner.requireNodeEdit(nodeId);
+    await students.setNodePinned(nodeId, pinned);
+  });
+}
 export async function updateNodeAction(nodeId: string, patch: { label?: string; summary?: string }) {
   return guard(async () => {
     await owner.requireNodeEdit(nodeId);
@@ -282,6 +288,13 @@ export async function updateStartupAction(startupId: string, patch: Parameters<t
     return { id: startup.id };
   });
 }
+export async function updateWorkStyleAction(startupId: string, style: Parameters<typeof startups.updateWorkStyle>[1]) {
+  return guard(async () => {
+    await owner.requireStartupEdit(startupId);
+    const startup = await startups.updateWorkStyle(startupId, style);
+    return { id: startup.id };
+  });
+}
 export async function draftRoleAction(startupId: string, input: { url?: string; text?: string }) {
   return guard(async () => {
     await owner.requireStartupEdit(startupId);
@@ -364,6 +377,12 @@ export async function endIntroAction(introId: string, endedBy: "startup" | "stud
   return guard(async () => {
     await owner.requireIntroEdit(introId, "startup");
     await startups.endIntro(introId, endedBy, String(reason ?? ""), aboutTag(about));
+  });
+}
+export async function conversationGuideAction(introId: string) {
+  return guard(async () => {
+    await owner.requireIntroEdit(introId, "startup");
+    return startups.getConversationGuide(introId);
   });
 }
 export async function saveHireReasonAction(introId: string, reason: string, about: string) {

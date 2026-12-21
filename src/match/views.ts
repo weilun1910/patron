@@ -8,9 +8,10 @@
  * - `revealed` (name, email, links, quotes) is filled only when the intro status is "approved".
  * - `assertNoIdentity` serializes the finished view and checks it against the student's identifying strings.
  */
+import type { CompanyCard } from "../core/company-card";
 import type { IntroEnding } from "../intros/lines";
 import type { FounderNoteView } from "../learning/lines";
-import type { CheckIn, EvidenceKind, EvidencePreview, FounderFeedback, Intro, RequirementResult, Role, Startup, Trust, WhyLine } from "../core/types";
+import type { Activity, CheckIn, EvidenceKind, EvidencePreview, FounderFeedback, Intro, RequirementResult, Role, Startup, Trust, WhyLine } from "../core/types";
 import { dropRestatements, stripEvidenceMarkers, verbFirst } from "./lint";
 import { evidenceRef } from "./preview";
 
@@ -47,6 +48,8 @@ export interface CandidateRecord {
   gaps: string[];
   requirementResults: RequirementResult[];
   previews: Record<string, StoredPreview>; // real evidence id -> anonymized preview
+  /** The kinds of work the search found both sides want. Server only; founder views take it through cardViewFor. */
+  sharedActivities?: Activity[];
 }
 
 export interface RevealedEvidence {
@@ -109,6 +112,12 @@ export interface FounderCandidate {
   canViewProfile?: boolean;
   /** Set when lines on this card rested on a private repo the student removed or Patron can't open now. */
   sourceNote?: string | null;
+  /**
+   * Which of the kinds of work the student wants to do more of this role involves (src/core/activities.ts), as saved
+   * by the search. Only the shared ones, with no hint of how many others there are. null when there are none, so the
+   * founder can't tell "picked nothing" from "picked other things", or when the student can't be shown.
+   */
+  wants?: Activity[] | null;
 }
 
 export interface FounderIntro {
@@ -153,6 +162,7 @@ export interface FounderViewContext {
   feedback: FounderFeedbackView | null;
   intro: { id: string; status: Intro["status"]; stage: Intro["stage"] } | null;
   unavailable?: string | null;
+  wants?: Activity[] | null;
 }
 
 function previewView(roleId: string, evidenceId: string, p: StoredPreview | undefined, ctx: FounderViewContext): EvidencePreview | null {
@@ -215,6 +225,7 @@ export function buildFounderCandidate(c: CandidateRecord, ctx: FounderViewContex
     intro: ctx.intro ? { id: ctx.intro.id, status: ctx.intro.status, stage: ctx.intro.stage } : null,
     revealed: approved && ctx.identity ? { name: ctx.identity.name, email: ctx.identity.email, classYear: ctx.identity.classYear, major: ctx.identity.major, photo: ctx.identity.photo ?? null } : null,
     unavailable: ctx.unavailable ?? null,
+    wants: ctx.wants?.length && !ctx.unavailable ? [...ctx.wants] : null,
   };
 }
 
@@ -263,6 +274,8 @@ export interface StudentIntro {
   message: string;
   startup: Pick<Startup, "id" | "name" | "oneLiner" | "stage" | "industry" | "headcount" | "website" | "isSample" | "logo">;
   role: { id: string; title: string; type: Role["type"]; location: string; summary: string; outcomes: string[] };
+  /** Why they might be interested, what might not suit them and what's still unknown. Only the student reads it. */
+  company: CompanyCard;
   /** Which of the student's own work caught the founder's eye: the why-lines with their real evidence. */
   caughtEye: Array<{
     line: string;

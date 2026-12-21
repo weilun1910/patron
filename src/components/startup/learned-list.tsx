@@ -23,7 +23,7 @@ function NotePanel({ title, hint, children }: { title: string; hint?: string; ch
 function Unread({ r }: { r: UnreadReason }) {
   const [act, busy, error] = useAct();
   const [line, setLine] = useState<string | null>(null);
-  const where = r.kind === "hired" ? `someone you hired for ${r.roleTitle ?? "a role you've since deleted"}` : r.kind === "ended" ? `an intro for ${r.roleTitle ?? "a role you've since deleted"}` : `someone on the ${r.roleTitle ?? "deleted role's"} shortlist`;
+  const where = r.kind === "hired" ? `someone you hired for ${r.roleTitle ?? "a role you’ve since deleted"}` : r.kind === "ended" ? `an intro for ${r.roleTitle ?? "a role you’ve since deleted"}` : `someone on the ${r.roleTitle ?? "deleted role’s"} shortlist`;
   return (
     <div className="px-5 py-3.5 wrap-anywhere sm:px-6">
       <p className="border-l-2 border-line pl-3 text-small text-ink-2">{r.reason}</p>
@@ -54,7 +54,7 @@ export function LearnedList({ learned, startupId }: { learned: Learned; startupI
             </NotePanel>
           ) : null}
           {learned.off.length ? (
-            <NotePanel title="Switched off" hint="Patron doesn't use these. Switch one on and your next search will.">
+            <NotePanel title="Switched off" hint="Patron doesn’t use these. Switch one on and your next search will.">
               {learned.off.map((x) => (
                 <NoteCard key={x.note.id} note={x.note} wrote={x.wrote} page />
               ))}
@@ -72,7 +72,7 @@ export function LearnedList({ learned, startupId }: { learned: Learned; startupI
             </NotePanel>
           ) : null}
           {learned.unread.length ? (
-            <NotePanel title="Reasons Patron hasn't learned from yet" hint="Patron couldn't check these when you gave them, so it isn't using them.">
+            <NotePanel title="Reasons Patron hasn’t learned from yet" hint="Patron couldn’t check these when you gave them, so it isn’t using them.">
               {learned.unread.map((r) => (
                 <Unread key={`${r.kind}:${r.id}`} r={r} />
               ))}

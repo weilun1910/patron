@@ -4,12 +4,14 @@
  */
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Ai } from "../ai/gemini";
+import { cleanActivities, readSavedWants } from "../core/activities";
+import { companyCard } from "../core/company-card";
 import { id as newId } from "../core/ids";
-import type { CheckIn, Intro, LogoRef, ProfileGraph, Role, RoleSpec, RoleType, Startup, ViewLog } from "../core/types";
+import type { Activity, CheckIn, Intro, LogoRef, ProfileGraph, Role, RoleSpec, RoleType, Startup, StudentPreferences, ViewLog } from "../core/types";
 import { db, ready } from "../db/client";
 import { candidates, checkIns, founderFeedback, intros, outcomeReasons, outcomes, roles, startups, viewLogs, withdrawals } from "../db/schema/matching";
 import { students } from "../db/schema/profile";
-import { isBlocked, type EligibilityStartup } from "../match/eligibility";
+import { domainMatches, isBlocked, type EligibilityStartup } from "../match/eligibility";
 import { identityFor, loadBundles, visibleEvidenceIds, WORK_NODE_TYPES, type StudentBundle } from "../match/store";
 import { assertNoPrivate, PRIVATE_SOURCE_TYPE, storedPrivateIdentity } from "../core/private-evidence";
 import { headlinePrefix } from "../match/preview";
@@ -58,6 +60,7 @@ export function toRecord(c: CandidateRow): CandidateRecord {
     gaps: c.gaps ?? [],
     requirementResults: c.requirementResults ?? [],
     previews: (c.previews ?? {}) as CandidateRecord["previews"],
+    sharedActivities: readSavedWants(c.debug?.wants)?.shared ?? [],
   };
 }
 
@@ -130,6 +133,13 @@ async function accessFor(studentIds: string[], startup: AccessStartup, roleTypes
       return !a.barred && !a.unavailable && declinedElsewhere(studentId, roleId) ? { ...a, unavailable: DECLINED_BEFORE } : a;
     },
   };
+}
+
+/** The kinds of work each role's founder confirmed, for the line on a card. */
+async function roleActivitiesFor(roleIds: string[], q: typeof db | Tx = db): Promise<Map<string, Activity[]>> {
+  const ids = [...new Set(roleIds)];
+  const rows = ids.length ? await q.select({ id: roles.id, spec: roles.spec }).from(roles).where(inArray(roles.id, ids)) : [];
+  return new Map(rows.map((r) => [r.id, cleanActivities((r.spec as RoleSpec | null)?.activities)]));
 }
 
 async function roleTypesFor(roleIds: string[], q: typeof db | Tx = db): Promise<Map<string, RoleType>> {
@@ -278,7 +288,7 @@ export function revealedEvidenceFor(b: StudentBundle): Map<string, RevealedEvide
 /** Shown when a card's lines rested on private work the student took back. */
 export const PRIVATE_REMOVED = "The student removed a source some of this relied on, so those lines are gone.";
 /** Shown while Patron can't open a private repo a card's lines rested on. */
-export const PRIVATE_UNREADABLE = "Patron can't open a source some of this relied on right now, so those lines are hidden.";
+export const PRIVATE_UNREADABLE = "Patron can’t open a source some of this relied on right now, so those lines are hidden.";
 
 /**
  * When a card cited private work that is no longer visible (the student removed the repo, left an item out, or
@@ -355,6 +365,7 @@ export async function founderCandidates(rows: CandidateRow[]): Promise<FounderCa
   const ctx = await founderContextFor(rows);
   const startupByRole = await startupsForRoles(rows.map((r) => r.roleId));
   const roleTypes = await roleTypesFor(rows.map((r) => r.roleId));
+  const roleActivities = await roleActivitiesFor(rows.map((r) => r.roleId));
   const out: FounderCandidate[] = [];
   for (const r of rows) {
     const su = startupByRole.get(r.roleId);
@@ -363,7 +374,7 @@ export async function founderCandidates(rows: CandidateRow[]): Promise<FounderCa
     const a = acc.access(r.studentId, r.roleId);
     const b = acc.bundle(r.studentId);
     const intro = ctx.introByCandidate.get(r.id) ?? ctx.introByStudentRole.get(`${r.studentId}:${r.roleId}`) ?? null;
-    const view = cardViewFor(toRecord(r), a, b, intro, ctx.feedback.get(r.id) ?? null);
+    const view = cardViewFor(toRecord(r), a, b, intro, ctx.feedback.get(r.id) ?? null, roleActivities.get(r.roleId) ?? []);
     if (!view) continue;
     out.push(guardPrivate(view.revealed ? view : guardCard(view, await identityGuardStrings(r.studentId)), b));
   }
@@ -380,9 +391,14 @@ export function cardViewFor(
   b: StudentBundle | undefined,
   intro: Pick<IntroRow, "id" | "status" | "stage"> | null,
   feedback: FounderFeedbackView | null,
+  roleActivities: Activity[] = [],
 ): FounderCandidate | null {
   const consented = !!intro && revealedStatus(intro.status);
   if (a.barred || (!consented && consentProblem(c, a))) return null;
+  // What they want to do more of, as the search saved it. A pick either side has since dropped goes at once, but
+  // nothing is added here: otherwise editing the role would show the founder the student's other picks.
+  const picksNow = cleanActivities((b?.student.preferences as StudentPreferences | null | undefined)?.activities);
+  const wants = b && !consentProblem(c, a) ? (c.sharedActivities ?? []).filter((x) => picksNow.includes(x) && roleActivities.includes(x)) : null;
   const approved = consented && !!b;
   // Contact details the student consented to stay; project titles, links, quotes and the full profile only show
   // while the student is published.
@@ -395,6 +411,7 @@ export function cardViewFor(
     feedback,
     intro: intro ? { id: intro.id, status: intro.status as Intro["status"], stage: intro.stage as Intro["stage"] } : null,
     unavailable: approved && !published ? PAUSED : null,
+    wants,
   });
   view.sample = b?.student.isSample === true;
   view.canViewProfile = published && intro?.status === "approved";
@@ -539,6 +556,7 @@ export function toStartup(s: typeof startups.$inferSelect): Startup {
     isSample: s.isSample,
     sourceNote: s.sourceNote,
     sampleOf: s.sampleOf ?? null,
+    workStyle: s.workStyle ?? null,
     logo: logoOf(s),
   };
 }
@@ -780,7 +798,7 @@ export async function endIntro(
       reasonId = r?.id ?? null;
       return;
     }
-    if (i.status !== "approved") throw new Error("Only an introduction that's under way can end this way");
+    if (i.status !== "approved") throw new Error("Only an introduction that’s under way can end this way");
     if (i.stage === "hired") throw new Error("This introduction ended in a hire");
     const [r] = await tx
       .insert(outcomeReasons)
@@ -1115,6 +1133,12 @@ export async function getIntrosForStudent(studentId: string, seer: Seer = null):
         startup: { id: st.id, name: st.name, oneLiner: st.oneLiner, stage: st.stage as Startup["stage"], industry: st.industry, headcount: st.headcount, website: st.website, isSample: st.isSample || isCopy(st), logo: logoOf(st) },
         fromCopy: isCopy(st),
         role: { id: role.id, title: role.title, type: role.type as Role["type"], location: role.location, summary: spec.summary, outcomes: spec.outcomes ?? [] },
+        company: companyCard({
+          preferences: b?.student.preferences,
+          workStyle: st.workStyle,
+          roleActivities: spec.activities,
+          industries: (b?.student.preferences?.domains ?? []).filter((d) => d.trim() && domainMatches(d, st)),
+        }),
         caughtEye: (c.why ?? []).map((w) => ({
           line: w.text,
           evidence: w.evidenceIds.flatMap((eid) => {

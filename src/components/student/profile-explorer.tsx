@@ -4,13 +4,17 @@
 import { useState } from "react";
 import type { Source } from "@/core/types";
 import { Toggle } from "../ui-client";
+import { IconCheck } from "../icons";
 import { Raised } from "../kit";
 import { type FlowTarget, type LiveSource, ProfileFlow } from "./profile-flow";
 import { type FlowModel, WORK_WORD } from "./profile-model";
 
+/** The most works a student can lead their card with. The server says the same in src/profile/service.ts. */
+const PIN_MAX = 3;
+
 export function ProfileExplorer({
   model, hidden, unavailableWork, sourcePermissionNote, readOnly, live, building, showGraph = false, onOpen, onToggleWork, onToggleSource,
-  sourcesFooter, sourceExtra, waitingCheck, emptyWork,
+  sourcesFooter, sourceExtra, waitingCheck, emptyWork, pinned, onPinWork,
 }: {
   model: FlowModel;
   hidden: Set<string>;
@@ -27,7 +31,11 @@ export function ProfileExplorer({
   sourceExtra?: (source: Source) => React.ReactNode;
   waitingCheck?: (source: Source) => boolean;
   emptyWork?: React.ReactNode;
+  /** Work the student chose to lead their anonymous card with. Pinning shows only when onPinWork is given. */
+  pinned?: Set<string>;
+  onPinWork?: (id: string, pinned: boolean) => void;
 }) {
+  const pinFull = (pinned?.size ?? 0) >= PIN_MAX;
   const [expanded, setExpanded] = useState(false);
   const graph = expanded || showGraph;
   return (
@@ -81,7 +89,21 @@ export function ProfileExplorer({
                   {work.summary && <p className="mt-2 text-small text-ink-2">{work.summary}</p>}
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                     <span className="text-label text-ink-3">{unavailableWork?.has(work.id) ? "Turn on a source to include this work" : hidden.has(work.id) ? "Excluded from matching" : "Included in matching"}</span>
-                    <button type="button" className="text-small font-medium text-ink underline underline-offset-2" onClick={() => onOpen({ kind: "work", id: work.id })}>View evidence</button>
+                    <span className="flex items-center gap-4">
+                      {onPinWork && !readOnly && !hidden.has(work.id) ? (
+                        pinned?.has(work.id) ? (
+                          <button type="button" aria-pressed className="inline-flex items-center gap-1 text-small font-medium text-ink" onClick={() => onPinWork(work.id, false)} title="Stop leading your card with this">
+                            <IconCheck className="size-3.5" strokeWidth={2} />
+                            Leads your card
+                          </button>
+                        ) : (
+                          <button type="button" aria-pressed={false} disabled={pinFull} className="text-small font-medium text-ink-2 underline decoration-line underline-offset-2 hover:text-ink disabled:no-underline disabled:opacity-50" onClick={() => onPinWork(work.id, true)} title={pinFull ? "Three pieces of work already lead your card" : undefined}>
+                            Lead your card with this
+                          </button>
+                        )
+                      ) : null}
+                      <button type="button" className="text-small font-medium text-ink underline underline-offset-2" onClick={() => onOpen({ kind: "work", id: work.id })}>View evidence</button>
+                    </span>
                   </div>
                 </Raised>)}
                 {!model.work.length && emptyWork}

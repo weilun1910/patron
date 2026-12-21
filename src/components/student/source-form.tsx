@@ -13,11 +13,11 @@ async function uploadPdf(studentId: string, file: File) {
   form.set("file", file);
   form.set("studentId", studentId);
   const response = await fetch("/api/upload", { method: "POST", body: form }).catch(() => {
-    throw new Error("The upload didn't go through.");
+    throw new Error("The upload didn’t go through.");
   });
   if (response.status === 413) throw new Error("That PDF is too big to upload here. Try one under 4 MB.");
   const body = await response.json().catch(() => ({})) as { locator?: string; error?: string };
-  if (!response.ok || !body.locator) throw new Error(body.error ?? "The upload didn't go through.");
+  if (!response.ok || !body.locator) throw new Error(body.error ?? "The upload didn’t go through.");
   return body.locator;
 }
 
@@ -102,7 +102,7 @@ export function SourceForm({ studentId, kind, source, repoOptions, onClose, disa
         ) : null}
         {kind === "text" ? (
           <>
-            <TextArea autoFocus aria-label="In your words" value={value} maxLength={TEXT_CAP} onChange={(e) => setValue(e.target.value)} placeholder="For work you can't link. Say what you did, who it was for and what came of it." className="min-h-28 text-small" />
+            <TextArea autoFocus aria-label="In your words" value={value} maxLength={TEXT_CAP} onChange={(e) => setValue(e.target.value)} placeholder="For work you can’t link. Say what you did, who it was for and what came of it." className="min-h-28 text-small" />
             <p className="text-label text-ink-3">Patron has nothing to open here, so this is marked self-described and counts for less. {value.length}/{TEXT_CAP}</p>
           </>
         ) : null}

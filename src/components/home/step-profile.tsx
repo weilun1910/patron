@@ -54,7 +54,7 @@ export function StepProfile({ off, hiddenWork, onOff, onHiddenWork }: { off: Set
     >
       <div ref={ref}>
         <Panel
-          caption="Maya's profile"
+          caption="Maya’s profile"
           info="Try a switch, or open any card to read the quotes."
           replay={{ ...replay, done: drawn }}
           action={
@@ -82,7 +82,7 @@ export function StepProfile({ off, hiddenWork, onOff, onHiddenWork }: { off: Set
               ) : null}
             </div>
           </div>
-          {shown === 0 ? <p className="mt-5 border-t border-hairline pt-3.5 text-small text-ink-2">With everything switched off there is nothing to match on, so Maya can&apos;t be published.</p> : null}
+          {shown === 0 ? <p className="mt-5 border-t border-hairline pt-3.5 text-small text-ink-2">With everything switched off there is nothing to match on, so Maya can’t be published.</p> : null}
         </Panel>
       </div>
       <EvidenceDrawer readOnly target={target} model={model} hidden={hidden} onClose={() => setTarget(null)} />

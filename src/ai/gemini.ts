@@ -67,7 +67,7 @@ export class BudgetExceededError extends Error {
 }
 
 /** The exact message shown when an interactive call runs out of time. */
-export const BUSY_MESSAGE = "Patron's model is busy right now. Give it a minute and try again.";
+export const BUSY_MESSAGE = "Patron’s model is busy right now. Give it a minute and try again.";
 export class ModelBusyError extends Error {
   constructor() {
     super(BUSY_MESSAGE);

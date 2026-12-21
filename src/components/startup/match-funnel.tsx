@@ -239,7 +239,7 @@ export function MatchFunnel({
   else if (state.phase === "starting") status = "Starting the search";
   else if (state.phase === "filtering") status = "Checking who is open to a role like this, and to a company like yours";
   else if (state.phase === "choosing") status = "Picking the people whose work is closest to what you asked for";
-  else if (state.phase === "reading") status = state.reading.length ? `Reading ${state.reading[state.reading.length - 1]}'s work against your ${plural(requirements, "requirement")}` : "Reading their work against each requirement";
+  else if (state.phase === "reading") status = state.reading.length ? `Reading ${state.reading[state.reading.length - 1]}’s work against your ${plural(requirements, "requirement")}` : "Reading their work against each requirement";
   else if (state.phase === "writing") status = state.writing ? `Writing up why ${state.writing} fits, with the evidence behind each reason` : "Writing up the reasons";
   else if (state.phase === "failed") status = state.message;
 
@@ -286,7 +286,7 @@ export function MatchFunnel({
       label: "Read closely",
       hint: "Their work against each requirement",
       count: state.kept,
-      note: done && sentCount !== null && state.kept !== null && state.kept > sentCount && !nobody ? `${state.kept - sentCount} showed less of what you asked for, or didn't clear a must have.` : null,
+      note: done && sentCount !== null && state.kept !== null && state.kept > sentCount && !nobody ? `${state.kept - sentCount} showed less of what you asked for, or didn’t clear a must have.` : null,
     },
     {
       label: "Sent to you",
@@ -297,10 +297,10 @@ export function MatchFunnel({
           ? state.pool === 0
             ? "No student has published a profile yet, so there was no one to read."
             : asideCounts(state.filteredBy).byPreference === 0
-              ? "Nobody was available for this role, so Patron read no one's work."
-              : "Nobody was open to a role like this, so Patron read no one's work."
+              ? "Nobody was available for this role, so Patron read no one’s work."
+              : "Nobody was open to a role like this, so Patron read no one’s work."
           : held
-            ? "Patron couldn't back up a summary of anyone who cleared the bar, so it sent no one."
+            ? "Patron couldn’t back up a summary of anyone who cleared the bar, so it sent no one."
             : "Nobody cleared the bar this time."
         : gone > 0
           ? `${gone === sentCount ? (gone === 1 ? "This person is" : "These people are") : `${gone} of them ${gone === 1 ? "is" : "are"}`} no longer available.`

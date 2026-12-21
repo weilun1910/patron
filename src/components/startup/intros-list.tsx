@@ -14,6 +14,7 @@ import { founderEndingLine, type EndedBy } from "@/intros/lines";
 import { Button, LinkButton, Pill, Redacted, TextArea, buttonClass, cx, timeAgo } from "../ui";
 import { ErrorNote, Reveal, useAct } from "../ui-client";
 import { ReasonResult } from "./note-card";
+import { ReasonPicker } from "./reason-picker";
 import { Avatar } from "../faces";
 import { RevealFace } from "../face-reveal";
 import { Arrive, Raised, Well } from "../kit";
@@ -276,7 +277,7 @@ function CheckIn({ intro }: { intro: FounderIntro }) {
         </p>
         {mine.note ? <p className="mt-1.5 border-l-2 border-line pl-3 text-small text-ink-2">{mine.note}</p> : null}
         <p className="mt-2 text-small text-ink-3">
-          {theirs ? (theirs.worthContinuing ? (mine.worthContinuing ? "They said it was worth continuing too." : "They said it was worth continuing.") : "They said it was not worth continuing.") : "They haven't answered yet."}
+          {theirs ? (theirs.worthContinuing ? (mine.worthContinuing ? "They said it was worth continuing too." : "They said it was worth continuing.") : "They said it was not worth continuing.") : "They haven’t answered yet."}
         </p>
       </div>
     );
@@ -392,7 +393,7 @@ function Track({ intro, requirements }: { intro: FounderIntro; requirements: Req
       {!ending && !confirmHire && intro.status === "approved" && intro.stage !== "hired" ? (
         <p className={cx("text-label text-ink-3", canUndo ? "mt-1.5" : "mt-4")}>
           <button type="button" disabled={busy} onClick={() => setEnding(true)} className="rounded-sm underline decoration-line underline-offset-2 transition-colors hover:text-ink disabled:opacity-50">
-            It didn&apos;t go further
+            It didn’t go further
           </button>
         </p>
       ) : null}
@@ -434,14 +435,15 @@ function EndPanel({ intro, requirements, onCancel }: { intro: FounderIntro; requ
           <label className="text-small text-ink" htmlFor={`end-${intro.id}`}>
             What was missing in their work?
           </label>
-          <TextArea id={`end-${intro.id}`} value={reason} maxLength={400} onChange={(e) => setReason(e.target.value)} placeholder="One line is enough. Only you see it." className="mt-1.5 min-h-16 text-small" />
-          <AboutSelect id={`end-about-${intro.id}`} value={about} onChange={setAbout} requirements={requirements} />
-          <p className="mt-2.5 text-label text-ink-3">Patron only learns from reasons about the work. Anything else is saved for you and not used.</p>
+          <div className="mt-1.5">
+            <ReasonPicker id={`end-${intro.id}`} moment="ended" value={reason} onChange={setReason} />
+          </div>
+          {reason.trim() ? <AboutSelect id={`end-about-${intro.id}`} value={about} onChange={setAbout} requirements={requirements} /> : null}
         </div>
       ) : null}
-      {by ? <p className="mt-3.5 text-label text-ink-3">{by === "startup" ? "They'll see that it ended. They won't see your reason." : "They'll see that it ended."}</p> : null}
+      {by ? <p className="mt-3.5 text-label text-ink-3">{by === "startup" ? "They’ll see that it ended. They won’t see your reason." : "They’ll see that it ended."}</p> : null}
       <div className="mt-2.5 flex flex-wrap gap-1.5">
-        <Button size="sm" variant="secondary" disabled={!by || busy} onClick={() => by && act(() => endIntroAction(intro.id, by, reason.trim(), about))}>
+        <Button size="sm" variant="secondary" disabled={!by || busy} onClick={() => by && act(() => endIntroAction(intro.id, by, reason.trim(), reason.trim() ? about : ""))}>
           {busy ? "Ending" : "End the intro"}
         </Button>
         <Button size="sm" variant="quiet" disabled={busy} onClick={onCancel}>
@@ -467,7 +469,7 @@ function AboutSelect({ id, value, onChange, requirements }: { id: string; value:
             {r.text.length > 60 ? `${r.text.slice(0, 57)}...` : r.text}
           </option>
         ))}
-        <option value="not_listed">Something the role doesn&apos;t list yet</option>
+        <option value="not_listed">Something the role doesn’t list yet</option>
       </select>
     </>
   );
@@ -498,17 +500,12 @@ function ReasonForm({
   return (
     <div className="mt-2.5 rounded-control border border-line bg-surface p-3">
       <label className="text-small text-ink" htmlFor={fieldId}>
-        {kind === "ended" ? "What was missing in their work?" : "What made them the right person? One line is enough."}
+        {kind === "ended" ? "What was missing in their work?" : "What made them the right person?"}
       </label>
-      <TextArea
-        id={fieldId}
-        value={reason}
-        maxLength={400}
-        onChange={(e) => setReason(e.target.value)}
-        placeholder={kind === "ended" ? "One line is enough. Only you see it." : `Like "they'd already run a product with real users". Only you see it.`}
-        className="mt-1.5 min-h-14 text-small"
-      />
-      <AboutSelect id={`${fieldId}-about`} value={about} onChange={setAbout} requirements={requirements} />
+      <div className="mt-1.5">
+        <ReasonPicker id={fieldId} moment={kind} value={reason} onChange={setReason} />
+      </div>
+      {reason.trim() ? <AboutSelect id={`${fieldId}-about`} value={about} onChange={setAbout} requirements={requirements} /> : null}
       <div className="mt-2.5 flex flex-wrap gap-1.5">
         <Button size="sm" variant="secondary" disabled={busy || !reason.trim()} onClick={() => save(reason.trim())}>
           {busy ? "Saving" : "Save"}
@@ -534,12 +531,12 @@ function EarlierRow({ intro, requirements }: { intro: FounderIntro; requirements
   const who = intro.status === "closed" ? intro.revealed : null;
   let line: string;
   if (intro.status === "requested" && intro.unavailable) line = intro.unavailable;
-  else if (intro.status === "declined") line = "They declined. Patron doesn't share why.";
+  else if (intro.status === "declined") line = "They declined. Patron doesn’t share why.";
   else if (intro.status === "withdrawn") line = "They decided not to go ahead before the intro.";
   else if (intro.ending) line = founderEndingLine(intro.ending);
   else if (intro.stage === "hired") line = "You hired them.";
-  else if (intro.checkIns.startup && !intro.checkIns.startup.worthContinuing) line = "You said it wasn't worth continuing.";
-  else if (intro.checkIns.student && !intro.checkIns.student.worthContinuing) line = "They said it wasn't worth continuing.";
+  else if (intro.checkIns.startup && !intro.checkIns.startup.worthContinuing) line = "You said it wasn’t worth continuing.";
+  else if (intro.checkIns.student && !intro.checkIns.student.worthContinuing) line = "They said it wasn’t worth continuing.";
   else line = "This intro has ended.";
   // A hire that was undone after the student filled their intros stays closed, and says why.
   if (intro.closedNote) line = intro.closedNote;

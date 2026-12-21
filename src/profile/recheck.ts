@@ -232,7 +232,7 @@ export async function recheckSources(studentId: string, runId: string, opts: { a
             log(`  ! ${PRIVATE_SOURCE_PHRASE}: ${e instanceof Error ? e.name : "error"}`);
             if ((e as Error)?.name === "BudgetExceededError") throw e;
             failures.push(e);
-            const message = e instanceof SkipSourceError || e instanceof PlainError ? plainError(e) : "Patron couldn't re-read this private repo. Try again in a minute.";
+            const message = e instanceof SkipSourceError || e instanceof PlainError ? plainError(e) : "Patron couldn’t re-read this private repo. Try again in a minute.";
             await emit(runId, "source.failed", { sourceId: src.id, message });
             continue;
           }
@@ -243,7 +243,7 @@ export async function recheckSources(studentId: string, runId: string, opts: { a
           log(`  ! ${src.label}: ${e instanceof Error ? e.message : e}`);
           if ((e as Error)?.name === "BudgetExceededError") throw e;
           failures.push(e);
-          await emit(runId, "source.failed", { sourceId: src.id, message: plainError(e, "Patron couldn't re-read this source. Try again in a minute.") });
+          await emit(runId, "source.failed", { sourceId: src.id, message: plainError(e, "Patron couldn’t re-read this source. Try again in a minute.") });
         }
       }
       if (allowed.length > 0 && failures.length === allowed.length) throw new PlainError(allSourcesFailedMessage(failures));

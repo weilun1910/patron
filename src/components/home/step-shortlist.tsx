@@ -42,11 +42,11 @@ export function StepShortlist({ search, edited, onEdit, onReset }: { search: Sam
       n={6}
       who="founder"
       title="Each person comes with why they fit, and the work that shows it."
-      lead="Every reason points to the work behind it, marked by how far Patron could check it. Names stay hidden, and what Patron couldn't confirm becomes a question for the first conversation."
+      lead="Every reason points to the work behind it, marked by how far Patron could check it. Names stay hidden, and what Patron couldn’t confirm becomes a question for the first conversation."
     >
       <div ref={ref}>
         <Panel
-          caption={edited ? "Patron's shortlist, with your changes" : "Patron's shortlist"}
+          caption={edited ? "Patron’s shortlist, with your changes" : "Patron’s shortlist"}
           info={candidate ? (shown.length > 1 ? "Closest match first. Everyone here cleared your must haves." : "They cleared every must have you set.") : undefined}
           replay={{ ...replay, done: listed }}
         >
@@ -164,7 +164,7 @@ function Nobody({ search, onEdit, onReset }: { search: SampleSearch; onEdit: (id
           ))}
         </span>
         <p className="mt-4 text-heading font-semibold text-ink">Nobody cleared the bar this time</p>
-        <p className="mt-1.5 text-small text-ink-2">Patron read {read} people closely, and none showed enough of what this role needs in work it could check. So it sends no one, and it doesn&apos;t fill the list with the nearest misses.</p>
+        <p className="mt-1.5 text-small text-ink-2">Patron read {read} people closely, and none showed enough of what this role needs in work it could check. So it sends no one, and it doesn’t fill the list with the nearest misses.</p>
       </div>
       <div className="rounded-card border border-hairline bg-surface p-5">
         <div className="flex flex-wrap items-center gap-2">
@@ -174,12 +174,12 @@ function Nobody({ search, onEdit, onReset }: { search: SampleSearch; onEdit: (id
         {requirement && blocker ? (
           <>
             <p className="mt-2 max-w-[58ch] font-medium text-ink">{requirement.text}</p>
-            <p className="mt-1.5 text-small text-ink-2">{everyone ? `None of the ${blocker.of} people Patron read showed this in work it could check.` : `${blocker.missed} of the ${blocker.of} people Patron read didn't show this in work it could check.`}</p>
+            <p className="mt-1.5 text-small text-ink-2">{everyone ? `None of the ${blocker.of} people Patron read showed this in work it could check.` : `${blocker.missed} of the ${blocker.of} people Patron read didn’t show this in work it could check.`}</p>
           </>
         ) : (
           <>
             <p className="mt-2 max-w-[58ch] font-medium text-ink">How much each requirement matters</p>
-            <p className="mt-1.5 text-small text-ink-2">Everyone Patron read cleared your must haves. With these weights, though, nobody&apos;s levels came out nearly Solid on average.</p>
+            <p className="mt-1.5 text-small text-ink-2">Everyone Patron read cleared your must haves. With these weights, though, nobody’s levels came out nearly Solid on average.</p>
           </>
         )}
         <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -268,7 +268,7 @@ function Detail({ candidate, requirements }: { candidate: SampleCandidate; requi
         })}
       </ul>
 
-      <SectionLabel info="Patron couldn't confirm these from the work it read. That tells you what to ask in a first conversation, not what they can't do.">Worth asking about</SectionLabel>
+      <SectionLabel info="Patron couldn’t confirm these from the work it read. That tells you what to ask in a first conversation, not what they can’t do.">Worth asking about</SectionLabel>
       <ul className="mt-2.5 space-y-2">
         {candidate.gaps.map((g) => (
           <li key={g} className="flex gap-2.5 text-small text-ink-2">

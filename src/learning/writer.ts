@@ -141,7 +141,7 @@ export interface CheckedNote {
  * grades, schools or who someone is has no place in it, even in passing. Broader than patternVeto on purpose, since a
  * note dropped costs nothing and a note like that would shape every search the company runs.
  */
-const NOTE_VETO =
+export const NOTE_VETO =
   /\b(young|younger|youth|aged?|gpa|grades?|transcripts?|test scores?|schools?|universit(y|ies)|colleges?|ivy|prestig\w*|pedigree|culture fit|personality|gender|women|men|male|female|race|racial|ethnic\w*|religio\w*|nationality|citizen\w*|native speakers?|accent|married|kids|children|pregnan\w*|disab\w*|looks|attractive|fraternit\w*|sororit\w*)\b/i;
 
 /** Why a note's text can't be used, or null when it can. The same checks run on a founder's edit. */

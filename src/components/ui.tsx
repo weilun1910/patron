@@ -137,7 +137,7 @@ export const TRUST_LABEL: Record<Trust, string> = {
 export const TRUST_EXPLAINED: Record<Trust, string> = {
   verified: "Patron opened the work itself, like a repo, a live page or a publication.",
   document: "Patron read a file the student uploaded, like a paper, a deck or a report.",
-  self_reported: "Described in the student's own words. There was nothing to open, so it counts for less.",
+  self_reported: "Described in the student’s own words. There was nothing to open, so it counts for less.",
 };
 
 /** How much Patron can vouch for a piece of evidence. Colour and outline carry the meaning everywhere. */
