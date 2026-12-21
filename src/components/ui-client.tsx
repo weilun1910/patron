@@ -121,20 +121,22 @@ export function Segmented<T extends string>({ value, onChange, options, size = "
 
 /* ---------- sub navigation ---------- */
 
-export function SubNav({ items }: { items: Array<{ href: string; label: string; count?: number; exact?: boolean }> }) {
+export function SubNav({ items }: { items: Array<{ href: string; label: string; short?: string; count?: number; exact?: boolean }> }) {
   const pathname = usePathname();
   const group = useId();
+  const compact = items.some((it) => it.short);
   return (
-    <nav className="no-scrollbar flex items-center gap-1 overflow-x-auto border-b border-hairline in-data-[nav-at=foot]:border-b-0">
+    <nav className={cx("no-scrollbar flex items-center gap-1 overflow-x-auto border-b border-hairline in-data-[nav-at=foot]:border-b-0", compact && "max-sm:-mx-1 max-sm:gap-x-3")}>
       {items.map((it) => {
         const active = it.exact ? pathname === it.href : pathname === it.href || pathname.startsWith(it.href + "/");
         return (
           <Link
             key={it.href}
             href={it.href}
-            className={cx("relative -mb-px flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-small font-medium transition-colors in-data-[nav-at=foot]:mb-0 focus-visible:-outline-offset-2!", active ? "text-copper" : "text-ink-3 hover:text-ink-2")}
+            aria-current={active ? "page" : undefined}
+            className={cx("relative -mb-px flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-small font-medium transition-colors in-data-[nav-at=foot]:mb-0 focus-visible:-outline-offset-2!", compact && "max-sm:h-11 max-sm:px-1", active ? "text-copper" : "text-ink-3 hover:text-ink-2")}
           >
-            {it.label}
+            {it.short ? <><span className="sm:hidden">{it.short}</span><span className="hidden sm:inline">{it.label}</span></> : it.label}
             {it.count ? <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-ember px-1 text-[11px] font-semibold text-on-ink">{it.count}</span> : null}
             {active ? <motion.span layoutId={`subnav-${group}`} className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-copper" transition={settle} /> : null}
           </Link>

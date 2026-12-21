@@ -40,7 +40,7 @@ export default async function StartupLayout({ children, params }: { children: Re
         title={startup?.name}
         tag={startup && (startup.isSample || startup.sampleOf) ? <SampleTag /> : undefined}
       />
-      <div data-sheet className="mx-auto w-full max-w-[1200px] px-6 pb-24 pt-6">
+      <div data-sheet className="mx-auto w-full max-w-[1200px] px-4 pb-24 pt-1 sm:px-6 sm:pt-6">
         {children}
       </div>
     </>

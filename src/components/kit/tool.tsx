@@ -14,7 +14,7 @@
 import { cx } from "../ui";
 import { Arrive, BackLink, Raised, Seen } from "./index";
 
-const WIDE = "mx-auto w-full max-w-[1200px] px-6";
+const WIDE = "mx-auto w-full max-w-[1200px] px-4 sm:px-6";
 
 /** `--i` is an element's place in the order its block arrives in. */
 const order = (i: number) => ({ "--i": i }) as React.CSSProperties;
@@ -28,34 +28,36 @@ const order = (i: number) => ({ "--i": i }) as React.CSSProperties;
  * pages share one strip (the admin tabs) passes `part="section"`: its title is then not a heading, so each page under
  * it keeps the one h1.
  *
+ * With `compact` a phone keeps the tag next to the title and puts the line under both.
+ *
  * It stands in for <Opening>, so it draws the sheet's edge the same way (globals.css hides the top bar's and a
  * layout's when a page has its own).
  */
-export function Strip({ part = "page", eyebrow, title, line, aside, nav }: { part?: "page" | "section"; eyebrow?: React.ReactNode; title: React.ReactNode; line?: React.ReactNode; aside?: React.ReactNode; nav?: React.ReactNode }) {
+export function Strip({ part = "page", compact, eyebrow, title, line, aside, nav }: { part?: "page" | "section"; compact?: boolean; eyebrow?: React.ReactNode; title: React.ReactNode; line?: React.ReactNode; aside?: React.ReactNode; nav?: React.ReactNode }) {
   const first = eyebrow ? 1 : 0;
   const Title = part === "section" ? "p" : "h1";
   return (
     <>
       <div data-opening={part} data-nav-at={nav ? "foot" : undefined} className="night bg-night">
-        <header className={cx(WIDE, "pt-6 md:pt-8", nav ? "pb-2" : "pb-6 md:pb-7")}>
-          <div className="lg:flex lg:items-end lg:justify-between lg:gap-14">
-            <div className="min-w-0">
+        <header className={cx(WIDE, "pt-6 md:pt-8", nav ? "pb-2" : "pb-6 md:pb-7", compact && (nav ? "max-sm:pt-2 max-sm:pb-0" : "max-sm:py-2"))}>
+          <div className={cx("lg:flex lg:items-end lg:justify-between lg:gap-14", compact && "max-sm:grid max-sm:grid-cols-[1fr_auto] max-sm:items-center max-sm:gap-x-2")}>
+            <div className={cx("min-w-0", compact && "max-sm:contents")}>
               {eyebrow ? (
                 <Arrive i={0} className="mb-1.5 text-small text-ink-3">
                   {eyebrow}
                 </Arrive>
               ) : null}
-              <Title data-arrive="lift" style={order(first)} className="text-balance font-serif text-title text-ink md:text-chapter">
+              <Title data-arrive="lift" style={order(first)} className={cx("text-balance font-serif text-title text-ink md:text-chapter", compact && "max-sm:text-statement")}>
                 {title}
               </Title>
               {line ? (
-                <Arrive i={first + 1} as="p" className="mt-1.5 max-w-[92ch] text-body text-ink-2">
+                <Arrive i={first + 1} as="p" className={cx("mt-1.5 max-w-[92ch] text-body text-ink-2", compact && "max-sm:col-span-2 max-sm:mt-0 max-sm:text-small")}>
                   {line}
                 </Arrive>
               ) : null}
             </div>
             {aside ? (
-              <Arrive i={first + 2} className="mt-4 shrink-0 lg:mt-0">
+              <Arrive i={first + 2} className={cx("mt-4 shrink-0 lg:mt-0", compact && "max-sm:col-start-2 max-sm:row-start-1 max-sm:mt-0")}>
                 {aside}
               </Arrive>
             ) : null}
@@ -64,7 +66,7 @@ export function Strip({ part = "page", eyebrow, title, line, aside, nav }: { par
         {/* The tabs pull out by their own padding, so the first tab's word starts where the title does. */}
         {nav ? (
           <Arrive i={first + 1} className={cx(WIDE, "pb-0.5")}>
-            <div className="-mx-3">{nav}</div>
+            <div className={compact ? "-mx-1 sm:-mx-3" : "-mx-3"}>{nav}</div>
           </Arrive>
         ) : null}
       </div>

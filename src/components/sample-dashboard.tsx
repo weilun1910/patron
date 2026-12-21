@@ -39,16 +39,16 @@ function Dashboard({ role, tab, candidateId }: DashboardProps) {
   const student = tab === "intros" && role === "students" ? target.candidateId ?? "c1" : "c1";
   const other = student !== "c1";
   const waiting = introRoles(state, student).filter((i) => i.status === "requested").length;
-  const compact: Record<string, string> = { work: "Work", preview: "Preview" };
+  const compact: Record<string, string> = { work: "Work", preview: "Preview", learned: "Learned" };
   const nav = (
-    <nav aria-label="Sample dashboard tabs" className="flex flex-wrap justify-between sm:justify-start sm:gap-1">
+    <nav aria-label="Sample dashboard tabs" className="flex flex-wrap items-center gap-x-3 sm:gap-1">
       {other && <Link href="/sample/students" className="shrink-0 px-3 py-3 text-small font-medium text-ember underline">Back to student dashboard</Link>}
       {SAMPLE_TABS[role].filter((item) => !other || item === "intros").map((item) => (
         <Link
           key={item}
           href={`/sample/${role}?tab=${item}${role === "startups" ? candidateLink(selectedRole.id) : other ? candidateLink(target.roleId, student) : ""}`}
           aria-current={item === tab ? "page" : undefined}
-          className={`flex shrink-0 items-center justify-center gap-1 border-b-2 px-1 py-3 text-[13px] font-medium sm:gap-1.5 sm:px-3 sm:text-small ${item === tab ? "border-ember text-ember" : "border-transparent text-ink-3 hover:text-ink"}`}
+          className={`flex shrink-0 items-center justify-center min-h-11 gap-1 border-b-2 px-1 py-2 text-small font-medium sm:gap-1.5 sm:px-3 sm:py-3 ${item === tab ? "border-copper text-copper" : "border-transparent text-ink-3 hover:text-ink"}`}
         >
           {compact[item] && compact[item] !== tabNames[item] ? <>
             <span className="sm:hidden">{compact[item]}</span>
@@ -67,8 +67,12 @@ function Dashboard({ role, tab, candidateId }: DashboardProps) {
   return (
     <main>
       <Strip
+        compact
         title={other ? candidateAlias(student) : role === "students" ? JANE.name : role === "startups" ? STARTUP.name : "Yale OCS"}
-        line={other ? "Fictional candidate. Changes stay in this browser." : `Fictional sample - ${SAMPLE_EMAILS[role]}. Changes stay in this browser.`}
+        line={<>
+          <span className="sm:hidden">{other ? "Fictional candidate" : SAMPLE_EMAILS[role]} | Saved in this browser</span>
+          <span className="hidden sm:inline">{other ? "Fictional candidate. Changes stay in this browser." : `Fictional sample - ${SAMPLE_EMAILS[role]}. Changes stay in this browser.`}</span>
+        </>}
         aside={<SampleTag />}
         nav={nav}
       />

@@ -1,5 +1,3 @@
-import Link from "next/link";
-import { LogoMark } from "@/components/logo-mark";
 import type { PilotSession } from "@/server/pilot-auth";
 import { dashboardPath } from "@/server/pilot-auth";
 import { PilotHeaderNav } from "./pilot-header-nav";
@@ -13,19 +11,7 @@ function hasDashboard(session: PilotSession): boolean {
 }
 
 export function PilotHeader({ session }: { session: PilotSession | null }) {
-  return (
-    <header className="border-b border-hairline bg-paper">
-      <div className="mx-auto flex min-h-16 max-w-[1200px] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-3 sm:px-6">
-        <div className="flex shrink-0 items-center gap-4">
-          <Link href="/" className="flex items-center gap-2 text-heading font-semibold text-ink" aria-label="Patron home">
-            <LogoMark className="size-6" /> Patron
-          </Link>
-          <span className="border-l border-line pl-4 font-serif text-heading text-ink">Yale Pilot</span>
-        </div>
-        <PilotHeaderNav signedIn={Boolean(session)} dashboardHref={session && hasDashboard(session) ? dashboardPath(session) : null} />
-      </div>
-    </header>
-  );
+  return <PilotHeaderNav signedIn={Boolean(session)} dashboardHref={session && hasDashboard(session) ? dashboardPath(session) : null} />;
 }
 
 /** On the setup pages, which verified email the new profile or workspace will belong to, and a way to switch before making it. */

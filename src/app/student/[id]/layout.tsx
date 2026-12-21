@@ -23,7 +23,7 @@ export default async function StudentLayout({ children, params }: { children: Re
           part="section"
           notes={<ViewOnlyNote>This is someone else’s profile, so you see the anonymous card founders get. Only the student who made it can open the rest.</ViewOnlyNote>}
         />
-        <div data-sheet className="mx-auto w-full max-w-[1200px] px-6 pb-24 pt-6">
+        <div data-sheet className="mx-auto w-full max-w-[1200px] px-4 pb-24 pt-1 sm:px-6 sm:pt-6">
           {children}
         </div>
       </>
@@ -47,8 +47,8 @@ export default async function StudentLayout({ children, params }: { children: Re
         nav={
           <SubNav
             items={[
-              { href: `/student/${id}`, label: access === "shown" ? "Their work" : "Your work", exact: true },
-              { href: `/student/${id}/preview`, label: "What startups see" },
+              { href: `/student/${id}`, label: access === "shown" ? "Their work" : "Your work", short: "Work", exact: true },
+              { href: `/student/${id}/preview`, label: "What startups see", short: "Preview" },
               // A real profile shown to everyone keeps its intros and preferences for its owner.
               ...(access === "shown"
                 ? []
@@ -67,7 +67,12 @@ export default async function StudentLayout({ children, params }: { children: Re
             </>
           ) : undefined
         }
-        mark={me ? <Avatar name={me.name} photo={photoOf(me)} size={64} /> : undefined}
+        mark={me ? (
+          <>
+            <span className="flex sm:hidden"><Avatar name={me.name} photo={photoOf(me)} size={40} /></span>
+            <span className="hidden sm:flex"><Avatar name={me.name} photo={photoOf(me)} size={64} /></span>
+          </>
+        ) : undefined}
         title={me?.name}
         tag={
           me?.isSample ? (
@@ -79,7 +84,7 @@ export default async function StudentLayout({ children, params }: { children: Re
         }
         lead={me ? `${me.major}, class of ${me.classYear}` : undefined}
       />
-      <div data-sheet className="mx-auto w-full max-w-[1200px] px-6 pb-24 pt-6">
+      <div data-sheet className="mx-auto w-full max-w-[1200px] px-4 pb-24 pt-1 sm:px-6 sm:pt-6">
         {children}
       </div>
     </>

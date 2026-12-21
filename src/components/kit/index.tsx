@@ -92,6 +92,7 @@ function SheetEdge({ by }: { by: "section" | "page" }) {
  * - `tall` is for a page someone lands on. Leave it off for a page inside a section.
  * - `tone="paper"` puts the title on the sheet instead, for a page that is a form or a record with nothing to
  *   announce. The top bar is still night, and the sheet still comes up under it.
+ * - `mobileHeader` replaces the identity row on phones when the name is also a profile switch.
  * - `compact` is for a layout whose pages are tools (a startup's pages): the mark at 40 and the name at title size,
  *   so the header says whose pages these are and the work starts on the first screen. Give it `navAt="foot"`.
  */
@@ -100,6 +101,7 @@ export function Opening({
   tone = "night",
   tall,
   compact,
+  mobileHeader,
   nav,
   navAt = "top",
   notes,
@@ -115,6 +117,7 @@ export function Opening({
   tone?: "night" | "paper";
   tall?: boolean;
   compact?: boolean;
+  mobileHeader?: React.ReactNode;
   nav?: React.ReactNode;
   navAt?: "top" | "foot";
   notes?: React.ReactNode;
@@ -126,6 +129,7 @@ export function Opening({
   aside?: React.ReactNode;
   children?: React.ReactNode;
 }) {
+  const dashboard = part === "section" && navAt === "foot";
   const body = Boolean(mark || title || lead || aside || children);
   const headerPadding = tone === "paper" ? "pt-6 md:pt-8" : compact ? (eyebrow ? "pb-4 pt-4 md:pb-5 md:pt-5" : "pb-4 pt-6 md:pb-5 md:pt-7") : tall ? "pb-10 pt-12 md:pb-16 md:pt-20" : "pb-8 pt-9 md:pb-10 md:pt-12";
   const first = eyebrow ? 1 : 0;
@@ -136,24 +140,24 @@ export function Opening({
   const words = (
     <>
       {mark ? (
-        <Arrive i={first} as="span" className={cx("flex shrink-0 self-center sm:col-start-1 sm:row-start-1", compact ? undefined : "sm:row-span-4 sm:mt-1 sm:self-start")}>
+        <Arrive i={first} as="span" className={cx("flex shrink-0 self-center sm:col-start-1 sm:row-start-1", dashboard && "max-sm:row-span-2", compact ? undefined : "sm:row-span-4 sm:mt-1 sm:self-start")}>
           {mark}
         </Arrive>
       ) : null}
       {title ? (
-        <div className={cx("flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 self-center", Boolean(mark) && "sm:col-start-2")}>
-          <Heading data-arrive="lift" style={order(first)} className={cx("text-balance font-serif text-ink", compact ? "text-title" : "text-chapter md:text-display")}>
+        <div className={cx("flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 self-center", Boolean(mark) && "sm:col-start-2", dashboard && "max-sm:justify-between max-sm:gap-1")}>
+          <Heading data-arrive="lift" style={order(first)} className={cx("text-balance font-serif text-ink", compact ? "text-title" : "text-chapter md:text-display", dashboard && "max-sm:text-statement max-sm:wrap-anywhere")}>
             {title}
           </Heading>
           {tag ? (
-            <Arrive i={first + 1} as="span" className={cx(compact ? "mt-0.5" : "mt-1.5", "inline-flex")}>
+            <Arrive i={first + 1} as="span" className={cx(compact ? "mt-0.5" : "mt-1.5", "inline-flex", dashboard && "max-sm:mt-0")}>
               {tag}
             </Arrive>
           ) : null}
         </div>
       ) : null}
       {lead ? (
-        <Arrive i={first + 1} className={cx(compact ? "max-w-[76ch] text-body text-ink-2" : "max-w-[62ch] text-lead text-ink-2", Boolean(title) && (compact ? "mt-1.5" : "mt-3"), cell)}>
+        <Arrive i={first + 1} className={cx(compact ? "max-w-[76ch] text-body text-ink-2" : "max-w-[62ch] text-lead text-ink-2", Boolean(title) && (compact ? "mt-1.5" : "mt-3"), dashboard ? "col-start-2 max-sm:mt-0 max-sm:text-small max-sm:wrap-anywhere" : cell)}>
           {lead}
         </Arrive>
       ) : null}
@@ -167,13 +171,14 @@ export function Opening({
   const block = (
     <div data-opening={part} data-nav-at={navAt} className={tone === "night" ? "night bg-night" : "bg-paper"}>
       {nav && navAt === "top" ? <div className={cx(WIDE, tone === "night" ? "pt-1.5" : "pt-0")}>{nav}</div> : null}
-      {notes ? <div className={cx(WIDE, "flow-root pt-3")}>{notes}</div> : null}
+      {notes ? <div className={cx(WIDE, "flow-root pt-3", dashboard && "max-sm:empty:hidden")}>{notes}</div> : null}
+      {mobileHeader && <header className="flex min-h-14 items-center justify-between gap-2 px-4 pt-2 sm:hidden">{mobileHeader}</header>}
       {eyebrow || body ? (
-        <header className={cx(WIDE, body ? headerPadding : "py-1.5")}>
+        <header className={cx(WIDE, Boolean(mobileHeader) && "max-sm:hidden", dashboard && "max-sm:px-4 max-sm:pt-2 max-sm:pb-0", body ? headerPadding : "py-1.5")}>
           {eyebrow ? <Arrive className={cx("text-small text-ink-3", body && (compact ? "mb-2.5" : "mb-3"))}>{eyebrow}</Arrive> : null}
           {body ? (
             <div className={cx(Boolean(aside) && (compact ? "lg:flex lg:items-end lg:justify-between lg:gap-10" : "lg:flex lg:items-end lg:justify-between lg:gap-16"))}>
-              <div className={cx("min-w-0", mark ? (compact ? "grid grid-cols-[auto_minmax(0,1fr)] gap-x-3.5" : "grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 sm:gap-x-6") : undefined, Boolean(aside) && !compact && "lg:max-w-[760px]")}>{words}</div>
+              <div className={cx("min-w-0", mark ? (compact ? "grid grid-cols-[auto_minmax(0,1fr)] gap-x-3.5" : "grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 sm:gap-x-6") : undefined, dashboard && "max-sm:gap-x-2", Boolean(aside) && !compact && "lg:max-w-[760px]")}>{words}</div>
               {aside ? (
                 <Arrive i={first + 2} className={cx(compact ? "mt-5" : "mt-8", "shrink-0 lg:mt-0")}>
                   {aside}
@@ -184,7 +189,7 @@ export function Opening({
         </header>
       ) : null}
       {nav && navAt === "foot" ? (
-        <Arrive i={first + 2} className={cx(WIDE, "pb-0.5")}>
+        <Arrive i={first + 2} className={cx(WIDE, "pb-0.5", dashboard && "max-sm:px-4")}>
           {nav}
         </Arrive>
       ) : null}
