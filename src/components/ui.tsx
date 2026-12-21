@@ -196,7 +196,7 @@ export const LEVEL_WORD: Record<FitLevel, string> = { 0: "Not shown", 1: "Some s
 /** Three segments. Never a percentage: the level is a judgment, not a measurement. */
 export function LevelBar({ level, className }: { level: FitLevel; className?: string }) {
   return (
-    <span className={cx("inline-flex items-center gap-[3px]", className)} title={LEVEL_WORD[level]} aria-label={LEVEL_WORD[level]}>
+    <span className={cx("inline-flex items-center gap-[3px]", className)} role="img" title={LEVEL_WORD[level]} aria-label={LEVEL_WORD[level]}>
       {[1, 2, 3].map((i) => (
         <span key={i} className={cx("h-1.5 w-5 rounded-full", i <= level ? (level === 1 ? "bg-ink-4" : "bg-moss") : "bg-hairline")} />
       ))}
