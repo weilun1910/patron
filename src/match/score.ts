@@ -85,6 +85,26 @@ export function orderingScore(wf: number, mf: number | null): number {
   return round1(wf * (0.85 + (0.15 * (mf ?? NEUTRAL_MUTUAL)) / 100));
 }
 
+/** Score the same judged evidence for a live search or a recorded sample search. */
+export function scoreJudgement(
+  results: RequirementResult[],
+  requirements: Requirement[],
+  mutual: number | null,
+  requiredIds: readonly string[] = [],
+) {
+  const q = qualification(results, requirements);
+  const levels = new Map(results.map((r) => [r.requirementId, r.level as number]));
+  const active = new Set(requirements.map((r) => r.id));
+  const missingRequired = requiredIds.filter((id) => !active.has(id) || (levels.get(id) ?? 0) < 1);
+  return {
+    ...q,
+    qualified: q.qualified && missingRequired.length === 0,
+    score: orderingScore(q.workFit, mutual),
+    strong: results.filter((r) => active.has(r.requirementId) && r.level === 3).length,
+    missingRequired,
+  };
+}
+
 export interface Scored {
   key: string;
   workFit: number;

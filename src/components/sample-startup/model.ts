@@ -1,6 +1,5 @@
 import type { Requirement } from "@/core/types";
 import { runSample } from "@/components/home/walkthrough";
-import { orderingScore, rankAndSelect } from "@/match/score";
 import { CANDIDATES, POST_LINES, REQUIREMENTS } from "@/components/home/sample";
 
 export type Priority = "not_required" | "nice" | "required" | "must";
@@ -41,17 +40,8 @@ export function scoringRequirements(qualities: Quality[]): Requirement[] {
 
 /** Required qualities need some evidence. Must haves need solid evidence. Only full sample profiles can be opened. */
 export function startupShortlist(qualities: Quality[]): string[] {
-  const judged = runSample(scoringRequirements(qualities)).judged;
-  const scored = CANDIDATES.flatMap((candidate) => {
-    const result = judged.find((j) => j.alias === candidate.alias);
-    if (!result) return [];
-    const required = qualities.filter((q) => q.priority === "required");
-    const hasRequired = required.every((q) => (candidate.levels.find((l) => l.requirementId === q.id)?.level ?? 0) >= 1);
-    return [{
-      key: candidate.alias, workFit: result.workFit, mutualFit: null,
-      score: orderingScore(result.workFit, null), qualified: result.qualified && hasRequired,
-      strong: candidate.levels.filter((l) => l.level === 3).length,
-    }];
-  });
-  return rankAndSelect(scored, 3).filter((c) => c.verdict === "shortlisted").map((c) => c.key);
+  return runSample(scoringRequirements(qualities), {
+    aliases: CANDIDATES.map((c) => c.alias),
+    requiredIds: qualities.filter((q) => q.priority === "required").map((q) => q.id),
+  }).shortlist;
 }

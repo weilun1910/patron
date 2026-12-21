@@ -62,9 +62,18 @@ export function PilotLogin({ role, mode = "signin" }: { role: PilotRole; mode?: 
       </button>}
       {localInbox && <Link href="/dev-inbox" className="block text-small font-medium text-ink underline">Open local inbox</Link>}
       {message ? <p role="status" className={sent ? "text-small text-moss-ink" : "text-small text-rust"}>{message}</p> : null}
-      <p className="border-t border-hairline pt-4 text-small text-ink-2">
-        Exploring Patron? <Link href={`/sample/${role}`} className="font-medium text-ink underline">Try {SAMPLE_EMAILS[role]}</Link>. This opens fictional sample data without email.
-      </p>
+      {role === "startups" ? (
+        <div className="space-y-2 border-t border-hairline pt-4">
+          <p className="text-small text-ink-2">Explore a preloaded startup workspace.</p>
+          <Link href="/sample/startups" className="inline-flex rounded-full border border-line bg-raised px-4 py-2 text-small font-medium text-ink hover:border-ink-3">
+            Open {SAMPLE_EMAILS[role]}
+          </Link>
+        </div>
+      ) : (
+        <p className="border-t border-hairline pt-4 text-small text-ink-2">
+          Exploring Patron? <Link href={`/sample/${role}`} className="font-medium text-ink underline">Try {SAMPLE_EMAILS[role]}</Link>. This opens fictional sample data without email.
+        </p>
+      )}
     </form>
   );
 }

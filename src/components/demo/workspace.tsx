@@ -12,7 +12,6 @@ import { PreviewCard } from "../student/preview-card";
 import { StartupHome } from "../startup/startup-home";
 import type { Role, Startup } from "@/core/types";
 import { Avatar, StartupLogo } from "../faces";
-import { photoOf } from "@/core/photos";
 import { Funnel, Split } from "../ocs/parts";
 import { CANDIDATES, OUTCOMES, ROLE, STARTUP, WEIGHT_WORD, REQUIREMENTS } from "../home/sample";
 import { applyEdits, runSample, type Edits } from "../home/walkthrough";
@@ -85,7 +84,7 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
   const title = role === "student" ? who.name : role === "startup" ? STARTUP.name : "Yale OCS";
   return <>
     <Opening part="section" compact eyebrow={<BackLink href="/demo">Demo home</BackLink>} nav={nav} navAt="foot"
-      mark={role === "student" ? <Avatar name={who.name} photo={person === "omar" ? photoOf("stu_omar-haddad") : null} size={64} /> : role === "startup" ? <StartupLogo name={STARTUP.name} size={40} /> : undefined}
+      mark={role === "student" ? <Avatar name={who.name} photo={person === "omar" ? "/people/1fiw3bxo.jpg" : null} size={64} /> : role === "startup" ? <StartupLogo name={STARTUP.name} size={40} /> : undefined}
       title={title} tag={<SampleTag />} lead={role === "student" ? `${who.major}, class of ${who.year}` : undefined} />
     <div data-sheet className="mx-auto w-full max-w-[1200px] px-6 pb-24 pt-6">
       {role === "student" && tab === "work" && <>

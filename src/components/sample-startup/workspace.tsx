@@ -8,6 +8,7 @@ import Link from "next/link";
 import { IconArrowRight } from "@/components/icons";
 import { Button, LEVEL_WORD, LevelBar, TextArea, TextInput } from "@/components/ui";
 import type { FitLevel } from "@/core/types";
+import { QualityControls } from "./quality-controls";
 import { INITIAL_DESCRIPTION, INITIAL_QUALITIES, qualitiesFromDescription, scoringRequirements, startupShortlist, type StartupEdits } from "./model";
 
 export type DashboardState = SampleState & { startupEdits?: StartupEdits };
@@ -41,7 +42,8 @@ export function SampleStartupWorkspace({ state, save, candidateId }: { state: Da
 
   return <div className="space-y-5">
     <Panel title={`${state.roleTitle} shortlist`} hint="Review a candidate’s work and choose your next step.">
-      {!shortlist.length && <p className="text-ink-2">No one cleared the bar with these priorities.</p>}
+      <p role="status" className="mb-3 text-small text-ink-3">{shortlist.length} {shortlist.length === 1 ? "candidate matches" : "candidates match"} the current priorities.</p>
+      {!shortlist.length && <p className="text-ink-2">No one cleared the bar with these priorities. Adjust the qualities below to update the shortlist.</p>}
       {candidate && shortlist.length > 0 && (
         <div className="grid min-w-0 gap-4 sm:grid-cols-[minmax(160px,0.8fr)_minmax(0,2fr)] sm:items-start">
           <ul aria-label="Candidates" className={`min-w-0 space-y-2 ${activeSelection ? "hidden sm:block" : ""}`}>
@@ -104,6 +106,12 @@ export function SampleStartupWorkspace({ state, save, candidateId }: { state: Da
         </div>
       )}
     </Panel>
+    <details className="rounded-card border border-line bg-raised px-5 py-4 sm:px-6">
+      <summary className="cursor-pointer font-semibold text-ink">Adjust requirements</summary>
+      <p className="my-3 text-small text-ink-2">Changes update the shortlist immediately. Required qualities need some sign. Must haves need solid evidence.</p>
+      <QualityControls qualities={edits.qualities} onChange={(qualities) => persist({ ...edits, qualities })} />
+      {edits.qualities.some((q) => q.id.startsWith("custom-")) && <p className="mt-3 text-small text-ink-2">New wording has no recorded evidence in this sample. Use a recorded quality or adjust its priority.</p>}
+    </details>
     <Panel title="Role description" hint="Patron turns the description into qualities you can review in What Patron learned.">
       <form className="space-y-3" onSubmit={(e) => {
         e.preventDefault();
@@ -112,7 +120,7 @@ export function SampleStartupWorkspace({ state, save, candidateId }: { state: Da
         const changed = nextDescription !== edits.description;
         persist({ ...edits, description: nextDescription, qualities: changed ? qualitiesFromDescription(nextDescription, edits.qualities) : edits.qualities },
           { roleTitle: title.trim() });
-        setNotice(changed ? "Qualities updated. Review their priorities below." : "Role saved.");
+        setNotice(changed ? "Qualities and shortlist updated. Review priorities in Adjust requirements." : "Role saved.");
         setDescription(nextDescription);
       }}>
         <label className="block text-small font-medium">Role title

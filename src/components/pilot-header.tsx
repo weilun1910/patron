@@ -2,6 +2,7 @@ import Link from "next/link";
 import { LogoMark } from "@/components/logo-mark";
 import type { PilotSession } from "@/server/pilot-auth";
 import { dashboardPath } from "@/server/pilot-auth";
+import { PilotHeaderNav } from "./pilot-header-nav";
 
 export function PilotHeader({ session }: { session: PilotSession | null }) {
   return (
@@ -13,12 +14,7 @@ export function PilotHeader({ session }: { session: PilotSession | null }) {
           </Link>
           <span className="border-l border-line pl-4 font-serif text-heading text-ink">Yale Pilot</span>
         </div>
-        {session ? (
-          <div className="flex items-center gap-4 text-small">
-            <Link href={dashboardPath(session)} className="font-medium text-ink hover:underline">Dashboard</Link>
-            <form action="/api/auth/logout" method="post"><button className="text-ink-2 hover:text-ink" type="submit">Sign out</button></form>
-          </div>
-        ) : null}
+        <PilotHeaderNav dashboardHref={session ? dashboardPath(session) : null} />
       </div>
     </header>
   );

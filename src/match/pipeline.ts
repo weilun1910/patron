@@ -30,7 +30,7 @@ import {
 import { JUDGE_MAX_BRIEF, JUDGE_MAX_EVIDENCE, retrieveStudent, SECOND_LOOK_MAX, selectForJudging, type RetrievalRequirement, type StudentRetrieval } from "./retrieval";
 import { privateTerms } from "../ingest/types";
 import { founderFace } from "../core/private-evidence";
-import { mutualFit, nearMiss, orderingScore, pickNearMisses, qualification, rankAndSelect, shortfall, shortfallNote, type NearMiss, type Shortfall } from "./score";
+import { mutualFit, nearMiss, pickNearMisses, rankAndSelect, scoreJudgement, shortfall, shortfallNote, type NearMiss, type Shortfall } from "./score";
 import type { CandidateRecord, StoredPreview, StoredWhyLine } from "./views";
 import { cosine } from "./vector";
 
@@ -426,7 +426,6 @@ export async function runPipeline(ctx: MatchContext, deps: MatchDeps): Promise<M
     const alias = aliasFor(i);
     await deps.emit("candidate.judging", { alias });
     const out = await judgeOne(ctx, s, r, deps);
-    const q = qualification(out.results, reqs);
     const kindSim = (s.preferences.roleKinds ?? []).map((t) => kindVec.get(t.trim())).filter(Boolean).reduce((m, v) => Math.max(m, cosine(v!, roleVec)), 0);
     const noteText = (s.preferences.note ?? "").trim();
     const mf = mutualFit({
@@ -436,11 +435,11 @@ export async function runPipeline(ctx: MatchContext, deps: MatchDeps): Promise<M
       kindSimilarity: kindSim,
       noteSimilarity: noteText ? cosine(noteVec.get(noteText) ?? [], roleVec) : null,
     });
-    const score = orderingScore(q.workFit, mf);
+    const q = scoreJudgement(out.results, reqs, mf);
     const j: Judged = {
-      s, r, alias, results: out.results, workFit: q.workFit, mutualFit: mf, score, qualified: q.qualified,
+      s, r, alias, results: out.results, workFit: q.workFit, mutualFit: mf, score: q.score, qualified: q.qualified,
       missingMusts: q.missingMusts, adjustments: out.adjustments, droppedRefs: out.droppedRefs, key: s.id,
-      strong: out.results.filter((x) => x.level === 3).length,
+      strong: q.strong,
     };
     await reportJudgement(j);
     return j;
@@ -467,13 +466,13 @@ export async function runPipeline(ctx: MatchContext, deps: MatchDeps): Promise<M
       if (look.debug.failed) secondLook.failed++;
       j.secondLook = look.debug;
       if (!look.lifted) return;
-      const q = qualification(look.results, reqs);
+      const q = scoreJudgement(look.results, reqs, j.mutualFit);
       j.results = look.results;
       j.workFit = q.workFit;
       j.qualified = q.qualified;
       j.missingMusts = q.missingMusts;
-      j.score = orderingScore(q.workFit, j.mutualFit);
-      j.strong = look.results.filter((x) => x.level === 3).length;
+      j.score = q.score;
+      j.strong = q.strong;
       look.debug.workFitAfter = q.workFit;
       secondLook.lifted += look.lifted;
       if (q.qualified) secondLook.qualified++;
