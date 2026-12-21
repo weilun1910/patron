@@ -6,7 +6,6 @@ import { DEMO_PEOPLE } from "./demo/graph";
 import { motion } from "motion/react";
 import { LogoMark } from "./logo-mark";
 import { Avatar, StartupLogo } from "./faces";
-import { photoOf } from "@/core/photos";
 import { IconArrowLeft, IconChevronsUpDown } from "./icons";
 import { Popover, settle } from "./ui-client";
 import { cx } from "./ui";
@@ -43,7 +42,7 @@ export function DemoHeader() {
         {active && active.id !== "ocs" && <div className="order-5 sm:order-none"><Popover width={260}
           trigger={(open) => <button type="button" aria-label="Viewing as" className={cx("flex h-9 items-center gap-2 rounded-full border bg-raised px-3 text-small", open ? "border-ink-3" : "border-line hover:border-ink-3")}>
             <span className="hidden text-ink-3 md:inline">Viewing as</span>
-            {active.id === "student" ? <Avatar name={name} photo={person === "omar" ? photoOf("stu_omar-haddad") : null} size={20} /> : <StartupLogo name={active.name} size={20} />}
+            {active.id === "student" ? <Avatar name={name} photo={person === "omar" ? "/people/1fiw3bxo.jpg" : null} size={20} /> : <StartupLogo name={active.name} size={20} />}
             <span className="max-w-[120px] truncate font-medium text-ink">{active.id === "student" ? name : active.name}</span>
             <IconChevronsUpDown className="size-3.5 text-ink-3" />
           </button>}>
