@@ -7,7 +7,7 @@
  * order they come in and what stopped everyone are the real functions run on them.
  */
 import type { Requirement, RequirementResult, RunEvent } from "@/core/types";
-import { orderingScore, qualification, rankAndSelect, shortfall, type Shortfall, type Verdict } from "@/match/score";
+import { scoreJudgement, rankAndSelect, shortfall, type Shortfall, type Verdict } from "@/match/score";
 import { CANDIDATES, OTHERS, REQUIREMENTS } from "./sample";
 
 /** What a visitor changed in step 4, by requirement id. */
@@ -49,11 +49,16 @@ export interface SampleSearch {
 
 const results = (levels: (typeof READ)[number]["levels"]): RequirementResult[] => levels.map((l) => ({ requirementId: l.requirementId, level: l.level, evidenceIds: [], note: "" }));
 
-export function runSample(requirements: Requirement[]): SampleSearch {
-  const scored = READ.map((c) => {
-    const q = qualification(results(c.levels), requirements);
+export function runSample(requirements: Requirement[], options: {
+  aliases?: readonly string[];
+  requiredIds?: readonly string[];
+} = {}): SampleSearch {
+  const pool = options.aliases ? READ.filter((c) => options.aliases!.includes(c.alias)) : READ;
+  const scored = pool.map((c) => {
+    const evidence = results(c.levels);
+    const q = scoreJudgement(evidence, requirements, null, options.requiredIds);
     // No sample student stated a kind of role or a note, so mutual fit is unknown and every score uses the neutral value.
-    return { key: c.alias, alias: c.alias, workFit: q.workFit, mutualFit: null, score: orderingScore(q.workFit, null), qualified: q.qualified, missingMusts: q.missingMusts, strong: c.levels.filter((l) => l.level === 3).length, results: results(c.levels) };
+    return { key: c.alias, alias: c.alias, workFit: q.workFit, mutualFit: null, score: q.score, qualified: q.qualified, missingMusts: q.missingMusts, strong: q.strong, results: evidence };
   });
   const ranked = rankAndSelect(scored, SHORTLIST_SIZE);
   const verdict = new Map(ranked.map((r) => [r.alias, r.verdict]));
