@@ -9,6 +9,10 @@
  */
 import { useId, useRef, useState } from "react";
 import type { Requirement } from "@/core/types";
+import { wantsLine } from "@/core/activities";
+import { WorkChoices } from "./choices";
+import { pinnedLines, sharedWork } from "./fit";
+import { mayaVisible } from "./reveal";
 import { IconDashedCircle, IconEyeOff, IconMail } from "../icons";
 import { Well } from "../kit";
 import { InfoTip } from "../kit/info-tip";
@@ -44,6 +48,7 @@ import {
   setNote,
   setReviewed,
   setRoleType,
+  setRoleWork,
   type DemoRoleType,
   type DemoState,
   type FounderSees,
@@ -92,8 +97,10 @@ export function RolePage({ state, role, search, person, act }: { state: DemoStat
         </div>
       </Head>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start">
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
-          <Posting role={role} />
+        <div className={cx("grid grid-cols-[minmax(0,1fr)] gap-4", role.searched && "order-last lg:order-none")}>
+          <Panel title="Day-to-day work">
+            <WorkChoices founder value={role.activities} onChange={(activities) => act((s) => setRoleWork(s, role.id, activities))} />
+          </Panel>
           <Panel
             i={1}
             title="What the person should have done"
@@ -137,11 +144,12 @@ export function RolePage({ state, role, search, person, act }: { state: DemoStat
               </div>
             ) : null}
           </Panel>
+          <Posting role={role} />
         </div>
         <Panel
           i={2}
           title="Shortlist"
-          hint={!role.searched ? "Nothing is searched until you say the requirements are right." : isEditedRole(role) ? "Patron's shortlist, with your changes." : "Patron's shortlist."}
+          hint={!role.searched ? "Check the requirements before searching." : "A student’s name stays hidden until they say yes."}
           aside={<InfoTip label="About the shortlist">Up to three people, closest match first. Everyone here cleared your must haves in work Patron could check. Names stay hidden until a student says yes.</InfoTip>}
         >
           {search ? <Shortlist key={role.id} state={state} role={role} search={search} shown={shown} person={person} act={act} onPutBack={putBack} /> : <Unsearched role={role} act={act} />}
@@ -312,6 +320,9 @@ function Detail({ candidate: given, requirements, state, role, person, act }: { 
   const open = sees === "revealed";
   // Only Candidate A after a yes for this role keeps the full card. Everyone else, D included, gets the written one.
   const candidate = open ? given : founderCard(given);
+  const shared = asked ? sharedWork(state.fit.activities, role) : [];
+  const pins = asked && state.fit.pins.length
+    ? pinnedLines(state.fit.pins, mayaVisible(state.off.maya, state.excluded.maya), open) : [];
   return (
     <>
       <div className="flex items-center justify-between gap-3">
@@ -327,6 +338,21 @@ function Detail({ candidate: given, requirements, state, role, person, act }: { 
       <div className="mt-1 text-heading font-semibold text-ink">{open ? STUDENT.name : <Redacted width={150} />}</div>
       {open ? <Contact /> : null}
       <p className="mt-2 max-w-[62ch] font-medium text-ink">{candidate.headline}</p>
+      {shared.length > 0 && <p className="mt-2 text-small text-moss-ink">{wantsLine(shared)}</p>}
+      <div className="mt-3" role="status">
+        {asked ? <Ask sees={sees} state={state} role={role} person={person} act={act} /> : <p className="text-label text-ink-3">This profile is here for comparison. You can request an intro with Candidate A when they’re on the shortlist.</p>}
+      </div>
+      {pins.length > 0 && (
+        <>
+          <PartLabel>Work they chose to highlight</PartLabel>
+          {pins.map((pin) => (
+            <div className="mt-2 text-small" key={pin.text}>
+              <p>{pin.title ?? pin.text}</p>
+              {pin.quote && <blockquote className="mt-1 border-l-2 border-copper pl-2 text-ink-2">{pin.quote}</blockquote>}
+            </div>
+          ))}
+        </>
+      )}
 
       <PartLabel>Why Patron sent them</PartLabel>
       {candidate.why.length ? <Reasons why={candidate.why} open={open} mark={open} /> : <p className="mt-2.5 text-small text-ink-2">The work behind these reasons isn&apos;t visible right now.</p>}
@@ -367,9 +393,7 @@ function Detail({ candidate: given, requirements, state, role, person, act }: { 
         </>
       ) : null}
 
-      <div className="mt-5 border-t border-hairline pt-4">
-        {asked ? <Ask sees={sees} state={state} role={role} person={person} act={act} /> : <p className="text-label text-ink-3">In this demo you can ask Candidate A only, because theirs is the one student side you can open.</p>}
-      </div>
+
     </>
   );
 }
@@ -383,7 +407,7 @@ function Ask({ sees, state, role, person, act }: { sees: FounderSees; state: Dem
         <Button variant="primary" onClick={() => act((s) => requestIntro(s, role.id))}>
           Request intro
         </Button>
-        <span className="text-label text-ink-3">Free to ask. The name shows only after a yes.</span>
+        <span className="text-label text-ink-3">You can answer as the student next.</span>
       </div>
     );
   }
@@ -391,9 +415,9 @@ function Ask({ sees, state, role, person, act }: { sees: FounderSees; state: Dem
     return (
       <>
         <Pill tone="ember">Waiting for their reply</Pill>
-        <p className="mt-2 text-small text-ink-2">
-          Your request for this role is with the student. In the demo you can answer it yourself. <TextLink href={demoHref("student", "intros", "maya")}>Answer as the student</TextLink>
-        </p>
+        <div className="mt-2">
+          <LinkButton variant="primary" href={demoHref("student", "intros", "maya", role.id)}>Answer as the student</LinkButton>
+        </div>
       </>
     );
   }

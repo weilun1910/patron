@@ -15,15 +15,21 @@
  * all. Hidden work and switched-off sources take their quotes, their reasons and the levels they backed with them.
  * Nobody is added to fill a place.
  */
-import type { FitLevel, Requirement, RequirementResult, RoleType } from "@/core/types";
+import type { Activity, FitLevel, Practice, Requirement, RequirementResult, RoleType } from "@/core/types";
 import { eligibility, type EligibilityStartup, type FilterReason } from "@/match/eligibility";
 import { evidenceCeiling } from "@/match/levels";
-import { orderingScore, qualification, rankAndSelect, shortfall as whyShort } from "@/match/score";
+import { mutualFit, scoreJudgement, rankAndSelect, shortfall as whyShort } from "@/match/score";
 import { ARTIFACTS, CANDIDATES, EDGES, EVIDENCE, OTHERS, REQUIREMENTS, STARTUP, WORK_IDS, type SampleCandidate } from "../home/sample";
 import { SHORTLIST_SIZE, type Edits } from "../home/walkthrough";
 import { founderCard } from "./anonymous";
+import { SAMPLE_STYLE } from "./fit";
 
 export type MatchOptions = {
+  requirements?: Requirement[];
+  requiredIds?: string[];
+  activities?: Activity[];
+  roleActivities?: Activity[];
+  dealbreakers?: Practice[];
   published: boolean;
   /** Source ids the student switched off ("s1" to "s4"). Ids this file doesn't know are ignored. */
   excludedSources: string[];
@@ -113,7 +119,7 @@ export function compatibleRoleType(openTo: string): RoleType {
   return types.length && !types.includes("full_time") ? "internship" : "full_time";
 }
 
-const DEMO_STARTUP: EligibilityStartup = { id: "demo-startup", name: STARTUP.name, domain: "patron.com", website: null, stage: "seed", industry: STARTUP.industry, oneLiner: STARTUP.oneLiner };
+const DEMO_STARTUP: EligibilityStartup = { id: "demo-startup", workStyle: SAMPLE_STYLE, name: STARTUP.name, domain: "patron.com", website: null, stage: "seed", industry: STARTUP.industry, oneLiner: STARTUP.oneLiner };
 
 export type Availability = { ok: true } | { ok: false; reason: FilterReason };
 
@@ -123,7 +129,7 @@ function availabilityOf(options: MatchOptions, shown: Shown): Availability {
   // Patron's own rule reads an empty list as "any role", which would let an unreadable preference through.
   if (!openTo.length) return { ok: false, reason: "not_open_to_type" };
   return eligibility(
-    { published: true, preferences: { openTo, roleKinds: [], stages: [], domains: [], blockedCompanies: [], note: "" }, activeIntros: 0, declinedStartupIds: [], founderPassedOnRole: false, introducedForRole: false, visibleEvidence: shown.evidence.size },
+    { published: true, preferences: { openTo, dealbreakers: options.dealbreakers, roleKinds: [], stages: [], domains: [], blockedCompanies: [], note: "" }, activeIntros: 0, declinedStartupIds: [], founderPassedOnRole: false, introducedForRole: false, visibleEvidence: shown.evidence.size },
     { type: options.roleType },
     DEMO_STARTUP,
   );
@@ -333,7 +339,7 @@ function shortfallLine(requirements: Requirement[], judged: Judged[], sent: numb
  * with nothing to open.
  */
 export function matchDemo(options: MatchOptions): MatchResult {
-  const requirements = requirementsFor(options.edits);
+  const requirements = options.requirements ?? requirementsFor(options.edits);
   const shown = shownTo(options);
   const pool: Read[] = [];
   if (availabilityOf(options, shown).ok) {
@@ -345,11 +351,14 @@ export function matchDemo(options: MatchOptions): MatchResult {
 
   const judged = pool.map((person) => {
     const results: RequirementResult[] = person.levels.map((l) => ({ requirementId: l.requirementId, level: l.level, evidenceIds: [], note: "" }));
-    const q = qualification(results, requirements);
+    // Only Candidate A states a preference. Overlap can reorder qualified people, never qualify someone.
+    const mutual = person.alias === INTERACTIVE_ALIAS
+      ? mutualFit({ prefs: { activities: options.activities, roleKinds: [], note: "" }, roleTitle: "", roleActivities: options.roleActivities, kindSimilarity: null, noteSimilarity: null })
+      : null;
+    const q = scoreJudgement(results, requirements, mutual, options.requiredIds);
     // As in a real search, someone Patron can't write a grounded reason for is not sent.
     const qualified = q.qualified && person.card !== null && person.card.why.length > 0;
-    // Nobody in the sample stated a kind of role or a note, so mutual fit is unknown and every score uses the neutral value.
-    return { key: person.alias, workFit: q.workFit, mutualFit: null, score: orderingScore(q.workFit, null), qualified, strong: person.levels.filter((l) => l.level === 3).length, results, card: person.card };
+    return { key: person.alias, workFit: q.workFit, mutualFit: mutual, score: q.score, qualified, strong: q.strong, results, card: person.card };
   });
   const shortlist = rankAndSelect(judged, SHORTLIST_SIZE).flatMap((r) => (r.verdict === "shortlisted" && r.card ? [r.card] : []));
   return { shortlist, requirements, shortfall: shortfallLine(requirements, judged, shortlist.length) };
