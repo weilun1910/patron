@@ -12,6 +12,16 @@ export function sampleRole(value: unknown): PilotRole | null {
   return (Object.keys(SAMPLE_EMAILS) as PilotRole[]).find((role) => SAMPLE_EMAILS[role] === email) ?? null;
 }
 
+/** Accept the displayed sample username on the login form. Authentication policy still uses sampleRole. */
+export function sampleLoginRole(value: unknown): PilotRole | null {
+  if (typeof value !== "string") return null;
+  const input = value.trim().toLowerCase();
+  const full = sampleRole(input);
+  if (full) return full;
+  if (input.includes("@")) return null;
+  return (Object.keys(SAMPLE_EMAILS) as PilotRole[]).find((role) => SAMPLE_EMAILS[role].split("@")[0] === input) ?? null;
+}
+
 export const SAMPLE_TABS: Record<PilotRole, readonly string[]> = {
   students: ["work", "preview", "intros", "preferences"],
   startups: ["roles", "intros", "learned"],

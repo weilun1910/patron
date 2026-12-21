@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { appOrigin, newToken, pilotRole, roleAllowed, tokenHash, validToken, yaleEmail, companyEmail } from "../../src/core/pilot-auth";
-import { SAMPLE_EMAILS, sampleRole, SAMPLE_TABS } from "../../src/core/patron-sample";
+import { SAMPLE_EMAILS, sampleLoginRole, sampleRole, SAMPLE_TABS } from "../../src/core/patron-sample";
 
 describe("pilot sign-in policy", () => {
   const env = { PATRON_OCS_EMAILS: "office@yale.edu, other@yale.edu" };
@@ -45,6 +45,15 @@ describe("pilot sign-in policy", () => {
     expect(appOrigin({ ...vercel, VERCEL_PROJECT_PRODUCTION_URL: "evil.example/path" })).toBeNull();
   });
 
+  it("opens sample usernames on the login form without changing authentication policy", () => {
+    expect(sampleLoginRole(" John.Doe ")).toBe("startups");
+    expect(sampleLoginRole("john.doe@patron.com")).toBe("startups");
+    expect(sampleLoginRole("jane.doe")).toBe("students");
+    expect(sampleLoginRole("jack.doe")).toBe("ocs");
+    expect(sampleLoginRole("john.doe@other.com")).toBeNull();
+    expect(sampleRole("john.doe")).toBeNull();
+    expect(roleAllowed("startups", "john.doe", env)).toBe(false);
+  });
   it("reserves each fictional sample for its own public view", () => {
     expect(sampleRole(" Jane.Doe@Yale.edu ")).toBe("students");
     const sampleEnv = { PATRON_OCS_EMAILS: SAMPLE_EMAILS.ocs };
