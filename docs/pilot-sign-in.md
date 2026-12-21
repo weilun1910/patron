@@ -38,7 +38,7 @@ For a local app on port 3100, set `PATRON_APP_URL=http://127.0.0.1:3100` and `DA
    DATABASE_URL="<unpooled connection URL>" npm run db:push
    ```
 
-2. Set `PATRON_APP_URL` to the exact HTTPS origin users will visit, such as `https://your-project.vercel.app`. Use a separate value for each deployment environment.
+2. Set `PATRON_APP_URL` to the exact HTTPS origin users will visit, such as `https://your-project.vercel.app`. Use a separate value for each deployment environment. When this is unset in Vercel production, Patron uses Vercel’s project production domain.
 3. Create a Resend API key and verify a sending domain in Resend. Set `RESEND_API_KEY` and `PATRON_AUTH_FROM` to an address on that domain, such as `Patron <signin@your-verified-domain.com>`. Keep the API key sensitive. Verify that the provider can deliver to Yale and company inboxes.
 4. Set `PATRON_OCS_EMAILS` to a comma-separated list of officially approved Yale addresses, such as `office@yale.edu,staff@yale.edu`. An empty list denies all live OCS sign-ins. Remove an address and redeploy to revoke access.
 5. Redeploy after changing environment variables. Test each role with an inbox you control. Students with an existing non-sample profile must have the same email on that profile. Duplicate profiles for one email need administrator cleanup before sign-in.
