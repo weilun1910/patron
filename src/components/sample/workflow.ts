@@ -5,8 +5,7 @@
  * Jane is Candidate A. The walkthrough's sample work stands in for hers, and the shared search (../demo/matching.ts)
  * decides who is on each shortlist. Nothing here is carried over from the /demo pages, and nothing reads a server.
  *
- * - Only Candidate A can be asked for an intro, once per role, after that role was searched, while she is on its
- *   shortlist and published.
+ * - Any shortlisted candidate can receive one request per searched role. Only that student can answer.
  * - Before Jane says yes, a founder gets her card with every title and quote taken out. After, they get her name,
  *   email and the evidence she includes right now. Unpublishing hides it all again.
  * - The resume is a prepared source. Adding it shows Patron's fixed reading of it, and nothing typed is analysed.
@@ -14,12 +13,14 @@
 import type { FitLevel, GraphEdge, GraphNode, Requirement, Source } from "@/core/types";
 import {
   INITIAL_SAMPLE, SAMPLE_EMAILS, SAMPLE_EVENTS_MAX, SAMPLE_MAX_DRAFTS, SAMPLE_OPEN_TO, SAMPLE_ROLE_ID, SAMPLE_TEXT_MAX, SAMPLE_TITLE_MAX,
-  hasMust, openToCovers, tidyEdits,
+  SAMPLE_CANDIDATES, decisionKey, hasMust, openToCovers, readSchedule, tidyEdits,
   type SampleEdits, type SampleIntroMove, type SampleIntroStatus, type SampleOpenTo, type SampleRoleState, type SampleRoleType, type SampleState,
 } from "@/core/patron-sample";
 import { founderCard } from "../demo/anonymous";
-import { matchDemo, type MatchOptions } from "../demo/matching";
+import { candidateCard, matchDemo, type MatchOptions } from "../demo/matching";
 import { ARTIFACTS, CANDIDATES, EDGES, EVIDENCE, NODES, OTHERS, REQUIREMENTS, SOURCES, STARTUP, type SampleCandidate } from "../home/sample";
+import type { InterviewProposal } from "../scheduling/proposal";
+import { INITIAL_DESCRIPTION, qualitiesFromDescription, roleQualities, scoringRequirements, type Quality } from "../sample-startup/model";
 import type { ArtifactLite, EvidenceLite } from "../student/profile-model";
 
 export const JANE = { name: "Jane Doe", email: SAMPLE_EMAILS.students } as const;
@@ -28,7 +29,7 @@ export const JANE_CARD = CANDIDATES[0];
 export const RESUME_SOURCE = "s3";
 /** The source names Jane's screens use, s1 to s4. */
 export const SOURCE_LABELS = INITIAL_SAMPLE.sources.slice(0, SOURCES.length);
-/** Everyone else Patron reads closely in the sample. None of them can answer an intro. */
+/** Everyone else Patron reads closely in the sample. */
 export const OTHER_STUDENTS = CANDIDATES.length - 1 + OTHERS.length;
 
 export const isJane = (candidate: Pick<SampleCandidate, "alias">) => candidate.alias === JANE_CARD.alias;
@@ -37,7 +38,6 @@ export const isJane = (candidate: Pick<SampleCandidate, "alias">) => candidate.a
 
 const SOURCE_OF = new Map(ARTIFACTS.map((a) => [a.id, a.sourceId]));
 const EVIDENCE_BY_ID = new Map(EVIDENCE.map((e) => [e.id, e]));
-const QUOTED = new Map(EVIDENCE.flatMap((e) => (e.quote ? [[e.quote, e.id] as const] : [])));
 const WORK_LABEL = new Map(NODES.map((n) => [n.id, n.label]));
 
 /** Sources that don't count right now: the ones Jane switched off, and the resume until she adds it. */
@@ -77,13 +77,8 @@ export function janeShown(state: SampleState): Shown {
  * still shown stay. null when none do.
  */
 export function janeCard(state: SampleState): SampleCandidate | null {
-  const shown = janeShown(state);
-  const why = JANE_CARD.why
-    .map((line) => ({ ...line, evidence: line.evidence.filter((e) => e.quote !== null && shown.evidence.has(QUOTED.get(e.quote) ?? "")) }))
-    .filter((line) => line.evidence.length > 0);
-  if (!why.length) return null;
-  const gaps = JANE_CARD.gaps.filter((gap) => !/endowment/i.test(gap) || shown.work.has("w3"));
-  return { ...JANE_CARD, headline: why.length === JANE_CARD.why.length ? JANE_CARD.headline : why[0].text, why, gaps };
+  const card = candidateCard({ excludedSources: janeOff(state), excludedWork: state.excludedWork });
+  return card?.why.length ? card : null;
 }
 
 /** The work a founder can open after a yes, in the order the profile lists it. */
@@ -173,8 +168,8 @@ export function resumeImpact(state: SampleState): ResumeImpact {
     const changes = a && b
       ? b.levels.flatMap((l) => {
         const from = a.levels.find((x) => x.requirementId === l.requirementId)?.level ?? 0;
-        const requirement = REQUIREMENTS.find((r) => r.id === l.requirementId)?.text ?? l.requirementId;
-        return from === l.level ? [] : [{ requirement, from, to: l.level }];
+        const requirement = roleQualities(role).find((q) => q.id === l.requirementId && q.priority !== "not_required")?.text;
+        return !requirement || from === l.level ? [] : [{ requirement, from, to: l.level }];
       })
       : [];
     return { title: role.title, joined: !a && !!b, left: !!a && !b, changes };
@@ -186,7 +181,7 @@ export function resumeImpact(state: SampleState): ResumeImpact {
 
 export const requirementsFor = (edits: SampleEdits): Requirement[] => REQUIREMENTS.map((r) => ({ ...r, ...edits[r.id] }));
 export const isSampleRole = (role: Pick<SampleRoleState, "id">) => role.id === SAMPLE_ROLE_ID;
-export const isEditedRole = (role: SampleRoleState) => Object.keys(role.edits).length > 0;
+export const isEditedRole = (role: SampleRoleState) => role.qualities !== undefined || Object.keys(role.edits).length > 0;
 export const draftCount = (state: SampleState) => state.roles.filter((r) => !isSampleRole(r)).length;
 
 export function roleOf(state: SampleState, id: string | null | undefined): SampleRoleState | undefined {
@@ -223,7 +218,30 @@ export function editRequirement(state: SampleState, roleId: string, requirementI
 }
 
 export function resetRequirements(state: SampleState, roleId: string): SampleState {
-  return withRole(state, roleId, (role) => (isEditedRole(role) ? { ...role, edits: {} } : role));
+  return withRole(state, roleId, (role) => {
+    if (!isEditedRole(role)) return role;
+    const reset = { ...role, edits: {} };
+    delete reset.qualities;
+    delete reset.description;
+    return reset;
+  });
+}
+
+export function saveRoleDescription(state: SampleState, roleId: string, name: string, text: string): SampleState {
+  const title = name.trim().slice(0, SAMPLE_TITLE_MAX);
+  const description = text.trim().slice(0, SAMPLE_TEXT_MAX);
+  if (!title || !description) return state;
+  return withRole(state, roleId, (role) => {
+    if (description === (role.description ?? INITIAL_DESCRIPTION)) return { ...role, title };
+    const qualities = qualitiesFromDescription(description, roleQualities(role));
+    return { ...role, title, description, qualities, edits: {}, reviewed: role.searched };
+  });
+}
+
+export function setQualities(state: SampleState, roleId: string, qualities: Quality[]): SampleState {
+  return withRole(state, roleId, (role) => ({
+    ...role, description: role.description ?? INITIAL_DESCRIPTION, qualities, edits: {}, reviewed: role.searched,
+  }));
 }
 
 export function setRoleType(state: SampleState, roleId: string, roleType: SampleRoleType): SampleState {
@@ -258,7 +276,10 @@ export function searchRole(state: SampleState, roleId: string): SampleState {
 
 /** What the shared search needs about Jane and one role. */
 export function matchOptions(state: SampleState, role: SampleRoleState): MatchOptions {
+  const qualities = roleQualities(role);
   return {
+    requirements: scoringRequirements(qualities),
+    requiredIds: qualities.filter((q) => q.priority === "required").map((q) => q.id),
     published: state.published,
     excludedSources: janeOff(state),
     excludedWork: state.excludedWork,
@@ -271,7 +292,14 @@ export function matchOptions(state: SampleState, role: SampleRoleState): MatchOp
 
 /** The role's shortlist now. null until the role has been searched. */
 export function searchOf(state: SampleState, role: SampleRoleState) {
-  return role.searched ? matchDemo(matchOptions(state, role)) : null;
+  if (!role.searched) return null;
+  const options = matchOptions(state, role);
+  const result = matchDemo(options);
+  if (!result.requirements.length) return { ...result, shortfall: "Choose at least one quality to see matches." };
+  if (result.shortfall && options.requiredIds?.length) {
+    return { ...result, shortfall: "A required quality needs at least some evidence. A must have needs solid evidence." };
+  }
+  return result;
 }
 
 export function janeListed(state: SampleState, role: SampleRoleState): boolean {
@@ -332,64 +360,102 @@ export function setNote(state: SampleState, on: boolean): SampleState {
 
 /* ---------- intros ---------- */
 
-export function introOf(state: SampleState, roleId: string): SampleIntroStatus {
-  return Object.hasOwn(state.intros, roleId) ? state.intros[roleId] : "idle";
+export function candidateAlias(id: string): string {
+  return CANDIDATES.find((person) => person.id === id)?.alias ?? "Candidate D";
 }
 
-/** A founder can ask once per role, after a search, while Candidate A is on that shortlist and published. */
-export function canRequest(state: SampleState, roleId: string): boolean {
+/** The original candidate links still open the sample role. Draft links also carry the role they belong to. */
+export function candidateLink(roleId: string, candidateId?: string): string {
+  const target = roleId === SAMPLE_ROLE_ID ? candidateId : [roleId, candidateId].filter(Boolean).join(".");
+  return target ? `&candidate=${encodeURIComponent(target)}` : "";
+}
+
+export function sampleTarget(value?: string) {
+  const parts = typeof value === "string" ? value.split(".") : [];
+  const draft = /^draft-\d{1,6}$/.test(parts[0]);
+  const roleId = draft ? parts[0] : SAMPLE_ROLE_ID;
+  const candidateId = SAMPLE_CANDIDATES.find((id) => id === parts[draft ? 1 : 0]);
+  return { roleId, candidateId };
+}
+
+export function introOf(state: SampleState, roleId: string, candidateId = "c1"): SampleIntroStatus {
+  const key = decisionKey(roleId, candidateId);
+  return Object.hasOwn(state.intros, key) ? state.intros[key] : "idle";
+}
+
+function listed(state: SampleState, roleId: string, candidateId: string): boolean {
   const role = roleOf(state, roleId);
-  return Boolean(role?.searched) && introOf(state, roleId) === "idle" && state.published && janeListed(state, role!);
+  return !!role && !!searchOf(state, role)?.shortlist.some((card) => card.id === candidateId);
 }
 
-const moved = (state: SampleState, roleId: string, status: SampleIntroMove): SampleState => ({
-  ...state,
-  intros: { ...state.intros, [roleId]: status },
-  events: [...state.events, { roleId, status }].slice(-SAMPLE_EVENTS_MAX),
-});
-
-export function requestIntro(state: SampleState, roleId: string): SampleState {
-  return canRequest(state, roleId) ? moved(state, roleId, "requested") : state;
+export function canRequest(state: SampleState, roleId: string, candidateId = "c1"): boolean {
+  return introOf(state, roleId, candidateId) === "idle" && listed(state, roleId, candidateId);
 }
 
-/** Jane can decline any open request. She can approve only while published, since approving shares her profile. */
-export function canApprove(state: SampleState, roleId: string): boolean {
-  return introOf(state, roleId) === "requested" && state.published;
+function moved(state: SampleState, roleId: string, candidateId: string, status: SampleIntroMove): SampleState {
+  return {
+    ...state,
+    intros: { ...state.intros, [decisionKey(roleId, candidateId)]: status },
+    events: [...state.events, { roleId, candidateId, status }].slice(-SAMPLE_EVENTS_MAX),
+  };
 }
 
-export function answerIntro(state: SampleState, roleId: string, answer: "approved" | "declined"): SampleState {
-  if (introOf(state, roleId) !== "requested") return state;
-  if (answer === "approved" && !canApprove(state, roleId)) return state;
-  return moved(state, roleId, answer);
+/** A private verdict neither asks for an intro nor changes another candidate's status. */
+export function giveVerdict(state: SampleState, roleId: string, candidateId: string, verdict: "interview" | "pass"): SampleState {
+  if (!canRequest(state, roleId, candidateId)) return state;
+  return { ...state, decisions: { ...state.decisions, [decisionKey(roleId, candidateId)]: { verdict } } };
 }
 
-/**
- * What the founder's side may show for one role's intro.
- * - nothing: no request was made.
- * - anonymous: asked and waiting. No name.
- * - revealed: approved, and Jane is still published. The only state with a name.
- * - declined: she said no. No name and no reason.
- * - unavailable: she unpublished, so nothing about her shows, approved or not.
- */
+export function requestIntro(state: SampleState, roleId: string, candidateId = "c1"): SampleState {
+  const next = giveVerdict(state, roleId, candidateId, "interview");
+  return next === state ? state : moved(next, roleId, candidateId, "requested");
+}
+
+export function canApprove(state: SampleState, roleId: string, candidateId = "c1"): boolean {
+  return introOf(state, roleId, candidateId) === "requested" && (candidateId !== "c1" || state.published);
+}
+
+export function answerIntro(state: SampleState, roleId: string, answer: "approved" | "declined", candidateId = "c1"): SampleState {
+  if (introOf(state, roleId, candidateId) !== "requested") return state;
+  if (answer === "approved" && !canApprove(state, roleId, candidateId)) return state;
+  return moved(state, roleId, candidateId, answer);
+}
+
 export type FounderSees = "nothing" | "anonymous" | "revealed" | "declined" | "unavailable";
 
-export function founderSees(state: SampleState, roleId: string): FounderSees {
-  const status = introOf(state, roleId);
+export function founderSees(state: SampleState, roleId: string, candidateId = "c1"): FounderSees {
+  const status = introOf(state, roleId, candidateId);
   if (status === "idle") return "nothing";
   if (status === "declined") return "declined";
-  if (!state.published) return "unavailable";
+  if (candidateId === "c1" && !state.published) return "unavailable";
   return status === "approved" ? "revealed" : "anonymous";
 }
 
-/** Every role with an intro, the ones waiting on Jane first and then the most recent. */
-export function introRoles(state: SampleState): Array<{ role: SampleRoleState; status: SampleIntroMove }> {
-  const last = new Map(state.events.map((e, i) => [e.roleId, i]));
-  return state.roles
-    .flatMap((role) => {
-      const status = introOf(state, role.id);
-      return status === "idle" ? [] : [{ role, status }];
-    })
-    .sort((a, b) => Number(b.status === "requested") - Number(a.status === "requested") || (last.get(b.role.id) ?? 0) - (last.get(a.role.id) ?? 0));
+export function proposeTime(state: SampleState, roleId: string, candidateId: string, proposal: InterviewProposal, now = Date.now()): SampleState {
+  if (founderSees(state, roleId, candidateId) !== "revealed") return state;
+  const key = decisionKey(roleId, candidateId);
+  const schedule = readSchedule(proposal);
+  if (!schedule || schedule.status !== "proposed" || Date.parse(schedule.startsAt) <= now || state.decisions[key]?.schedule?.status === "accepted") return state;
+  return { ...state, decisions: { ...state.decisions, [key]: { ...state.decisions[key], schedule } } };
+}
+
+export function acceptTime(state: SampleState, roleId: string, candidateId: string, startsAt: string, now = Date.now()): SampleState {
+  if (founderSees(state, roleId, candidateId) !== "revealed") return state;
+  const key = decisionKey(roleId, candidateId);
+  const decision = state.decisions[key];
+  const schedule = decision?.schedule;
+  if (!schedule || schedule.status !== "proposed" || schedule.startsAt !== startsAt || Date.parse(startsAt) <= now) return state;
+  return { ...state, decisions: { ...state.decisions, [key]: { ...decision, schedule: { ...schedule, status: "accepted" } } } };
+}
+
+/** The student's inbox filters to one candidate. Founders see all requests, with pending requests first. */
+export function introRoles(state: SampleState, filter?: string) {
+  const last = new Map(state.events.map((e, i) => [decisionKey(e.roleId, e.candidateId), i]));
+  return state.roles.flatMap((role) => SAMPLE_CANDIDATES.flatMap((candidateId) => {
+    if (filter && candidateId !== filter) return [];
+    const status = introOf(state, role.id, candidateId);
+    return status === "idle" ? [] : [{ role, candidateId, status, key: decisionKey(role.id, candidateId) }];
+  })).sort((a, b) => Number(b.status === "requested") - Number(a.status === "requested") || (last.get(b.key) ?? 0) - (last.get(a.key) ?? 0));
 }
 
 /* ---------- the career office ---------- */
@@ -407,6 +473,7 @@ export interface OcsFigures {
   shortlisted: number;
   requested: number;
   approved: number;
+  scheduled: number;
   /** Newest first. A line names the startup and the role, never a student. */
   activity: string[];
 }
@@ -421,9 +488,12 @@ export function ocsFigures(state: SampleState): OcsFigures {
   // Someone asked for was on that shortlist when the founder asked, so they still count once if they've since left it.
   const shortlisted = searched.reduce((sum, role) => {
     const listed = searchOf(state, role)?.shortlist ?? [];
-    return sum + listed.length + (introOf(state, role.id) !== "idle" && !listed.some(isJane) ? 1 : 0);
+    const people = new Set(listed.map((person) => person.id));
+    for (const id of SAMPLE_CANDIDATES) if (introOf(state, role.id, id) !== "idle") people.add(id);
+    return sum + people.size;
   }, 0);
-  const titles = new Map(state.roles.map((r) => [r.id, r.title]));
+  // Founder-entered titles can contain names. Only the role type goes to OCS.
+  const titles = new Map(state.roles.map((r) => [r.id, r.roleType === "internship" ? "internship" : "full-time"]));
   return {
     students: OTHER_STUDENTS + 1,
     published: OTHER_STUDENTS + (state.published ? 1 : 0),
@@ -431,6 +501,7 @@ export function ocsFigures(state: SampleState): OcsFigures {
     shortlisted,
     requested: statuses.length,
     approved: statuses.filter((s) => s === "approved").length,
+    scheduled: Object.values(state.decisions).filter((decision) => decision.schedule?.status === "accepted").length,
     activity: [...state.events].reverse().flatMap((e) => (titles.has(e.roleId) ? [ACTIVITY[e.status](titles.get(e.roleId)!)] : [])),
   };
 }

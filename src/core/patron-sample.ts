@@ -6,13 +6,12 @@
  * The rules the saved copy keeps:
  * - An intro starts idle. Nothing is requested until the startup asks.
  * - A request belongs to the role it was sent from, and a draft has none until it has been searched.
- * - A role is changed only through the requirement controls (must have or nice to have, and the weight) and its
- *   role type. Typed text is kept as context and never read.
- * - Older copies are read into this shape. What a visitor chose is kept, and what the old sample made up on its own
- *   (an intro already requested, free text requirements) is dropped.
+ * - A decision belongs to one candidate and role. A proposed time needs a separate student acceptance.
+ * - Older copies keep explicit replies, role edits and feedback. A prefilled request isn't a founder decision.
  *
  * This state is separate from the /demo pages and from anything signed in.
  */
+import type { InterviewProposal } from "@/components/scheduling/proposal";
 import type { PilotRole } from "./pilot-auth";
 
 export const SAMPLE_EMAILS: Record<PilotRole, string> = {
@@ -45,7 +44,17 @@ export const SAMPLE_TABS: Record<PilotRole, readonly string[]> = {
 
 /* ---------- the shape ---------- */
 
-export const SAMPLE_VERSION = 3;
+export const SAMPLE_VERSION = 4;
+export const SAMPLE_CANDIDATES = ["c1", "c2", "c3", "c4"] as const;
+export type SampleCandidateId = (typeof SAMPLE_CANDIDATES)[number];
+export type SamplePriority = "not_required" | "nice" | "required" | "must";
+export type SampleQuality = { id: string; text: string; priority: SamplePriority; weight: number };
+export type SampleDecision = { verdict?: "interview" | "pass"; schedule?: InterviewProposal };
+
+/** Candidate A keeps the original keys so version 3 saves and links still work. */
+export function decisionKey(roleId: string, candidateId = "c1"): string {
+  return candidateId === "c1" ? roleId : `${roleId}/${candidateId}`;
+}
 
 export type SampleIntroStatus = "idle" | "requested" | "approved" | "declined";
 /** A status an intro can move to. Idle is where it starts and is never stored. */
@@ -76,10 +85,13 @@ const EVENTS_MAX = 40;
 export interface SampleRoleState {
   id: string;
   title: string;
-  /** A draft's post as typed. Shown back as context and never turned into requirements. Empty for the sample role. */
+  /** Original draft post, kept for comparison with the editable sample description. */
   text: string;
   roleType: SampleRoleType;
-  /** Changes to the four requirements, by requirement id. */
+  /** Explicit edits to the description and priorities supersede the original four controls. */
+  description?: string;
+  qualities?: SampleQuality[];
+  /** Changes from the original four controls, by requirement id. */
   edits: SampleEdits;
   /** The founder said they checked the requirements. A draft can't be searched before this. */
   reviewed: boolean;
@@ -93,7 +105,7 @@ export interface SampleState {
   noteOn: boolean;
   /**
    * Source names in id order, s1 to s4. Older copies could add typed names after these. They are kept so a saved
-   * copy reads back the same, and they are never shown or read.
+   * copy reads back the same. They have no evidence attached.
    */
   sources: string[];
   /** Sources Jane switched off. */
@@ -104,10 +116,12 @@ export interface SampleState {
   resumeAdded: boolean;
   /** The sample role first, then drafts in the order they were saved. */
   roles: SampleRoleState[];
-  /** At most one request per role, by role id. A role with no entry is idle. */
+  /** Founder feedback and proposals are separate from the student's answer. */
+  decisions: Record<string, SampleDecision>;
+  /** At most one request per role and candidate. A missing entry is idle. */
   intros: Record<string, SampleIntroMove>;
   /** What happened to intros, oldest first. */
-  events: Array<{ roleId: string; status: SampleIntroMove }>;
+  events: Array<{ roleId: string; candidateId: string; status: SampleIntroMove }>;
   /** How many drafts have been saved, so a new draft never reuses an id. */
   drafts: number;
 }
@@ -141,6 +155,7 @@ export const INITIAL_SAMPLE: SampleState = {
   // Jane is open to internships, so the sample role starts as one and she can be read for it.
   roles: [sampleRoleState(roleTypeFor("Internship"))],
   intros: {},
+  decisions: {},
   events: [],
   drafts: 0,
 };
@@ -188,6 +203,42 @@ function title(value: unknown): string {
   return typeof value === "string" ? value.trim().slice(0, SAMPLE_TITLE_MAX) : "";
 }
 
+function readRoleEdits(value: Record<string, unknown>): Pick<SampleRoleState, "description" | "qualities"> {
+  const description = typeof value.description === "string" ? value.description.trim().slice(0, SAMPLE_TEXT_MAX) : "";
+  if (!description || !Array.isArray(value.qualities)) return {};
+  const qualities: SampleQuality[] = [];
+  for (const q of value.qualities.slice(0, 8)) {
+    if (!isRecord(q) || typeof q.id !== "string" || !/^(r[1-4]|custom-[a-z0-9-]{1,60}|legacy-r1)$/.test(q.id)) continue;
+    if (typeof q.text !== "string" || !q.text.trim() || qualities.some((item) => item.id === q.id)) continue;
+    if (q.priority !== "must" && q.priority !== "nice" && q.priority !== "required" && q.priority !== "not_required") continue;
+    if (q.weight !== 1 && q.weight !== 2 && q.weight !== 3) continue;
+    qualities.push({ id: q.id, text: q.text.slice(0, SAMPLE_TEXT_MAX), priority: q.priority, weight: q.weight });
+  }
+  return { description, qualities };
+}
+
+/** A bad date or time zone must never break either dashboard when the browser reloads. */
+export function readSchedule(value: unknown): InterviewProposal | undefined {
+  if (!isRecord(value) || typeof value.startsAt !== "string" || typeof value.timeZone !== "string") return;
+  if (value.status !== "proposed" && value.status !== "accepted") return;
+  try {
+    const startsAt = new Date(value.startsAt).toISOString();
+    new Intl.DateTimeFormat("en-US", { timeZone: value.timeZone });
+    return { startsAt, timeZone: value.timeZone, status: value.status };
+  } catch {
+    return;
+  }
+}
+
+function readDecision(value: unknown, intro?: SampleIntroMove): SampleDecision | undefined {
+  if (!isRecord(value)) return;
+  const decision: SampleDecision = {};
+  if (value.verdict === "interview" || value.verdict === "pass") decision.verdict = value.verdict;
+  const schedule = intro === "approved" ? readSchedule(value.schedule) : undefined;
+  if (schedule) decision.schedule = schedule;
+  return decision.verdict || schedule ? decision : undefined;
+}
+
 function readRole(value: unknown): SampleRoleState | null {
   if (!isRecord(value) || typeof value.id !== "string" || !/^draft-\d{1,6}$/.test(value.id)) return null;
   const name = title(value.title);
@@ -195,7 +246,7 @@ function readRole(value: unknown): SampleRoleState | null {
   if (!name || !text) return null;
   const edits = tidyEdits(value.edits);
   const reviewed = value.reviewed === true;
-  return { id: value.id, title: name, text, roleType: roleTypeOf(value.roleType), edits: hasMust(edits) ? edits : {}, reviewed, searched: reviewed && value.searched === true };
+  return { ...readRoleEdits(value), id: value.id, title: name, text, roleType: roleTypeOf(value.roleType), edits: hasMust(edits) ? edits : {}, reviewed, searched: reviewed && value.searched === true };
 }
 
 /** Source names and switches. Sources an older copy removed come back switched off, keeping their ids. */
@@ -219,8 +270,25 @@ function readSources(saved: Record<string, unknown>): Pick<SampleState, "sources
  */
 function readLegacy(saved: Record<string, unknown>): SampleState {
   const openTo = openToOf(saved.openTo);
-  const status = saved.intro === "approved" || saved.intro === "declined" ? saved.intro : null;
-  const role = sampleRoleState(roleTypeFor(openTo), title(saved.roleTitle) || SAMPLE_ROLE_TITLE);
+  const startup = isRecord(saved.startupEdits) ? saved.startupEdits : {};
+  const role = { ...sampleRoleState(roleTypeFor(openTo), title(saved.roleTitle) || SAMPLE_ROLE_TITLE), ...readRoleEdits(startup) };
+  const decisions: SampleState["decisions"] = {};
+  const intros: SampleState["intros"] = {};
+  const events: SampleState["events"] = [];
+  const previous = isRecord(startup.decisions) ? startup.decisions : {};
+  for (const candidateId of SAMPLE_CANDIDATES) {
+    const key = decisionKey(role.id, candidateId);
+    const decision = previous[candidateId];
+    const status = candidateId === "c1" ? saved.intro : isRecord(decision) ? decision.intro : undefined;
+    // The old sample always prefilled Candidate A. Other candidates only had requests after a click.
+    if (isMove(status) && (candidateId !== "c1" || status !== "requested")) {
+      intros[key] = status;
+      events.push({ roleId: role.id, candidateId, status: "requested" });
+      if (status !== "requested") events.push({ roleId: role.id, candidateId, status });
+    }
+    const kept = readDecision(decision, intros[key]);
+    if (kept) decisions[key] = kept;
+  }
   return {
     ...INITIAL_SAMPLE,
     ...readSources(saved),
@@ -230,8 +298,7 @@ function readLegacy(saved: Record<string, unknown>): SampleState {
     excludedWork: strings(saved.excludedWork),
     resumeAdded: true,
     roles: [role],
-    intros: status ? { [role.id]: status } : {},
-    events: status ? [{ roleId: role.id, status: "requested" }, { roleId: role.id, status }] : [],
+    intros, decisions, events,
   };
 }
 
@@ -247,14 +314,14 @@ export function parseSampleState(value: string | null | undefined): SampleState 
     return INITIAL_SAMPLE;
   }
   if (!isRecord(saved)) return INITIAL_SAMPLE;
-  if (saved.version !== SAMPLE_VERSION) return readLegacy(saved);
+  if (saved.version !== 3 && saved.version !== SAMPLE_VERSION) return readLegacy(saved);
 
   const openTo = openToOf(saved.openTo);
   const savedRoles: unknown[] = Array.isArray(saved.roles) ? saved.roles : [];
   const savedSample = savedRoles.find((r) => isRecord(r) && r.id === SAMPLE_ROLE_ID);
   const sampleEdits = isRecord(savedSample) ? tidyEdits(savedSample.edits) : {};
   const first = isRecord(savedSample)
-    ? sampleRoleState(roleTypeOf(savedSample.roleType), title(savedSample.title) || SAMPLE_ROLE_TITLE, hasMust(sampleEdits) ? sampleEdits : {})
+    ? { ...sampleRoleState(roleTypeOf(savedSample.roleType), title(savedSample.title) || SAMPLE_ROLE_TITLE, hasMust(sampleEdits) ? sampleEdits : {}), ...readRoleEdits(savedSample) }
     : sampleRoleState(roleTypeFor(openTo));
   const drafts: SampleRoleState[] = [];
   for (const item of savedRoles) {
@@ -266,14 +333,24 @@ export function parseSampleState(value: string | null | undefined): SampleState 
 
   const intros: Record<string, SampleIntroMove> = {};
   const savedIntros = isRecord(saved.intros) ? saved.intros : {};
-  for (const id of open) {
-    const status = Object.hasOwn(savedIntros, id) ? savedIntros[id] : null;
-    if (isMove(status)) intros[id] = status;
+  const decisions: SampleState["decisions"] = {};
+  const savedDecisions = isRecord(saved.decisions) ? saved.decisions : {};
+  for (const roleId of open) {
+    for (const candidateId of SAMPLE_CANDIDATES) {
+      const key = decisionKey(roleId, candidateId);
+      const status = savedIntros[key];
+      if (isMove(status)) intros[key] = status;
+      const decision = readDecision(savedDecisions[key], intros[key]);
+      if (decision) decisions[key] = decision;
+    }
   }
   const savedEvents: unknown[] = Array.isArray(saved.events) ? saved.events : [];
-  const events = savedEvents
-    .flatMap((e) => (isRecord(e) && typeof e.roleId === "string" && Object.hasOwn(intros, e.roleId) && isMove(e.status) ? [{ roleId: e.roleId, status: e.status }] : []))
-    .slice(-EVENTS_MAX);
+  const events = savedEvents.flatMap((event) => {
+    if (!isRecord(event) || typeof event.roleId !== "string" || !open.has(event.roleId) || !isMove(event.status)) return [];
+    const candidateId = saved.version === 3 ? "c1" : SAMPLE_CANDIDATES.find((id) => id === event.candidateId);
+    if (!candidateId || !Object.hasOwn(intros, decisionKey(event.roleId, candidateId))) return [];
+    return [{ roleId: event.roleId, candidateId, status: event.status }];
+  }).slice(-EVENTS_MAX);
   const highest = Math.max(0, ...drafts.map((d) => Number(d.id.slice("draft-".length))));
   const counted = typeof saved.drafts === "number" && Number.isInteger(saved.drafts) && saved.drafts >= 0 && saved.drafts < 1_000_000 ? saved.drafts : 0;
 
@@ -286,6 +363,7 @@ export function parseSampleState(value: string | null | undefined): SampleState 
     excludedWork: strings(saved.excludedWork),
     resumeAdded: saved.resumeAdded === true,
     roles,
+    decisions,
     intros,
     events,
     drafts: Math.max(counted, highest),

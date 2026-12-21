@@ -1,21 +1,24 @@
-import type { InterviewProposal } from "@/components/scheduling/proposal";
+import type { SamplePriority, SampleQuality, SampleRoleState } from "@/core/patron-sample";
 import type { Requirement } from "@/core/types";
 import { runSample } from "@/components/home/walkthrough";
 import { CANDIDATES, POST_LINES, REQUIREMENTS } from "@/components/home/sample";
 
-export type Priority = "not_required" | "nice" | "required" | "must";
-export type Quality = { id: string; text: string; priority: Priority; weight: number };
-export type CandidateDecision = { verdict?: "interview" | "pass"; intro?: "requested" | "approved" | "declined"; schedule?: InterviewProposal };
-export type StartupEdits = {
-  description: string;
-  qualities: Quality[];
-  decisions: Record<string, CandidateDecision>;
-};
+export type Priority = SamplePriority;
+export type Quality = SampleQuality;
 
 export const INITIAL_DESCRIPTION = POST_LINES.slice(0, 4).map((line) => line.text).join("\n");
 export const INITIAL_QUALITIES: Quality[] = REQUIREMENTS.map((r) => ({
   id: r.id, text: r.text, priority: r.kind === "must" ? "must" : "nice", weight: r.weight,
 }));
+
+/** One set of controls for both the role page and What Patron learned, including older saved edits. */
+export function roleQualities(role: SampleRoleState): Quality[] {
+  if (role.qualities) return restoreRecordedQualities(role.qualities);
+  return INITIAL_QUALITIES.map((q) => {
+    const edit = role.edits[q.id];
+    return edit ? { ...q, priority: edit.kind ?? q.priority, weight: edit.weight ?? q.weight } : q;
+  });
+}
 
 /** A deletion can weaken an existing quality while keeping its recorded evidence.
  * New words, reordered words and changes involving negation need a new ID. */
