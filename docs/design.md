@@ -87,7 +87,7 @@ This covers the film hero on `/demo`. Felix found saturated blue buttons on the 
 - The film's shade keeps its three gradients and takes `#0e131a`. The lift on the blacks is `#1c2633` at 24 percent. The grade on the footage, its brightness, saturation and blur are the same as before.
 - The glass casts `#06080a` at 60 percent, and white words on the film cast it at 40 percent. The ivory line inside the top of the glass stays.
 - In the four steps, a finished step has a mineral ring at 78 percent and a full mineral icon, and the rail drawn down from it is mineral at 78 percent. A waiting step has a mineral ring at 34 percent and an icon at 70 percent. Only the step lit right now is copper, so the picture ends with copper on the last step alone. With reduced motion it opens that way.
-- On a phone the picture sits on paper. There a finished step is slate and the lit step is the paper's copper, which both read well on paper.
+- Below 640px the student stays in frame above the headline. The campus shot stays sharp, with the same crop on the still for reduced motion. The student and hiring links share one row. The short walkthrough, Yale OCS and recorded runs are just below the film on paper. There a finished step is slate and the current step is copper.
 
 ### Mineral Paper below the film
 
@@ -96,7 +96,7 @@ The light bands use the same colours as the dashboards in `src/app/globals.css`.
 To check it, open `/demo` and scroll from the hero to the end. Do it again at phone width, and once more with reduced motion on, where the film holds on its still.
 
 - There is no navy on the page. Look at the top bar over the film, the glass panel, the two doors, both dark bands and the ground under the last one.
-- There is no blue strip behind the top bar. On a narrow phone the bar wraps to two rows and the page's ground shows behind the top row, so that ground is the charcoal too.
+- There is no blue strip behind the top bar. The phone bar has the Patron mark and Sign in on one row. It darkens as the headline scrolls under it. In a demo dashboard the role links and the account switch share a second row, even with an intro pending.
 - Nothing flashes blue when one scene gives way to the next. The film panel's own ground is the charcoal, so a frame that arrives late shows charcoal.
 - The bar takes the tone of the ground under it in the same frame, with no fade on its labels.
 - The white headline, the line under it and the three links stay readable over the brightest frames, like the sky in the campus shot.

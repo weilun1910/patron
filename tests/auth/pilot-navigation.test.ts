@@ -10,6 +10,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
+  path: "/",
   session: { email: "student@yale.edu", role: "students" as "students" | "startups" | "ocs", subjectId: null as string | null },
   student: { id: "stu_test", name: "Alex Example", email: "student@yale.edu", classYear: 2027, major: "History", isSample: false, photoKey: null },
   startup: { id: "su_test", name: "Acme", domain: "acme.co", logo: null, isSample: false, sampleOf: null },
@@ -23,7 +24,8 @@ vi.mock("next/navigation", () => ({
   notFound: () => {
     throw new Error("NOT_FOUND");
   },
-  usePathname: () => "/",
+  usePathname: () => state.path,
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: () => {}, refresh: () => {} }),
 }));
 vi.mock("@/server/pilot-auth", () => ({
@@ -57,7 +59,8 @@ vi.mock("@/server/ownership", () => ({
 }));
 
 import Home from "../../src/app/page";
-import { HeroFilm } from "../../src/components/home/hero-film";
+import { DemoHeader } from "../../src/components/demo-header";
+import { HeroFilm, HeroPicture } from "../../src/components/home/hero-film";
 import { PilotLogin } from "../../src/components/pilot-login";
 import NewStudent from "../../src/app/student/new/page";
 import NewStartup from "../../src/app/startup/new/page";
@@ -98,6 +101,7 @@ function scan(node: unknown, found: Found = { hrefs: [], text: [], eyebrows: 0 }
 }
 
 beforeEach(() => {
+  state.path = "/";
   state.session = { email: "student@yale.edu", role: "students", subjectId: null };
 });
 
@@ -113,6 +117,22 @@ describe("public entry points", () => {
     }
     expect(film).toContain('href="#how"');
     expect(film).toContain('href="#runs"');
+  });
+
+  it("keeps all three secondary links beside the walkthrough on phones", () => {
+    const picture = renderToStaticMarkup(createElement(HeroPicture));
+    for (const href of ["#how", "/demo/ocs", "#runs"]) expect(picture).toContain(`href="${href}"`);
+  });
+
+  it.each(["student", "startup", "ocs"])("links from the %s demo to the other roles, demo home and sign-in", (role) => {
+    state.path = `/demo/${role}`;
+    const header = renderToStaticMarkup(createElement(DemoHeader));
+    for (const href of ["/", "/demo", "/demo/student?person=maya", "/demo/startup?person=maya", "/demo/ocs?person=maya"]) {
+      expect(header).toContain(`href="${href}"`);
+    }
+    if (role === "student") expect(header).toContain('aria-label="Viewing as Maya Ferreira"');
+    else expect(header).not.toContain("Maya Ferreira");
+    if (role === "startup") expect(header).toContain('aria-label="Viewing as Patron"');
   });
 
   it.each(["students", "startups", "ocs"] as const)("keeps the separate %s sample available", (role) => {

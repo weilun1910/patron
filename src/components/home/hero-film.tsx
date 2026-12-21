@@ -4,8 +4,8 @@
  * The top of the homepage, with a film behind it. The words and the two doors are the ones the first hero had
  * (hero.tsx).
  *
- * The film runs edge to edge behind the whole hero and up under the top bar, dark and out of focus. It is there for
- * atmosphere: the headline, the two doors and the picture beside them are what the eye should land on. The picture
+ * The film runs edge to edge behind the whole hero and up under the top bar. On phones the campus shot stays
+ * sharp above the words, and the picture sits just below the film with the secondary links. The picture
  * is the whole loop in four steps, from a student linking their work to their name going through. The words are
  * white on the film, and the top bar, the doors and the picture are one family of smoked glass.
  *
@@ -49,33 +49,38 @@ export function HeroFilm(film: FilmProps) {
           <div className={cx(TWO, "hv2-full-two items-stretch gap-y-10")}>
             <div className="flex flex-col lg:justify-between">
               <div>
-                <h1 className="hv2-headline hv2-full-in hv2-full-lift hv2-on-film text-balance font-serif text-paper">Get hired for the work you’ve already done.</h1>
-                <p className="hv2-full-in hv2-on-film mt-4 max-w-[46ch] text-pretty text-body font-normal leading-relaxed text-paper/90 [--i:1] sm:mt-6 sm:text-heading sm:leading-[1.65] lg:max-w-[52ch]">
+                <h1 className="hv2-headline hv2-full-in hv2-full-lift hv2-on-film text-balance font-serif text-paper">
+                  Get hired for the <span className="block sm:inline">work you’ve</span> already done.
+                </h1>
+                <p className="hv2-full-in hv2-on-film mt-4 text-pretty text-base leading-[1.48] text-paper/95 [--i:1] sm:hidden">
+                  Yale students meet early-stage tech startups through their work. You decide who sees your name.
+                </p>
+                <p className="hv2-full-in hv2-on-film hidden sm:block mt-4 max-w-[46ch] text-pretty text-body font-normal leading-relaxed text-paper/90 [--i:1] sm:mt-6 sm:text-heading sm:leading-[1.65] lg:max-w-[52ch]">
                   Patron matches Yale juniors and seniors with early-stage tech startups, for engineering, product, design, growth and operations roles. A founder sees evidence from your real work before they see your name, and you decide whether they ever get it.
                 </p>
               </div>
               <div className="hv2-full-in mt-6 max-w-[560px] [--i:2] sm:mt-8 lg:max-w-none">
-                <p className="hv2-on-film mb-3 text-small font-medium text-paper/90">Try the demo without an account.</p>
-                <nav aria-label="Try the demo" className="grid gap-3 sm:grid-cols-2">
+                <p className="hv2-on-film mb-3 hidden sm:block text-small font-medium text-paper/90">Try the demo without an account.</p>
+                <nav aria-label="Try the demo without an account" className="grid grid-cols-2 gap-2.5 sm:gap-3">
                   <Door href={demoEntry.setup} title="I’m a student" icon={IconPerson} line="Set up Maya’s sample profile and choose which work startups can see." className="hv2-glass-door" />
                   <Door href={demoEntry.shortlist} title="I’m hiring" icon={IconBuilding} line="Review a tech startup’s shortlist, see how each student’s work fits the role and ask for an intro." className="hv2-glass-door" />
                 </nav>
               </div>
-              <div className="hv2-full-in mt-5 grid grid-cols-1 gap-x-5 gap-y-1 self-start [--i:3] min-[480px]:grid-cols-2 sm:mt-7">
-                <Link href={demoEntry.work} className="hv2-on-film inline-flex min-h-9 items-center gap-1 text-small font-medium text-paper underline decoration-paper/45 underline-offset-[3px] hover:decoration-paper">
+              <div className="hv2-full-in mt-3 grid grid-cols-1 justify-items-center gap-x-5 gap-y-1 [--i:3] sm:mt-7 sm:grid-cols-2 sm:justify-items-start sm:self-start">
+                <Link href={demoEntry.work} className="hv2-on-film inline-flex min-h-11 items-center gap-1.5 text-[14px] font-medium text-ink-2 decoration-paper/45 underline-offset-[3px] hover:underline hover:decoration-paper sm:min-h-9 sm:gap-1 sm:text-small sm:text-paper sm:underline">
                   Open Maya’s sample profile
                   <IconArrowRight className="size-3.5" />
                 </Link>
-                <Link href={demoEntry.ocs} className="hv2-on-film inline-flex min-h-9 items-center gap-1 text-small font-medium text-paper underline decoration-paper/45 underline-offset-[3px] hover:decoration-paper">
+                <Link href={demoEntry.ocs} className="hv2-on-film hidden sm:inline-flex min-h-9 items-center gap-1 text-small font-medium text-paper underline decoration-paper/45 underline-offset-[3px] hover:decoration-paper">
                   Yale career office dashboard
                   <IconArrowRight className="size-3.5" />
                 </Link>
-                <a href="#how" className="hv2-on-film inline-flex min-h-9 items-center gap-1 text-small font-medium text-paper underline decoration-paper/45 underline-offset-[3px] hover:decoration-paper">
+                <a href="#how" className="hv2-on-film hidden sm:inline-flex min-h-9 items-center gap-1 text-small font-medium text-paper underline decoration-paper/45 underline-offset-[3px] hover:decoration-paper">
                   See how it works, step by step
                   <IconArrowRight className="size-3.5 rotate-90" />
                 </a>
                 {/* Straight to the recorded runs, which sit many screens down. The band carries the id (home-page.tsx). */}
-                <a href="#runs" className="hv2-on-film inline-flex min-h-9 items-center gap-1 text-small font-medium text-paper underline decoration-paper/45 underline-offset-[3px] hover:decoration-paper">
+                <a href="#runs" className="hv2-on-film hidden sm:inline-flex min-h-9 items-center gap-1 text-small font-medium text-paper underline decoration-paper/45 underline-offset-[3px] hover:decoration-paper">
                   Watch a real run
                   <IconPlay className="size-3.5" />
                 </a>
@@ -100,6 +105,14 @@ export function HeroPicture({ className }: { className?: string }) {
   const seen = useSeen(ref);
   return (
     <div ref={ref} className={className}>
+      <nav aria-label="More about Patron" className="flex flex-wrap items-center justify-between gap-x-3 border-b border-hairline py-2 text-small font-medium text-ember sm:hidden">
+        <a href="#how" className="inline-flex min-h-11 items-center hover:underline">How it works</a>
+        <Link href={demoEntry.ocs} className="inline-flex min-h-11 items-center hover:underline">Yale OCS</Link>
+        <a href="#runs" className="inline-flex min-h-11 items-center hover:underline">Watch a run</a>
+      </nav>
+      <p className="mb-6 mt-7 text-pretty text-body text-ink-2 sm:hidden">
+        Try the demo without an account. Patron matches Yale juniors and seniors with engineering, product, design, growth and operations roles.
+      </p>
       <Picture active={seen} />
     </div>
   );
