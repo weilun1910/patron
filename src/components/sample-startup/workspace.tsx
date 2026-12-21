@@ -9,13 +9,14 @@ import { IconArrowRight } from "@/components/icons";
 import { Button, LEVEL_WORD, LevelBar, TextArea, TextInput } from "@/components/ui";
 import type { FitLevel } from "@/core/types";
 import { QualityControls } from "./quality-controls";
-import { INITIAL_DESCRIPTION, INITIAL_QUALITIES, qualitiesFromDescription, scoringRequirements, startupShortlist, type StartupEdits } from "./model";
+import { INITIAL_DESCRIPTION, INITIAL_QUALITIES, qualitiesFromDescription, restoreRecordedQualities, scoringRequirements, startupShortlist, type StartupEdits } from "./model";
 
 export type DashboardState = SampleState & { startupEdits?: StartupEdits };
 
 export function startupEdits(state: DashboardState): StartupEdits {
   if (state.startupEdits) return {
     ...state.startupEdits,
+    qualities: restoreRecordedQualities(state.startupEdits.qualities),
     decisions: { ...state.startupEdits.decisions, c1: { ...state.startupEdits.decisions.c1, intro: state.intro } },
   };
   const qualities = INITIAL_QUALITIES.map((q) => q.id === "r1" && state.requirement !== INITIAL_QUALITIES[0].text

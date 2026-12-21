@@ -1,12 +1,33 @@
 import { describe, expect, it } from "vitest";
-import { INITIAL_DESCRIPTION, INITIAL_QUALITIES, qualitiesFromDescription, scoringRequirements, startupShortlist } from "@/components/sample-startup/model";
-import { CANDIDATES, REQUIREMENTS } from "@/components/home/sample";
+import { INITIAL_DESCRIPTION, INITIAL_QUALITIES, qualitiesFromDescription, restoreRecordedQualities, scoringRequirements, startupShortlist } from "@/components/sample-startup/model";
+import { CANDIDATES, POST_LINES, REQUIREMENTS } from "@/components/home/sample";
 import { rankAndSelect, scoreJudgement } from "@/match/score";
 import { runSample } from "@/components/home/walkthrough";
 
 describe("sample startup qualities", () => {
   it("keeps the original evidence ids when the role description is unchanged", () => {
     expect(qualitiesFromDescription(INITIAL_DESCRIPTION, INITIAL_QUALITIES)).toEqual(INITIAL_QUALITIES);
+  });
+  it("keeps the shortlist when the first description line is shortened", () => {
+    const lines = POST_LINES.slice(0, 4).map((p) => p.text);
+    lines[0] = "Ship production features in TypeScript";
+    const next = qualitiesFromDescription(lines.join("\n"), INITIAL_QUALITIES);
+    expect(next[0]).toMatchObject({ id: "r1", text: lines[0], priority: "must", weight: 3 });
+    expect(startupShortlist(next)).toEqual(startupShortlist(INITIAL_QUALITIES));
+    expect(qualitiesFromDescription(lines.join("\n"), next)).toEqual(next);
+  });
+  it("keeps the evidence when the beginning of a quality is deleted", () => {
+    const lines = POST_LINES.slice(0, 4).map((p) => p.text);
+    lines[0] = "in TypeScript and React, from first sketch to release";
+    const next = qualitiesFromDescription(lines.join("\n"), INITIAL_QUALITIES);
+    expect(next[0].id).toBe("r1");
+    expect(startupShortlist(next).length).toBeGreaterThan(0);
+  });
+  it("restores a shortened quality already saved in the browser", () => {
+    const old = [{ id: "custom-old", text: "Ship production features in TypeScript", priority: "must" as const, weight: 3 }, ...INITIAL_QUALITIES.slice(1)];
+    const restored = restoreRecordedQualities(old);
+    expect(restored[0].id).toBe("r1");
+    expect(startupShortlist(restored)).toEqual(startupShortlist(INITIAL_QUALITIES));
   });
   it("does not attach old evidence to a rewritten quality", () => {
     const next = qualitiesFromDescription(`Has operated a database.\n${REQUIREMENTS[0].text}`, INITIAL_QUALITIES);
