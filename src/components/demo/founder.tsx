@@ -13,6 +13,7 @@ import { wantsLine } from "@/core/activities";
 import { WorkChoices } from "./choices";
 import { pinnedLines, sharedWork } from "./fit";
 import { Schedule } from "./schedule";
+import { DemoGuide, Feedback } from "./conversation";
 import { IconDashedCircle, IconEyeOff, IconMail } from "../icons";
 import { Well } from "../kit";
 import { InfoTip } from "../kit/info-tip";
@@ -244,11 +245,21 @@ function Shortlist({ state, role, search, shown, person, act, onPutBack }: { sta
           {why ? `${why} ` : null}So Patron sends no one, and it doesn&apos;t fill the list with the nearest misses.
         </p>
       )}
+      {sees === "nothing" && !shown.some((c) => c.id === MAYA_CARD.id) && (
+        <p className="my-3 text-small text-ink-2">
+          The sample student isn’t on this shortlist. To try an intro, <TextLink href={demoHref("student", "work", "maya")}>check the sample profile</TextLink> or change the role requirements.
+        </p>
+      )}
       {candidate && search.shortfall ? (
         <StatusLine as="p" className="mt-3 px-3 py-2 text-small">
           {search.shortfall}
         </StatusLine>
       ) : null}
+      {offList && (
+        <p className="my-3 text-small text-ink-2">
+          You have an intro on this role from an earlier search. <TextLink href={demoHref("startup", "intros", person, role.id)}>Open intros</TextLink>
+        </p>
+      )}
       {candidate ? (
         <>
           <CandidateTabs ids={ids} candidates={shown} selected={candidate.id} onSelect={setPicked} />
@@ -262,11 +273,6 @@ function Shortlist({ state, role, search, shown, person, act, onPutBack }: { sta
             Put the requirements back
           </Button>
         </div>
-      ) : null}
-      {offList ? (
-        <p className="mt-4 text-small text-ink-2">
-          You have an intro on this role from an earlier search. <TextLink href={demoHref("startup", "intros", person, role.id)}>Open intros</TextLink>
-        </p>
       ) : null}
     </div>
   );
@@ -321,8 +327,8 @@ function Detail({ candidate: given, requirements, state, role, person, act }: { 
   // Only Candidate A after a yes for this role keeps the full card. Everyone else, D included, gets the written one.
   const candidate = open ? given : founderCard(given);
   const shared = asked ? sharedWork(state.fit.activities, role) : [];
-  const pins = asked && state.fit.pins.length
-    ? pinnedLines(state.fit.pins, mayaVisible(state.off.maya, state.excluded.maya), open) : [];
+  const visible = asked && (open || state.fit.pins.length) ? mayaVisible(state.off.maya, state.excluded.maya) : null;
+  const pins = visible ? pinnedLines(state.fit.pins, visible, open) : [];
   return (
     <>
       <div className="flex items-center justify-between gap-3">
@@ -341,6 +347,7 @@ function Detail({ candidate: given, requirements, state, role, person, act }: { 
       <div className="mt-3">
         {asked ? <Ask sees={sees} state={state} role={role} person={person} act={act} /> : <p className="text-label text-ink-3">This profile is here for comparison. You can request an intro with Candidate A when they’re on the shortlist.</p>}
       </div>
+      {open && visible && <DemoGuide state={state} roleId={role.id} visible={visible} />}
       {open && <p className="mt-2 max-w-[62ch] font-medium text-ink">{candidate.headline}</p>}
       {shared.length > 0 && <p className="mt-2 text-small text-moss-ink">{wantsLine(shared)}</p>}
       {pins.length > 0 && (
@@ -393,6 +400,7 @@ function Detail({ candidate: given, requirements, state, role, person, act }: { 
           </ul>
         </>
       ) : null}
+      <Feedback state={state} roleId={role.id} candidate={candidate} act={act} />
     </>
   );
 }
@@ -640,6 +648,7 @@ function IntroCard({ state, act, sees, role, visible, person, mark }: { state: D
           </div>
           <Contact />
           <Schedule state={state} role={role} side="startup" act={act} />
+          <DemoGuide state={state} roleId={role.id} visible={visible} />
           <p className="mt-4 max-w-[62ch] font-medium text-ink">{visible.headline}</p>
           {visible.reasons.length ? (
             <>

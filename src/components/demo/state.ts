@@ -22,6 +22,7 @@ import type { DemoPerson } from "./graph";
 import type { InterviewProposal } from "../scheduling/proposal";
 import { readInterview, type DemoInterview, type Side } from "./interviews";
 import { isInteractive, matchDemo, type MatchOptions } from "./matching";
+import { reasonsFor } from "@/learning/reasons";
 import { cleanActivities } from "@/core/activities";
 import { INITIAL_FIT, SAMPLE_WORK, readFit, type DemoFit } from "./fit";
 
@@ -70,6 +71,7 @@ export interface DemoState {
   /** At most one request per role, by role id. A role with no entry is idle. */
   intros: Record<string, IntroMove>;
   interviews: Record<string, DemoInterview>;
+  feedback: Record<string, Record<string, string>>;
   /** What happened to intros, oldest first. */
   events: Array<{ roleId: string; status: IntroMove }>;
   /** How many drafts have been saved, so a new draft never reuses an id. */
@@ -88,6 +90,7 @@ export const INITIAL_DEMO: DemoState = {
   roles: [sampleRole()],
   intros: {},
   interviews: {},
+  feedback: {},
   events: [],
   drafts: 0,
 };
@@ -96,6 +99,8 @@ export const INITIAL_DEMO: DemoState = {
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const strings = (value: unknown): string[] => (Array.isArray(value) ? [...new Set(value.filter((x): x is string => typeof x === "string" && x.length <= 120))].slice(0, 100) : []);
+const knownReason = (value: unknown): value is string =>
+  typeof value === "string" && (reasonsFor("yes").includes(value) || reasonsFor("pass").includes(value));
 const isMove = (value: unknown): value is IntroMove => value === "requested" || value === "approved" || value === "declined";
 const isOpenTo = (value: unknown): value is OpenTo => OPEN_TO.some((option) => option === value);
 const roleTypeOf = (value: unknown): DemoRoleType => (value === "internship" ? "internship" : "full_time");
@@ -183,6 +188,16 @@ export function parseDemoState(raw: string | null | undefined): DemoState {
       if (interview) interviews[id] = interview;
     }
   }
+  const feedback: DemoState["feedback"] = {};
+  if (isRecord(saved.feedback)) {
+    for (const id of open) {
+      const answers = saved.feedback[id];
+      if (!isRecord(answers)) continue;
+      for (const [candidate, reason] of Object.entries(answers)) {
+        if (/^c[1-4]$/.test(candidate) && knownReason(reason)) (feedback[id] ??= {})[candidate] = reason;
+      }
+    }
+  }
   const savedEvents: unknown[] = Array.isArray(saved.events) ? saved.events : [];
   const events = savedEvents
     .flatMap((e) => {
@@ -206,6 +221,7 @@ export function parseDemoState(raw: string | null | undefined): DemoState {
     roles,
     intros,
     interviews,
+    feedback,
     events,
     drafts: Math.max(counted, highest),
   };
@@ -236,6 +252,20 @@ export function setOpenTo(state: DemoState, person: DemoPerson, value: OpenTo): 
 
 export function updateFit(state: DemoState, patch: Partial<DemoFit>): DemoState {
   return { ...state, fit: readFit({ ...state.fit, ...patch }) };
+}
+
+/** The founder can only record a ready answer on a card that is still on the shortlist. */
+export function setReason(state: DemoState, id: string, candidate: string, reason: string): DemoState {
+  const role = roleOf(state, id);
+  if (!role?.searched || (reason && !knownReason(reason))) return state;
+  if (!matchDemo(demoOptions(state, role)).shortlist.some((c) => c.id === candidate)) return state;
+  const feedback = { ...state.feedback };
+  const answers = { ...feedback[id] };
+  if (reason) answers[candidate] = reason;
+  else delete answers[candidate];
+  if (Object.keys(answers).length) feedback[id] = answers;
+  else delete feedback[id];
+  return { ...state, feedback };
 }
 
 export function setNote(state: DemoState, on: boolean): DemoState {
