@@ -298,11 +298,14 @@ export function StudentIntros({ state, candidateId = "c1", roleId }: { state: Sa
                 {!available ? <p className="mt-2 text-label text-ink-3">Publish your profile to approve. Approving shares it, so it has to be published.</p> : null}
               </>
             ) : status === "approved" ? (
-              <p className="mt-3 text-small text-ink-2">
-                {!jane ? `${STARTUP.name} can now propose a time to meet.` : state.published
-                  ? `${STARTUP.name} can see your name, your email and the work you include right now. Switch work off and it leaves their view too.`
-                  : `Your profile isn't published, so ${STARTUP.name} sees nothing about you right now.`}
-              </p>
+              <>
+                {jane && <p className="mt-3 text-small text-ink-2">
+                  {state.published
+                    ? `${STARTUP.name} can see your name, your email and the work you include right now. Switch work off and it leaves their view too.`
+                    : `Your profile isn't published, so ${STARTUP.name} sees nothing about you right now.`}
+                </p>}
+                {available && !state.decisions[key]?.schedule && <p className="mt-3 text-small text-ink-2">{STARTUP.name} can now propose a time to meet.</p>}
+              </>
             ) : (
               <p className="mt-3 text-small text-ink-2">{STARTUP.name} isn&apos;t told why, and your name stays hidden.</p>
             )}

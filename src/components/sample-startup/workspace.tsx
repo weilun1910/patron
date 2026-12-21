@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { decisionKey, SAMPLE_TEXT_MAX, SAMPLE_TITLE_MAX, type SampleRoleState, type SampleState } from "@/core/patron-sample";
 import { Panel } from "@/components/kit/tool";
 import Link from "next/link";
@@ -28,7 +28,8 @@ export function SampleSchedule({ state, role, candidateId, save = changeSample }
   if (founderSees(state, role.id, candidateId) !== "revealed") return null;
   const schedule = state.decisions[decisionKey(role.id, candidateId)]?.schedule;
   return <>
-    {schedule && <p role="status" className="mt-3 text-small">Interview {schedule.status} for {proposalLabel(schedule)}.</p>}
+    {schedule && <p role="status" className="mt-3 text-small">Interview {schedule.status === "accepted" ? "confirmed" : "proposed"} for {proposalLabel(schedule)}.</p>}
+    {schedule?.status === "proposed" && <p className="mt-1 text-small text-ink-2">Waiting for the student to confirm. A new time replaces this one.</p>}
     {schedule?.status !== "accepted" && <ProposalForm role={role.title} onPropose={(proposal) => save((s) => proposeTime(s, role.id, candidateId, proposal))} />}
   </>;
 }
@@ -36,6 +37,21 @@ export function SampleSchedule({ state, role, candidateId, save = changeSample }
 export function SampleStartupWorkspace({ state, role = state.roles[0], save = changeSample, candidateId }: WorkspaceProps) {
   const [selected, select] = useState<string | null>(candidateId ?? null);
   const [notice, setNotice] = useState("");
+  const profile = useRef<HTMLElement>(null);
+  const lastButton = useRef<HTMLButtonElement>(null);
+  const openProfile = (id: string, button: HTMLButtonElement) => {
+    lastButton.current = button;
+    select(id);
+    // The list gives way to the selected profile on phones. Start at the back button, even from the last row.
+    if (window.matchMedia("(width < 40rem)").matches) requestAnimationFrame(() => {
+      profile.current?.focus({ preventScroll: true });
+      profile.current?.scrollIntoView({ block: "start", behavior: "instant" });
+    });
+  };
+  const back = () => {
+    select(null);
+    requestAnimationFrame(() => lastButton.current?.focus());
+  };
   const result = searchOf(state, role);
   const requirements = result?.requirements ?? [];
   const shortlist = result?.shortlist.map(anonymous) ?? [];
@@ -60,7 +76,7 @@ export function SampleStartupWorkspace({ state, role = state.roles[0], save = ch
               const active = candidate.id === person.id;
               const status = intro !== "idle" ? `Intro ${intro}` : decision?.verdict === "interview" ? "Would interview" : decision?.verdict === "pass" ? "Passed" : "View profile";
               return <li key={person.id}>
-                <button type="button" onClick={() => select(person.id)} aria-pressed={active}
+                <button type="button" onClick={(event) => openProfile(person.id, event.currentTarget)} aria-pressed={active}
                   className={`group w-full rounded-card border p-4 text-left transition-colors ${active ? "border-ember bg-ember-soft" : "border-line bg-raised hover:border-ink-3"}`}>
                   <span className="flex items-center justify-between gap-2 font-semibold text-ink">
                     {person.alias}<IconArrowRight className={`size-4 shrink-0 ${active ? "text-ink" : "text-ink-4"}`} />
@@ -71,10 +87,10 @@ export function SampleStartupWorkspace({ state, role = state.roles[0], save = ch
               </li>;
             })}
           </ul>
-          <section key={candidate.id} aria-label={`${candidate.alias} profile`}
-            className={`min-w-0 rounded-card border border-line bg-raised p-5 sm:p-6 ${activeSelection ? "" : "hidden sm:block"}`}>
+          <section ref={profile} tabIndex={-1} key={candidate.id} aria-label={`${candidate.alias} profile`}
+            className={`min-w-0 scroll-mt-3 rounded-card border border-line bg-raised p-4 sm:p-6 ${activeSelection ? "" : "hidden sm:block"}`}>
             <div className="mb-4 sm:hidden">
-              <Button variant="quiet" size="sm" onClick={() => select(null)}>Back to shortlist</Button>
+              <Button variant="quiet" size="sm" onClick={back}>Back to shortlist</Button>
             </div>
             <h2 className="text-heading font-semibold text-ink">{revealed ? JANE.name : candidate.alias}</h2>
             {revealed && <p className="mt-1 text-small text-ink-2">{JANE.email}</p>}
