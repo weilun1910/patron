@@ -4,7 +4,7 @@ Patron matches Yale juniors and seniors to small startups using evidence of work
 
 Read [product-spec.md](product-spec.md) for the product decisions, [design.md](design.md) for the look, and [running.md](running.md) to start the app. The shared types are in `src/core/types.ts`. They are written as zod schemas, which means each type can also check data at runtime. Add a new field there as optional, so older rows still parse.
 
-The live startup home uses an expandable details section below roles. `CandidateShortlist` opens the existing consent-filtered candidate detail in a native dialog, which closes with the back control, Escape or a backdrop click. The demo routes and server actions are unchanged.
+The sample startup workspace uses a responsive split view for its candidate list and profile. On narrow screens the profile has a back control. The live startup home uses an expandable details section below roles. `CandidateShortlist` opens the existing consent-filtered candidate detail in a native dialog, which closes with the back control, Escape or a backdrop click. The demo routes and server actions are unchanged.
 
 ## Pilot sign-in
 

@@ -2,7 +2,7 @@
 
 Digest of the team's PIVOT doc (Problem, Solution, Launch, Roadmap and "for felix" tabs, read 8 Dec 2026) plus Felix's calls for the build. When this file and your own instinct disagree, this file wins.
 
-The signed-in startup home centers roles and keeps company details in an expandable section. Candidate cards open a profile dialog with a return to the shortlist. Role and source navigation use compact controls.
+The sample shortlist shows candidates beside their profile on wider screens and offers a back control on smaller screens. The signed-in startup home centers roles and keeps company details in an expandable section. Candidate cards open a profile dialog with a return to the shortlist. Role and source navigation use compact controls.
 
 ## Yale sign-in pilot
 

@@ -5,6 +5,7 @@ import type { SampleState } from "@/core/patron-sample";
 import { CANDIDATES } from "@/components/home/sample";
 import { Panel } from "@/components/kit/tool";
 import Link from "next/link";
+import { IconArrowRight } from "@/components/icons";
 import { Button, LEVEL_WORD, LevelBar, TextArea, TextInput } from "@/components/ui";
 import type { FitLevel } from "@/core/types";
 import { INITIAL_DESCRIPTION, INITIAL_QUALITIES, qualitiesFromDescription, scoringRequirements, startupShortlist, type StartupEdits } from "./model";
@@ -30,7 +31,8 @@ export function SampleStartupWorkspace({ state, save, candidateId }: { state: Da
   const [notice, setNotice] = useState("");
   const requirements = scoringRequirements(edits.qualities);
   const shortlist = startupShortlist(edits.qualities);
-  const candidate = CANDIDATES.find((c) => c.alias === selected);
+  const activeSelection = selected && shortlist.includes(selected) ? selected : null;
+  const candidate = CANDIDATES.find((c) => c.alias === (activeSelection ?? shortlist[0]));
   const persist = (next: StartupEdits, patch: Partial<DashboardState> = {}) => save({ ...patch, startupEdits: next });
   const decide = (id: string, patch: StartupEdits["decisions"][string]) => {
     const decisions = { ...edits.decisions, [id]: { ...edits.decisions[id], ...patch } };
@@ -38,19 +40,69 @@ export function SampleStartupWorkspace({ state, save, candidateId }: { state: Da
   };
 
   return <div className="space-y-5">
-    <Panel title={`${state.roleTitle} shortlist`} hint="Open a candidate to review their work and request an introduction.">
+    <Panel title={`${state.roleTitle} shortlist`} hint="Review a candidate’s work and choose your next step.">
       {!shortlist.length && <p className="text-ink-2">No one cleared the bar with these priorities.</p>}
-      <div className="grid gap-3">{shortlist.map((alias) => {
-        const person = CANDIDATES.find((c) => c.alias === alias);
-        if (!person) return null;
-        const decision = edits.decisions[person.id];
-        return <button key={person.id} type="button" onClick={() => select(alias)}
-          className="rounded-card border border-line bg-raised p-4 text-left hover:border-ink-3">
-          <span className="block font-semibold text-ink">{alias}</span>
-          <span className="mt-1 block text-small text-ink-2">{person.headline}</span>
-          <span className="mt-2 block text-label text-ink-3">{decision?.intro ? `Intro: ${decision.intro}` : decision?.verdict === "interview" ? "Would interview" : decision?.verdict === "pass" ? "Passed" : "View profile"}</span>
-        </button>;
-      })}</div>
+      {candidate && shortlist.length > 0 && (
+        <div className="grid min-w-0 gap-4 sm:grid-cols-[minmax(160px,0.8fr)_minmax(0,2fr)] sm:items-start">
+          <ul aria-label="Candidates" className={`min-w-0 space-y-2 ${activeSelection ? "hidden sm:block" : ""}`}>
+            {shortlist.map((alias) => {
+              const person = CANDIDATES.find((c) => c.alias === alias);
+              if (!person) return null;
+              const decision = edits.decisions[person.id];
+              const active = candidate.id === person.id;
+              const status = decision?.intro ? `Intro: ${decision.intro}` : decision?.verdict === "interview" ? "Would interview" : decision?.verdict === "pass" ? "Passed" : "View profile";
+              return <li key={person.id}>
+                <button type="button" onClick={() => select(alias)} aria-pressed={active}
+                  className={`group w-full rounded-card border p-4 text-left transition-colors ${active ? "border-ink-3 bg-sunken" : "border-line bg-raised hover:border-ink-3"}`}>
+                  <span className="flex items-center justify-between gap-2 font-semibold text-ink">
+                    {alias}<IconArrowRight className={`size-4 shrink-0 ${active ? "text-ink" : "text-ink-4"}`} />
+                  </span>
+                  <span className="mt-1.5 block text-small text-ink-2">{person.headline}</span>
+                  <span className="mt-2 block text-label text-ink-3">{status}</span>
+                </button>
+              </li>;
+            })}
+          </ul>
+          <section key={candidate.id} aria-label={`${candidate.alias} profile`}
+            className={`min-w-0 rounded-card border border-line bg-raised p-5 sm:p-6 ${activeSelection ? "" : "hidden sm:block"}`}>
+            <div className="mb-4 sm:hidden">
+              <Button variant="quiet" size="sm" onClick={() => select(null)}>Back to shortlist</Button>
+            </div>
+        <h2 className="font-serif text-title text-ink">{candidate.id === "c1" && state.intro === "approved" ? "Jane Doe" : candidate.alias}</h2>
+        {candidate.id === "c1" && state.intro === "approved" && <p className="mt-1 text-small text-ink-2">jane.doe@yale.edu</p>}
+        <p className="mt-2 text-body">{candidate.headline}</p>
+        <div className="mt-6 flex flex-wrap gap-2">
+          {!edits.decisions[candidate.id]?.verdict && <Button onClick={() => decide(candidate.id, { verdict: "interview" })}>Approve for interview</Button>}
+          {!edits.decisions[candidate.id]?.intro && <Button onClick={() => decide(candidate.id, { verdict: "pass" })}>Pass</Button>}
+          {(!edits.decisions[candidate.id]?.intro || edits.decisions[candidate.id]?.intro === "declined") &&
+            <Button variant="primary" disabled={candidate.id === "c1" && !state.published}
+              onClick={() => decide(candidate.id, { verdict: "interview", intro: "requested" })}>Request intro</Button>}
+          {edits.decisions[candidate.id]?.intro && <p role="status" className="text-small">Intro: {edits.decisions[candidate.id].intro}</p>}
+        </div>
+        {edits.decisions[candidate.id]?.verdict && <p role="status" className="mt-2 text-small text-ink-2">Your decision: {edits.decisions[candidate.id].verdict === "interview" ? "Would interview" : "Passed"}</p>}
+        <h3 className="mt-6 border-t border-hairline pt-5 font-semibold text-ink">Why Patron sent them</h3>
+        {candidate.why.map((line) => <div key={line.text} className="mt-3 border-b border-hairline pb-3">
+          <p>{line.text}</p>
+          {line.evidence.map((ev, i) => <p key={i} className="mt-1 text-small text-ink-2">{ev.sourceType} - {ev.description}</p>)}
+        </div>)}
+        <details className="mt-6 border-t border-hairline pt-5">
+          <summary className="cursor-pointer font-semibold text-ink">Against your qualities</summary>
+        {requirements.map((r) => {
+          const level = (candidate.levels.find((l) => l.requirementId === r.id)?.level ?? 0) as FitLevel;
+          return <div key={r.id} className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <div><p className="text-small font-medium">{r.text}</p><p className="text-label text-ink-3">{candidate.levels.find((l) => l.requirementId === r.id)?.note ?? "No evidence in the sample."}</p></div>
+            <span className="flex items-center gap-2"><LevelBar level={level} /><span className="text-label">{LEVEL_WORD[level]}</span></span>
+          </div>;
+        })}
+        </details>
+        <details className="mt-5 border-t border-hairline pt-5">
+          <summary className="cursor-pointer font-semibold text-ink">Worth asking about</summary>
+          <ul className="mt-2 list-disc pl-5 text-small text-ink-2">{candidate.gaps.map((gap) => <li key={gap}>{gap}</li>)}</ul>
+        </details>
+
+          </section>
+        </div>
+      )}
     </Panel>
     <Panel title="Role description" hint="Patron turns the description into qualities you can review in What Patron learned.">
       <form className="space-y-3" onSubmit={(e) => {
@@ -74,45 +126,7 @@ export function SampleStartupWorkspace({ state, save, candidateId }: { state: Da
         {notice && <p role="status" className="text-small text-ink-2">{notice}</p>}
       </form>
     </Panel>
-    <p className="text-small text-ink-2">Review and adjust priorities in <Link href="/sample/startups?tab=learned" className="font-medium text-ink underline">What Patron learned</Link>.</p>
-    {candidate && <dialog aria-label={`${candidate.alias} profile`}
-      ref={(el) => { if (el && !el.open) el.showModal(); }}
-      onClose={() => select(null)}
-      onClick={(e) => { if (e.target === e.currentTarget) select(null); }}
-      className="fixed inset-0 m-auto max-h-[90vh] w-[min(94vw,720px)] overflow-y-auto rounded-card border-0 bg-paper p-0 text-ink backdrop:bg-night/70">
-      <div className="mx-auto my-8 max-w-2xl rounded-card bg-paper p-6 text-ink shadow-lg">
-        <div className="flex items-center justify-between gap-3">
-          <Button variant="quiet" onClick={() => select(null)}>Back to shortlist</Button>
-          <Button variant="quiet" onClick={() => select(null)} aria-label="Close candidate profile">Close</Button>
-        </div>
-        <h2 className="mt-4 font-serif text-title">{candidate.id === "c1" && state.intro === "approved" ? "Jane Doe" : candidate.alias}</h2>
-        {candidate.id === "c1" && state.intro === "approved" && <p className="mt-1 text-small text-ink-2">jane.doe@yale.edu</p>}
-        <p className="mt-2 text-body">{candidate.headline}</p>
-        <h3 className="mt-6 font-semibold">Why Patron sent them</h3>
-        {candidate.why.map((line) => <div key={line.text} className="mt-3 border-b border-hairline pb-3">
-          <p>{line.text}</p>
-          {line.evidence.map((ev, i) => <p key={i} className="mt-1 text-small text-ink-2">{ev.sourceType} - {ev.description}</p>)}
-        </div>)}
-        <h3 className="mt-6 font-semibold">Against your qualities</h3>
-        {requirements.map((r) => {
-          const level = (candidate.levels.find((l) => l.requirementId === r.id)?.level ?? 0) as FitLevel;
-          return <div key={r.id} className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <div><p className="text-small font-medium">{r.text}</p><p className="text-label text-ink-3">{candidate.levels.find((l) => l.requirementId === r.id)?.note ?? "No evidence in the sample."}</p></div>
-            <span className="flex items-center gap-2"><LevelBar level={level} /><span className="text-label">{LEVEL_WORD[level]}</span></span>
-          </div>;
-        })}
-        <h3 className="mt-6 font-semibold">Worth asking about</h3>
-        <ul className="mt-2 list-disc pl-5 text-small text-ink-2">{candidate.gaps.map((gap) => <li key={gap}>{gap}</li>)}</ul>
-        <div className="mt-6 flex flex-wrap gap-2">
-          {!edits.decisions[candidate.id]?.verdict && <Button onClick={() => decide(candidate.id, { verdict: "interview" })}>Approve for interview</Button>}
-          {!edits.decisions[candidate.id]?.intro && <Button onClick={() => decide(candidate.id, { verdict: "pass" })}>Pass</Button>}
-          {(!edits.decisions[candidate.id]?.intro || edits.decisions[candidate.id]?.intro === "declined") &&
-            <Button variant="primary" disabled={candidate.id === "c1" && !state.published}
-              onClick={() => decide(candidate.id, { verdict: "interview", intro: "requested" })}>Request intro</Button>}
-          {edits.decisions[candidate.id]?.intro && <p role="status" className="text-small">Intro: {edits.decisions[candidate.id].intro}</p>}
-        </div>
-        {edits.decisions[candidate.id]?.verdict && <p role="status" className="mt-2 text-small text-ink-2">Your decision: {edits.decisions[candidate.id].verdict === "interview" ? "Would interview" : "Passed"}</p>}
-      </div>
-    </dialog>}
+    <Link href="/sample/startups?tab=learned" className="inline-flex items-center gap-1.5 rounded-full border border-line bg-raised px-4 py-2 text-small font-medium text-ink hover:border-ink-3">Adjust priorities <IconArrowRight className="size-4" /></Link>
+
   </div>;
 }
