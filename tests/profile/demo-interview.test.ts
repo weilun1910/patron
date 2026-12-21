@@ -1,0 +1,74 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { nextWeekday } from "@/components/demo/interviews";
+import { studentEntry } from "@/components/demo/links";
+import { Schedule } from "@/components/demo/schedule";
+import {
+  INITIAL_DEMO, SAMPLE_ROLE_ID as id, acceptInterview, answerIntro, founderSees, introRoles, ocsFigures,
+  parseDemoState, proposeInterview, requestIntro, saveDraft, searchRole, setPublished, setReviewed,
+  type DemoState,
+} from "@/components/demo/state";
+
+const now = Date.parse("2027-01-08T13:00:00.000Z");
+const time = nextWeekday(now);
+const next = nextWeekday(Date.parse(time.startsAt));
+const pending = requestIntro(INITIAL_DEMO, id);
+const approved = answerIntro(pending, id, "approved");
+const declined = answerIntro(pending, id, "declined");
+const proposed = proposeInterview(approved, id, "startup", time, undefined, now);
+const accepted = acceptInterview(proposed, id, "student", time.startsAt, now);
+
+function schedule(state: DemoState, side: "student" | "startup") {
+  return renderToStaticMarkup(createElement(Schedule, { state, side, role: state.roles[0], act: () => state }));
+}
+
+describe("the sample interview", () => {
+  it("keeps scheduling off the screen until a student says yes to this role", () => {
+    for (const state of [INITIAL_DEMO, pending, declined, setPublished(approved, "maya", false)]) {
+      expect(proposeInterview(state, id, "startup", time, undefined, now)).toBe(state);
+      expect(schedule(state, "startup")).toBe("");
+    }
+    expect(schedule(approved, "startup")).toContain("Propose time");
+    expect(proposeInterview(approved, id, "student", time, undefined, now)).toBe(approved);
+  });
+
+  it("keeps requests, names and times with the right role", () => {
+    const draft = saveDraft(proposed, { title: "Another role", roleType: "full_time", text: "Build a product." });
+    const searched = searchRole(setReviewed(draft.state, draft.id!, true), draft.id!);
+    const waiting = requestIntro(searched, draft.id!);
+    expect(founderSees(waiting, draft.id!)).toBe("anonymous");
+    expect(acceptInterview(waiting, draft.id!, "student", time.startsAt, now)).toBe(waiting);
+    expect(introRoles(waiting, id)[0].role.id).toBe(id);
+    expect(introRoles(waiting, draft.id!)[0].role.id).toBe(draft.id);
+  });
+
+  it("shows the proposal to the student, persists the confirmation and sends no mail", () => {
+    expect(studentEntry(proposed, "omar")).toBe("/demo/student?tab=intros&person=maya");
+    expect(schedule(proposed, "startup")).toContain("Respond as the student");
+    expect(schedule(proposed, "student")).toContain("Accept time");
+    expect(parseDemoState(JSON.stringify(accepted))).toEqual(accepted);
+    expect(schedule(accepted, "startup")).toContain("Interview confirmed");
+    expect(schedule(accepted, "student")).not.toContain("mailto:");
+    expect(ocsFigures(accepted)).toEqual(ocsFigures(approved));
+    expect(proposeInterview(accepted, id, "startup", next, time.startsAt, now)).toBe(accepted);
+  });
+
+  it("lets the student suggest a different time and only the startup confirm it", () => {
+    const alternative = proposeInterview(proposed, id, "student", next, time.startsAt, now);
+    expect(acceptInterview(alternative, id, "student", next.startsAt, now)).toBe(alternative);
+    expect(acceptInterview(alternative, id, "startup", time.startsAt, now)).toBe(alternative);
+    expect(acceptInterview(alternative, id, "startup", next.startsAt, now).interviews[id].status).toBe("accepted");
+    expect(proposeInterview(alternative, id, "startup", time, time.startsAt, now)).toBe(alternative);
+  });
+
+  it("refuses past times, invalid zones and saved proposals without consent", () => {
+    expect(proposeInterview(approved, id, "startup", time, undefined, Date.parse(next.startsAt))).toBe(approved);
+    expect(acceptInterview(proposed, id, "student", time.startsAt, Date.parse(next.startsAt))).toBe(proposed);
+    expect(parseDemoState(JSON.stringify({ ...declined, interviews: proposed.interviews })).interviews).toEqual({});
+    for (const value of [{ startsAt: "bad" }, { timeZone: "not-a-zone" }, { from: "other" }, { status: "wrong" }]) {
+      const interviews = { [id]: { ...proposed.interviews[id], ...value } };
+      expect(parseDemoState(JSON.stringify({ ...proposed, interviews })).interviews).toEqual({});
+    }
+  });
+});

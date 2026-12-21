@@ -19,6 +19,8 @@ import type { Activity, Requirement } from "@/core/types";
 import { CANDIDATES, REQUIREMENTS, ROLE } from "../home/sample";
 import type { Edits } from "../home/walkthrough";
 import type { DemoPerson } from "./graph";
+import type { InterviewProposal } from "../scheduling/proposal";
+import { readInterview, type DemoInterview, type Side } from "./interviews";
 import { isInteractive, matchDemo, type MatchOptions } from "./matching";
 import { cleanActivities } from "@/core/activities";
 import { INITIAL_FIT, SAMPLE_WORK, readFit, type DemoFit } from "./fit";
@@ -67,6 +69,7 @@ export interface DemoState {
   roles: PostedRole[];
   /** At most one request per role, by role id. A role with no entry is idle. */
   intros: Record<string, IntroMove>;
+  interviews: Record<string, DemoInterview>;
   /** What happened to intros, oldest first. */
   events: Array<{ roleId: string; status: IntroMove }>;
   /** How many drafts have been saved, so a new draft never reuses an id. */
@@ -84,6 +87,7 @@ export const INITIAL_DEMO: DemoState = {
   noteOn: true,
   roles: [sampleRole()],
   intros: {},
+  interviews: {},
   events: [],
   drafts: 0,
 };
@@ -171,6 +175,14 @@ export function parseDemoState(raw: string | null | undefined): DemoState {
     const status = Object.hasOwn(savedIntros, id) ? savedIntros[id] : null;
     if (isMove(status)) intros[id] = status;
   }
+  const interviews: Record<string, DemoInterview> = {};
+  if (isRecord(saved.interviews)) {
+    for (const [id, status] of Object.entries(intros)) {
+      if (status !== "approved") continue;
+      const interview = readInterview(saved.interviews[id]);
+      if (interview) interviews[id] = interview;
+    }
+  }
   const savedEvents: unknown[] = Array.isArray(saved.events) ? saved.events : [];
   const events = savedEvents
     .flatMap((e) => {
@@ -193,6 +205,7 @@ export function parseDemoState(raw: string | null | undefined): DemoState {
     noteOn: saved.noteOn !== false,
     roles,
     intros,
+    interviews,
     events,
     drafts: Math.max(counted, highest),
   };
@@ -363,20 +376,41 @@ export function founderSees(state: DemoState, roleId: string): FounderSees {
   return status === "approved" ? "revealed" : "anonymous";
 }
 
-/** Roles with a request Maya hasn't answered. */
+/** A proposal can change until the other side accepts. A stale tab cannot replace a newer proposal. */
+export function proposeInterview(state: DemoState, id: string, from: Side, proposal: InterviewProposal, previous?: string, now = Date.now()): DemoState {
+  if (founderSees(state, id) !== "revealed") return state;
+  const current = state.interviews[id];
+  if (current?.status === "accepted" || current?.startsAt !== previous || (!current && from === "student")) return state;
+  const next = readInterview({ ...proposal, from });
+  if (!next || next.status !== "proposed" || Date.parse(next.startsAt) <= now || current?.startsAt === next.startsAt) return state;
+  return { ...state, interviews: { ...state.interviews, [id]: next } };
+}
+
+export function acceptInterview(state: DemoState, id: string, side: Side, startsAt: string, now = Date.now()): DemoState {
+  const current = state.interviews[id];
+  if (founderSees(state, id) !== "revealed" || !current || current.status !== "proposed" || side === current.from) return state;
+  if (current.startsAt !== startsAt || Date.parse(startsAt) <= now) return state;
+  return { ...state, interviews: { ...state.interviews, [id]: { ...current, status: "accepted" } } };
+}
+
+/** Roles with an intro or interview request Maya hasn't answered. */
 export function waitingOnMaya(state: DemoState): PostedRole[] {
-  return state.roles.filter((r) => introOf(state, r.id) === "requested");
+  return state.roles.filter((r) => {
+    const time = state.interviews[r.id];
+    return introOf(state, r.id) === "requested" || (state.published.maya && time?.from === "startup" && time.status === "proposed");
+  });
 }
 
 /** Every role with an intro, the ones waiting on an answer first and then the most recent. */
-export function introRoles(state: DemoState): Array<{ role: PostedRole; status: IntroMove }> {
+export function introRoles(state: DemoState, focus?: string): Array<{ role: PostedRole; status: IntroMove }> {
+  const waiting = new Set(waitingOnMaya(state).map((r) => r.id));
   const last = new Map(state.events.map((e, i) => [e.roleId, i]));
   return state.roles
     .flatMap((role) => {
       const status = introOf(state, role.id);
       return status === "idle" ? [] : [{ role, status }];
     })
-    .sort((a, b) => Number(b.status === "requested") - Number(a.status === "requested") || (last.get(b.role.id) ?? 0) - (last.get(a.role.id) ?? 0));
+    .sort((a, b) => Number(b.role.id === focus) - Number(a.role.id === focus) || Number(waiting.has(b.role.id)) - Number(waiting.has(a.role.id)) || (last.get(b.role.id) ?? 0) - (last.get(a.role.id) ?? 0));
 }
 
 /* ---------- what a search means for Maya ---------- */
