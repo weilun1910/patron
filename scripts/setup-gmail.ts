@@ -58,9 +58,10 @@ async function main() {
       });
       if (!response.ok) throw new Error("Token exchange failed.");
       const token = await response.json() as { access_token?: string; refresh_token?: string; scope?: string };
-      if (!token.access_token || !token.refresh_token || !token.scope?.split(" ").includes(sendScope)) {
-        throw new Error("Google did not grant offline Gmail sending access.");
+      if (!token.scope?.split(" ").includes(sendScope)) {
+        throw new Error("Gmail sending permission was not granted. Run setup again and select Send email on your behalf.");
       }
+      if (!token.access_token || !token.refresh_token) throw new Error("Google did not provide offline access. Run setup again.");
       const identity = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
         headers: { Authorization: `Bearer ${token.access_token}` }, signal: AbortSignal.timeout(10_000),
       });
@@ -80,7 +81,7 @@ async function main() {
       server.close();
     }
   });
-  const timeout = setTimeout(() => { console.error("Authorization timed out."); process.exitCode = 1; server.close(); }, 5 * 60_000);
+  const timeout = setTimeout(() => { console.error("Authorization timed out."); process.exitCode = 1; server.close(); }, 30 * 60_000);
   server.on("error", () => { clearTimeout(timeout); console.error("Could not start the local OAuth callback."); process.exitCode = 1; });
   server.listen(4389, "127.0.0.1", () => console.log(`Open this URL and authorize ${sender}:\n\n${url}\n`));
 }
