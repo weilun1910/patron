@@ -6,7 +6,17 @@ The sample shortlist shows candidates beside their profile on wider screens and 
 
 ## Yale sign-in pilot
 
-The public landing page offers Students, Startups and OCS in that order, with a separate Demo link. Each role has its own email sign-in page. Students and OCS verify an `@yale.edu` inbox. OCS additionally requires approval on the official list. Startups verify a company email and share their domain’s workspace. A verified account opens its existing role dashboard or the appropriate first-time setup. Dashboard data and actions require server-side authorization. The Demo opens Felix’s film and interactive walkthrough. A “Back to sign-in” link returns to the public landing page from any demo view. Its role switcher opens independent sample workspaces without sign-in. The demo student workspace shows the full source, work and evidence map. Signed-in student profiles open in a simple view with switches to include work in matching. “See how it works” opens the map there. Turning off source reading clears that source’s evidence in a live workspace, and reading it again requires a new check. See [Pilot sign-in](pilot-sign-in.md) for setup.
+The public landing page offers Students, Startups and OCS in that order, with a separate Demo link. Each role has its own email sign-in page. Students and OCS verify an `@yale.edu` inbox. OCS additionally requires approval on the official list. Startups verify a company email and share their domain’s workspace. A verified account opens its existing role dashboard or the appropriate first-time setup. Dashboard data and actions require server-side authorization. The setup pages show which email is signed in and offer a way to sign out and use another one. The top bar shows Dashboard only once the account has one, so a new student or startup is never sent back to setup. OCS always has one. Signed-in student profiles open in a simple view with switches to include work in matching. “See how it works” opens the map there. Turning off source reading clears that source’s evidence in a live workspace, and reading it again requires a new check. See [Pilot sign-in](pilot-sign-in.md) for setup.
+
+### Demo and sample dashboards
+
+Both are fictional prototypes that run in the browser. Neither needs sign-in, reads pilot data or calls a model. Each keeps its changes in this browser, apart from the other, and Reset puts all three views back to the start.
+
+- **`/demo`** opens Felix’s film and interactive walkthrough. A “Back to sign-in” link returns to the landing page. Its role pages open on Maya, the one student a founder can reach. Omar has his own recorded profile under “Viewing as”, and his switches never reach a search.
+- **`/sample`** opens from the sample email on each sign-in page. Jane stands in for Candidate A, with the walkthrough’s work. She can add a prepared resume. Patron read it ahead of time, so it shows the same lines every time, along with what it changed for each searched role.
+- **Matching** reads only the choices a visitor makes with controls. Those are what the student shows, whether they are published, the kind of role they are open to, the role type, and each requirement’s must have or nice to have and weight. Each piece of evidence has a prewritten reading. The demo keeps a founder’s typed description as context. The startup sample can turn description lines into qualities as described below.
+- **Intros** start only when a founder asks from a searched role. Each request belongs to that role, and the student answers it there. A founder sees the student’s name only after a yes, and only while the profile is published. A decline stays anonymous.
+- **OCS** sees counts worked out from the same state. The demo adds the visit to made-up history, starting at 13 intros requested and 9 approved. The sample starts at zero. Activity lines name the role and what happened, never a student.
 
 The startup sample dashboard opens each shortlisted profile for review. Founders can approve someone for an interview or request an intro from the profile. Interview feedback stays private. An intro request lets the student choose whether to share their name and email. After approval, the startup can prepare an email proposing a conversation time. The sample lets the candidate accept a proposed time in the browser. The role description produces sample qualities with priority and importance controls on What Patron learned. Startup sign-up uses a company email verification link to reach workspace setup. The shortlist updates from those choices. Changes stay in the browser.
 
@@ -132,7 +142,9 @@ The sample students are made up, so each one carries a placeholder photo of a we
 
 Also built now because they are cheap and make the product whole: limit which startups see the summary, block companies, see every startup that saw your summary, three founder questions, paste-a-job-link posting, outcome check-ins, OCS dashboard.
 
-## Decisions for this build (Felix, 8 Dec)
+## Decisions for the original class build (Felix, 8 Dec)
+
+The class build had a “Viewing as” menu. The Yale pilot above supersedes its sign-in and access rules.
 
 - Both portals, polished. Real AI through Gemini. Backend logic and AI quality come first.
 - One real student: Felix Lee (Wei Lun), with his real public work. All other students are invented and labeled as samples in the data (`isSample: true`).

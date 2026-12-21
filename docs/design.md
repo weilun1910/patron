@@ -1,21 +1,23 @@
 # Patron - design guide for the code
 
-The visual source of truth is the Figma file "Matching System" (page "Design guide"). This is the same guide, written for whoever is building a screen.
+For the Yale pilot dashboards and sign-in, use the colours in the "Patron Blue and Copper / Design guide" frame in the "Matching System" Figma file. The older "Patron Blue / Design guide" frame on the "Design guide" page is left as it was, and it shows the blue the film used to sit in. The frame keeps the original Hanken Grotesk and Newsreader type. The app keeps Mallory and Yale 2024 or YaleNew, with the fallbacks listed below. Both use JetBrains Mono for raw data.
 
 ## The look
 
-A cool paper page, Yale Blue ink, blue accents and generous space. Minimal and grown-up. No gradients, no glow, no frosted glass, no emoji, no cartoon shapes.
+Use charcoal type on warm paper (`#f8f6f1`). Keep the logo Yale Blue and use copper to show which tab is open. Minimal and grown-up. No gradients, no glow, no frosted glass, no emoji, no cartoon shapes.
 
-Inner pages use "the mix", which Felix chose on 9 Dec 2026. A page opens on the dark ground with its title in white. A paper sheet comes up over it with a round corner. On the paper, the things you can act on are raised cards. The home page has its own look (a film hero) and shares the same tokens.
+Inner pages use "the mix", which Felix chose on 9 Dec 2026. A page opens on the dark ground with its title in white. A paper sheet comes up over it with a round corner. On the paper, the things you can act on are raised cards. The film at the top of the demo has a dark of its own, a warm charcoal, and "The film" below says why.
 
 There are two kinds of page, and the first thing to decide is which one you are building. A page that tells a story (the home page, the privacy page) is grand: each section is its own place with its own ground, a heading large enough to own it and big serif numerals. A page someone works in (everything a student, a founder or the career office opens to get something done) is a tool: a short night header that names where you are, and then a dense working page on the first screen. "Tool pages" below is the rule for those, and most inner pages are tools.
 
 - **Colour** (Tailwind names from `src/app/globals.css`): `paper` is the page, `floor` a step below it, `surface` flat cards, `raised` raised cards, inputs and floating panels, `sunken` wells and hover. `hairline` borders, `line` stronger borders. `ink`, `ink-2`, `ink-3`, `ink-4` for text from strongest to faintest.
-- **Night** (`bg-night`, `#00356b`) is the one dark ground. It uses Yale Blue. Never define a second dark. Put the class `night` on a dark block and the ink, border and surface tokens re-point to their light-on-dark values, so the same classes work inside it. `day` puts them back for something that stays lit on the dark: a menu, a drawer, a sample screen. Text on an ink fill uses `on-ink` (`text-on-ink`) and text on a moss fill uses `on-moss`. Both turn dark on night, where those fills are the light ones. Don't write `text-paper` or `text-white` for them.
-- **Ember** (`ember`, `ember-soft`, `ember-ink`) is the blue highlight on a screen: the count the page led to, the person who is waiting, the mark on a kept quote. Pick one. Never a button colour.
+- **Night** (`bg-night`, `#101b2b`) is the dark ground of every dashboard and inner page. The story page at `/demo` has its own film and Mineral Paper colours, described below. Put the class `night` on a dark block and the ink, border and surface tokens re-point to their light-on-dark values, so the same classes work inside it. `day` puts them back for something that stays lit on the dark: a menu, a drawer, a sample screen. Text on an ink fill uses `on-ink` (`text-on-ink`) and text on a moss fill uses `on-moss`. Both turn dark on night, where those fills are the light ones. Don't write `text-paper` or `text-white` for them.
+- Use **blue** (`ember`, `#2463c5`) for links and focus rings. A switch uses it when on and goes back to `line` when off. Use `ember-soft` (`#e4eeff`) behind the selected name in a menu. The darker `ember-ink` (`#00356b`) keeps the words on that background easy to read.
+- **Copper** (`copper`, `#a64e14`) marks the active tab and the current step in the demo. On a dark background it turns apricot (`#ffb875`). Use `copper-soft` (`#f9e8d5`) behind a quote and `copper-ink` (`#824011`) for emphasis on that tint.
+- The sign-in page gives each role a white card with a copper icon and a charcoal label. Hovering or focusing on a role adds a light copper tint. Demo stays separate below the three choices.
 - **Moss** means a student's yes, or evidence Patron read itself. Don't spend it on a status every row shares. If every startup in a list is verified, say so once for the list and mark only the one that isn't. **Slate** means an uploaded document. A **dashed grey outline** means self-described. **Rust** means decline, remove or an error.
 - **Shape**: cards `rounded-card` (12), controls `rounded-control` (8), buttons and chips are pills, and the sheet's corner is `rounded-t-sheet` (28).
-- **Buttons**: the primary button is a Yale Blue pill, and a screen has one. On night it is the same pill in light, with dark type. Everything else is `secondary` (outlined) or `quiet`. `approve` (moss) is only for a student saying yes. `danger` (rust text) is for remove and decline.
+- The **primary button** uses charcoal (`ink`, `#202125`). Keep it to one per screen. On night the pill turns light with dark type. Sign-in and confirmation use the copper `signIn` button. Everything else is `secondary` (outlined) or `quiet`. `approve` (moss) is only for a student saying yes. `danger` (rust text) is for remove and decline.
 
 ## Type
 
@@ -63,6 +65,43 @@ Choosing between them: if you can act on it or open it, it is raised. If it is q
 - **Not on night**: a form, long reading or a table. Buttons, chips and level bars all work there.
 - **Lit on night**: logos and photos, which keep their own colours anywhere without a wrapper, and every menu and drawer.
 
+## The film
+
+The story page at `/demo` (the home page in the rest of this guide) opens on Felix's footage, and the footage is warm. Night is a navy. With night around it the footage looked like it was sitting in a blue frame, and Felix said the two tints "just clash so much". So the story page has a dark of its own, `--color-film` (`#1a1611`), a warm charcoal. It is the film swatch in the "Patron Blue and Copper / Design guide" frame.
+
+- `--color-film` is set in `src/components/home/home.css` on `html:has(.hv2-page)`. Only the story page has `.hv2-page`, so `/demo/student`, `/demo/startup`, `/demo/ocs` and every signed-in page stay on night.
+- The film panel and the ground behind it use this charcoal. Below the film, the two dark bands use graphite. The film hero has a cool tone of its own, and "The film hero's glass" below covers it.
+- On the bands below the film, `--hv2-cast` is a blue-black (`#0d151c`). Inside the film hero the cast is `#06080a`.
+- The greys for type on the film are paper mixed toward the film, at 90, 80 and 70 percent paper for `ink-2`, `ink-3` and `ink-4`. Each is about as light as the night grey it replaces, and the charcoal is a little darker than night, so no text lost contrast.
+- The footage is left as it was. The filter on `.hv2-film-shot` is the grade, and it didn't change. Neither did the film's size or its framing. Only what sits over the footage and around it changed.
+- Copper stays apricot (`#ffb875`) on the film and the logo stays Yale Blue. Links and focus rings stay blue, apart from a role door in the film hero, whose focus ring is copper (see below).
+
+### The film hero's glass
+
+This covers the film hero on `/demo`. Felix found saturated blue buttons on the film "too much and too inelegant", and asked for a little blue or copper in the ambiance so the highlighted parts make sense. So the doors stay smoked glass, and the blue is only in small details. The Figma source is the [Patron Film Light demo guide in the Matching System file](https://www.figma.com/design/IhPwYV5PJPMJDdyG6nArpn/Matching-System?node-id=65-383), with the hero at node `65:184` and the role component set at `65:183`.
+
+- The glass is `--hv2-smoke` (`#131820`). It is 52 percent on the two doors, 58 percent on the picture and 48 percent on the top bar while the bar is over the film. A door under the pointer or the keyboard is `#222932` at 60 percent. The blur is the same as before.
+- The detail colour is `--hv2-mineral` (`#a9c0d4`), a pale mineral blue. The edge of the picture and the hairline under the bar use it at 20 percent. A door's edge uses it at 34 percent, and at 78 percent on hover and focus.
+- A door's person or building icon is mineral. Its arrow is mineral at 70 percent, and at full strength on hover and focus. The small arrows on the three links are mineral too. The words stay white.
+- A door with keyboard focus also gets a 2px copper outline (`#ffb875`), 2px away from its edge.
+- The film's shade keeps its three gradients and takes `#0e131a`. The lift on the blacks is `#1c2633` at 24 percent. The grade on the footage, its brightness, saturation and blur are the same as before.
+- The glass casts `#06080a` at 60 percent, and white words on the film cast it at 40 percent. The ivory line inside the top of the glass stays.
+- In the four steps, a finished step has a mineral ring at 78 percent and a full mineral icon, and the rail drawn down from it is mineral at 78 percent. A waiting step has a mineral ring at 34 percent and an icon at 70 percent. Only the step lit right now is copper, so the picture ends with copper on the last step alone. With reduced motion it opens that way.
+- On a phone the picture sits on paper. There a finished step is slate and the lit step is the paper's copper, which both read well on paper.
+
+### Mineral Paper below the film
+
+Follow the [Mineral Paper frame](https://www.figma.com/design/IhPwYV5PJPMJDdyG6nArpn/Matching-System?node-id=70-258) for the rest of `/demo`. In `src/components/home/home.css`, the light bands use cool paper (`#f1f4f5`) and mist (`#e7edf1`), with mineral blue links (`#446785`) and copper on the active step. The dark bands and the footer use graphite (`#18232d`). The top bar follows the band underneath it.
+
+To check it, open `/demo` and scroll from the hero to the end. Do it again at phone width, and once more with reduced motion on, where the film holds on its still.
+
+- There is no navy on the page. Look at the top bar over the film, the glass panel, the two doors, both dark bands and the ground under the last one.
+- There is no blue strip behind the top bar. On a narrow phone the bar wraps to two rows and the page's ground shows behind the top row, so that ground is the charcoal too.
+- Nothing flashes blue when one scene gives way to the next. The film panel's own ground is the charcoal, so a frame that arrives late shows charcoal.
+- The bar takes the tone of the ground under it in the same frame, with no fade on its labels.
+- The white headline, the line under it and the three links stay readable over the brightest frames, like the sky in the campus shot.
+- `/demo/student`, `/demo/startup` and `/demo/ocs` still open on night.
+
 ## The kit
 
 Use these before writing anything new. Do not edit them from a page; add a new component next to your page instead.
@@ -84,10 +123,10 @@ What a tool page is:
 - **A night header that names where you are, and no more.** On a page of its own (the choosers, the career office page) it is `<Strip title line aside>`: the title, one line and a short note, about 130px tall. Under a layout (a startup's pages, a student's pages) the layout draws it once for all its pages with `<Opening part="section" navAt="foot">`: the way back in `eyebrow` (`<BackLink>`), the logo or photo and the name, and the tabs at the foot, on the sheet's edge. The startup layout passes `compact`, which sets the logo at 40 and the name at title size.
 - **The work starts on the first screen.** Everything on the sheet goes in one `<Board>`. At 1440 by 900 the thing someone opened the page for (the list, the picker and the top of the first reading, the form) is on screen before any scrolling.
 - **One header row for the page.** Under a layout, the board starts with `<Head title aside>`: the page's title at title size (this is the page's h1), its chips as children, and its actions at the right. `back` is the link one step up, like "All roles". A page whose first panel already names it, like a startup's Roles tab, skips `<Head>` and gives that panel `as="h1"`.
-- **Numbers are stat tiles.** `<Tile title stats>` holds one to three numbers in the sans at title size, each with a label under it. `accent` puts one number in ember. A row of tiles is `grid gap-3` or `gap-4`. `<Stats>` is the same numbers without the card, for the foot of another card. No `<Count>` or `<Numeral>` on a tool page.
+- **Numbers are stat tiles.** `<Tile title stats>` holds one to three numbers in the sans at title size, each with a label under it. `accent` puts one number in copper. A row of tiles is `grid gap-3` or `gap-4`. `<Stats>` is the same numbers without the card, for the foot of another card. No `<Count>` or `<Numeral>` on a tool page.
 - **Sections are panels in a grid.** `<Panel title hint aside>` is a raised card with its heading in the serif at statement size, one line under it, and a count or one action at the right. The words give way first, so the action stays beside the title while there is room. `flush` is for a list or a table that runs to the panel's edges. A part of the board that is not a card, like the shortlist's picker and reading, takes a bare `<PanelHead>` so it is headed the same way. No `<Section>` and no `<SectionHeading>` on a tool page, and never a full-width band per list item.
 - **Dense and legible.** Rows are 40 to 48px for one line and about 56px for two. Use two or three columns, a rail of about 340px for facts, and `lg:sticky` for the thing you pick from while you read. On a phone a row of tiles becomes one card of short rows when four tiles would fill the screen.
-- **Beautiful through craft.** Raised cards and wells, hairlines, one aligned grid, tabular numerals, one ember accent, good hover and focus, and entrances that run once. A tool page is calm, and it is still made on purpose.
+- **Beautiful through craft.** Raised cards and wells, hairlines, one aligned grid, tabular numerals, one count in copper, good hover and focus, and entrances that run once. A tool page is calm, and it is still made on purpose.
 
 A tool whose tabs are its whole header (admin) draws the strip once, in its layout: `<Strip part="section" title="Admin" nav={<SubNav />}>`. The tabs sit at the strip's foot, under the title, so they never move from page to page. Each page under it is a `<Board>` that starts working straight away. A list page opens with `<About title>`: one small line saying what the list is, with its count or its filters at the right. The active tab already names the page, so the `h1` is for screen readers unless the page isn't a tab, where `show` puts it on the sheet. A page about one student or one startup opens with `<Subject>`: the mark, the name as the `h1`, its tags and facts, what you can do to it at the right, and its counts along the foot as `<Stats>`. Lists are one raised table with column headings from 1280px up and stacked rows below that (`src/components/admin/rows.tsx`).
 
@@ -164,22 +203,22 @@ A page is an opening and then a short stack of sections inside one `<main>`. Not
 - `<Count value label>` is a numeral with what it counts under it. `hint` is a second line, and `note` is a reason when the count needs one.
 - `size="lg"` in the section the numbers are the point of, like the search funnel. The default size in an opening's `aside`.
 - `rule` stands the numeral on a hairline. Pass each count's share of the largest in its row and the row reads as a narrowing.
-- `accent` makes it ember. One per screen: the number the rest led to.
+- `accent` puts the result in copper. Use it once per screen.
 - These are for a page that tells a story. On a tool page a count is a `<Tile>`.
 - The search funnel is its own piece, `<MatchFunnel>` in `src/components/startup`. The default, `look="card"`, is the boxed one with a row per step and the dots: the home page's, and the role page's while a search runs. `look="strip"` is a finished search on the role page: four stat tiles in a row, or one card of four short rows on a phone. When a count on a page already has its numeral in a section, leave it out of the opening's `aside`.
 
 **Entrances**
 
 - The kit's headings, leads and numerals already come in. For your own content wrap it in `<Arrive i={n}>`. `i` is its place in the order: the heading is 0, the lead 1, your content from 2. In a grid use `i={2 + index}`, and stop counting at about 6.
-- `<Rule>` is a hairline that draws from the left. `<Mark>` draws the ember wash across a kept quote, once on a screen.
-- On a long page the ember follows what is on screen. On the role page it is the last tile's count at the top, and further down it is the reading's: the "Waiting for their reply" pill, or the wash on the first quote a person has let the founder read. The picker's status words stay quiet so they don't add a second one.
+- `<Rule>` is a hairline that draws from the left. `<Mark>` draws the copper wash across a kept quote, once on a screen.
+- On a role page, use copper for the final count at the top. Further down, highlight the first quote a student has let the founder read. Keep “Waiting for their reply” in blue so it still reads as a status.
 - A `<Section>` below the fold holds its entrances until it scrolls into view. A `<Seen>` does the same for a block that isn't a section.
 - Don't fade server-rendered content in with `motion` and `initial={{ opacity: 0 }}`. It hides the content until the script has run. `motion` is for things that change state after that.
 
 **Things that trip people up**
 
 - There is no class merging. `className` on a kit piece is for spacing and layout only: never a background, a border, a shadow or a text size. If you need another look, add a variant to the kit.
-- A text field (`inputClass`, `<TextInput>`, `<TextArea>`) is its own focus ring: focused, its border turns ink and thickens to 2px, and the page's ring is off for it. Don't add an outline or a ring to one.
+- A text field (`inputClass`, `<TextInput>`, `<TextArea>`) is its own focus ring: focused, its border turns blue and thickens to 2px, and the page's ring is off for it. Don't add an outline or a ring to one.
 - A field with no border of its own, like a requirement line in the role editor, gives the focus ring to the card it is in: `<Raised on={writing}>`, and `focus-visible:outline-none!` on the field. Otherwise the ring is drawn tight around the words.
 - A note someone only reads, like "You've changed what you're looking for since this search", is a flat `<Card>` on the paper. A `<Well>` is for inside a raised card.
 - The sheet's top edge is drawn once, by the last night block above the paper: the top bar on a page with no opening, a layout's opening for its pages, or the page's own opening. `globals.css` hides the others, so never draw one yourself.
@@ -188,8 +227,8 @@ A page is an opening and then a short stack of sections inside one `<main>`. Not
 **On night**
 
 - Every token has a night value, so `Button`, `Pill`, `TrustChip`, `LevelBar` and `Redacted` need nothing extra there. `raised` is a clear step lighter than `sunken`, so a chosen chip shows on its track.
-- `paper`, `ember` and white stay the same on night. Use `paper` for a ground, never for text on an ink fill (that is `on-ink`, and `on-moss` on moss). White on ember is fine anywhere.
-- Re-point the tokens with `night` and `day` only. A rule that sets them by hand misses any token added later.
+- `paper` stays light on night. Blue gets lighter too, so use `text-on-ink` on a blue count badge to keep the number legible on either ground.
+- Re-point the tokens with `night` and `day` only. A rule that sets them by hand misses any token added later. The film's scope in `home.css` is the one exception. It sits on top of `night` on the story page and re-points only the three greys and the two darks that go on a light fill.
 
 ## Motion
 
@@ -225,8 +264,8 @@ Before a student approves an intro, a founder sees an alias ("Candidate A"), an 
 - Pages are server components. They call the service functions in `src/server/*.ts` directly and pass plain data to client components.
 - Writes go through the server actions in `src/app/server-actions.ts`. Client components import them from `src/app/actions.ts` and call them with `useAct`. A server action returns a problem as a value instead of throwing, because a production build hides the message of a thrown error; `actions.ts` turns it back into an error so `useAct` can show it. A new action needs a line in both files.
 - `params` is a Promise in this version of Next.js: `const { id } = await params`.
-- People sign in with a single-use email link (see docs/pilot-sign-in.md), and `src/server/pilot-auth.ts` decides who can open a dashboard or run an action. The top bar's switcher and "Viewing as" picker only apply to the old flows and `/demo`.
+- People verify their email with a single-use link and students and startups can set a password (see docs/pilot-sign-in.md), and `src/server/pilot-auth.ts` decides who can open a dashboard or run an action. The top bar's switcher and "Viewing as" picker only apply to the old flows and `/demo`.
 
 ## Yale typography and color
 
-The shared palette uses Yale Blue (#00356b). Yale 2024 and Mallory are selected when installed on the device. Georgia and Arial are the Yale-recommended fallbacks. For consistent web typography, obtain the appropriate licensed web fonts and add their @font-face declarations to globals.css. Yale’s font download requires university sign-in. See https://yaleidentity.yale.edu/guidelines/websites and https://yaleidentity.yale.edu/assets-and-templates.
+The logo stays Yale Blue (#00356b) on every background. Yale 2024 and Mallory are selected when installed on the device. Georgia and Arial are the Yale-recommended fallbacks. For consistent web typography, obtain the appropriate licensed web fonts and add their @font-face declarations to globals.css. Yale’s font download requires university sign-in. See https://yaleidentity.yale.edu/guidelines/websites and https://yaleidentity.yale.edu/assets-and-templates.

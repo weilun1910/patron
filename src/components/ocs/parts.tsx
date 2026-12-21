@@ -19,7 +19,7 @@ const figure = (n: number) => n.toLocaleString("en-US");
 export interface FunnelStep {
   label: string;
   value: number;
-  /** `yes` is the step that is a student's yes (moss). `hire` is the one the rest led to (the page's one ember). */
+  /** `yes` is the step that is a student's yes (moss). `hire` is the one the rest led to (the page's one copper). */
   tone?: "yes" | "hire";
 }
 
@@ -37,9 +37,9 @@ export function Funnel({ steps }: { steps: FunnelStep[] }) {
         return (
           <li key={s.label} className="col-span-full grid grid-cols-subgrid items-center gap-y-1.5 sm:h-8">
             <span className="text-small text-ink-2 sm:pr-3">{s.label}</span>
-            <span className={cx("text-right text-body font-semibold tabular-nums", s.value === 0 ? "text-ink-4" : s.tone === "hire" ? "text-ember-ink" : "text-ink")}>{figure(s.value)}</span>
+            <span className={cx("text-right text-body font-semibold tabular-nums", s.value === 0 ? "text-ink-4" : s.tone === "hire" ? "text-copper-ink" : "text-ink")}>{figure(s.value)}</span>
             <span aria-hidden className="col-span-full block h-2.5 rounded-full bg-sunken sm:col-span-1">
-              {width > 0 ? <span data-arrive="draw" style={{ ...order(Math.min(1 + idx, 6)), width: `${width}%` }} className={cx("block h-full rounded-full", s.tone === "hire" ? "bg-ember" : s.tone === "yes" ? "bg-moss" : "bg-ink")} /> : null}
+              {width > 0 ? <span data-arrive="draw" style={{ ...order(Math.min(1 + idx, 6)), width: `${width}%` }} className={cx("block h-full rounded-full", s.tone === "hire" ? "bg-copper" : s.tone === "yes" ? "bg-moss" : "bg-ink")} /> : null}
             </span>
           </li>
         );

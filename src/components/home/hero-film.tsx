@@ -99,7 +99,7 @@ export function HeroPicture({ className }: { className?: string }) {
 
 /**
  * The whole loop in four steps on one thin rail. Every step is there from the first frame, faint, and they light
- * up one after another: the node turns ember, the words come up to full strength and the rail draws down to the
+ * up one after another: the node turns copper, the words come up to full strength and the rail draws down to the
  * next step. On the film it plays once on load, and on paper once it comes into view.
  *
  * A replay button shows on the last step's row once it has played. Under reduced motion nothing plays by itself:
@@ -124,25 +124,30 @@ function Picture({ glass, active = true }: { glass?: boolean; active?: boolean }
   return (
     <div className={cx(glass && "flex h-full flex-col justify-center")}>
       <div className={cx("relative mx-auto w-full", glass ? "hv2-glass p-8" : "max-w-[540px] rounded-card border border-hairline bg-surface p-5 sm:p-7")}>
-        <ol key={run} role="list" aria-label="How Patron works" className={cx("flex flex-col", leaving && "hv2-leave")}>
+        <ol key={run} role="list" aria-label="How Patron works" className={cx("hv2-steps flex flex-col", leaving && "hv2-leave")}>
           {steps.map(({ Icon, line }, i) => {
             const lit = step > i;
+            // Only the step lit last is copper. The ones before it are done, and home.css colours all three states.
+            const mark = !lit ? "wait" : step === i + 1 ? "now" : "done";
+            // How the mark ends. Under reduced motion the first paint shows this, before the page knows the visitor's setting.
+            const rest = i === steps.length - 1 ? "now" : "done";
             return (
               <li key={line} className={cx("relative flex items-start gap-4 last:pb-0 last:pr-10", glass ? "pb-11" : "pb-6")}>
                 {i < steps.length - 1 && (
-                  <span aria-hidden="true" className="absolute top-7 bottom-0 left-3.5 w-px -translate-x-1/2 bg-line">
+                  <span aria-hidden="true" className="hv2-step-track absolute top-7 bottom-0 left-3.5 w-px -translate-x-1/2">
                     <span className={cx(
-                      "block h-full origin-top bg-ember transition-[scale,opacity] duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)]",
+                      "hv2-step-rail block h-full origin-top transition-[scale,opacity] duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)]",
                       lit ? "delay-[250ms]" : "motion-safe:scale-y-0",
                       !lit && !firstView && "motion-reduce:opacity-0",
                     )} />
                   </span>
                 )}
-                <span aria-hidden="true" className={cx(
-                  "grid size-7 shrink-0 place-items-center rounded-full border transition-colors duration-200",
-                  lit ? "border-ember text-ember" : "border-line text-ink-3",
-                  firstView && "motion-reduce:border-ember motion-reduce:text-ember",
-                )}>
+                <span
+                  aria-hidden="true"
+                  data-mark={mark}
+                  data-rest={firstView ? rest : undefined}
+                  className="hv2-step-mark grid size-7 shrink-0 place-items-center rounded-full border transition-colors duration-200"
+                >
                   <Icon className="size-3.5" />
                 </span>
                 <span className={cx(

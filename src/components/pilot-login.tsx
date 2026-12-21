@@ -56,23 +56,23 @@ export function PilotLogin({ role, mode = "signin" }: { role: PilotRole; mode?: 
       {passwordMode && sampleLoginRole(email) !== role && <Field label="Password">
         <TextInput type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
       </Field>}
-      <Button type="submit" variant="primary" size="lg" disabled={busy}>{busy ? passwordMode ? "Signing in" : "Sending link" : sampleLoginRole(email) === role ? "Open sample dashboard" : mode === "signup" ? "Send verification link" : passwordMode ? "Sign in" : "Send sign-in link"}</Button>
-      {mode === "signin" && role !== "ocs" && <button type="button" className="block text-small font-medium text-ink underline"
+      <Button type="submit" variant="signIn" size="lg" disabled={busy}>{busy ? passwordMode ? "Signing in" : "Sending link" : sampleLoginRole(email) === role ? "Open sample dashboard" : mode === "signup" ? "Send verification link" : passwordMode ? "Sign in" : "Send sign-in link"}</Button>
+      {mode === "signin" && role !== "ocs" && <button type="button" className="block text-small font-medium text-ember underline hover:text-ember-ink"
         onClick={() => { setPasswordMode(!passwordMode); setMessage(""); setSent(false); }}>
         {passwordMode ? "Use an email link instead" : "Sign in with a password"}
       </button>}
-      {localInbox && <Link href="/dev-inbox" className="block text-small font-medium text-ink underline">Open local inbox</Link>}
+      {localInbox && <Link href="/dev-inbox" className="block text-small font-medium text-ember underline hover:text-ember-ink">Open local inbox</Link>}
       {message ? <p role="status" className={sent ? "text-small text-moss-ink" : "text-small text-rust"}>{message}</p> : null}
       {role === "startups" ? (
         <div className="space-y-2 border-t border-hairline pt-4">
           <p className="text-small text-ink-2">Explore a preloaded startup workspace.</p>
-          <Link href="/sample/startups" className="inline-flex rounded-full border border-line bg-raised px-4 py-2 text-small font-medium text-ink hover:border-ink-3">
+          <Link href="/sample/startups" className="inline-flex rounded-full border border-line bg-raised px-4 py-2 text-small font-medium text-ember hover:border-ember hover:text-ember-ink">
             Open {SAMPLE_EMAILS[role]}
           </Link>
         </div>
       ) : (
         <p className="border-t border-hairline pt-4 text-small text-ink-2">
-          Exploring Patron? <Link href={`/sample/${role}`} className="font-medium text-ink underline">Try {SAMPLE_EMAILS[role]}</Link>. This opens fictional sample data without email.
+          Exploring Patron? <Link href={`/sample/${role}`} className="font-medium text-ember underline hover:text-ember-ink">Try {SAMPLE_EMAILS[role]}</Link>. This opens fictional sample data without email.
         </p>
       )}
     </form>
@@ -97,5 +97,5 @@ export function VerifyPilotLink() {
     } catch { setMessage("Sign-in is temporarily unavailable. Try again later."); }
     finally { setBusy(false); }
   }
-  return <div className="space-y-4"><Button type="button" variant="primary" size="lg" disabled={busy} onClick={verify}>{busy ? "Signing in" : "Confirm sign-in"}</Button>{message ? <p role="alert" className="text-small text-rust">{message}</p> : null}</div>;
+  return <div className="space-y-4"><Button type="button" variant="signIn" size="lg" disabled={busy} onClick={verify}>{busy ? "Signing in" : "Confirm sign-in"}</Button>{message ? <p role="alert" className="text-small text-rust">{message}</p> : null}</div>;
 }

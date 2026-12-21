@@ -310,7 +310,7 @@ function Reason({ rec, card, layout: L, frame: f, name, terms, hideNames, fade }
       <div className={cx("mt-2.5", twoCols && "grid grid-cols-[minmax(0,1fr)_200px] gap-6")}>
         {text ? (
           <figure className="min-w-0">
-            <blockquote className={cx("border-l-2 pl-3 text-ink", tall ? "line-clamp-4" : "line-clamp-3", card.lifted ? "border-moss" : "border-ember", code ? "font-mono text-[12px] leading-[1.55]" : "text-[13.5px] leading-[1.45]")}>
+            <blockquote className={cx("border-l-2 pl-3 text-ink", tall ? "line-clamp-4" : "line-clamp-3", card.lifted ? "border-moss" : "border-copper", code ? "font-mono text-[12px] leading-[1.55]" : "text-[13.5px] leading-[1.45]")}>
               <Masked text={code ? text : plain(text)} terms={terms} hide={hideNames} />
             </blockquote>
             {first ? (

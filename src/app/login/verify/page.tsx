@@ -7,7 +7,7 @@ export default function VerifyPage() {
       <h1 className="font-serif text-display text-ink">Confirm sign-in</h1>
       <p className="mb-7 mt-2 text-body text-ink-2">Confirm to open your Patron dashboard. Links expire after 15 minutes.</p>
       <VerifyPilotLink />
-      <Link href="/" className="mt-6 self-start text-small text-ink-2 hover:underline">Back to home</Link>
+      <Link href="/" className="mt-6 self-start text-small text-ember hover:underline">Back to home</Link>
     </main>
   );
 }

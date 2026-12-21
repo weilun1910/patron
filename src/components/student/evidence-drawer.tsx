@@ -94,8 +94,8 @@ function WorkBody({ model, id, hidden, readOnly, busy, onToggle, onUpdate }: { m
     <div>
       {editing ? (
         <div className="space-y-2">
-          <input value={label} onChange={(e) => setLabel(e.target.value)} className="h-10 w-full rounded-control border border-line bg-raised px-3 font-medium focus:border-ink focus:outline-none" />
-          <textarea value={summary} onChange={(e) => setSummary(e.target.value)} className="min-h-24 w-full rounded-control border border-line bg-raised px-3 py-2 text-small leading-relaxed focus:border-ink focus:outline-none" />
+          <input value={label} onChange={(e) => setLabel(e.target.value)} className="h-10 w-full rounded-control border border-ink-4/80 bg-raised px-3 font-medium focus:border-ember focus:outline-none" />
+          <textarea value={summary} onChange={(e) => setSummary(e.target.value)} className="min-h-24 w-full rounded-control border border-ink-4/80 bg-raised px-3 py-2 text-small leading-relaxed focus:border-ember focus:outline-none" />
           <div className="flex gap-2">
             <Button
               variant="primary"
@@ -316,12 +316,12 @@ function PublicEvidenceCard({ ev, model, shows, readOnly }: { ev: EvidenceLite; 
     <article className={ITEM}>
       <p className="font-medium text-ink">{ev.claim}</p>
       {context ? (
-        // The lines around the quote, with the quote itself marked in ember.
+        // The lines around the quote, with the quote itself marked in copper.
         <Well className={cx(QUOTE, "text-ink-3")}>
           {at >= 0 ? (
             <>
               {stripMarkup(context.slice(0, at))}
-              <mark className="rounded-[3px] bg-ember-soft px-0.5 text-ink">{stripMarkup(quote)}</mark>
+              <mark className="rounded-[3px] bg-copper-soft px-0.5 text-copper-ink">{stripMarkup(quote)}</mark>
               {stripMarkup(context.slice(at + quote.length))}
             </>
           ) : (

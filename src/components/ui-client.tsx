@@ -81,11 +81,11 @@ export function Toggle({ on, onChange, label, disabled, size = "md" }: { on: boo
         e.stopPropagation();
         onChange(!on);
       }}
-      className={cx("relative shrink-0 rounded-full transition-colors duration-200 disabled:opacity-40", on ? "bg-ink" : "bg-line")}
+      className={cx("relative shrink-0 rounded-full transition-colors duration-200 disabled:opacity-40", on ? "bg-ember" : "bg-line")}
       style={{ width: w, height: h }}
     >
       <motion.span
-        className="absolute left-0.5 top-0.5 rounded-full bg-raised shadow-[0_1px_2px_rgb(27_26_22/0.25)]"
+        className="absolute left-0.5 top-0.5 rounded-full bg-raised shadow-[0_1px_2px_rgb(32_33_37/0.25)]"
         style={{ width: knob, height: knob }}
         animate={{ x: on ? w - knob - 4 : 0 }}
         transition={settle}
@@ -108,7 +108,7 @@ export function Segmented<T extends string>({ value, onChange, options, size = "
             type="button"
             aria-pressed={active}
             onClick={() => onChange(o.value)}
-            className={cx("relative rounded-full px-3 text-small font-medium transition-colors", active ? "text-ink" : "text-ink-3 hover:text-ink-2")}
+            className={cx("relative rounded-full px-3 text-small font-medium transition-colors", active ? "text-copper" : "text-ink-3 hover:text-ink-2")}
           >
             {active ? <motion.span layoutId={`seg-${group}`} className="absolute inset-0 rounded-full bg-raised shadow-lift" transition={settle} /> : null}
             <span className="relative">{o.label}</span>
@@ -132,11 +132,11 @@ export function SubNav({ items }: { items: Array<{ href: string; label: string; 
           <Link
             key={it.href}
             href={it.href}
-            className={cx("relative -mb-px flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-small font-medium transition-colors in-data-[nav-at=foot]:mb-0 focus-visible:-outline-offset-2!", active ? "text-ink" : "text-ink-3 hover:text-ink-2")}
+            className={cx("relative -mb-px flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-small font-medium transition-colors in-data-[nav-at=foot]:mb-0 focus-visible:-outline-offset-2!", active ? "text-copper" : "text-ink-3 hover:text-ink-2")}
           >
             {it.label}
-            {it.count ? <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-ember px-1 text-[11px] font-semibold text-white">{it.count}</span> : null}
-            {active ? <motion.span layoutId={`subnav-${group}`} className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-ink" transition={settle} /> : null}
+            {it.count ? <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-ember px-1 text-[11px] font-semibold text-on-ink">{it.count}</span> : null}
+            {active ? <motion.span layoutId={`subnav-${group}`} className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-copper" transition={settle} /> : null}
           </Link>
         );
       })}
@@ -218,7 +218,7 @@ export function Drawer({ open, onClose, title, eyebrow, children, width = 460 }:
     <AnimatePresence>
       {open ? (
         <>
-          <motion.div key="scrim" aria-hidden className="fixed inset-0 z-40 bg-ink/10" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade} onClick={onClose} />
+          <motion.div key="scrim" aria-hidden className="fixed inset-0 z-40 bg-night/20" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade} onClick={onClose} />
           <motion.aside
             key="panel"
             ref={panel}
@@ -333,7 +333,7 @@ export function TagInput({ value, onChange, placeholder, suggestions }: { value:
   const open = (suggestions ?? []).filter((s) => !value.some((v) => v.toLowerCase() === s.toLowerCase()));
   return (
     <div>
-      <div className="flex min-h-10 flex-wrap items-center gap-1.5 rounded-control border border-line bg-raised px-2 py-1.5 focus-within:border-ink">
+      <div className="flex min-h-10 flex-wrap items-center gap-1.5 rounded-control border border-ink-4/80 bg-raised px-2 py-1.5 focus-within:border-ember">
         {value.map((v) => (
           <span key={v} className="inline-flex h-6 items-center gap-1 rounded-full bg-sunken pl-2.5 pr-1 text-small text-ink">
             {v}

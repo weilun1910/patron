@@ -247,7 +247,7 @@ export function MatchFunnel({
     const transition = reduce ? { duration: 0 } : { ...arrive, delay: (rank[d.i] % 12) * 0.018 };
     if (row === 3) {
       return (
-        <motion.span key={d.i} layoutId={`${id}-${d.i}`} transition={transition} className="grid size-6 place-items-center rounded-full bg-ember text-[11px] font-semibold leading-none text-white" title={d.alias ?? undefined}>
+        <motion.span key={d.i} layoutId={`${id}-${d.i}`} transition={transition} className="grid size-6 place-items-center rounded-full bg-ember text-[11px] font-semibold leading-none text-on-ink" title={d.alias ?? undefined}>
           {d.alias ? letter(d.alias) : ""}
         </motion.span>
       );
@@ -323,7 +323,7 @@ export function MatchFunnel({
             {steps.map((step, row) => (
               <div key={step.label} className="flex min-h-10 items-center justify-between gap-4 py-2">
                 <dt className="text-small text-ink-2">{step.label}</dt>
-                <dd className={cx("font-semibold tabular-nums", row === 3 && (step.count ?? 0) > 0 ? "text-ember" : "text-ink")}>{(step.count ?? 0).toLocaleString("en-US")}</dd>
+                <dd className={cx("font-semibold tabular-nums", row === 3 && (step.count ?? 0) > 0 ? "text-copper" : "text-ink")}>{(step.count ?? 0).toLocaleString("en-US")}</dd>
               </div>
             ))}
           </dl>
@@ -368,7 +368,7 @@ export function MatchFunnel({
               <div className="relative h-6 overflow-hidden text-right">
                 <AnimatePresence mode="popLayout" initial={false}>
                   {reached ? (
-                    <motion.span key={step.count} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={arrive} className={cx("block text-heading font-medium tabular-nums leading-6", row === 3 && (step.count ?? 0) > 0 ? "text-ember-ink" : "text-ink")}>
+                    <motion.span key={step.count} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={arrive} className={cx("block text-heading font-medium tabular-nums leading-6", row === 3 && (step.count ?? 0) > 0 ? "text-copper-ink" : "text-ink")}>
                       {step.count}
                     </motion.span>
                   ) : null}

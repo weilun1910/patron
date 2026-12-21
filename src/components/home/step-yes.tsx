@@ -207,7 +207,7 @@ export function StepYes({ requirements }: { requirements: Requirement[] }) {
                         transition={{ ...arrive, delay: calm ? 0 : 0.36 }}
                         className="overflow-hidden"
                       >
-                        <span className="mt-2 block border-l-2 border-ember pl-2.5 text-small leading-relaxed text-ink-2">{PROOF.quote}</span>
+                        <span className="mt-2 block border-l-2 border-copper pl-2.5 text-small leading-relaxed text-ink-2">{PROOF.quote}</span>
                       </motion.blockquote>
                     ) : null}
                   </AnimatePresence>

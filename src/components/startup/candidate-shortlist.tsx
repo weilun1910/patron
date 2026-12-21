@@ -1,8 +1,7 @@
 "use client";
 
 /**
- * The shortlist. A few people on the left, one of them open on the right with every reason tied to
- * evidence. Who they are stays behind bars until they approve an intro, and then the bars lift.
+ * The shortlist. Each card opens a profile dialog with every reason tied to evidence. Who they are stays behind bars until they approve an intro, and then the bars lift.
  *
  * The people to pick from are raised cards, and the reading of one person is the one large card. Inside it, each
  * piece of their work is a well, and what the founder tells Patron about them is the card's foot.
@@ -68,7 +67,7 @@ export function CandidateShortlist({
                 </span>
               </span>
               <span className="mt-3 block flex-1 text-small text-ink-2">{c.headline}</span>
-              <span className="mt-4 inline-flex items-center gap-1 text-small font-medium text-ink">
+              <span className="mt-4 inline-flex items-center gap-1 text-small font-medium text-ember group-hover:text-ember-ink">
                 View profile <IconArrowUpRight className="size-4 text-ink-3" />
               </span>
             </button>
@@ -487,7 +486,7 @@ function Feedback({ c, requirements }: { c: FounderCandidate; requirements: Requ
                 if (value !== verdict) dropPicked();
                 setVerdict(value);
               }}
-              className={cx("h-9 rounded-full border px-4 text-small font-medium transition-colors", verdict === value ? "border-ink bg-ink text-on-ink" : "border-line bg-raised text-ink hover:border-ink-3")}
+              className={cx("h-9 rounded-full border px-4 text-small font-medium transition-colors", verdict === value ? "border-ember bg-ember-soft text-ember-ink" : "border-line bg-raised text-ink hover:border-ink-3")}
             >
               {label}
             </button>
@@ -506,7 +505,7 @@ function Feedback({ c, requirements }: { c: FounderCandidate; requirements: Requ
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 {reason.trim() ? (
-                  <select value={about} onChange={(e) => setAbout(e.target.value)} aria-label="Which part of the role is this about" className="h-8 max-w-full truncate rounded-full border border-line bg-raised px-3 text-small text-ink-2 focus:border-ink focus:outline-none sm:max-w-[300px]">
+                  <select value={about} onChange={(e) => setAbout(e.target.value)} aria-label="Which part of the role is this about" className="h-8 max-w-full truncate rounded-full border border-ink-4/80 bg-raised px-3 text-small text-ink-2 focus:border-ember focus:outline-none sm:max-w-[300px]">
                     <option value="">Which part of the role?</option>
                     {requirements.map((r) => (
                       <option key={r.id} value={r.id}>

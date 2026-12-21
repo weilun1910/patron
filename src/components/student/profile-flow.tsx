@@ -6,7 +6,8 @@
  */
 import { CHANGED_SOURCE } from "@/core/source-input";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { useReduce } from "../live/use-reduce";
 import { type IconComponent, IconAlert, IconBook, IconBriefcase, IconChevronRight, IconDocument, IconFolder, IconGlobe, IconLayers, IconLock, IconPen, IconRepo } from "../icons";
 import type { GraphNode, Source } from "@/core/types";
 import { TrustDot, cx, timeAgo } from "../ui";
@@ -97,7 +98,9 @@ export function ProfileFlow({
   waitingCheck?: (source: Source) => boolean;
   emptyWork?: React.ReactNode;
 }) {
-  const reduce = useReducedMotion();
+  // Follows the setting live. The server and the first client pass both say no, so nothing rendered on the server
+  // may depend on it. The cards below keep one `initial` and leave the reduced case to MotionConfig.
+  const reduce = useReduce();
   const root = useRef<HTMLDivElement>(null);
   const els = useRef(new Map<string, HTMLElement>());
   const [boxes, setBoxes] = useState<Map<string, Box>>(new Map());
@@ -254,7 +257,7 @@ export function ProfileFlow({
     const toggle = !readOnly ? <Toggle size="sm" on={!isHidden} disabled={unavailable} onChange={(v) => onToggleWork?.(n.id, v)} label={unavailable ? "Turn on a source for this work first." : isHidden ? "Hidden from matching. Turn on to show it." : "Used for matching. Turn off to hide it."} /> : null;
     return (
       <div key={n.id} ref={reg(n.id)} className={cx("transition-opacity duration-200", dim(n.id) && "opacity-35")} {...hover(n.id)}>
-        <motion.div initial={reduce ? { opacity: 0 } : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={arrive}>
+        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={arrive}>
           {isHidden && compact ? (
             // One of the pieces Patron left off to start: its name and its switch, under the heading that says why.
             <div {...open({ kind: "work", id: n.id })} className={flatCard("flex h-11 cursor-pointer items-center gap-2.5 px-4")}>
@@ -307,8 +310,11 @@ export function ProfileFlow({
   };
 
   return (
-    // On a phone the three columns stack and the lines between them are left out: there is no room to
-    // follow a line, and tapping a card opens the same quotes.
+    // With reduced motion asked for, Motion jumps x, y and height straight to where they end and only fades.
+    // It reads the setting as each card mounts, so the server markup stays the same either way.
+    <MotionConfig reducedMotion="user">
+    {/* On a phone the three columns stack and the lines between them are left out: there is no room to
+        follow a line, and tapping a card opens the same quotes. */}
     <div ref={root} className="relative grid grid-cols-1 items-start gap-y-9 md:min-w-[860px] md:grid-cols-[minmax(230px,280px)_minmax(300px,1fr)_minmax(240px,320px)] md:gap-x-10 md:gap-y-0 lg:min-w-0 xl:gap-x-16">
       <svg className="pointer-events-none absolute left-0 top-0 hidden md:block" width={size.w} height={size.h} aria-hidden>
         {links.map((l) => {
@@ -434,6 +440,7 @@ export function ProfileFlow({
         )}
       </section>
     </div>
+    </MotionConfig>
   );
 }
 
@@ -547,7 +554,6 @@ function ShowsGroup({ title, children }: { title: string; children: React.ReactN
 }
 
 function ShowsRow({ node, label, model, hidden, dim, refFn, hover, open }: { node: GraphNode; label: string; model: FlowModel; hidden: Set<string>; dim: boolean; refFn: (el: HTMLElement | null) => void; hover: object; open: object }) {
-  const reduce = useReducedMotion();
   const ok = supported(model, node.id, hidden);
   const trust = model.bestTrust.get(node.id) ?? "self_reported";
   const strength = model.strength.get(node.id) ?? 0;
@@ -555,7 +561,7 @@ function ShowsRow({ node, label, model, hidden, dim, refFn, hover, open }: { nod
   return (
     <motion.div
       ref={refFn}
-      initial={reduce ? { opacity: 0 } : { opacity: 0, x: 8 }}
+      initial={{ opacity: 0, x: 8 }}
       animate={{ opacity: 1, x: 0 }}
       transition={arrive}
       {...hover}

@@ -316,7 +316,7 @@ export function ProfileWeb({
                 className="absolute transition-[transform,opacity] duration-500 ease-out"
                 style={{ left: words.x, top: words.y - lift, width: words.w, opacity: (age === 0 ? p : age === 1 ? 0.4 : 0.16) * (tall && age > 0 ? 0 : 1), transform: `translateY(${age === 0 ? (1 - p) * 8 : 0}px)` }}
               >
-                <blockquote className={cx("border-l-2 pl-3 text-ink", age === 0 ? "border-ember" : "border-line", q.code ? "font-mono text-[12.5px] leading-[1.55]" : "text-[14.5px] leading-[1.5]", tall ? "line-clamp-4" : "line-clamp-3")}>
+                <blockquote className={cx("border-l-2 pl-3 text-ink", age === 0 ? "border-copper" : "border-line", q.code ? "font-mono text-[12.5px] leading-[1.55]" : "text-[14.5px] leading-[1.5]", tall ? "line-clamp-4" : "line-clamp-3")}>
                   <Masked text={q.code ? q.quote : plain(q.quote)} terms={terms} hide={hideNames} />
                 </blockquote>
                 {age === 0 ? <Credit source={src} where={q.where} code={q.code} terms={terms} hide={hideNames} className="mt-1 pl-3.5" /> : null}
@@ -333,7 +333,7 @@ export function ProfileWeb({
           style={{ left: note.x, ...(above ? { bottom: L.stage.h - (note.y + note.h) } : { top: note.y }), width: note.w, opacity: brief ? Math.max(leadIn, fade) : fade, transform: `translateY(${(1 - (brief ? Math.max(leadIn, fade) : fade)) * 6}px)` }}
         >
           <blockquote
-            className={cx("border-l-2 pl-3 text-ink transition-[border-color] duration-300", brief ? (leadNow ? "border-ember" : fade > 0.5 ? "border-ink" : "border-ink-4") : "line-clamp-4 border-ink", kept.quote.code && "font-mono")}
+            className={cx("border-l-2 pl-3 text-ink transition-[border-color] duration-300", brief ? (leadNow ? "border-copper" : fade > 0.5 ? "border-ink" : "border-ink-4") : "line-clamp-4 border-ink", kept.quote.code && "font-mono")}
             style={{ fontSize: kept.quote.code ? L.noteText - 1 : L.noteText, lineHeight: `${L.noteLine}px`, ...(brief ? { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: LEAD_MAX_LINES, overflow: "hidden" } : {}) }}
           >
             <Masked text={kept.quote.code ? kept.quote.quote : plain(kept.quote.quote)} terms={terms} hide={hideNames} />
@@ -374,7 +374,7 @@ export function ProfileWeb({
             aria-label={focusable ? `${plainText(n.label)}, ${quotes} ${quotes === 1 ? "quote" : "quotes"}` : undefined}
             aria-describedby={isKept && note ? `${noteId}-proof` : undefined}
             className={cx(
-              "group absolute rounded-[10px] border bg-surface outline-none transition-[border-color,box-shadow] duration-300 focus-visible:z-20 focus-visible:ring-2 focus-visible:ring-ink/15",
+              "group absolute rounded-[10px] border bg-surface outline-none transition-[border-color,box-shadow] duration-300 focus-visible:z-20 focus-visible:ring-2 focus-visible:ring-ember",
               // The one card on a brief stage is outlined in ink at rest; anywhere else the kept card gets a quieter edge.
               hot ? "border-ember/60" : isKept && fade > 0.3 ? (brief ? "border-ink" : "border-ink/40") : brief ? "border-line" : "border-hairline",
               focusable && "hover:z-20",

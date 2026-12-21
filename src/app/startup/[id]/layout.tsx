@@ -1,5 +1,5 @@
 import { StartupSubNav } from "@/components/startup/home-subnav";
-import { BackLink, Opening } from "@/components/kit";
+import { Opening } from "@/components/kit";
 import { SampleTag } from "@/components/ui";
 import { StartupLogo } from "@/components/faces";
 import { getIntrosForStartup, getStartup } from "@/server/startups";
@@ -25,11 +25,15 @@ export default async function StartupLayout({ children, params }: { children: Re
   const startup = await getStartup(id).catch(() => null);
   return (
     <>
-      {/* Whose pages these are, on the night ground: the way back to all startups, the logo and the name, and the tabs under them on the sheet's edge. Each page starts its board with its own header row. */}
+      {/*
+        Whose pages these are, on the night ground: the logo and the name, and the tabs under them on the sheet's edge.
+        Each page starts its board with its own header row. There is no link back to a list of startups, because in the
+        pilot /startup only sends a founder to this workspace. The tabs and the top bar's Dashboard and Sign out are the
+        way around.
+      */}
       <Opening
         part="section"
         compact
-        eyebrow={<BackLink href="/startup">All startups</BackLink>}
         navAt="foot"
         nav={<StartupSubNav startupId={id} waiting={waiting} />}
         mark={startup ? <StartupLogo name={startup.name} logo={startup.logo} size={40} /> : undefined}

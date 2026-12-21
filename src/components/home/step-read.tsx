@@ -181,7 +181,7 @@ export function StepRead() {
                           className="rounded-card border border-hairline bg-surface px-3.5 py-3"
                         >
                           <p className="text-small font-medium text-ink">{k.claim}</p>
-                          <blockquote className="mt-1.5 border-l-2 border-ember pl-3 text-small leading-relaxed text-ink-2">{k.text}</blockquote>
+                          <blockquote className="mt-1.5 border-l-2 border-copper pl-3 text-small leading-relaxed text-ink-2">{k.text}</blockquote>
                           <div className="mt-2 flex flex-wrap items-center gap-1.5">
                             <TrustChip trust="verified" short />
                             <Pill>{k.shows}</Pill>

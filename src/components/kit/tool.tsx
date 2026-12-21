@@ -199,7 +199,7 @@ export function Panel({ title, hint, aside, children, flush, i = 0, as = "h2", c
  * Counts side by side in even columns, each with its label under it. The numerals are in the sans and only as large
  * as a tile needs. They step down a size when a count runs to five figures on a phone, where three share about
  * 300px, and to six figures anywhere. `wrap` is for four or more: two to a line on a phone. `accent` puts one number
- * in ember, for the one count a row of tiles is about.
+ * in copper, for the one count a row of tiles is about.
  */
 export function Stats({ stats, wrap, className }: { stats: Array<{ value: number; label: string; accent?: boolean }>; wrap?: boolean; className?: string }) {
   const figures = Math.max(...stats.map((s) => String(s.value).length));
@@ -209,7 +209,7 @@ export function Stats({ stats, wrap, className }: { stats: Array<{ value: number
       {stats.map((s) => (
         <div key={s.label} className="flex min-w-0 flex-col-reverse justify-end">
           <dt className="text-small text-ink-2">{s.label}</dt>
-          <dd className={cx("font-semibold tabular-nums tracking-[-0.02em]", s.accent ? "text-ember" : "text-ink", size)}>{s.value.toLocaleString("en-US")}</dd>
+          <dd className={cx("font-semibold tabular-nums tracking-[-0.02em]", s.accent ? "text-copper" : "text-ink", size)}>{s.value.toLocaleString("en-US")}</dd>
         </div>
       ))}
     </dl>

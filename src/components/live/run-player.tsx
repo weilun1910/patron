@@ -345,7 +345,7 @@ export function RunPlayer({ recording: rec, hideNames = true, autoplay = true, e
         <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
           <span className="flex h-9 shrink-0 items-center">
             {idle ? (
-              <button type="button" onClick={toggle} className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full bg-ink pl-3 pr-4 text-small font-medium text-paper transition-opacity hover:opacity-85">
+              <button type="button" onClick={toggle} className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full bg-ink pl-3 pr-4 text-small font-medium text-on-ink transition-opacity hover:opacity-85">
                 <IconPlay className="size-3.5 translate-x-px" strokeWidth={1.4} />
                 {waiting ? watchLabel : "Watch again"}
               </button>
@@ -394,7 +394,7 @@ export function RunPlayer({ recording: rec, hideNames = true, autoplay = true, e
           onChange={(e) => seek(Number(e.target.value))}
           aria-label="Move through the run"
           aria-valuetext={`${seconds(shown)} of ${Math.round(tl.total / 1000)}`}
-          className="h-1 min-w-0 flex-1 cursor-pointer accent-ink"
+          className="h-1 min-w-0 flex-1 cursor-pointer accent-ember"
         />
         {live && rec.status === "running" ? (
           <span className="inline-flex shrink-0 items-center gap-2 rounded-full bg-ember-soft px-3 py-1 text-label font-medium text-ember-ink">
@@ -428,7 +428,7 @@ function clock(ms: number): string {
 
 function PlayButton({ playing, onClick, small }: { playing: boolean; onClick: () => void; small?: boolean }) {
   return (
-    <button type="button" onClick={onClick} aria-label={playing ? "Pause" : "Play"} className={cx("grid shrink-0 place-items-center rounded-full bg-ink text-paper transition-opacity hover:opacity-85", small ? "size-8" : "size-9")}>
+    <button type="button" onClick={onClick} aria-label={playing ? "Pause" : "Play"} className={cx("grid shrink-0 place-items-center rounded-full bg-ink text-on-ink transition-opacity hover:opacity-85", small ? "size-8" : "size-9")}>
       {playing ? <IconPause className={small ? "size-3.5" : "size-4"} strokeWidth={2.2} /> : <IconPlay className={cx(small ? "size-3.5" : "size-4", "translate-x-px")} strokeWidth={1.4} />}
     </button>
   );

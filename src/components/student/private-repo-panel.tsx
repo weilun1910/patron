@@ -153,7 +153,7 @@ function Consent({ studentId, notice, gone, disconnected, onClose }: { studentId
 function Check({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: React.ReactNode }) {
   return (
     <label className="flex cursor-pointer items-start gap-2.5 text-small text-ink">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-[3px] size-4 shrink-0 accent-[#1c1b19]" />
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-[3px] size-4 shrink-0 accent-ember" />
       <span className="min-w-0">{children}</span>
     </label>
   );

@@ -1,10 +1,10 @@
 # Yale Pilot sign-in
 
-The homepage opens the Students, Startups and OCS sign-in pages. The separate `/demo` page keeps the original homepage walkthrough and shows read-only sample dashboard screens. Live dashboard workflows require sign-in.
+The homepage opens the Students, Startups and OCS sign-in pages. The separate `/demo` page keeps the original homepage film and walkthrough. Its role pages are a fictional prototype that opens on Maya, with Omar as a separate profile under "Viewing as". Live dashboard workflows require sign-in.
 
 ## Try the samples
 
-Use `jane.doe@yale.edu` for Students, `john.doe@patron.com` for Startups, or `jack.doe@yale.edu` for OCS. Each opens its own fictional sample without sending email. Changes stay in the current browser and can be reset from any sample dashboard. The sample uses the public walkthrough's example work and shortlist. It never grants access to real dashboard routes or data.
+Use `jane.doe@yale.edu` for Students, `john.doe@patron.com` for Startups, or `jack.doe@yale.edu` for OCS. The sign-in form also accepts the part before the @. Each opens its own fictional dashboard at `/sample/[role]` without sending email. Jane stands in for the walkthrough's Candidate A and can add a prepared resume that Patron read ahead of time. Matching uses only the choices made with controls and prewritten readings of the sample work. Intros are asked for and answered per role, and the OCS counts follow them. Changes stay in the current browser, apart from `/demo`, and Reset on any sample dashboard puts them back to the start. The sample never grants access to real dashboard routes or data.
 
 For live sign-up, Students use an exact `@yale.edu` address. Startups use a company email. Patron rejects common personal mailbox domains, with one test exception for `opusignotum@gmail.com`. That exception gets its own mailbox-specific workspace. OCS uses the existing approved-email link flow.
 
@@ -29,6 +29,8 @@ npm run seed:fictional
 This uses the model and can incur charges. The script selects only fixtures marked `isSample: true` and skips private identity files. Completed profiles are published for matching. Shortlists label fictional candidates as Sample. A startup can simulate approval for a pending fictional intro. Real students must approve their own intros.
 
 For a local app on port 3100, set `PATRON_APP_URL=http://127.0.0.1:3100` and `DATABASE_URL=postgres://patron:patron@127.0.0.1:5433/patron` in the app environment. Set the email provider variables below before testing real delivery.
+
+A new student or startup lands on a setup page that shows the signed-in email and a way to sign out and use another one. The top bar shows Dashboard once that account has a dashboard. OCS always has one.
 
 ## Vercel setup
 

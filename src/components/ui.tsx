@@ -40,7 +40,7 @@ export function Hint({ children, className }: { children: React.ReactNode; class
 
 /* ---------- buttons ---------- */
 
-type ButtonVariant = "primary" | "secondary" | "quiet" | "approve" | "danger";
+type ButtonVariant = "primary" | "signIn" | "secondary" | "quiet" | "approve" | "danger";
 type ButtonSize = "sm" | "md" | "lg";
 
 export function buttonClass(variant: ButtonVariant = "secondary", size: ButtonSize = "md", extra?: string) {
@@ -53,7 +53,8 @@ export function buttonClass(variant: ButtonVariant = "secondary", size: ButtonSi
     size === "lg" && "h-11 px-5 text-body",
     // `on-ink`, `on-moss` and the tint of ink on hover follow the ground, so these pills are light on night with dark type.
     variant === "primary" && "bg-ink text-on-ink hover:bg-ink/88",
-    variant === "secondary" && "border border-line bg-raised text-ink hover:border-ink-3",
+    variant === "signIn" && "bg-copper text-on-ink hover:bg-copper-ink",
+    variant === "secondary" && "border border-line bg-raised text-ink hover:border-ember",
     variant === "quiet" && "text-ink-2 hover:bg-sunken hover:text-ink",
     variant === "approve" && "bg-moss text-on-moss hover:bg-moss-ink",
     variant === "danger" && "text-rust hover:bg-rust-soft",
@@ -216,11 +217,11 @@ export function Field({ label, hint, children, className }: { label: string; hin
 }
 
 /**
- * A text field. Focused, its own border turns ink and thickens to 2px, and that is its focus ring: the page's ring
+ * A text field. Focused, its own border turns blue and thickens to 2px, and that is its focus ring: the page's ring
  * (globals.css, `:focus-visible`) is switched off here, or the field would wear two frames.
  */
 export const inputClass =
-  "w-full rounded-control border border-line bg-raised px-3 py-2 text-body text-ink placeholder:text-ink-4 transition-[border-color,box-shadow] duration-150 focus:border-ink focus:ring-1 focus:ring-ink focus-visible:rounded-control! focus-visible:outline-none!";
+  "w-full rounded-control border border-ink-4/80 bg-raised px-3 py-2 text-body text-ink placeholder:text-ink-4 transition-[border-color,box-shadow] duration-150 focus:border-ember focus:ring-1 focus:ring-ember focus-visible:rounded-control! focus-visible:outline-none!";
 
 export function TextInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={cx(inputClass, "h-10", props.className)} />;

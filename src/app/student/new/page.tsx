@@ -1,8 +1,8 @@
-import { Arrive, BackLink } from "@/components/kit";
+import { Arrive } from "@/components/kit";
 import { Board, PanelHead, Strip } from "@/components/kit/tool";
 import { Card } from "@/components/ui";
-import { ownerCheckOn } from "@/core/owner-keys";
 import { OnboardingForm } from "@/components/student/onboarding-form";
+import { SignedIn } from "@/components/pilot-header";
 import { dashboardPath, pageRole } from "@/server/pilot-auth";
 import { redirect } from "next/navigation";
 
@@ -17,10 +17,11 @@ export default async function NewStudent() {
   if (session.subjectId) redirect(dashboardPath(session));
   return (
     <main>
+      {/* A new student has no dashboard to go back to yet, so the strip says which account this is and offers a way to switch. */}
       <Strip
-        eyebrow={<BackLink href="/student">All students</BackLink>}
+        eyebrow={<SignedIn email={session.email} />}
         title="Start with who you are"
-        line="Fill in four things, then link your work. It takes a few minutes."
+        line="Add your name, class year and major. Then you'll link your work. It takes a few minutes."
       />
       <Board>
         <div className="grid max-w-[560px] grid-cols-[minmax(0,1fr)] items-start gap-4 md:max-w-[920px] md:grid-cols-[minmax(0,5fr)_minmax(0,3fr)] md:gap-6">
@@ -42,8 +43,7 @@ export default async function NewStudent() {
                 ))}
               </ol>
               <p className="mt-5 border-t border-hairline pt-4 text-small text-ink-3">
-                Nothing is visible to any startup until you publish. Even then, a startup never sees your name until you approve an intro.
-                {ownerCheckOn() ? " Anyone with the team passcode can look at your profile in the list of students." : ""}
+                Startups can&apos;t find you until you publish. Even then, a startup only sees your name after you approve an intro.
               </p>
             </Card>
           </Arrive>
