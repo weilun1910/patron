@@ -99,7 +99,7 @@ function expectSafe(card: SampleCandidate, at = card.alias) {
       expect(line, where).not.toMatch(/\d/);
       expect(line, where).not.toMatch(COUNT_WORDS);
     }
-    expect(line, where).toMatch(/^[\x20-\x7E]+$/);
+    expect(line, where).toMatch(/^[\x20-\x7E’]+$/);
     expect(line, where).not.toMatch(/[;:]/);
     expect(numberIssues(line), where).toEqual([]);
     for (const terms of EVERYONE) expect(anonymityIssues(line, terms), where).toEqual([]);

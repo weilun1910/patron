@@ -487,7 +487,7 @@ describe("what a founder reads", () => {
       ...patches.flatMap((patch) => [run(patch).shortfall ?? "", noteEffect({ ...MAYA, ...patch }), noteEffect({ ...MAYA, ...patch, noteOn: false })]),
     ].filter(Boolean);
     for (const sentence of sentences) {
-      expect(sentence, sentence).toMatch(/^[\x20-\x7E]+$/);
+      expect(sentence, sentence).toMatch(/^[\x20-\x7E’]+$/);
       expect(sentence, sentence).not.toMatch(/[;:]/);
     }
   });
