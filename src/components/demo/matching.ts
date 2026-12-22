@@ -45,6 +45,8 @@ export type MatchOptions = {
 };
 
 export type MatchResult = {
+  /** Aggregate only. No evidence from outside the shortlist goes to the founder. */
+  read: number;
   /** Who goes to the founder, closest match first. Never more than three, and never padded. */
   shortlist: SampleCandidate[];
   /** The requirements the search judged, after the edits. */
@@ -361,7 +363,7 @@ export function matchDemo(options: MatchOptions): MatchResult {
     return { key: person.alias, workFit: q.workFit, mutualFit: mutual, score: q.score, qualified, strong: q.strong, results, card: person.card };
   });
   const shortlist = rankAndSelect(judged, SHORTLIST_SIZE).flatMap((r) => (r.verdict === "shortlisted" && r.card ? [r.card] : []));
-  return { shortlist, requirements, shortfall: shortfallLine(requirements, judged, shortlist.length) };
+  return { read: judged.length, shortlist, requirements, shortfall: shortfallLine(requirements, judged, shortlist.length) };
 }
 
 /**

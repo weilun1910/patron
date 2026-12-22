@@ -47,6 +47,7 @@ type Story = ReturnType<typeof storyAt>;
 /** The one line about the pool: who is in it, who fell away, how far the reading is. */
 function poolLine(plan: GraphPlan, f: Frame, st: Story): string {
   if (st.done) return plan.shortlist.length ? `${plan.shortlist.length} shortlisted from ${students(plan.pool)}` : `Nobody shortlisted from ${students(plan.pool)}`;
+  if (plan.shortlistOnly) return `${students(plan.pool)} checked`;
   if (f.cur === plan.filterAt) return st.filterP < 0.45 || !plan.left ? students(plan.pool) : `${plan.left} ruled this role out in their own settings`;
   if (f.cur < plan.filterAt || st.filterP <= 0) return "";
   if (f.cur === plan.retrievalAt && plan.unread) return `${plan.unread} set aside before reading`;
@@ -56,6 +57,12 @@ function poolLine(plan: GraphPlan, f: Frame, st: Story): string {
 
 /** What the band says in plain words when there is no sentence to read. */
 function narrationAt(plan: GraphPlan, f: Frame, st: Story, name: (alias: string) => string): string {
+  if (plan.shortlistOnly) {
+    if (st.done) return plan.hero ? "" : "No matches";
+    if (f.cur <= plan.roleAt) return `Patron checks the sample students’ work against your ${plan.reqs.length} requirements.`;
+    if (st.active) return `Checking ${name(st.active.alias)}’s work.`;
+    return `Patron checked ${students(plan.pool)}. Only the people who qualify appear here.`;
+  }
   if (st.done) return plan.hero ? "" : "Nobody’s work covered every must-have, so nobody is shortlisted.";
   if (f.cur <= plan.roleAt) return `Patron reads ${plan.startup}’s job post for ${plan.title} and pulls out ${plan.reqs.length} requirements.`;
   if (f.cur === plan.filterAt) return st.filterP < 0.45 || !plan.left ? `Patron starts with ${students(plan.pool)}.` : `${plan.left} ruled this role out in their own settings, so their work stays unread.`;
@@ -359,12 +366,12 @@ function Wide({ plan, f, rest, name, stage, sel, onPick }: ViewProps & { stage: 
         ) : reading ? (
           <figure style={{ opacity: readP }}>
             <blockquote className={cx("text-pretty font-serif", reading.kind === "quote" ? "text-ink" : "text-ink-2")} style={{ fontSize: band.px, lineHeight: `${band.lh}px` }}>
-              {reading.kind === "quote" ? `"${reading.text}"` : `Nothing in ${name(reading.level.alias)}’s work shows this one.`}
+              {reading.kind === "quote" ? (reading.level.summary ?? `"${reading.text}"`) : `Nothing in ${name(reading.level.alias)}’s work shows this one.`}
             </blockquote>
             <figcaption className="mt-2 text-[13.5px] leading-5 text-ink-2">
               {reading.kind === "quote" ? (
                 <>
-                  From a piece of <span className="font-medium text-ink">{name(reading.level.alias)}</span>’s work. <span className={tone === "ink" ? "text-ink-2" : "text-ember-ink"}>{fitWords(plan, reading.level)}.</span>
+                  {reading.level.summary ? "What Patron found in" : "From a piece of"} <span className="font-medium text-ink">{name(reading.level.alias)}</span>’s work. <span className={tone === "ink" ? "text-ink-2" : "text-ember-ink"}>{fitWords(plan, reading.level)}.</span>
                 </>
               ) : (
                 <span className="text-ember-ink">
@@ -489,8 +496,8 @@ function Column({ plan, f, rest, name, width, sel, onPick }: ViewProps & { width
               <span aria-hidden className={cx("absolute -left-[29px] top-[5px] size-[9px] rounded-[1.5px] border-[1.5px]", reading?.kind === "quote" ? (tone === "ink" ? "border-ink bg-ink" : "border-ember bg-ember") : reading ? "border-ember bg-surface" : "border-line bg-surface")} style={{ opacity: st.filterP > 0 || reading ? 1 : 0 }} />
               {reading ? (
                 <figure style={{ opacity: readP }}>
-                  <p className={cx("text-[12.5px] leading-5", tone === "ink" ? quiet : "text-ember-ink")}>{reading.kind === "quote" ? `A piece of ${name(reading.level.alias)}’s work` : "No piece of work"}</p>
-                  <blockquote className={cx("mt-1 text-pretty font-serif text-[18px] leading-[25px]", reading.kind === "quote" ? "text-ink" : "text-ink-2")}>{reading.kind === "quote" ? `"${reading.text}"` : `Nothing in ${name(reading.level.alias)}’s work shows this one.`}</blockquote>
+                  <p className={cx("text-[12.5px] leading-5", tone === "ink" ? quiet : "text-ember-ink")}>{reading.kind === "quote" ? `${reading.level.summary ? "What Patron found in" : "A piece of"} ${name(reading.level.alias)}’s work` : "No piece of work"}</p>
+                  <blockquote className={cx("mt-1 text-pretty font-serif text-[18px] leading-[25px]", reading.kind === "quote" ? "text-ink" : "text-ink-2")}>{reading.kind === "quote" ? (reading.level.summary ?? `"${reading.text}"`) : `Nothing in ${name(reading.level.alias)}’s work shows this one.`}</blockquote>
                   <figcaption className={cx("mt-2 text-[13.5px] leading-5", tone === "ink" ? "text-ink-2" : "text-ember-ink")}>{fitWords(plan, reading.level)}</figcaption>
                 </figure>
               ) : (
@@ -524,13 +531,13 @@ function Column({ plan, f, rest, name, width, sel, onPick }: ViewProps & { width
                     <button type="button" disabled={!rest} aria-pressed={on} onClick={() => onPick(alias)} className="flex min-h-11 w-full items-center gap-3 rounded-[8px] text-left outline-offset-2">
                       <span aria-hidden className={cx("ml-px size-[11px] shrink-0 rounded-full", listed ? "bg-moss" : "border-[1.5px] border-ink-2", on && "outline outline-[1.5px] outline-offset-[3px] outline-ink")} />
                       <span className={cx("text-[15px] leading-5", on ? "font-medium text-ink" : "text-ink-2")}>{name(alias)}</span>
-                      <span className={cx("ml-auto text-[13px] leading-5", on ? "text-ink-2" : quiet)}>{on ? "Showing" : "Show their sentence"}</span>
+                      {plan.shortlistOnly ? null : <span className={cx("ml-auto text-[13px] leading-5", on ? "text-ink-2" : quiet)}>{on ? "Showing" : "Show their sentence"}</span>}
                     </button>
                   </li>
                 );
               })}
             </ul>
-            <div style={{ visibility: rest ? undefined : "hidden" }}>
+            <div hidden={plan.shortlistOnly} style={{ visibility: rest ? undefined : "hidden" }}>
               <button type="button" disabled={!rest} aria-expanded={open} aria-controls={listId} onClick={() => setOpen(!open)} className="min-h-11 text-[13.5px] leading-5 text-ink-2 underline decoration-line underline-offset-4 outline-offset-2">
                 {open ? "Hide the requirements" : `See all ${plan.reqs.length} requirements`}
               </button>

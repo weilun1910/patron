@@ -2,6 +2,9 @@ import { act, createElement, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { parseHTML } from "linkedom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { demoSearchRecording } from "@/components/demo/search-replay";
+import { planSearch } from "@/components/live/search-graph-layout";
+import { Recording } from "@/core/recording";
 import { StartupSetup } from "@/components/demo/startup-setup";
 import { demoHref } from "@/components/demo/links";
 import { matchDemo } from "@/components/demo/matching";
@@ -20,6 +23,7 @@ let root: Root;
 let host: HTMLElement;
 let saved: DemoState;
 let reduce: boolean;
+let width: number;
 const href = demoHref("startup", "role", "maya") + "#shortlist";
 
 function save(next: DemoState) {
@@ -46,6 +50,22 @@ beforeEach(() => {
   const { window, document } = parseHTML("<html><body><main></main></body></html>");
   vi.stubGlobal("window", window);
   vi.stubGlobal("self", window);
+  vi.stubGlobal("Element", window.Element);
+  Object.defineProperty(document, "visibilityState", { value: "visible" });
+  vi.stubGlobal("location", { hash: "" });
+  width = 1000;
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(private callback: (entries: object[]) => void) {}
+    observe() { this.callback([{ contentRect: { width } }]); }
+    disconnect() {}
+  });
+  vi.stubGlobal("IntersectionObserver", class {
+    constructor(private callback: (entries: object[]) => void) {}
+    observe() { this.callback([{ isIntersecting: true, intersectionRatio: 1, intersectionRect: { height: 480 } }]); }
+    disconnect() {}
+  });
+  vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => setTimeout(() => fn(performance.now()), 16));
+  vi.stubGlobal("cancelAnimationFrame", clearTimeout);
   vi.stubGlobal("document", document);
   vi.stubGlobal("matchMedia", () => ({ matches: reduce, addEventListener() {}, removeEventListener() {} }));
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -67,7 +87,7 @@ const click = (text: string, index = 0) => act(() => {
   const buttons = [...host.querySelectorAll("button")].filter((b) => b.textContent.trim() === text);
   buttons[index].click();
 });
-const tick = () => act(() => { vi.advanceTimersByTime(3200); });
+const tick = (ms = 30000) => act(() => { vi.advanceTimersByTime(ms); });
 
 it("shows the post first, then maps each line to an editable requirement or an exclusion", async () => {
   await open();
@@ -107,6 +127,7 @@ it("stages changes until Find people and keeps an existing intro and a separate 
   expect(saved.roles[0]).toMatchObject({ roleType: "internship", edits: { r4: { kind: "must" } } });
   expect(saved.roles.slice(1)).toEqual(before.roles.slice(1));
   expect(saved.intros).toEqual(before.intros);
+  await tick(4000);
   expect(host.textContent).toContain("No matches");
   expect(host.textContent).toContain(REQUIREMENTS[3].text);
   expect(host.textContent).not.toContain("Candidate A");
@@ -119,28 +140,38 @@ it("replays anonymous evidence from the current results and opens the same short
   await open();
   await click("Read the posting");
   await click("Find people");
-  expect(host.textContent).toContain("several clinics");
+  const graph = host.querySelector('[role="region"]')!;
+  expect(graph.getAttribute("aria-label")).toContain("Product Engineer, replay");
+  expect(graph.querySelectorAll("svg path").length).toBeGreaterThanOrEqual(REQUIREMENTS.length);
+  expect(graph.textContent).toContain("6 students");
+  await tick(4600);
+  expect(graph.querySelector("figure")?.textContent).toContain("several clinics");
   await click("Pause");
+  const paused = graph.innerHTML;
   await tick();
-  expect(host.textContent).toContain(REQUIREMENTS[0].text);
+  expect(graph.innerHTML).toBe(paused);
+  expect(router.push).not.toHaveBeenCalled();
   await click("Resume");
-  for (const requirement of REQUIREMENTS) {
-    expect(host.textContent).toContain(requirement.text);
-    expect(host.textContent).toContain("Candidate A");
-    expect(host.textContent).not.toContain(STUDENT.name);
-    expect(host.textContent).not.toMatch(/three clinics|six shifts|clinic-scheduler|@yale/);
-    await tick();
-  }
+  await tick(5000);
+  expect(graph.querySelector("figure")?.textContent).toContain("Candidate B");
+  expect(graph.textContent).not.toContain(STUDENT.name);
+  expect(graph.textContent).not.toMatch(/three clinics|six shifts|clinic-scheduler|@yale|Candidate [DEF]/);
+  await tick();
+  expect(graph.textContent).toContain("3 shortlisted");
   expect(router.push).toHaveBeenCalledExactlyOnceWith(href);
 });
 
 it("skips the remaining checks and excludes unpublished work", async () => {
+  width = 320;
   saved = setPublished(saved, "maya", false);
   await open();
   await click("Read the posting");
   await click("Find people");
   expect(host.textContent).not.toContain("Candidate A");
   expect(host.textContent).toContain("Candidate B");
+  expect(host.textContent).toContain("5 students");
+  await tick(5000);
+  expect(host.querySelector("figure")?.textContent).toContain("Candidate B");
   await click("Skip to shortlist");
   await tick();
   expect(router.push).toHaveBeenCalledExactlyOnceWith(href);
@@ -169,5 +200,26 @@ it("reorders real matches when the founder weights user research above shipping"
   expect(saved).toBe(INITIAL_DEMO);
   await click("Find people", 1);
   expect(saved.roles[0].edits).toEqual({ r1: { weight: 1 }, r2: { weight: 3 } });
-  expect(host.querySelector("li")?.textContent).toContain("Candidate B");
+  await tick(4600);
+  expect(host.querySelector("figure")?.textContent).toContain("Candidate B");
+  expect(host.querySelector("figure")?.textContent).toContain("Test notes");
+  await tick();
+  expect(host.textContent).toContain("shortlisted Candidate B, Candidate A");
+});
+
+it("builds paths only from visible evidence and never sends source quotes to the player", () => {
+  const role = saved.roles[0];
+  const options = demoOptions(saved, role);
+  const search = matchDemo({ ...options, excludedSources: ["s2"], edits: { r2: { kind: "nice" } } });
+  const recording = Recording.parse(demoSearchRecording(role, search));
+  const plan = planSearch(recording);
+  expect(plan.pool).toBe(6);
+  expect(plan.shortlist).toEqual(search.shortlist.map((card) => card.alias));
+  expect(plan.people.map((p) => p.alias)).toEqual(plan.shortlist);
+  expect(plan.reqs.map((r) => [r.id, r.must, r.weight])).toEqual(search.requirements.map((r) => [r.id, r.kind === "must", r.weight]));
+  const research = plan.levels.find((l) => l.alias === "Candidate A" && l.reqId === "r2");
+  expect(research).toMatchObject({ level: 1, workId: null });
+  expect(plan.works.some((w) => w.alias === "Candidate A" && w.reqs.includes("r2"))).toBe(false);
+  expect(plan.levels.every((l) => l.cite === null)).toBe(true);
+  expect(JSON.stringify(recording)).not.toMatch(/clinic-scheduler|@yale|Maya|three clinics|six shifts|watching volunteers|Candidate [DEF]/i);
 });

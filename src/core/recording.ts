@@ -140,6 +140,8 @@ export type StepKind = Step["kind"];
 export const Recording = z.object({
   version: z.literal(RECORDING_VERSION),
   kind: z.enum(["profile", "recheck", "search"]),
+  /** The demo shows a founder only the shortlisted paths, with anonymous notes instead of quotes. */
+  shortlistOnly: z.literal(true).optional(),
   runId: z.string(),
   status: z.enum(["running", "done", "failed"]),
   startedAt: z.string(),

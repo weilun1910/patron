@@ -24,7 +24,7 @@
  */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { beatAt, isWorkNode, pace, personName, type Recording, type Timeline } from "@/core/recording";
-import { cx } from "../ui";
+import { Button, cx } from "../ui";
 import { IconPause, IconPlay } from "../icons";
 import { type Frame, Masked, part, prog } from "./frame";
 import { bandOnScreen } from "./on-screen";
@@ -51,6 +51,8 @@ export interface SearchViewProps {
 
 export interface RunPlayerProps {
   recording: Recording;
+  /** A guided replay goes straight to the next screen instead of offering another play. */
+  onFinish?: () => void;
   /** Students show as "Student A" or "Candidate A". On by default. Startups always keep their names. */
   hideNames?: boolean;
   /** Start playing on its own: at once in the room, once about half of it is on screen in the band. */
@@ -92,7 +94,7 @@ const BAND_NARROW = 760;
 /** The most a band's stage is scaled up: a phone's on a tablet, the wide one on a very wide page. */
 const BAND_MAX_SCALE = 1.2;
 
-export function RunPlayer({ recording: rec, hideNames = true, autoplay = true, eager = false, loop = false, compact = false, searchView: SearchView, searchStage, searchPace, watchLabel = "Watch it build", restLine }: RunPlayerProps) {
+export function RunPlayer({ recording: rec, onFinish, hideNames = true, autoplay = true, eager = false, loop = false, compact = false, searchView: SearchView, searchStage, searchPace, watchLabel = "Watch it build", restLine }: RunPlayerProps) {
   const reduce = useReduce();
   // A run that was still going when the player opened keeps its natural pace for as long as this player is up.
   const [live] = useState(() => rec.status === "running");
@@ -248,6 +250,9 @@ export function RunPlayer({ recording: rec, hideNames = true, autoplay = true, e
   const atEnd = !live && shown >= tl.total;
   // At rest: finished and not playing. The picture is whole, and a view can let a visitor explore it.
   const idle = atEnd && !isPlaying;
+  useEffect(() => {
+    if (atEnd && !waiting) onFinish?.();
+  }, [atEnd, waiting, onFinish]);
 
   // At rest: the run's last step, a finished end, has started. The kept path comes in over the first part of it.
   const last = rec.steps.length - 1;
@@ -336,15 +341,17 @@ export function RunPlayer({ recording: rec, hideNames = true, autoplay = true, e
     // A sample student is made up, so the corner says so instead of giving them a name. A real student keeps theirs.
     const corner = rec.kind !== "search" && rec.student?.isSample ? "A sample student" : head.title;
     return (
-      <div ref={root} role="region" aria-label={label} tabIndex={0} onKeyDown={keys} className={cx("w-full outline-none", calm)}>
+      <div ref={root} role="region" aria-label={label} tabIndex={0} onKeyDown={keys} className={cx("w-full outline-none", onFinish && "flex flex-col", calm)}>
         {picture}
         {/*
           On a phone the words sit over the control and always have two lines of room, so the band is the same height
           playing and at rest. Wider, they share one row.
         */}
-        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className={cx("flex flex-wrap items-center gap-x-3 gap-y-2", onFinish ? "order-first mb-3" : "mt-4")}>
           <span className="flex h-9 shrink-0 items-center">
-            {idle ? (
+            {onFinish ? (
+              <Button className="max-sm:min-h-11" onClick={toggle}>{isPlaying ? "Pause" : "Resume"}</Button>
+            ) : idle ? (
               <button type="button" onClick={toggle} className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full bg-ink pl-3 pr-4 text-small font-medium text-on-ink transition-opacity hover:opacity-85">
                 <IconPlay className="size-3.5 translate-x-px" strokeWidth={1.4} />
                 {waiting ? watchLabel : "Watch again"}
@@ -353,7 +360,7 @@ export function RunPlayer({ recording: rec, hideNames = true, autoplay = true, e
               <PlayButton playing={isPlaying} onClick={toggle} small />
             )}
           </span>
-          <p className={cx("min-w-0 flex-1 text-small text-ink-2 max-sm:order-first max-sm:line-clamp-2 max-sm:min-h-10 max-sm:basis-full", !idle && "sm:truncate")} aria-live="off">
+          <p className={cx("min-w-0 flex-1 text-small text-ink-2", onFinish ? "truncate" : "max-sm:order-first max-sm:line-clamp-2 max-sm:min-h-10 max-sm:basis-full", !idle && "sm:truncate")} aria-live="off">
             {idle ? (restLine ?? "") : now ? <Masked text={now.text} terms={script.terms} hide={hideNames} /> : ""}
           </p>
           <p className="hidden shrink-0 text-label text-ink-2 sm:block">

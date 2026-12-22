@@ -2,7 +2,7 @@
 
 /** The small pieces the demo's student and founder screens share. Each one only draws what it is given. */
 import Link from "next/link";
-import type { FitLevel, Requirement } from "@/core/types";
+import type { FitLevel } from "@/core/types";
 import { Mark } from "../kit";
 import { LEVEL_WORD, Redacted, TrustChip, cx } from "../ui";
 import type { SampleCandidate } from "../home/sample";
@@ -12,11 +12,7 @@ import type { DemoState } from "./state";
 export type Act = (change: (state: DemoState) => DemoState) => DemoState;
 
 /** What the sample search gave back for one role. */
-export interface DemoSearch {
-  shortlist: SampleCandidate[];
-  requirements: Requirement[];
-  shortfall: string | null;
-}
+export type { MatchResult as DemoSearch } from "./matching";
 
 export const NOT_AVAILABLE = "This student is no longer available to your startup.";
 

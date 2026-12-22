@@ -38,6 +38,8 @@ export interface GLevel {
   level: Level;
   /** The citation the picture shows: of the passages the judge cited, the one that fits this requirement best. */
   cite: RecCited | null;
+  /** A founder-facing description in place of a direct quote. */
+  summary?: string;
   /** The piece of work node the edge runs through, for Solid and Strong. */
   workId: string | null;
   lifted: boolean;
@@ -70,6 +72,7 @@ export interface GPerson {
 }
 
 export interface GraphPlan {
+  shortlistOnly: boolean;
   title: string;
   startup: string;
   reqs: GReq[];
@@ -210,6 +213,7 @@ export function pickCite(req: string, cited: RecCited[], usesOf: (c: RecCited) =
 
 export function planSearch(rec: Recording): GraphPlan {
   const plan: GraphPlan = {
+    shortlistOnly: !!rec.shortlistOnly,
     title: rec.role?.title ?? "A role",
     startup: rec.startup?.name ?? "A startup",
     reqs: [],
@@ -259,12 +263,14 @@ export function planSearch(rec: Recording): GraphPlan {
   const addLevel = (at: number, alias: string, reqId: string, level: Level, cite: RecCited | null, lifted: boolean) => {
     personOf(alias, at).final.set(reqId, level);
     let workId: string | null = null;
-    if (level >= 2 && cite) {
-      workId = `${alias}|${cite.from || "work"}`;
-      const w = works.get(workId) ?? works.set(workId, { id: workId, alias, title: cite.from || "A piece of work", at, reqs: [] }).get(workId)!;
+    const step = rec.steps[at];
+    const summary = plan.shortlistOnly && step.kind === "level" && level >= 2 ? step.note : undefined;
+    if (level >= 2 && (cite || summary)) {
+      workId = `${alias}|${cite?.from || "work"}`;
+      const w = works.get(workId) ?? works.set(workId, { id: workId, alias, title: cite?.from || "A piece of work", at, reqs: [] }).get(workId)!;
       if (!w.reqs.includes(reqId)) w.reqs.push(reqId);
     }
-    plan.levels.push({ at, alias, reqId, level, cite, workId, lifted });
+    plan.levels.push({ at, alias, reqId, level, cite, workId, lifted, summary });
   };
 
   rec.steps.forEach((s, i) => {
@@ -325,7 +331,7 @@ export function planSearch(rec: Recording): GraphPlan {
   // something but missing a must-have, because that shows a must-have splitting the field.
   const reqById = new Map(plan.reqs.map((r) => [r.id, r]));
   const bestOf = (alias: string): GLevel | null => {
-    const mine = plan.levels.filter((l) => l.alias === alias && l.level >= 2 && readability(l.cite) >= 0);
+    const mine = plan.levels.filter((l) => l.alias === alias && l.level >= 2 && (l.summary || readability(l.cite) >= 0));
     mine.sort((a, b) => score(b) - score(a) || a.at - b.at);
     return mine[0] ?? null;
   };
@@ -371,7 +377,7 @@ export type Reading = { kind: "quote"; level: GLevel; text: string } | { kind: "
 
 /** The longest sentence the picture reads out, in characters. */
 export const READ_MAX = 190;
-const asQuote = (level: GLevel): Reading => ({ kind: "quote", level, text: readingText(level.cite?.quote ?? "", READ_MAX) });
+const asQuote = (level: GLevel): Reading => ({ kind: "quote", level, text: level.summary ?? readingText(level.cite?.quote ?? "", READ_MAX) });
 
 /**
  * What the picture reads while step `cur` plays. A person's sentence holds until they are judged. A must-have they
@@ -411,13 +417,15 @@ export function describeSearch(plan: GraphPlan, name: (alias: string) => string 
   const out: string[] = [];
   const read = plan.people.length;
   const picked = plan.shortlist.map(name);
-  out.push(`Patron read the work of ${read} of ${plan.pool} ${plan.pool === 1 ? "student" : "students"} for ${plan.title} at ${plan.startup}${picked.length ? ` and shortlisted ${andList(picked)}` : ""}.`);
+  if (plan.shortlistOnly) out.push(`Patron checked the work of ${plan.pool} students for ${plan.title} and shortlisted ${picked.length ? andList(picked) : "nobody"}.`);
+  else out.push(`Patron read the work of ${read} of ${plan.pool} ${plan.pool === 1 ? "student" : "students"} for ${plan.title} at ${plan.startup}${picked.length ? ` and shortlisted ${andList(picked)}` : ""}.`);
   const req = (id: string) => plan.reqs.find((r) => r.id === id);
   for (const [alias, l] of plan.best) {
     const r = req(l.reqId);
     if (!r) continue;
     const rank = plan.shortlist.includes(alias) ? "is shortlisted" : "came closest";
-    out.push(`${name(alias)} ${rank}. For the ${r.must ? "must-have" : "nice-to-have"} "${r.label}", Patron rated them ${LEVEL_WORDS[l.level]} from this sentence in a piece of their work: "${readingText(l.cite?.quote ?? "", READ_MAX)}"`);
+    if (l.summary) out.push(`${name(alias)} ${rank}. ${LEVEL_WORDS[l.level]} on "${r.label}". ${l.summary}`);
+    else out.push(`${name(alias)} ${rank}. For the ${r.must ? "must-have" : "nice-to-have"} "${r.label}", Patron rated them ${LEVEL_WORDS[l.level]} from this sentence in a piece of their work: "${readingText(l.cite?.quote ?? "", READ_MAX)}"`);
   }
   for (const l of plan.levels) {
     const r = req(l.reqId);
@@ -481,7 +489,7 @@ export function paceSearchGraph(rec: Recording): Timeline {
   const per = Math.max(300, Math.min(950, 4200 / Math.max(1, quick)));
   const levelsOf = new Map<string, number>();
   for (const l of plan.levels) levelsOf.set(l.alias, (levelsOf.get(l.alias) ?? 0) + 1);
-  const spokenText = new Map(plan.levels.filter((l) => plan.spoken.has(l.at)).map((l) => [l.at, readingText(l.cite?.quote ?? "")]));
+  const spokenText = new Map(plan.levels.filter((l) => plan.spoken.has(l.at)).map((l) => [l.at, l.summary ?? readingText(l.cite?.quote ?? "")]));
 
   const durOf = (i: number): number => {
     const s = rec.steps[i];
@@ -516,7 +524,7 @@ export function paceSearchGraph(rec: Recording): Timeline {
       case "shortlist":
         return 2600;
       case "end":
-        return 4200;
+        return plan.shortlistOnly ? 0 : 4200;
       default:
         return 0;
     }
@@ -680,7 +688,7 @@ export function readTexts(plan: GraphPlan): string[] {
   const at = new Map<string, GLevel>();
   for (const l of plan.levels) if (plan.spoken.has(l.at)) at.set(`${l.at}|${l.reqId}`, l);
   for (const l of plan.best.values()) at.set(`${l.at}|${l.reqId}`, l);
-  return [...at.values()].map((l) => readingText(l.cite?.quote ?? "", READ_MAX)).filter(Boolean);
+  return [...at.values()].map((l) => l.summary ?? readingText(l.cite?.quote ?? "", READ_MAX)).filter(Boolean);
 }
 
 export function layoutGraph(plan: GraphPlan, width: number): GraphLayout {

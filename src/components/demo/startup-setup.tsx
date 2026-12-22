@@ -1,12 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { STARTUP, WEIGHT_WORD } from "../home/sample";
+import { STARTUP } from "../home/sample";
 import { Head, Panel } from "../kit/tool";
 import { useReduce } from "../live/use-reduce";
-import { Button, LEVEL_WORD, LevelBar, Pill, SampleTag } from "../ui";
-import { founderCard } from "./anonymous";
+import { RunPlayer } from "../live/run-player";
+import { SearchGraph } from "../live/search-graph";
+import { paceSearchGraph, searchGraphStage } from "../live/search-graph-layout";
+import { Button, SampleTag } from "../ui";
+import { demoSearchRecording } from "./search-replay";
 import { LeftOut, RequirementList, RoleKind, SamplePosting } from "./founder";
 import type { DemoPerson } from "./graph";
 import { demoHref } from "./links";
@@ -63,7 +66,7 @@ export function StartupSetup({ state, person, act, search }: Props) {
     else setStep("search");
   }
 
-  if (step === "search") return <SearchReplay heading={heading} search={search} href={href} />;
+  if (step === "search") return <SearchReplay heading={heading} role={role} search={search} href={href} />;
 
   if (step === "review") {
     return (
@@ -120,67 +123,29 @@ export function StartupSetup({ state, person, act, search }: Props) {
   );
 }
 
-/** Compare the actual shortlist one requirement at a time, even if an earlier intro has opened a full card. */
-function SearchReplay({ heading, search, href }: { heading: React.ReactNode; search: DemoSearch; href: string }) {
-  const [step, setStep] = useState(0);
-  const [skip, setSkip] = useState(false);
-  const [paused, setPaused] = useState(false);
+/** Play the same graph as the presentation, using this search instead of the saved example. */
+function SearchReplay({ heading, role, search, href }: { heading: React.ReactNode; role: PostedRole; search: DemoSearch; href: string }) {
   const router = useRouter();
   const reduce = useReduce();
-  const { shortlist, requirements, shortfall } = search;
-  const last = !shortlist.length || step >= requirements.length - 1;
-  const requirement = requirements[step];
+  const recording = useMemo(() => demoSearchRecording(role, search), [role, search]);
+  const stage = useMemo(() => searchGraphStage(recording), [recording]);
+  const leaving = useRef(false);
+  const finish = useCallback(() => {
+    if (leaving.current) return;
+    leaving.current = true;
+    router.push(href);
+  }, [router, href]);
 
   useEffect(() => {
-    if (reduce || skip) {
-      router.push(href);
-      return;
-    }
-    if (paused) return;
-    const timer = window.setTimeout(() => {
-      if (last) router.push(href);
-      else setStep(step + 1);
-    }, 3200);
-    return () => window.clearTimeout(timer);
-  }, [step, last, router, href, reduce, skip, paused]);
+    if (reduce) finish();
+  }, [reduce, finish]);
 
   return (
     <>
-      <Head
-        title={heading}
-        tag={<SampleTag />}
-        aside={
-          <div className="flex items-center gap-2">
-            <Button className="max-sm:min-h-11" variant="quiet" onClick={() => setPaused(!paused)}>{paused ? "Resume" : "Pause"}</Button>
-            <Button className="max-sm:min-h-11" onClick={() => setSkip(true)}>Skip to shortlist</Button>
-          </div>
-        }
-      />
-      <div role="status" aria-atomic="true">
-        {shortlist.length ? (
-          <Panel key={requirement.id} title={requirement.text} hint={`Requirement ${step + 1} of ${requirements.length}`}>
-            <div className="flex flex-wrap gap-2">
-              <Pill>{requirement.kind === "must" ? "Must have" : "Nice to have"}</Pill>
-              <Pill>{WEIGHT_WORD[requirement.weight]}</Pill>
-            </div>
-            <ul className="mt-4 divide-y divide-hairline border-t border-hairline">
-              {shortlist.map(founderCard).map((card) => {
-                const result = card.levels.find((level) => level.requirementId === requirement.id);
-                return result && (
-                  <li key={card.id} className="grid gap-1 py-3 sm:grid-cols-[9rem_10rem_minmax(0,1fr)]">
-                    <span className="font-medium text-ink">{card.alias}</span>
-                    <span className="flex items-center gap-2 text-small text-ink"><LevelBar level={result.level} />{LEVEL_WORD[result.level]}</span>
-                    <p className="text-small text-ink-2">{result.note}</p>
-                  </li>
-                );
-              })}
-            </ul>
-          </Panel>
-        ) : (
-          <Panel title="No matches">
-            <p className="text-small text-ink-2">{shortfall}</p>
-          </Panel>
-        )}
+      <Head title={heading} tag={<SampleTag />} aside={<Button className="max-sm:min-h-11" onClick={finish}>Skip to shortlist</Button>} />
+      <div className="night min-w-0 rounded-card bg-night p-4 sm:p-6">
+        <RunPlayer recording={recording} compact eager hideNames searchView={SearchGraph} searchStage={stage} searchPace={paceSearchGraph} onFinish={finish} />
+        {!search.shortlist.length && <p role="status" className="mt-3 text-small text-ink-2">{search.shortfall}</p>}
       </div>
     </>
   );
