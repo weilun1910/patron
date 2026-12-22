@@ -1,7 +1,7 @@
 "use client";
 
 /** The startup details form's fields. The signed-in form and the public demo's setup both use them. */
-import type { StartupForm, StartupProblems } from "@/core/startup-form";
+import { checkStartup, type StartupForm, type StartupProblems } from "@/core/startup-form";
 import type { Stage } from "@/core/types";
 import { Field, TextInput, cx } from "../ui";
 
@@ -14,7 +14,10 @@ const STAGES: Array<{ value: Stage; label: string }> = [
 ];
 
 /** `domain` is the verified work email's field. The demo has no email to verify, so it leaves this out. */
-export function StartupFields({ value, problems, onChange, domain, autoFocus }: { value: StartupForm; problems: StartupProblems; onChange: (patch: Partial<StartupForm>) => void; domain?: React.ReactNode; autoFocus?: boolean }) {
+export function StartupFields({ value, problems: found, onChange, domain, autoFocus }: { value: StartupForm; problems: StartupProblems; onChange: (patch: Partial<StartupForm>) => void; domain?: React.ReactNode; autoFocus?: boolean }) {
+  // A problem goes as soon as the answer passes, without waiting for another try at the button.
+  const now = checkStartup(value).problems;
+  const problems = Object.fromEntries(Object.entries(found).filter(([key]) => key in now)) as StartupProblems;
   const problem = (key: keyof StartupForm) => (problems[key] ? <p className="mt-1 text-label text-rust">{problems[key]}</p> : null);
   const website = (
     <Field label="Website" hint="Optional">
@@ -40,12 +43,13 @@ export function StartupFields({ value, problems, onChange, domain, autoFocus }: 
       </Field>
       <div>
         <p className="text-small font-medium text-ink">Stage</p>
-        <div role="group" aria-label="Stage" className="mt-1.5 flex flex-wrap gap-1.5">
-          {STAGES.map(({ value: stage, label }) => (
+        <div role="group" aria-label="Stage" aria-describedby={problems.stage ? "stage-problem" : undefined} className="mt-1.5 flex flex-wrap gap-1.5">
+          {STAGES.map(({ value: stage, label }, i) => (
             <button
               key={stage}
               type="button"
               aria-pressed={value.stage === stage}
+              data-invalid={(i === 0 && !!problems.stage) || undefined}
               onClick={() => onChange({ stage })}
               className={cx("h-9 rounded-full border px-3.5 text-small font-medium transition-colors", value.stage === stage ? "border-ink bg-ink text-on-ink" : "border-line bg-raised text-ink hover:border-ink-3")}
             >
@@ -53,7 +57,7 @@ export function StartupFields({ value, problems, onChange, domain, autoFocus }: 
             </button>
           ))}
         </div>
-        {problem("stage")}
+        {problems.stage ? <p id="stage-problem" className="mt-1 text-label text-rust">{problems.stage}</p> : null}
       </div>
       <div className="grid gap-5 sm:grid-cols-[160px_1fr]">
         <Field label="Headcount" hint="Optional">

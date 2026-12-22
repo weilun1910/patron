@@ -3,8 +3,8 @@
 /**
  * The demo's startup setup. It asks what a founder is asked when they join, with the signed-in app's own fields: who
  * the startup is, what working there is like, then the job post and its requirements. The first two save as the
- * visitor moves on, so their answers show up wherever a student reads about the startup. The role's changes wait
- * for Find people.
+ * visitor answers, so leaving halfway keeps them and they show up wherever a student reads about the startup. The
+ * role's changes wait for Find people.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -22,7 +22,7 @@ import { StartupFields } from "../startup/startup-fields";
 import { WorkStyleFields } from "../startup/work-style-fields";
 import { Button, SampleTag, cx, plural, stageWord } from "../ui";
 import { WorkChoices } from "./choices";
-import { NO_STYLE, SAMPLE_COMPANY, formOf, sameStyle } from "./company";
+import { NO_STYLE, SAMPLE_COMPANY, formOf, sameStyle, siteName, withinLimits } from "./company";
 import { demoSearchRecording } from "./search-replay";
 import { LeftOut, RequirementList, RoleKind, SamplePosting } from "./founder";
 import type { DemoPerson } from "./graph";
@@ -35,10 +35,10 @@ type Props = { state: DemoState; person: DemoPerson; act: Act; search: DemoSearc
 type Draft = Partial<Pick<PostedRole, "roleType" | "edits" | "activities">>;
 
 const STEPS = [
-  { id: "startup", label: "Your startup", title: "Tell students who you are" },
-  { id: "style", label: "What it’s like here", title: "What it’s like here" },
-  { id: "posting", label: "The role", title: "Post your first role" },
-  { id: "review", label: "Requirements", title: "Check the requirements" },
+  { id: "startup", label: "Your startup", short: "Startup", title: "Tell students who you are" },
+  { id: "style", label: "What it’s like here", short: "Team", title: "What it’s like here" },
+  { id: "posting", label: "The role", short: "Role", title: "Post your first role" },
+  { id: "review", label: "Requirements", short: "Review", title: "Check the requirements" },
 ] as const;
 type StepId = (typeof STEPS)[number]["id"];
 
@@ -78,7 +78,7 @@ export function StartupSetup({ state, person, act, search }: Props) {
 
   const fields = useRef<HTMLFormElement>(null);
   useEffect(() => {
-    if (Object.keys(problems).length) fields.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    if (Object.keys(problems).length) fields.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-invalid]')?.focus();
   }, [problems]);
 
   const title = useRef<HTMLSpanElement>(null);
@@ -107,23 +107,36 @@ export function StartupSetup({ state, person, act, search }: Props) {
     </span>
   );
 
-  /** Leaving a step keeps its answers. Details with a problem stay open, so nothing typed is lost. */
-  function go(to: StepId) {
-    const { problems: found, details } = checkStartup(form);
-    if (!details) {
-      setProblems(found);
-      setStep("startup");
-      return;
-    }
-    setProblems({});
-    act((current) => setCompany(current, { ...details, workStyle: style }));
+  /**
+   * Saves the details once they all pass. It writes only what was changed here, so another tab's answers stay, and so do
+   * the saved ones if the visitor moves on before the browser's copy has loaded.
+   */
+  function save(change: Partial<StartupForm> = {}): boolean {
+    const changed = { ...typed, ...change };
+    const { details } = checkStartup({ ...form, ...change });
+    if (!details) return false;
+    const patch = Object.fromEntries(Object.entries(details).filter(([key]) => key in changed));
+    if (styled || Object.keys(patch).length) act((current) => setCompany(current, { ...patch, ...(styled && { workStyle: styled }) }));
     setTyped({});
+    setStyled(null);
+    setProblems({});
+    return true;
+  }
+  function go(to: StepId) {
+    // Only the first step can hold something that doesn't pass yet. The second saves every answer as it's given.
+    if (step === "startup" && !save()) return setProblems(checkStartup(form).problems);
     setStyled(null);
     setStep(to);
   }
-  function replace(next: Partial<StartupForm>, workStyle: WorkStyle) {
-    setTyped((now) => ({ ...now, ...next }));
+  function answer(workStyle: WorkStyle) {
     setStyled(workStyle);
+    act((current) => setCompany(current, { workStyle }));
+  }
+  /** A blank form waits until it's filled in. The sample is complete, so it's saved at once. */
+  function startOver(blank: boolean) {
+    if (!blank) act((current) => setCompany(current, SAMPLE_COMPANY));
+    setTyped(blank ? BLANK_STARTUP : {});
+    setStyled(blank ? NO_STYLE : null);
     setProblems({});
     setFill((n) => n + 1);
   }
@@ -141,11 +154,15 @@ export function StartupSetup({ state, person, act, search }: Props) {
             title="Your startup"
             hint={sample ? "We filled this in for a made-up clinic software company that’s also called Patron. You can change it or use your own startup." : "Your answers stay in this browser."}
             aside={sample
-              ? <Button size="sm" className="max-sm:min-h-11" onClick={() => replace(BLANK_STARTUP, NO_STYLE)}>Use my startup</Button>
-              : <Button size="sm" className="max-sm:min-h-11" onClick={() => replace(formOf(SAMPLE_COMPANY), SAMPLE_COMPANY.workStyle)}>Use the sample</Button>}
+              ? <Button size="sm" className="max-sm:min-h-11" onClick={() => startOver(true)}>Use my startup</Button>
+              : <Button size="sm" className="max-sm:min-h-11" onClick={() => startOver(false)}>Use the sample</Button>}
           >
-            <form ref={fields} noValidate onSubmit={(event) => { event.preventDefault(); go("style"); }}>
-              <StartupFields key={fill} autoFocus={fill > 0 && !sample} value={form} problems={problems} onChange={(patch) => setTyped((now) => ({ ...now, ...patch }))} />
+            <form ref={fields} noValidate onBlur={() => { save(); }} onSubmit={(event) => { event.preventDefault(); go("style"); }}>
+              <StartupFields key={fill} autoFocus={fill > 0 && !sample} value={form} problems={problems} onChange={(patch) => {
+                setTyped((now) => ({ ...now, ...withinLimits(patch) }));
+                // Safari doesn't focus a pressed button, so picking a stage can't wait for the form to lose focus.
+                if (patch.stage) save(patch);
+              }} />
               <div className="mt-5">
                 <Button type="submit" className="min-h-11" variant="primary">Continue</Button>
               </div>
@@ -168,11 +185,11 @@ export function StartupSetup({ state, person, act, search }: Props) {
             title="Your team"
             hint={style.practices.length === 3 ? "You’ve picked three. Clear one to answer a different question." : "Patron leaves you out when a student has ruled out something you do now."}
             aside={empty
-              ? <Button size="sm" className="max-sm:min-h-11" onClick={() => replace({}, SAMPLE_COMPANY.workStyle)}>Use the sample</Button>
-              : <Button size="sm" className="max-sm:min-h-11" onClick={() => replace({}, NO_STYLE)}>Clear answers</Button>}
+              ? <Button size="sm" className="max-sm:min-h-11" onClick={() => { answer(SAMPLE_COMPANY.workStyle); setFill((n) => n + 1); }}>Use the sample</Button>
+              : <Button size="sm" className="max-sm:min-h-11" onClick={() => { answer(NO_STYLE); setFill((n) => n + 1); }}>Clear answers</Button>}
           >
             <form className="space-y-6" onSubmit={(event) => { event.preventDefault(); go("posting"); }}>
-              <WorkStyleFields key={fill} value={style} onChange={setStyled} />
+              <WorkStyleFields key={fill} value={style} onChange={answer} />
               <div className="flex flex-wrap gap-2">
                 <Button className="min-h-11" onClick={() => go("startup")}>Back</Button>
                 <Button type="submit" className="min-h-11" variant="primary">Continue</Button>
@@ -236,7 +253,7 @@ export function StartupSetup({ state, person, act, search }: Props) {
         <Panel i={1} title="The job post" hint="When you join, you paste a link or the text of your own post.">
           <SamplePosting company={state.company} />
           <p className="mt-4 border-t border-hairline pt-3 text-small text-ink-3">
-            The demo reads this same clinic post for every startup. You can also <TextLink href={demoHref("startup", "post", person)}>write your own post</TextLink> and set its requirements yourself.
+            The demo reads this same clinic post for every startup. You can also <TextLink href={demoHref("startup", "post", person)} onClick={() => act((s) => applyDraft(s, { ...(draft.roleType && { roleType: draft.roleType }), ...(draft.activities && { activities: draft.activities }) }))}>write your own post</TextLink> and set its requirements yourself.
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <Button className="min-h-11" onClick={() => go("style")}>Back</Button>
@@ -253,17 +270,17 @@ function Steps({ at, go }: { at: StepId | "search"; go: (to: StepId) => void }) 
   const now = STEPS.findIndex(({ id }) => id === at);
   return (
     <nav aria-label="Setup steps" className="mb-4">
-      <p className="text-small text-ink-3 sm:hidden">Step {now + 1} of {STEPS.length}</p>
-      <ol className="flex gap-1.5 max-sm:mt-1 sm:gap-3">
-        {STEPS.map(({ id, label }, i) => (
+      <ol className="flex gap-1.5 sm:gap-3">
+        {STEPS.map(({ id, label, short }, i) => (
           <li key={id} className="min-w-0 flex-1">
             <button
               type="button"
               aria-current={id === at ? "step" : undefined}
               onClick={() => id !== at && go(id)}
-              className={cx("block w-full border-t-2 py-2.5 text-left text-small font-medium", i <= now ? "border-copper" : "border-line hover:border-ink-3", id === at ? "text-ink" : "text-ink-3 hover:text-ink")}
+              className={cx("block min-h-11 w-full border-t-2 py-2.5 text-left text-label font-medium sm:text-small", i <= now ? "border-copper" : "border-ink-4 hover:border-ink-2", id === at ? "text-ink" : "text-ink-3 hover:text-ink")}
             >
-              <span className="max-sm:sr-only">{i + 1}. {label}</span>
+              <span className="sm:hidden">{i + 1}. {short}</span>
+              <span data-label className="max-sm:hidden">{i + 1}. {label}</span>
             </button>
           </li>
         ))}
@@ -277,6 +294,7 @@ function StudentsSee({ form, style, practices }: { form: StartupForm; style: Wor
   const card = companyCard({ preferences: null, workStyle: style, roleActivities: undefined, industries: [] });
   const people = Number(form.headcount);
   const facts = [form.stage && stageWord(form.stage), people > 0 && plural(people, "person", "people"), form.industry.trim()].filter(Boolean).join(", ");
+  const { details } = checkStartup(form);
   return (
     <Panel i={1} title="What students see" hint="This is how you look when you request an intro.">
       <div className="flex items-start gap-3">
@@ -287,6 +305,7 @@ function StudentsSee({ form, style, practices }: { form: StartupForm; style: Wor
         </div>
       </div>
       <p className="mt-3 break-words text-body text-ink">{form.oneLiner.trim() || <span className="text-ink-3">Your one line goes here.</span>}</p>
+      {details?.website && <p className="mt-1 break-words text-small text-ink-2">{siteName(details.website)}</p>}
       {practices && (
         <div className="mt-4 space-y-3 border-t border-hairline pt-4 text-small">
           <h3 className="font-semibold text-ink">What the team says about working here</h3>

@@ -101,7 +101,7 @@ it("returns to the first candidate on reset", async () => {
 
 it("returns startup setup to the first step on reset", async () => {
   await open("setup");
-  await click("4. Requirements");
+  await click("4. Review4. Requirements");
   expect(host.textContent).toContain("Check the requirements");
   await click("Reset demo");
   expect(host.textContent).toContain("Tell students who you are");

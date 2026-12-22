@@ -13,7 +13,7 @@ import { Raised } from "../kit";
 import { Head, Panel, Stats } from "../kit/tool";
 import { Button, EmptyState, LinkButton, Pill, roleTypeWord, stageWord } from "../ui";
 import { StudentChoices, PrivateChoices } from "./choices";
-import { companyNote, peopleWord, roleSummary } from "./company";
+import { companyNote, peopleWord, roleSummary, siteName } from "./company";
 import { pinnedLines } from "./fit";
 import { activityList, activityOverlap } from "@/core/activities";
 import { PRACTICE_SHORT, topicOf } from "@/core/practices";
@@ -275,8 +275,13 @@ function Request({ state, role, status, published, visible, act }: { state: Demo
   return (
     <Raised as="article" className="p-4 sm:p-6">
       <h2 className="break-words text-heading font-semibold leading-snug text-ink">{role.title} at {company.name}</h2>
-      <p className="mt-1 text-small text-ink-2">{[roleTypeWord(role.roleType), isSampleRole(role) ? ROLE.location : null, stageWord(company.stage), peopleWord(company)].filter(Boolean).join(", ")}</p>
+      <p className="mt-1 text-small text-ink-2">{[roleTypeWord(role.roleType), isSampleRole(role) ? ROLE.location : null, stageWord(company.stage), peopleWord(company), company.industry].filter(Boolean).join(", ")}</p>
       <p className="mt-1 text-small text-ink-2">{companyNote(company)}</p>
+      {company.website && (
+        <p className="mt-1 break-words text-small">
+          <a href={company.website} target="_blank" rel="noreferrer" className="font-medium text-ember underline underline-offset-2 hover:text-ember-ink">{siteName(company.website)}</a>
+        </p>
+      )}
       {/* Schedule announces the time itself. Keep its controls outside the intro's live region. */}
       <div className="mt-4" role={scheduling ? undefined : "status"}>
         {status === "requested" ? (

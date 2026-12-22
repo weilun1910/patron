@@ -6,7 +6,9 @@ import { demoSearchRecording } from "@/components/demo/search-replay";
 import { planSearch } from "@/components/live/search-graph-layout";
 import { Recording } from "@/core/recording";
 import { StartupSetup } from "@/components/demo/startup-setup";
+import { formOf } from "@/components/demo/company";
 import { demoHref } from "@/components/demo/links";
+import { checkStartup } from "@/core/startup-form";
 import { matchDemo } from "@/components/demo/matching";
 import { founderShortlist, mayaVisible } from "@/components/demo/reveal";
 import {
@@ -89,7 +91,7 @@ const open = async () => {
   await click("3. The role");
 };
 const click = (text: string, index = 0) => act(() => {
-  const buttons = [...host.querySelectorAll("button")].filter((b) => b.textContent.trim() === text);
+  const buttons = [...host.querySelectorAll("button")].filter((b) => (b.querySelector("[data-label]") ?? b).textContent.trim() === text);
   buttons[index].click();
 });
 const tick = (ms = 30000) => act(() => { vi.advanceTimersByTime(ms); });
@@ -129,6 +131,8 @@ it("holds a blank startup on the first step until its details pass, then keeps t
   expect(saved).toBe(INITIAL_DEMO);
   await click("Use the sample");
   await click("Pre-seed");
+  // Saved already, so leaving now keeps it.
+  expect(saved.company.stage).toBe("pre_seed");
   await click("2. What it’s like here");
   expect(saved.company).toEqual({ ...INITIAL_DEMO.company, stage: "pre_seed" });
   await click("Clear answers");
@@ -136,6 +140,27 @@ it("holds a blank startup on the first step until its details pass, then keeps t
   await click("3. The role");
   expect(saved.company.workStyle).toEqual({ practices: [{ id: "in_person", status: "now", example: "" }], notFor: "" });
   expect(host.textContent).toContain("Pre-seed, 14 people, New York");
+});
+
+it("starts Maya's answers over for a startup with another name, and keeps them for any other change", () => {
+  const approved = answerIntro(requestIntro(INITIAL_DEMO, SAMPLE_ROLE_ID), SAMPLE_ROLE_ID, "approved");
+  expect(founderSees(setCompany(approved, { headcount: 20 }), SAMPLE_ROLE_ID)).toBe("revealed");
+  const other = setCompany(approved, { name: "Bright Ledger" });
+  expect(founderSees(other, SAMPLE_ROLE_ID)).toBe("nothing");
+  expect(other).toMatchObject({ interviews: {}, feedback: {}, events: [] });
+});
+
+it("won't take a sign-in or an email address as a website, and never shortens one into another", () => {
+  const website = (value: string) => checkStartup({ ...formOf(INITIAL_DEMO.company), website: value });
+  expect(website("www.acme.com/").details?.website).toBe("https://www.acme.com");
+  for (const bad of ["https://user:pass@acme.com", "you@acme.com", "not a site"]) expect(website(bad).problems.website).toBeTruthy();
+  const long = `https://${"a".repeat(63)}.${"b".repeat(63)}.${"c".repeat(60)}.com.au`;
+  expect(parseDemoState(JSON.stringify(setCompany(INITIAL_DEMO, { website: long }))).company.website).toBe(long);
+});
+
+it("carries the role's day-to-day work into a post the visitor writes", () => {
+  const { state, id } = saveDraft(INITIAL_DEMO, { title: "Researcher", text: "Study things", roleType: "internship", activities: ["research"] });
+  expect(state.roles.find((r) => r.id === id)).toMatchObject({ roleType: "internship", activities: ["research"] });
 });
 
 it("leaves Maya out when the startup does something she ruled out", () => {

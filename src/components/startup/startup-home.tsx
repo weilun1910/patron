@@ -46,7 +46,8 @@ export function StartupHome({ startup, rows, mine, roleHref, postHref, detailsHr
           },
         ]
       : []),
-    {
+    // The demo has no email to verify, so it makes no claim about one.
+    ...(detailsHref ? [] : [{
       label: "Work email",
       value: startup.verified ? (
         <span className="flex items-center gap-1.5">
@@ -56,7 +57,7 @@ export function StartupHome({ startup, rows, mine, roleHref, postHref, detailsHr
       ) : (
         "Not verified yet"
       ),
-    },
+    }]),
   ];
 
   return (

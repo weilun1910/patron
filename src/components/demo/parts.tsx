@@ -17,9 +17,9 @@ export type { MatchResult as DemoSearch } from "./matching";
 export const NOT_AVAILABLE = "This student is no longer available to your startup.";
 
 /** A link inside a sentence. Blue, as every link is. */
-export function TextLink({ href, children }: { href: string; children: React.ReactNode }) {
+export function TextLink({ href, onClick, children }: { href: string; onClick?: () => void; children: React.ReactNode }) {
   return (
-    <Link href={href} className="rounded-sm font-medium text-ember underline underline-offset-2 hover:text-ember-ink">
+    <Link href={href} onClick={onClick} className="rounded-sm font-medium text-ember underline underline-offset-2 hover:text-ember-ink">
       {children}
     </Link>
   );

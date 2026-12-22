@@ -29,7 +29,8 @@ function cleanWebsite(raw: string): string | null {
   const url = /^https?:\/\//i.test(s) ? s : `https://${s}`;
   try {
     const u = new URL(url);
-    return u.host.includes(".") ? u.toString().replace(/\/$/, "") : null;
+    // An email address reads as a username at a site, and nobody should publish a password.
+    return u.host.includes(".") && !u.username && !u.password ? u.toString().replace(/\/$/, "") : null;
   } catch {
     return null;
   }

@@ -31,7 +31,17 @@ export const formOf = ({ name, website, oneLiner, stage, headcount, industry }: 
   name, website: website?.replace(/^https:\/\//, "") ?? "", oneLiner, stage, headcount: headcount?.toString() ?? "", industry,
 });
 
-const text = (value: unknown, max: number) => (typeof value === "string" ? value.slice(0, max) : "");
+/** The longest answers the demo keeps. The form stops there as the visitor types, so nothing is cut after they see it. */
+const LIMITS = { name: 80, website: 200, industry: 80 };
+export const withinLimits = (form: Partial<StartupForm>): Partial<StartupForm> => ({
+  ...form,
+  ...(form.name !== undefined && { name: form.name.slice(0, LIMITS.name) }),
+  ...(form.website !== undefined && { website: form.website.slice(0, LIMITS.website) }),
+  ...(form.industry !== undefined && { industry: form.industry.slice(0, LIMITS.industry) }),
+});
+
+/** Anything far too long to have come from the form counts as missing. Cutting an address short could make it another one. */
+const text = (value: unknown) => (typeof value === "string" && value.length <= 2000 ? value : "");
 
 /** What the browser kept, checked by the form's own rules. Details that no longer pass go back to the sample. */
 export function readCompany(value: unknown): DemoCompany {
@@ -39,12 +49,12 @@ export function readCompany(value: unknown): DemoCompany {
   const from = value as Record<string, unknown>;
   const stage = Stage.safeParse(from.stage);
   const { details } = checkStartup({
-    name: text(from.name, 80),
-    website: text(from.website, 200),
-    oneLiner: text(from.oneLiner, 140),
+    name: text(from.name),
+    website: text(from.website),
+    oneLiner: text(from.oneLiner),
     stage: stage.success ? stage.data : "",
     headcount: typeof from.headcount === "number" ? String(from.headcount) : "",
-    industry: text(from.industry, 80),
+    industry: text(from.industry),
   });
   if (!details) return SAMPLE_COMPANY;
   const style = typeof from.workStyle === "object" && from.workStyle !== null ? cleanWorkStyle(from.workStyle as Partial<WorkStyle>) : NO_STYLE;
@@ -56,6 +66,7 @@ export function readCompany(value: unknown): DemoCompany {
 /** The same company apart from what working there is like, so the fictional startup's own lines still fit. */
 export const isSampleCompany = (company: DemoCompany) => same(formOf(company), formOf(SAMPLE_COMPANY));
 
+export const siteName = (website: string) => website.replace(/^https?:\/\/(www\.)?/, "");
 export const peopleWord = (company: StartupDetails) => (company.headcount ? plural(company.headcount, "person", "people") : null);
 
 const sentence = (line: string) => (/[.!?]$/.test(line) ? line : `${line}.`);

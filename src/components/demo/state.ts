@@ -279,10 +279,15 @@ export function setNote(state: DemoState, on: boolean): DemoState {
 
 /* ---------- the startup ---------- */
 
-/** Saves what the startup says about itself. The same rules that read a saved copy decide what is kept. */
+/**
+ * Saves what the startup says about itself. The same rules that read a saved copy decide what is kept. Maya said yes to
+ * the startup that asked her, so under another name the intros and everything after them start over.
+ */
 export function setCompany(state: DemoState, patch: Partial<DemoCompany>): DemoState {
   const company = readCompany({ ...state.company, ...patch });
-  return JSON.stringify(company) === JSON.stringify(state.company) ? state : { ...state, company };
+  if (JSON.stringify(company) === JSON.stringify(state.company)) return state;
+  if (company.name === state.company.name) return { ...state, company };
+  return { ...state, company, intros: {}, interviews: {}, feedback: {}, events: [] };
 }
 
 /* ---------- roles ---------- */
@@ -341,7 +346,7 @@ export function setRoleType(state: DemoState, roleId: string, roleType: DemoRole
  * Saves a draft. The text is kept exactly as typed and nothing is read from it. `id` is the new draft's id, or null
  * with a `problem` to show when it wasn't saved.
  */
-export function saveDraft(state: DemoState, input: { title: string; text: string; roleType: DemoRoleType }): { state: DemoState; id: string | null; problem: string | null } {
+export function saveDraft(state: DemoState, input: { title: string; text: string; roleType: DemoRoleType; activities?: Activity[] }): { state: DemoState; id: string | null; problem: string | null } {
   const title = input.title.trim().slice(0, TITLE_MAX);
   const text = input.text.trim().slice(0, TEXT_MAX);
   if (!title) return { state, id: null, problem: "Give the role a title first." };
@@ -349,7 +354,7 @@ export function saveDraft(state: DemoState, input: { title: string; text: string
   if (draftCount(state) >= MAX_DRAFTS) return { state, id: null, problem: "The demo keeps up to five drafts. Reset the demo to clear them." };
   const drafts = state.drafts + 1;
   const id = `draft-${drafts}`;
-  const role: PostedRole = { id, title, text, activities: SAMPLE_WORK, firstAsked: [], roleType: roleTypeOf(input.roleType), edits: {}, reviewed: false, searched: false };
+  const role: PostedRole = { id, title, text, activities: cleanActivities(input.activities ?? SAMPLE_WORK), firstAsked: [], roleType: roleTypeOf(input.roleType), edits: {}, reviewed: false, searched: false };
   return { state: { ...state, drafts, roles: [...state.roles, role] }, id, problem: null };
 }
 

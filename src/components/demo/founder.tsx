@@ -495,14 +495,17 @@ function Contact() {
 export function PostRole({ state, person, act }: { state: DemoState; person: DemoPerson; act: Act }) {
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
-  const [roleType, setType] = useState<DemoRoleType>("full_time");
+  // Starts from what setup says about the role, until the visitor picks here.
+  const [picked, setType] = useState<DemoRoleType | null>(null);
+  const first = state.roles[0];
+  const roleType = picked ?? first.roleType;
   const [saved, setSaved] = useState<{ id: string; title: string } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const full = draftCount(state) >= MAX_DRAFTS;
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const input = { title, text, roleType };
+    const input = { title, text, roleType, activities: first.activities };
     // The draft is saved against the newest state, which another tab may have changed, so its own answer says what happened.
     const result: { id: string | null; problem: string | null } = { id: null, problem: null };
     const next = act((s) => {
@@ -521,12 +524,11 @@ export function PostRole({ state, person, act }: { state: DemoState; person: Dem
     setProblem(null);
     setTitle("");
     setText("");
-    setType("full_time");
+    setType(null);
   };
   const useSample = () => {
-    const [heading, about] = postIntro(state.company);
-    setTitle(heading);
-    setText([about, ...POST_LINES.map((line) => `- ${line.text}`)].join("\n"));
+    setTitle(ROLE.title);
+    setText([postIntro(state.company)[1], ...POST_LINES.map((line) => `- ${line.text}`)].join("\n"));
     setSaved(null);
     setProblem(null);
   };
