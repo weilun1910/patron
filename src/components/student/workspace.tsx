@@ -318,12 +318,17 @@ export function StudentWorkspace({
   const liveRead = building && live ? [...live.sources.values()].filter((s) => s.state === "done").length : null;
   const read = liveRead ?? sourcesRead;
 
-  const status = hasWork ? (
-    <Pill tone={published ? "moss" : "neutral"} dot>
-      {published ? "Matching anonymously" : "Not matching yet"}
+  const status = (
+    <Pill tone={published && shownWork ? "moss" : "neutral"} dot>
+      {published ? shownWork ? "Matching anonymously" : "Published with no visible work" : "Not matching"}
     </Pill>
-  ) : null;
-  const actions = run ? null : readOnly ? (
+  );
+  const unpublish = (
+    <Button variant="quiet" disabled={busy} onClick={() => act(() => setPublishedAction(studentId, false))}>
+      Unpublish
+    </Button>
+  );
+  const actions = run ? (published && !readOnly ? unpublish : null) : readOnly ? (
     status
   ) : hasWork ? (
     <>
@@ -335,11 +340,7 @@ export function StudentWorkspace({
           <IconRefresh className="size-3.5" />
           Check for updates
         </Button>
-        {published ? (
-          <Button variant="quiet" disabled={busy} onClick={() => act(() => setPublishedAction(studentId, false))}>
-            Unpublish
-          </Button>
-        ) : (
+        {published ? unpublish : (
           <Button variant="primary" disabled={busy || shownWork === 0} onClick={() => act(() => setPublishedAction(studentId, true))}>
             Publish to startups
           </Button>
@@ -347,9 +348,13 @@ export function StudentWorkspace({
       </div>
     </>
   ) : (
-    <Button variant="primary" size="lg" disabled={busy || !readable} onClick={() => begin("build")}>
-      Read my work
-    </Button>
+    <>
+      {status}
+      <Button variant="primary" size="lg" disabled={busy || !readable} onClick={() => begin("build")}>
+        Read my work
+      </Button>
+      {published ? unpublish : null}
+    </>
   );
 
   return (
@@ -364,7 +369,7 @@ export function StudentWorkspace({
                 ? "Patron matches them on the work they leave visible."
                 : "Patron hasn’t read this profile’s sources yet."
               : hasWork && !building
-                ? "Patron matches you on the work you leave visible."
+                ? shownWork ? "Patron matches you on the work you leave visible." : "Include a piece of work and publish your profile to start matching again."
                 : "Add links to your work and Patron will read them. It pulls out what you did and quotes the exact line behind each claim, so you can check every one."}
           </p>
           {actions ? <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-3">{actions}</div> : null}
@@ -424,8 +429,8 @@ export function StudentWorkspace({
       <ProfileExplorer
           model={model}
           hidden={hidden}
-          sourcePermissionNote={!readOnly ? "Turning reading off clears evidence from that source. Turn it on and check for updates to read it again." : undefined}
-          readOnly={readOnly}
+          sourcePermissionNote={!readOnly ? "Turning off a source removes its evidence. If you hide or remove your last piece of work, Patron unpublishes your profile." : undefined}
+          readOnly={readOnly || !!run}
           live={run ? live?.sources : null}
           building={building}
           showGraph={!!run}
@@ -454,7 +459,7 @@ export function StudentWorkspace({
             <Slot className="px-5 py-8">
               <p className="font-medium text-ink">Nothing read yet</p>
               <p className="mt-1 text-small text-ink-2">
-                {readOnly ? "Patron hasn’t read this profile’s sources yet." : sources.length ? "Press Read my work. It takes about a minute, and you can watch it happen." : "Add a repo, a portfolio link or a paper on the left to start."}
+                {readOnly ? "Patron hasn’t read this profile’s sources yet." : sources.length && !readable ? "Turn on reading for a source, then select Read my work." : sources.length ? "Press Read my work. It takes about a minute, and you can watch it happen." : "Add a repo, a portfolio link or a paper on the left to start."}
               </p>
             </Slot>
           }
@@ -486,7 +491,7 @@ export function StudentWorkspace({
         target={target}
         model={model}
         hidden={hidden}
-        readOnly={readOnly}
+        readOnly={readOnly || !!run}
         busy={busy || !!run}
         onRereadSource={graph.student.isSample ? undefined : (id) => begin("build", id)}
         error={target ? error : null}
@@ -499,8 +504,8 @@ export function StudentWorkspace({
           act(() => removeSourceAction(id));
         }}
       />
-      {privateOn ? <PrivateRepoPanel studentId={studentId} status={privateRepos!} notice={notice} open={privateOpen} onClose={() => setPrivateOpen(false)} /> : null}
-      {!readOnly ? <PrivateReview sourceId={reviewing} label={graph.sources.find((s) => s.id === reviewing)?.label ?? "this repo"} onClose={() => setReviewing(null)} /> : null}
+      {privateOn && !run ? <PrivateRepoPanel studentId={studentId} status={privateRepos!} notice={notice} open={privateOpen} onClose={() => setPrivateOpen(false)} /> : null}
+      {!readOnly && !run ? <PrivateReview sourceId={reviewing} label={graph.sources.find((s) => s.id === reviewing)?.label ?? "this repo"} onClose={() => setReviewing(null)} /> : null}
     </div>
   );
 }

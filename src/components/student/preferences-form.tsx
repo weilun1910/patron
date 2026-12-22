@@ -129,7 +129,7 @@ export function PreferencesForm({ studentId, initial }: { studentId: string; ini
           <TagInput value={prefs.domains} onChange={(domains) => update({ domains })} suggestions={DOMAIN_SUGGESTIONS} placeholder="Fintech, developer tools, healthcare" />
         </Group>
 
-        <Group label="Never show me to" icon={<IconEyeOff className="size-3.5" />} hint="These startups never see even your anonymized summary">
+        <Group label="Never show me to" icon={<IconEyeOff className="size-3.5" />} hint="Blocking a startup hides your profile and ends your intros with it. Unblocking it won’t reopen them.">
           <TagInput value={prefs.blockedCompanies} onChange={(blockedCompanies) => update({ blockedCompanies })} placeholder="A startup’s name or website" />
         </Group>
 

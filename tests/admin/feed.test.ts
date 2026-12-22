@@ -5,6 +5,7 @@
  */
 import "../../src/core/env";
 import postgres from "postgres";
+import { addVisibleWork } from "../profile/visible-work";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const TEST_URL = process.env.TEST_DATABASE_URL;
@@ -64,7 +65,7 @@ describe.skipIf(!ok)("activity feed (test database)", () => {
     for (const t of [s.intros, s.candidates, s.matchRuns, s.founderFeedback]) await db.delete(t).where(like(t.roleId, `${P}%`));
     await db.delete(s.roles).where(like(s.roles.id, `${P}%`));
     await db.delete(s.startups).where(like(s.startups.id, `su_${P}%`));
-    for (const t of [s.evidence, s.artifacts, s.sources, s.profileRuns]) await db.delete(t).where(like(t.studentId, `stu_${P}%`));
+    for (const t of [s.evidence, s.artifacts, s.sources, s.profileRuns, s.graphNodes]) await db.delete(t).where(like(t.studentId, `stu_${P}%`));
     await db.delete(s.students).where(like(s.students.id, `stu_${P}%`));
     await db.delete(s.ownerKeys).where(like(s.ownerKeys.subjectId, `%_${P}%`));
     await db.delete(s.adminActions).where(like(s.adminActions.subjectId, `%_${P}%`));
@@ -151,6 +152,7 @@ describe.skipIf(!ok)("activity feed (test database)", () => {
     const { setPublished } = await import("../../src/profile/service");
     const studentId = `stu_${P}publish`;
     await db.insert(s.students).values({ id: studentId, name: "Rowan Finch", email: "rowan@example.edu", classYear: 2028, major: "History", preferences: { openTo: [], roleKinds: [], stages: [], domains: [], blockedCompanies: [], note: SECRET }, anonymizedHeadline: SECRET });
+    await addVisibleWork(db, studentId);
     const publications = async () => (await m.feed.activityFeed({ who: studentId, kind: "profiles" })).items.filter((i) => i.text === "{0} published their profile.");
     expect(await publications()).toEqual([]);
     await Promise.all([setPublished(studentId, true), setPublished(studentId, true)]);

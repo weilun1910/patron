@@ -393,10 +393,11 @@ export function cardViewFor(
   c: CandidateRecord,
   a: StudentAccess,
   b: StudentBundle | undefined,
-  intro: Pick<IntroRow, "id" | "status" | "stage"> | null,
+  intro: (Pick<IntroRow, "id" | "status" | "stage"> & Partial<Pick<IntroRow, "closedReason">>) | null,
   feedback: FounderFeedbackView | null,
   roleActivities: Activity[] = [],
 ): FounderCandidate | null {
+  if (c.verdict === "withdrawn" || intro?.closedReason === "student withdrew") return null;
   const consented = !!intro && revealedStatus(intro.status);
   if (a.barred || (!consented && consentProblem(c, a))) return null;
   // What they want to do more of, as the search saved it. A pick either side has since dropped goes at once, but
@@ -439,6 +440,8 @@ export function introViewFor(
   a: StudentAccess,
   b: StudentBundle | undefined,
 ): FounderIntro {
+  // Removing a company block lets it find the student for a new role. An old intro stays private.
+  if (c.verdict === "withdrawn" || r.closedReason === "student withdrew") a = { ...a, barred: NOT_AVAILABLE };
   const consented = revealedStatus(r.status);
   const strip = !!a.barred || (!consented && !!consentProblem(c, a));
   const showIdentity = consented && !a.barred && !!b;
@@ -622,8 +625,12 @@ export async function respondToIntro(introId: string, approve: boolean): Promise
   const result = await db.transaction(async (tx) => {
     const [pre] = await tx.select().from(intros).where(eq(intros.id, introId));
     if (!pre) throw new Error("Intro not found");
-    await tx.execute(sql`select id from students where id = ${pre.studentId} for update`);
+    const [student] = await tx.select({ prefs: students.preferences }).from(students).where(eq(students.id, pre.studentId)).for("update");
     const i = await lockIntro(tx, introId);
+    if (approve) {
+      const [startup] = await tx.select().from(startups).where(eq(startups.id, i.startupId));
+      if (!student || !startup || isBlocked(student.prefs.blockedCompanies ?? [], startup)) throw new Error("You can’t approve this intro while the startup is blocked.");
+    }
     if (i.status === "withdrawn" && i.closedReason === ENDED_REASON.role_closed) throw new Error("The startup closed this role before you answered.");
     if (i.status !== "requested") {
       if ((approve && i.status === "approved") || (!approve && i.status === "declined")) return i;
@@ -776,7 +783,8 @@ async function reasonToStayClosed(tx: Tx, i: IntroRow, checks: Array<typeof chec
   const [stu] = await tx.select({ preferences: students.preferences }).from(students).where(eq(students.id, i.studentId));
   const [su] = await tx.select().from(startups).where(eq(startups.id, i.startupId));
   const blocked = !!stu && !!su && isBlocked(((stu.preferences ?? {}) as { blockedCompanies?: string[] }).blockedCompanies ?? [], su);
-  if (w || blocked || !stu) return "student withdrew";
+  const [card] = await tx.select({ verdict: candidates.verdict }).from(candidates).where(eq(candidates.id, i.candidateId));
+  if (w || blocked || !stu || card?.verdict === "withdrawn") return "student withdrew";
   const no = checks.find((c) => !c.worthContinuing);
   if (no) return `${no.side} said not worth continuing`;
   if ((await activeIntrosFor(i.studentId, await seerForStartup(i.startupId, tx), tx)) >= INTRO_CAP) return HIRE_UNDONE_AT_CAP;
@@ -1080,8 +1088,9 @@ export async function founderIntroViews(rows: IntroRow[]): Promise<FounderIntro[
     const acc = await accessFor([r.studentId], su, roleTypes);
     const checks = chk.filter((x) => x.introId === r.id).map((x) => ({ side: x.side as CheckIn["side"], worthContinuing: x.worthContinuing, note: x.note }));
     const access = acc.access(r.studentId, r.roleId);
+    if (c.verdict === "withdrawn" || r.closedReason === "student withdrew") access.barred = NOT_AVAILABLE;
     const view = introViewFor(r, toRecord(c), { id: role.id, title: role.title }, checks, access, acc.bundle(r.studentId));
-    view.stageOutcomeId = undoableOutcome(r, checks.length > 0, outs.filter((o) => o.introId === r.id))?.id ?? null;
+    view.stageOutcomeId = access.barred ? null : undoableOutcome(r, checks.length > 0, outs.filter((o) => o.introId === r.id))?.id ?? null;
     const e = r.status === "closed" && isEndedReason(r.closedReason) ? ends.get(r.id) : undefined;
     // The founder's own reason, hidden like their other notes when the student is barred from this startup.
     const er = e && e.endedBy === "startup" && !access.barred ? results.get(`ended:${e.id}`) : undefined;
@@ -1177,7 +1186,7 @@ export async function getIntrosForStudent(studentId: string, seer: Seer = null):
         checkIn: { mine: mine ? { worthContinuing: mine.worthContinuing, note: mine.note } : null, theirs: theirs ? { worthContinuing: theirs.worthContinuing } : null },
         activeIntros: active,
         cap: INTRO_CAP,
-        canApprove: r.status === "requested" && active < INTRO_CAP,
+        canApprove: r.status === "requested" && active < INTRO_CAP && !isBlocked(b?.student.preferences.blockedCompanies ?? [], st),
         // Who ended it and at which stage, never the founder's reason, which only that founder reads.
         ending: roleClosedRequest ? { endedBy: "role_closed", stage: "none", beforeAnswer: true } : ends.has(r.id) ? publicEnding(ends.get(r.id)!) : null,
       },

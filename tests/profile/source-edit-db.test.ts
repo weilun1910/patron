@@ -1,9 +1,15 @@
 import "../../src/core/env";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { addSource, createStudent, getProfile, rereadSource, updateSource } from "../../src/profile/service";
-import { buildProfile } from "../../src/profile/build";
+import { addSource, createStudent, getProfile, rereadSource, updateSource, setPublished, removeSource, setSourceReadAllowed, setNodeVisible, setNodePinned, removeNode, updateNode, startRecheck, startProfileBuild } from "../../src/profile/service";
+import { buildProfile, rebuildGraph } from "../../src/profile/build";
 import { applySuggestion } from "../../src/profile/recheck";
 import { cleanupStudent, openDb, scriptedAi, testDbReachable, type Db } from "../private/helpers";
+
+vi.mock("../../src/profile/build", async (orig) => ({
+  ...await orig<typeof import("../../src/profile/build")>(),
+  refreshSummary: vi.fn(async () => ({ headline: "", bullets: [] })),
+  rebuildGraph: vi.fn(async () => ({})),
+}));
 
 const ok = await testDbReachable();
 if (ok) process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
@@ -37,6 +43,39 @@ describe.skipIf(!ok)("editing and reading one source", () => {
       await m.db.delete(m.core.runEvents).where(m.orm.eq(m.core.runEvents.runId, runId));
       await cleanupStudent(m, sid);
     }
+  });
+
+  it.each(["profile", "recheck"])("blocks source and work edits during a %s read", async (kind) => {
+    await m.db.insert(m.p.profileRuns).values({ id: runId, studentId: sid, kind, status: "running" });
+    const before = await getProfile(sid);
+    for (const change of [
+      () => addSource(sid, { kind: "text", label: "Calendar", locator: oldText }),
+      () => updateSource(original, { label: "Changed" }), () => removeSource(original),
+      () => setSourceReadAllowed(original, false), () => setNodeVisible(original, false),
+      () => setNodePinned(original, true), () => updateNode(original, { label: "Changed" }),
+      () => removeNode(original), () => setPublished(sid, true),
+      () => kind === "profile" ? startRecheck(sid) : startProfileBuild(sid),
+    ]) await expect(change()).rejects.toThrow("Wait for the current read");
+    expect(await getProfile(sid)).toEqual(before);
+    expect(rebuildGraph).not.toHaveBeenCalled();
+  });
+
+  it.each(["hide", "remove", "replace", "disable", "delete"])("unpublishes on the last visible work (%s) and stays private until republished", async (action) => {
+    await setPublished(sid, true);
+    await setNodeVisible(other, false);
+    expect((await getProfile(sid)).student.published).toBe(true);
+    if (action === "hide") await setNodeVisible(original, false);
+    if (action === "remove") await removeNode(original);
+    if (action === "replace") await updateSource(original, { locator: newText });
+    if (action === "disable") await setSourceReadAllowed(original, false);
+    if (action === "delete") await removeSource(original);
+    expect((await getProfile(sid)).student.published).toBe(false);
+    await expect(setPublished(sid, true)).rejects.toThrow("at least one piece");
+    await setNodeVisible(other, true);
+    expect((await getProfile(sid)).student.published).toBe(false);
+    await setPublished(sid, true);
+    expect((await getProfile(sid)).student.published).toBe(true);
+    expect(await m.db.select().from(m.p.profilePublications).where(m.orm.eq(m.p.profilePublications.studentId, sid))).toHaveLength(2);
   });
 
   it("a label-only edit changes exactly the label", async () => {
@@ -89,8 +128,8 @@ describe.skipIf(!ok)("editing and reading one source", () => {
 
   it("keeps private repos in their own panel and refuses a source that no longer exists", async () => {
     await m.db.update(m.p.sources).set({ access: "private", kind: "github_repo" }).where(m.orm.eq(m.p.sources.id, original));
-    await expect(updateSource(original, { label: "Changed" })).rejects.toThrow("This source can't be changed here.");
-    await expect(rereadSource(original)).rejects.toThrow("This source can't be changed here.");
+    await expect(updateSource(original, { label: "Changed" })).rejects.toThrow("This source can’t be changed here.");
+    await expect(rereadSource(original)).rejects.toThrow("This source can’t be changed here.");
     await expect(updateSource("missing", { label: "Changed" })).rejects.toThrow("Source not found");
     await expect(rereadSource("missing")).rejects.toThrow("Source not found");
   });
@@ -120,9 +159,11 @@ describe.skipIf(!ok)("editing and reading one source", () => {
   });
 
   it("a resumed read fetches and prunes only its recorded source", async () => {
+    await setPublished(sid, true);
     await m.db.insert(m.p.profileRuns).values({ id: runId, studentId: sid, kind: "profile", stats: { sourceId: original } });
     const { ai } = scriptedAi({ publicItems: [{ claim: "Built the booking calendar", quote: oldText }] });
     await buildProfile(sid, runId, { ai });
+    expect((await getProfile(sid)).student.published).toBe(true);
     const events = await m.db.select().from(m.core.runEvents).where(m.orm.eq(m.core.runEvents.runId, runId));
     expect(events.filter((e) => e.type === "source.reading").map((e) => e.data.sourceId)).toEqual([original]);
     expect((await m.db.select().from(m.p.sources).where(m.orm.eq(m.p.sources.id, other)))[0].contentHash).toBe("previous");

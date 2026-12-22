@@ -9,6 +9,7 @@ import { db, ready } from "../db/client";
 import { artifacts, evidence, graphEdges, graphNodes, llmCache, profilePublications, profileRuns, sources, students, suggestions } from "../db/schema";
 import { id } from "../core/ids";
 import { SourceKind, StudentPreferences, type Artifact, type Evidence, type EvidencePreview, type ProfileGraph, type Source, type Student, type Suggestion } from "../core/types";
+import { hasVisibleWork, unpublishIfEmpty } from "./publication";
 import { buildProfile, rebuildGraph, refreshSummary } from "./build";
 import { applySuggestion, recheckSources } from "./recheck";
 import { quoteContext } from "./ground";
@@ -16,6 +17,8 @@ import { headlinePrefix, plainDashes } from "./lint";
 import { isPublicSourceKind, normalizeSourceInput } from "../core/source-input";
 import { invalidateSource, type ProfileTx } from "./invalidate-source";
 import { deleteUpload, uploadPathname } from "../ingest/upload-store";
+import { isBlocked } from "../match/eligibility";
+import { candidates, intros, startups } from "../db/schema/matching";
 import { runIsStalled } from "../match/activity";
 import { isBanned } from "../ingest/types";
 import { toArtifactNoText, toEdge, toEvidence, toNode, toSource, toStudent, toSuggestion, WORK_TYPES } from "./store";
@@ -50,7 +53,7 @@ function background(key: string, fn: () => Promise<unknown>): Promise<void> {
 
 /** Graph and summary go stale when evidence leaves; rebuild quietly in the background. */
 async function scheduleGraphRebuild(studentId: string): Promise<void> {
-  if (jobs.has(`graph:${studentId}`) || jobs.has(`build:${studentId}`)) return;
+  if (jobs.has(`graph:${studentId}`) || [...jobs.keys()].some((key) => key.startsWith(`build:${studentId}:`) || key.startsWith(`recheck:${studentId}:`))) return;
   await background(`graph:${studentId}`, () => rebuildGraph(studentId, null));
 }
 
@@ -164,40 +167,47 @@ export async function addSource(studentId: string, input: { kind: Source["kind"]
   if (kind === "sample_pack") throw new Error("Sample files can’t be added to a profile.");
   const { locator, label } = normalizeSourceInput(studentId, { ...input, kind });
   const blocked = isBanned(locator) || isBanned(label);
-  const [r] = await db
-    .insert(sources)
-    .values({ id: id("src"), studentId, kind, label, locator, readAllowed: !blocked, status: blocked ? "error" : "pending", error: blocked ? "This source is excluded." : null })
-    .returning();
+  const [r] = await db.transaction(async (tx) => {
+    await lockForEdit(tx, studentId);
+    return tx.insert(sources)
+      .values({ id: id("src"), studentId, kind, label, locator, readAllowed: !blocked, status: blocked ? "error" : "pending", error: blocked ? "This source is excluded." : null })
+      .returning();
+  });
   return toSource(r);
 }
 
-/**
- * What Patron keeps about a private repo outside its artifacts and evidence: cached model answers (an extraction
- * answer holds the quotes) and suggestions from a recheck, open or not (their payloads hold the quotes too). Both go
- * when the repo goes or is turned off.
- */
-async function forgetPrivateSource(sourceId: string, studentId: string): Promise<void> {
-  await db.delete(llmCache).where(eq(llmCache.sourceId, sourceId));
-  const rows = await db.select({ id: suggestions.id, payload: suggestions.payload }).from(suggestions).where(eq(suggestions.studentId, studentId));
-  const mine = rows.filter((x) => (x.payload as Record<string, unknown> | null)?.sourceId === sourceId).map((x) => x.id);
-  if (mine.length) await db.delete(suggestions).where(inArray(suggestions.id, mine));
+/** Revoke read permission or remove a source, together with its evidence and any open suggestions. */
+async function changeSource(sourceId: string, action: boolean | "remove") {
+  await ready();
+  const rebuild = await db.transaction(async (tx) => {
+    const [source] = await tx.select().from(sources).where(eq(sources.id, sourceId)).for("update");
+    if (!source) {
+      if (action === "remove") return;
+      throw new Error("Source not found");
+    }
+    await lockForEdit(tx, source.studentId);
+    if (action === true) {
+      if (isBanned(source.locator) || isBanned(source.label)) throw new Error("This source is excluded.");
+      await tx.update(sources).set({ readAllowed: true }).where(eq(sources.id, sourceId));
+      return;
+    }
+    const [prior] = await tx.select({ id: artifacts.id }).from(artifacts).where(eq(artifacts.sourceId, sourceId)).limit(1);
+    await invalidateSource(tx, source);
+    if (source.access === "private") await tx.delete(llmCache).where(eq(llmCache.sourceId, sourceId));
+    if (action === "remove") {
+      await deleteUnsharedPdf(source, tx);
+      await tx.delete(sources).where(eq(sources.id, sourceId));
+    } else {
+      await tx.update(sources).set({ readAllowed: false, status: "pending", contentHash: null }).where(eq(sources.id, sourceId));
+    }
+    await unpublishIfEmpty(tx, source.studentId);
+    return prior ? source.studentId : undefined;
+  });
+  if (rebuild) await scheduleGraphRebuild(rebuild);
 }
 
 export async function setSourceReadAllowed(sourceId: string, allowed: boolean): Promise<void> {
-  await ready();
-  const s = (await db.select().from(sources).where(eq(sources.id, sourceId)).limit(1))[0];
-  if (!s) throw new Error("Source not found");
-  await db.update(sources).set({ readAllowed: allowed, ...(allowed ? {} : { status: "pending", contentHash: null }) }).where(eq(sources.id, sourceId));
-  if (!allowed) {
-    // Patron must stop using it right away: its evidence leaves the profile now.
-    const arts = await db.select({ id: artifacts.id }).from(artifacts).where(eq(artifacts.sourceId, sourceId));
-    if (s.access === "private") await forgetPrivateSource(sourceId, s.studentId);
-    if (arts.length) {
-      await db.delete(evidence).where(inArray(evidence.artifactId, arts.map((a) => a.id)));
-      await db.delete(artifacts).where(eq(artifacts.sourceId, sourceId));
-      await scheduleGraphRebuild(s.studentId);
-    }
-  }
+  await changeSource(sourceId, allowed);
 }
 
 async function deleteUnsharedPdf(s: typeof sources.$inferSelect, q: Pick<typeof db, "select"> = db) {
@@ -207,34 +217,24 @@ async function deleteUnsharedPdf(s: typeof sources.$inferSelect, q: Pick<typeof 
 }
 
 export async function removeSource(sourceId: string): Promise<void> {
-  await ready();
-  const s = (await db.select().from(sources).where(eq(sources.id, sourceId)).limit(1))[0];
-  if (!s) return;
-  // An uploaded PDF leaves the Blob store with its source. The file goes first, so a failed delete keeps the source
-  // and the student can try again. A locator two sources share (copied by hand) stays until the last one goes.
-  await deleteUnsharedPdf(s);
-  const arts = await db.select({ id: artifacts.id }).from(artifacts).where(eq(artifacts.sourceId, sourceId));
-  if (arts.length) await db.delete(evidence).where(inArray(evidence.artifactId, arts.map((a) => a.id)));
-  await db.delete(artifacts).where(eq(artifacts.sourceId, sourceId));
-  if (s.access === "private") await forgetPrivateSource(sourceId, s.studentId);
-  await db.delete(sources).where(eq(sources.id, sourceId));
-  if (arts.length) await scheduleGraphRebuild(s.studentId);
+  await changeSource(sourceId, "remove");
 }
 
 async function editableSource(sourceId: string, tx: Pick<typeof db, "select">) {
-  const [row] = await tx.select({ source: sources, sample: students.isSample, removed: students.removedAt })
+  const [row] = await tx.select({ source: sources, sample: students.isSample, removed: students.removedAt, published: students.published })
     .from(sources).innerJoin(students, eq(students.id, sources.studentId)).where(eq(sources.id, sourceId)).for("update");
   if (!row) throw new Error("Source not found");
   if (row.removed) throw new Error("This profile was removed from Patron.");
   if (row.sample) throw new Error("Sample profiles can’t be changed here. Make your own profile to try this.");
   if (row.source.access === "private" || !isPublicSourceKind(row.source.kind)) throw new Error("This source can’t be changed here.");
-  return { ...row.source, kind: row.source.kind };
+  return { ...row.source, kind: row.source.kind, published: row.published };
 }
 
 export async function updateSource(sourceId: string, patch: { label?: string; locator?: string }): Promise<void> {
   await ready();
   await db.transaction(async (tx) => {
     const s = await editableSource(sourceId, tx);
+    await requireIdle(tx, s.studentId);
     const label = String(patch.label ?? s.label).trim();
     // A saved locator can predate today's input rules, particularly the per-student upload folder.
     const next = patch.locator === undefined && label
@@ -247,9 +247,8 @@ export async function updateSource(sourceId: string, patch: { label?: string; lo
       if (next.label !== s.label) await tx.update(sources).set({ label: next.label }).where(eq(sources.id, s.id));
       return;
     }
-    // Build and re-check admission takes the same student's row lock. A read of the old locator must finish first.
-    if ((await liveRunFor(s.studentId, "profile", tx)) || (await liveRunFor(s.studentId, "recheck", tx))) throw new Error(READ_IN_PROGRESS);
     await invalidateSource(tx, s);
+    await unpublishIfEmpty(tx, s.studentId);
     await tx.update(sources).set({
       ...next, readAllowed: !blocked && s.readAllowed, status: blocked ? "error" : "changed",
       error: blocked ? "This source is excluded." : null, contentHash: null, lastReadAt: null,
@@ -289,17 +288,22 @@ export async function keepPrivateFindings(sourceId: string, leaveOut: string[] =
   await ready();
   const s = (await db.select().from(sources).where(eq(sources.id, sourceId)).limit(1))[0];
   if (!s || s.access !== "private") throw new Error("Source not found");
-  const arts = await db.select({ id: artifacts.id }).from(artifacts).where(eq(artifacts.sourceId, sourceId));
-  if (!arts.length) return { approved: 0, hidden: 0 };
-  const rows = await db.select({ id: evidence.id, review: evidence.review }).from(evidence).where(inArray(evidence.artifactId, arts.map((a) => a.id)));
-  const out = new Set(leaveOut);
-  const hide = rows.filter((r) => out.has(r.id)).map((r) => r.id);
-  // Everything not left out is used, including an item put back after an earlier "Leave this out".
-  const approve = rows.filter((r) => r.review !== "approved" && !out.has(r.id)).map((r) => r.id);
-  if (hide.length) await db.update(evidence).set({ review: "hidden" }).where(inArray(evidence.id, hide));
-  if (approve.length) await db.update(evidence).set({ review: "approved" }).where(inArray(evidence.id, approve));
-  if (hide.length || approve.length) await scheduleGraphRebuild(s.studentId);
-  return { approved: approve.length, hidden: hide.length };
+  const result = await db.transaction(async (tx) => {
+    await lockForEdit(tx, s.studentId);
+    const arts = await tx.select({ id: artifacts.id }).from(artifacts).where(eq(artifacts.sourceId, sourceId));
+    if (!arts.length) return { approved: 0, hidden: 0 };
+    const rows = await tx.select({ id: evidence.id, review: evidence.review }).from(evidence).where(inArray(evidence.artifactId, arts.map((a) => a.id)));
+    const out = new Set(leaveOut);
+    const hide = rows.filter((r) => out.has(r.id)).map((r) => r.id);
+    // Everything not left out is used, including an item put back after an earlier "Leave this out".
+    const approve = rows.filter((r) => r.review !== "approved" && !out.has(r.id)).map((r) => r.id);
+    if (hide.length) await tx.update(evidence).set({ review: "hidden" }).where(inArray(evidence.id, hide));
+    if (approve.length) await tx.update(evidence).set({ review: "approved" }).where(inArray(evidence.id, approve));
+    if (hide.length) await unpublishIfEmpty(tx, s.studentId);
+    return { approved: approve.length, hidden: hide.length };
+  });
+  if (result.approved || result.hidden) await scheduleGraphRebuild(s.studentId);
+  return result;
 }
 
 /** "Leave this out" and "Put it back" on one private item. A public item can't be hidden this way. */
@@ -309,7 +313,11 @@ export async function setEvidenceReview(evidenceId: string, review: "approved" |
   if (!e) throw new Error("Evidence not found");
   if (!e.isPrivate) throw new Error("Only items from a private repo can be left out this way.");
   if (e.review === review) return;
-  await db.update(evidence).set({ review }).where(eq(evidence.id, evidenceId));
+  await db.transaction(async (tx) => {
+    await lockForEdit(tx, e.studentId);
+    await tx.update(evidence).set({ review }).where(eq(evidence.id, evidenceId));
+    if (review === "hidden") await unpublishIfEmpty(tx, e.studentId);
+  });
   await scheduleGraphRebuild(e.studentId);
 }
 
@@ -339,6 +347,15 @@ async function liveRunFor(studentId: string, kind: "profile" | "recheck", tx: Pr
   return live;
 }
 
+async function requireIdle(tx: ProfileTx, studentId: string) {
+  if ((await liveRunFor(studentId, "profile", tx)) || (await liveRunFor(studentId, "recheck", tx))) throw new Error(READ_IN_PROGRESS);
+}
+
+async function lockForEdit(tx: ProfileTx, studentId: string) {
+  await tx.select({ id: students.id }).from(students).where(eq(students.id, studentId)).for("update");
+  await requireIdle(tx, studentId);
+}
+
 export async function startProfileBuild(studentId: string, opts: { pace?: number } = {}): Promise<{ runId: string }> {
   await ready();
   return startReading({ studentId }, "profile", opts.pace);
@@ -352,20 +369,25 @@ export async function startRecheck(studentId: string): Promise<{ runId: string }
 async function startReading(target: { studentId: string } | { sourceId: string }, kind: "profile" | "recheck", pace = 60) {
   const run = await db.transaction(async (tx) => {
     let owner: string;
+    let published: boolean;
     const sourceId = "sourceId" in target ? target.sourceId : undefined;
     if ("sourceId" in target) {
       const source = await editableSource(target.sourceId, tx);
       if (!source.readAllowed || isBanned(source.locator) || isBanned(source.label)) throw new Error("Patron can’t read this source while reading is off.");
       owner = source.studentId;
+      published = source.published;
     } else {
       owner = target.studentId;
-      await tx.select({ id: students.id }).from(students).where(eq(students.id, owner)).for("update");
+      const [current] = await tx.select({ published: students.published }).from(students).where(eq(students.id, owner)).for("update");
+      published = current?.published;
     }
     const live = await liveRunFor(owner, kind, tx);
     if (live && live.stats?.sourceId === sourceId) return { owner, id: live.id, existing: true };
     if (live) throw new Error(READ_IN_PROGRESS);
     const other = await liveRunFor(owner, kind === "profile" ? "recheck" : "profile", tx);
-    if (other && (sourceId || other.stats?.sourceId)) throw new Error(READ_IN_PROGRESS);
+    if (other || jobs.has(`graph:${owner}`)) throw new Error(READ_IN_PROGRESS);
+    // Older profiles can still have their published flag set with no visible work.
+    if (published) await unpublishIfEmpty(tx, owner);
     const runId = id("run");
     await tx.insert(profileRuns).values({ id: runId, studentId: owner, kind, status: "running", stats: sourceId ? { sourceId } : {} });
     return { owner, id: runId, existing: false };
@@ -407,7 +429,7 @@ async function changeNode(nodeId: string, change: (tx: GraphTx, n: typeof graphN
   await ready();
   const { studentId } = await nodeRow(nodeId);
   const refresh = await db.transaction(async (tx) => {
-    await tx.select({ id: students.id }).from(students).where(eq(students.id, studentId)).for("update");
+    await lockForEdit(tx, studentId);
     const [n] = await tx.select().from(graphNodes).where(eq(graphNodes.id, nodeId)).limit(1);
     if (!n) throw new Error("Node not found");
     return change(tx, n);
@@ -428,6 +450,7 @@ export async function setNodeVisible(nodeId: string, visible: boolean): Promise<
     // Work that was pinned, hidden and shown again gets its pin back only if one is still free.
     if (visible && isPinned(n) && (await pinsFull(tx, n))) delete meta.userPinned;
     await tx.update(graphNodes).set({ visible, meta }).where(eq(graphNodes.id, nodeId));
+    if (!visible && WORK_TYPES.has(n.type)) await unpublishIfEmpty(tx, n.studentId);
     return WORK_TYPES.has(n.type);
   });
 }
@@ -451,41 +474,42 @@ export async function setNodePinned(nodeId: string, pinned: boolean): Promise<vo
 }
 
 export async function updateNode(nodeId: string, patch: { label?: string; summary?: string }): Promise<void> {
-  await ready();
-  const n = await nodeRow(nodeId);
-  const meta = (n.meta ?? {}) as Record<string, unknown>;
-  const edited = { ...((meta.userEdited as Record<string, string>) ?? {}) };
-  const set: { label?: string; summary?: string; meta?: Record<string, unknown> } = {};
-  if (typeof patch.label === "string" && patch.label.trim()) {
-    set.label = plainDashes(patch.label.trim()).slice(0, 120);
-    edited.label = set.label;
-  }
-  if (typeof patch.summary === "string") {
-    set.summary = plainDashes(patch.summary.trim()).slice(0, 600);
-    edited.summary = set.summary;
-  }
-  set.meta = { ...meta, userEdited: edited };
-  await db.update(graphNodes).set(set).where(eq(graphNodes.id, nodeId));
-  if (WORK_TYPES.has(n.type) && set.label) await scheduleSummaryRefresh(n.studentId);
+  await changeNode(nodeId, async (tx, n) => {
+    const meta = (n.meta ?? {}) as Record<string, unknown>;
+    const edited = { ...((meta.userEdited as Record<string, string>) ?? {}) };
+    const set: { label?: string; summary?: string; meta?: Record<string, unknown> } = {};
+    if (typeof patch.label === "string" && patch.label.trim()) {
+      set.label = plainDashes(patch.label.trim()).slice(0, 120);
+      edited.label = set.label;
+    }
+    if (typeof patch.summary === "string") {
+      set.summary = plainDashes(patch.summary.trim()).slice(0, 600);
+      edited.summary = set.summary;
+    }
+    set.meta = { ...meta, userEdited: edited };
+    await tx.update(graphNodes).set(set).where(eq(graphNodes.id, nodeId));
+    return WORK_TYPES.has(n.type) && !!set.label;
+  });
 }
 
 export async function removeNode(nodeId: string): Promise<void> {
-  await ready();
-  const n = await nodeRow(nodeId);
-  await db.update(graphNodes).set({ visible: false, meta: { ...((n.meta ?? {}) as Record<string, unknown>), removed: true } }).where(eq(graphNodes.id, nodeId));
-  const edges = await db.select().from(graphEdges).where(eq(graphEdges.studentId, n.studentId));
-  const gone = edges.filter((e) => e.fromId === nodeId || e.toId === nodeId).map((e) => e.id);
-  if (gone.length) await db.delete(graphEdges).where(inArray(graphEdges.id, gone));
-  if (WORK_TYPES.has(n.type)) {
-    await db.update(evidence).set({ workNodeId: null }).where(eq(evidence.workNodeId, nodeId));
-    // Skills / signals left without any edge disappear too.
-    const remaining = await db.select().from(graphEdges).where(eq(graphEdges.studentId, n.studentId));
-    const connected = new Set(remaining.flatMap((e) => [e.fromId, e.toId]));
-    const nodes = await db.select().from(graphNodes).where(eq(graphNodes.studentId, n.studentId));
-    const orphans = nodes.filter((x) => !WORK_TYPES.has(x.type) && !connected.has(x.id) && !(x.meta as Record<string, unknown>)?.unbacked).map((x) => x.id);
-    if (orphans.length) await db.delete(graphNodes).where(inArray(graphNodes.id, orphans));
-    await scheduleSummaryRefresh(n.studentId);
-  }
+  await changeNode(nodeId, async (tx, n) => {
+    await tx.update(graphNodes).set({ visible: false, meta: { ...((n.meta ?? {}) as Record<string, unknown>), removed: true } }).where(eq(graphNodes.id, nodeId));
+    const edges = await tx.select().from(graphEdges).where(eq(graphEdges.studentId, n.studentId));
+    const gone = edges.filter((e) => e.fromId === nodeId || e.toId === nodeId).map((e) => e.id);
+    if (gone.length) await tx.delete(graphEdges).where(inArray(graphEdges.id, gone));
+    if (WORK_TYPES.has(n.type)) {
+      await tx.update(evidence).set({ workNodeId: null }).where(eq(evidence.workNodeId, nodeId));
+      // Skills / signals left without any edge disappear too.
+      const remaining = await tx.select().from(graphEdges).where(eq(graphEdges.studentId, n.studentId));
+      const connected = new Set(remaining.flatMap((e) => [e.fromId, e.toId]));
+      const nodes = await tx.select().from(graphNodes).where(eq(graphNodes.studentId, n.studentId));
+      const orphans = nodes.filter((x) => !WORK_TYPES.has(x.type) && !connected.has(x.id) && !(x.meta as Record<string, unknown>)?.unbacked).map((x) => x.id);
+      if (orphans.length) await tx.delete(graphNodes).where(inArray(graphNodes.id, orphans));
+      await unpublishIfEmpty(tx, n.studentId);
+    }
+    return WORK_TYPES.has(n.type);
+  });
 }
 
 /* ---------------- settings ---------------- */
@@ -497,12 +521,39 @@ export async function updatePreferences(studentId: string, prefs: StudentPrefere
     ...(prefs.activities !== undefined ? { activities: cleanActivities(prefs.activities) } : {}),
     ...(prefs.priorities !== undefined || prefs.dealbreakers !== undefined ? cleanPicks(prefs.priorities, prefs.dealbreakers) : {}),
   };
-  await db.update(students).set({ preferences: StudentPreferences.parse(clean) }).where(eq(students.id, studentId));
+  const preferences = StudentPreferences.parse(clean);
+  await db.transaction(async (tx) => {
+    // Share the lock used by requestIntro and respondToIntro. Old blocks may still have open intros.
+    const [before] = await tx.select({ prefs: students.preferences }).from(students).where(eq(students.id, studentId)).for("update");
+    await tx.update(students).set({ preferences }).where(eq(students.id, studentId));
+    const blocked = [...(before?.prefs.blockedCompanies ?? []), ...preferences.blockedCompanies];
+    if (!blocked.length) return;
+    const contacts = await tx.select({
+      id: intros.id, candidateId: intros.candidateId, status: intros.status, name: startups.name,
+      previousNames: startups.previousNames, domain: startups.domain, website: startups.website,
+    }).from(intros).innerJoin(startups, eq(startups.id, intros.startupId))
+      .where(and(eq(intros.studentId, studentId), inArray(intros.status, ["requested", "approved", "closed"])));
+    const revoked = contacts.filter((contact) => isBlocked(blocked, contact));
+    if (!revoked.length) return;
+    // Preserve earlier closure history. Only these cards lose consent permanently, so a new role can match after unblock.
+    const now = new Date();
+    const affected = inArray(intros.id, revoked.map((i) => i.id));
+    await tx.update(intros).set({ status: "withdrawn", closedReason: "student withdrew", closedAt: now })
+      .where(and(affected, eq(intros.status, "requested")));
+    await tx.update(intros).set({ status: "closed", closedReason: "student withdrew", closedAt: now })
+      .where(and(affected, eq(intros.status, "approved")));
+    await tx.update(candidates).set({ verdict: "withdrawn", withdrawnAt: now, filterReason: "Student withdrew from this startup" })
+      .where(and(inArray(candidates.id, revoked.map((i) => i.candidateId)), ne(candidates.verdict, "withdrawn")));
+  });
 }
 
 export async function setPublished(studentId: string, published: boolean): Promise<void> {
   await ready();
   await db.transaction(async (tx) => {
+    if (published) {
+      await lockForEdit(tx, studentId);
+      if (!await hasVisibleWork(tx, studentId)) throw new Error("Include at least one piece of work in matching before you publish.");
+    }
     const changed = await tx.update(students).set({ published })
       .where(and(eq(students.id, studentId), ne(students.published, published)))
       .returning({ id: students.id });

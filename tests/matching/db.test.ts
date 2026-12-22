@@ -897,4 +897,36 @@ describe.skipIf(!ok)("database flows (test database)", () => {
       pool.mockRestore();
     }
   });
+
+  it("a preference block revokes pending and approved intros without barring new roles after unblock", async () => {
+    const { updatePreferences } = await import("../../src/profile/service");
+    const company = await seedStartup("pref", true);
+    const student = await seedStudent("pref");
+    const prefs = (await m.db.select().from(m.p.students).where(m.eq(m.p.students.id, student)))[0].preferences;
+    const ask = async (roleId: string) => {
+      if (roleId !== company.roleId) await m.db.insert(m.s.roles).values({ id: roleId, startupId: company.startupId, title: "Engineer", type: "internship", location: "NYC", rawText: "x", spec: spec as never, status: "open" });
+      return m.intros.requestIntro(await seedCard(roleId, student, roleId + "_run"), "Private conversation");
+    };
+    const pending = await ask(company.roleId);
+    const approved = await ask(P + "pref2");
+    await m.intros.respondToIntro(approved.id, true);
+    const past = await ask(P + "prefPast");
+    await m.intros.respondToIntro(past.id, true);
+    await m.intros.submitCheckIn(past.id, "startup", false, "Private conversation");
+    const priorClosure = async () => (await m.db.select().from(m.s.intros).where(m.eq(m.s.intros.id, past.id)))[0];
+    const before = await priorClosure();
+    await updatePreferences(student, { ...prefs, blockedCompanies: ["pref.example"] });
+    await expect(m.intros.respondToIntro(pending.id, true)).rejects.toThrow("blocked");
+    const rows = await m.intros.getIntrosForStudent(student);
+    expect(rows.map((i) => i.status).sort()).toEqual(["closed", "closed", "withdrawn"]);
+    expect(rows.every((i) => !i.canApprove && !i.activeIntros)).toBe(true);
+    await updatePreferences(student, prefs);
+    await expect(m.intros.respondToIntro(pending.id, true)).rejects.toThrow("withdrawn");
+    const founder = await m.intros.getIntrosForStartup(company.startupId);
+    expect(await priorClosure()).toEqual(before);
+    expect(founder).toHaveLength(3);
+    expect(founder.every((i) => !i.revealed && !!i.unavailable && !i.candidate.why.length)).toBe(true);
+    expect(JSON.stringify(founder)).not.toMatch(/Quinn|quinnz|github\.com|ETL|Private conversation|blocked/i);
+    expect((await ask(P + "pref3")).status).toBe("requested");
+  });
 });

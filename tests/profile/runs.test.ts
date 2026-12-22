@@ -45,7 +45,7 @@ vi.mock("drizzle-orm", async (orig) => {
 vi.mock("../../src/match/activity", () => ({ runIsStalled: async (r: { id: string }) => state.stalled.has(r.id) }));
 vi.mock("../../src/profile/build", () => ({
   buildProfile: () => new Promise(() => {}),
-  rebuildGraph: () => new Promise(() => {}),
+  rebuildGraph: vi.fn(async () => ({})),
   refreshSummary: () => new Promise(() => {}),
 }));
 vi.mock("../../src/profile/recheck", () => ({
@@ -61,7 +61,8 @@ vi.mock("../../src/server/run-lease", () => ({
   },
 }));
 
-import { STALLED_RUN_ERROR, startProfileBuild, startRecheck } from "../../src/profile/service";
+import { rebuildGraph } from "../../src/profile/build";
+import { STALLED_RUN_ERROR, startProfileBuild, startRecheck, privateAccessChanged } from "../../src/profile/service";
 
 beforeEach(() => {
   state.stalled.clear();
@@ -87,6 +88,11 @@ describe("leases", () => {
       { runId: build.runId, worker: `wrk_${build.runId}` },
       { runId: recheck.runId, worker: `wrk_${recheck.runId}` },
     ]);
+  });
+  it("does not schedule a second graph job while the run ID is part of the build key", async () => {
+    await startProfileBuild("stu_active");
+    await privateAccessChanged("stu_active");
+    expect(rebuildGraph).not.toHaveBeenCalled();
   });
   it("a second click on a running build opens no second lease", async () => {
     const a = await startProfileBuild("stu_lease_twice");

@@ -35,7 +35,7 @@ export function PreferencesSwitches({ studentId, published, autoApply, hasWork }
         footer={
           !published && !hasWork ? (
             <p className="mt-3 text-label text-ink-3">
-              You can publish once Patron has read your work.{" "}
+              Include at least one piece of work in matching before you publish.{" "}
               <Link href={`/student/${studentId}`} className="font-medium text-ink-2 underline decoration-line underline-offset-2 hover:text-ink">
                 Go to Your work
               </Link>

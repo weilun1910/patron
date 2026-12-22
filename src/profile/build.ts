@@ -25,6 +25,7 @@ import { promptTerms, writeFounderText, type PreviewItem } from "./summary";
 import { githubHandlesFromSources, sha, stableId, toEdge, toNode, WORK_TYPES } from "./store";
 import type { EvidenceKind, SignalKey, Trust } from "../core/types";
 import { PRIVATE_SOURCE_PHRASE, founderArtifact, privateIdentity, type PrivateIdentity } from "../core/private-evidence";
+import { unpublishIfEmpty } from "./publication";
 import { readPrivateSource } from "./private-repos";
 
 const ROOT = process.cwd();
@@ -528,6 +529,8 @@ export async function rebuildGraph(studentId: string, runId: string | null, opts
       })
       .filter((e) => e.evidenceIds.length > 0 && !removedByStudent.has(e.fromId) && !removedByStudent.has(e.toId));
     if (edgeRows.length) await tx.insert(graphEdges).values(edgeRows).onConflictDoNothing();
+    // A reread can replace every quote. Check only once the replacement graph is complete.
+    await unpublishIfEmpty(tx, studentId);
     return { nodeRowsOut, edgeRows, removedByStudent, keyToId };
   });
 
