@@ -14,7 +14,7 @@ import { cx } from "../ui";
 import { arrive, Segmented } from "../ui-client";
 import { useCalm, useReplay, useSeen, useSequence, useSettled } from "./motion";
 import { Chapter, Panel, Reset } from "./parts";
-import { LEFT_OUT, POST_INTRO, POST_LINES, WEIGHT_WORD } from "./sample";
+import { LEFT_OUT, LEFT_OUT_NOTE, POST_INTRO, POST_LINES, WEIGHT_WORD } from "./sample";
 import { isEdited } from "./walkthrough";
 
 const BEATS = [600, 800, 800, 800, 900, 800] as const;
@@ -94,6 +94,7 @@ export function StepRole({ requirements, onEdit, onReset }: { requirements: Requ
                   <IconEyeOff className="size-3.5 text-ink-3" />
                   Left out of matching
                 </p>
+                <p className="mt-1 text-label text-ink-3">{LEFT_OUT_NOTE}</p>
                 <ul className="mt-2.5 space-y-2.5">
                   {LEFT_OUT.map((item, i) => (
                     <motion.li key={item.text} initial={false} animate={{ opacity: step >= 5 + i ? 1 : 0 }} transition={{ duration: 0.25, delay: step >= 5 + i && !calm ? 0.35 : 0 }}>

@@ -22,7 +22,7 @@ import { Head, Panel } from "../kit/tool";
 import { Avatar } from "../faces";
 import { Button, EmptyState, Field, LEVEL_WORD, LevelBar, LinkButton, Pill, Redacted, SampleTag, TextArea, TextInput, cx, inputClass, roleTypeWord } from "../ui";
 import { ErrorNote, Segmented, Toggle } from "../ui-client";
-import { LEFT_OUT, POST_INTRO, POST_LINES, ROLE, STUDENT, WEIGHT_WORD, type SampleCandidate } from "../home/sample";
+import { LEFT_OUT, LEFT_OUT_NOTE, POST_INTRO, POST_LINES, ROLE, STUDENT, WEIGHT_WORD, type SampleCandidate } from "../home/sample";
 import { founderCard } from "./anonymous";
 import type { DemoPerson } from "./graph";
 import { demoHref } from "./links";
@@ -179,14 +179,17 @@ export function RequirementList({ role, act, showSource }: RoleControls & { show
 
 export function LeftOut() {
   return (
-    <ul className="mt-2 space-y-2.5">
-      {LEFT_OUT.map((item) => (
-        <li key={item.text}>
-          <p className="text-small text-ink-2 line-through decoration-line">{item.text}</p>
-          <p className="text-label text-ink-3">{item.why}</p>
-        </li>
-      ))}
-    </ul>
+    <>
+      <p className="mt-1 text-label text-ink-3">{LEFT_OUT_NOTE}</p>
+      <ul className="mt-3 space-y-2.5">
+        {LEFT_OUT.map((item) => (
+          <li key={item.text}>
+            <p className="text-small text-ink-2 line-through decoration-line">{item.text}</p>
+            <p className="text-label text-ink-3">{item.why}</p>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 

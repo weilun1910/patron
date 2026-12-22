@@ -177,8 +177,11 @@ export const REQUIREMENTS: Requirement[] = [
   { id: "r4", text: "Has connected a product to an outside system such as an EHR or billing", kind: "nice", weight: 1, evidenceHint: "an integration in a repo or a live product" },
 ];
 
+/** Sits under "Left out of matching", so the crossed-out lines read as a choice and not an error. */
+export const LEFT_OUT_NOTE = "These were in your job post, but Patron doesn’t use them to find people.";
+
 export const LEFT_OUT = [
-  { text: "Degree from a top-tier CS program, 3.5+ GPA", why: "School and grades are about who a person is rather than their work, so Patron does not match on them." },
+  { text: "Degree from a top-tier CS program, 3.5+ GPA", why: "Patron matches on what someone has built, so it leaves out school and GPA." },
   { text: "A culture fit for a scrappy, fast-moving team", why: "Culture fit is not something a piece of work can show, so Patron does not match on it." },
 ];
 

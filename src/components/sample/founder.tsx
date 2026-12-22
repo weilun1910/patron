@@ -22,7 +22,7 @@ import type { FlowTarget } from "../student/profile-flow";
 import { buildModel } from "../student/profile-model";
 import { Button, Divider, EmptyState, Field, LinkButton, Pill, TextArea, TextInput, TrustChip, cx, roleTypeWord } from "../ui";
 import { Segmented, Toggle } from "../ui-client";
-import { LEFT_OUT } from "../home/sample";
+import { LEFT_OUT, LEFT_OUT_NOTE } from "../home/sample";
 import { changeSample } from "./store";
 import {
   JANE, anonymous, candidateAlias, candidateLink, draftCount, founderGraph, founderSees, introRoles, isSampleRole,
@@ -164,7 +164,8 @@ function RoleDetail({ role }: { role: SampleRoleState }) {
             <IconEyeOff className="size-3.5 text-ink-3" />
             Left out of matching
           </p>
-          <ul className="mt-2 space-y-2">
+          <p className="mt-1 text-label text-ink-3">{LEFT_OUT_NOTE}</p>
+          <ul className="mt-3 space-y-2">
             {LEFT_OUT.map((item) => (
               <li key={item.text}>
                 <p className="text-small text-ink-2 line-through decoration-line">{item.text}</p>
