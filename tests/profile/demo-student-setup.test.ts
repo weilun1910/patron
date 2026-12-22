@@ -99,22 +99,30 @@ describe("Maya’s browser rehearsal", () => {
     }
     expect(host.textContent).toContain("What it shows");
     expect(button("Show simple view")?.getAttribute("aria-expanded")).toBe("true");
-    const work = host.querySelector<HTMLElement>('[aria-label^="Used for matching"]')!;
-    await act(() => work.closest<HTMLElement>('[role="button"]')!.click());
+    expect(host.querySelector('button [role="switch"], [role="button"] [role="switch"]')).toBeNull();
+    const work = host.querySelector<HTMLElement>('[aria-label="Include clinic-scheduler in matching"]')!;
+    const evidence = host.querySelector<HTMLButtonElement>('button[aria-label="View evidence for clinic-scheduler"]')!;
+    await act(() => evidence.click());
     expect(host.querySelector("aside")?.textContent).toContain(EVIDENCE[0].quote);
     await click("Close");
     await act(() => work.click());
     expect(work.getAttribute("aria-checked")).toBe("false");
+    expect(host.querySelector("aside")).toBeNull();
     await click("Show simple view");
     expect(host.textContent).not.toContain("What it shows");
     expect(host.textContent).toContain("Excluded from matching");
     await click("Replay build");
     await click("Skip to profile");
     expect(host.textContent).toContain("What it shows");
-    expect(host.querySelector('[aria-label^="Hidden from matching"]')).toBeTruthy();
-    const source = host.querySelector<HTMLElement>('[aria-label^="Patron may read"]')!;
+    expect(host.querySelector('[aria-label="Include clinic-scheduler in matching"]')?.getAttribute("aria-checked")).toBe("false");
+    const source = host.querySelector<HTMLElement>('[aria-label^="Allow Patron to read"]')!;
+    const sourceEvidence = host.querySelector<HTMLButtonElement>('button[aria-label="View evidence for clinic-scheduler (GitHub repo)"]')!;
+    await act(() => sourceEvidence.click());
+    expect(host.querySelector("aside")?.textContent).toContain("README.md");
+    await click("Close");
     await act(() => source.click());
     expect(source.getAttribute("aria-checked")).toBe("false");
+    expect(host.querySelector("aside")).toBeNull();
     expect(save).not.toHaveBeenCalled();
   });
 

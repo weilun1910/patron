@@ -269,12 +269,14 @@ export function StudentIntros({ state, person, visible, act, focus }: { focus?: 
 }
 
 function Request({ state, role, status, published, visible, act }: { state: DemoState; role: PostedRole; status: IntroMove; published: boolean; visible: MayaVisible; act: Act }) {
+  const scheduling = status === "approved" && published && state.interviews[role.id];
   return (
     <Raised as="article" className="p-4 sm:p-6">
       <h2 className="break-words text-heading font-semibold leading-snug text-ink">{role.title} at {STARTUP.name}</h2>
       <p className="mt-1 text-small text-ink-2">{[roleTypeWord(role.roleType), isSampleRole(role) ? ROLE.location : null, STARTUP.stage, STARTUP.people].filter(Boolean).join(", ")}</p>
       <p className="mt-1 text-small text-ink-2">{STARTUP.employerNote}</p>
-      <div className="mt-4" role="status">
+      {/* Schedule announces the time itself. Keep its controls outside the intro's live region. */}
+      <div className="mt-4" role={scheduling ? undefined : "status"}>
         {status === "requested" ? (
           <>
             <div className="flex flex-wrap items-center gap-2">
@@ -299,7 +301,7 @@ function Request({ state, role, status, published, visible, act }: { state: Demo
           </>
         ) : status === "approved" ? (
           published ? (
-            state.interviews[role.id] ? <Schedule state={state} role={role} side="student" act={act} /> : (
+            scheduling ? <Schedule state={state} role={role} side="student" act={act} /> : (
               <>
                 <p className="mb-3 text-small text-moss-ink">You approved the intro. The startup’s hiring team can now see your name, Yale email and work.</p>
                 <LinkButton variant="primary" className="min-h-11" href={demoHref("startup", "role", "maya", role.id)}>Propose a time as the startup</LinkButton>

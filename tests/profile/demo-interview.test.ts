@@ -1,6 +1,8 @@
+import { parseHTML } from "linkedom";
+import { StudentIntros } from "@/components/demo/student";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { reasonsFor } from "@/learning/reasons";
 import { DemoGuide } from "@/components/demo/conversation";
 import { mayaVisible } from "@/components/demo/reveal";
@@ -12,6 +14,8 @@ import {
   parseDemoState, proposeInterview, requestIntro, saveDraft, searchRole, setPublished, setReviewed,
   setReason, toggleSource, type DemoState,
 } from "@/components/demo/state";
+
+vi.mock("@/app/actions", () => ({}));
 
 const now = Date.parse("2027-01-08T13:00:00.000Z");
 const time = nextWeekday(now);
@@ -27,6 +31,16 @@ function schedule(state: DemoState, side: "student" | "startup") {
 }
 
 describe("the sample interview", () => {
+  it("announces the interview time without reading out its controls", () => {
+    const visible = mayaVisible(proposed.off.maya, proposed.excluded.maya);
+    const markup = renderToStaticMarkup(createElement(StudentIntros, { state: proposed, person: "maya", visible, act: () => proposed }));
+    const { document } = parseHTML(markup);
+    const interview = document.querySelector('[aria-label="Interview"]')!;
+    expect(interview.querySelector('[role="status"]')?.textContent).toContain("Does this time work for you?");
+    expect(interview.closest('[role="status"]')).toBeNull();
+    expect(interview.querySelector('[role="status"] button')).toBeNull();
+  });
+
   it("keeps scheduling off the screen until a student says yes to this role", () => {
     for (const state of [INITIAL_DEMO, pending, declined, setPublished(approved, "maya", false)]) {
       expect(proposeInterview(state, id, "startup", time, undefined, now)).toBe(state);

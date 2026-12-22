@@ -65,6 +65,18 @@ type WorkMeta = { timeframe?: string; role?: string; overflow?: boolean; private
 const raisedCard = (extra?: string) => raisedClass({ lift: true, extra });
 const flatCard = (extra?: string) => slotClass({ extra: cx("transition-colors duration-200 hover:border-ink-3", extra) });
 
+// The evidence button covers the card. Switches and source actions sit above it as separate controls.
+function EvidenceButton({ label, open }: { label: string; open: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={`View evidence for ${label}`}
+      className="absolute inset-0 z-10 rounded-card focus-visible:rounded-card! focus-visible:-outline-offset-2!"
+      onClick={open}
+    />
+  );
+}
+
 export function ProfileFlow({
   model,
   hidden,
@@ -229,19 +241,7 @@ export function ProfileFlow({
     onFocus: () => setFocus(id),
     onBlur: () => setFocus((f) => (f === id ? null : f)),
   });
-  const open = (target: FlowTarget) => ({
-    role: "button" as const,
-    tabIndex: 0,
-    onClick: () => onOpen?.(target),
-    onKeyDown: (e: React.KeyboardEvent) => {
-      // Only when the card itself has focus: Space on a switch inside it belongs to the switch.
-      if (e.target !== e.currentTarget) return;
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        onOpen?.(target);
-      }
-    },
-  });
+  const open = (target: FlowTarget) => () => onOpen?.(target);
 
   const evidenceCount = (n: GraphNode) => new Set((model.outOf.get(n.id) ?? []).flatMap((e) => e.evidenceIds)).size;
   const hasWork = model.work.length > 0;
@@ -254,19 +254,35 @@ export function ProfileFlow({
     const count = evidenceCount(n);
     const trust = model.bestTrust.get(n.id);
     const unavailable = unavailableWork?.has(n.id) ?? false;
-    const toggle = !readOnly ? <Toggle size="sm" on={!isHidden} disabled={unavailable} onChange={(v) => onToggleWork?.(n.id, v)} label={unavailable ? "Turn on a source for this work first." : isHidden ? "Hidden from matching. Turn on to show it." : "Used for matching. Turn off to hide it."} /> : null;
+    const evidence = <EvidenceButton label={n.label} open={open({ kind: "work", id: n.id })} />;
+    const toggle = !readOnly ? (
+      <Toggle
+        size="graph"
+        on={!isHidden}
+        disabled={unavailable}
+        onChange={(v) => onToggleWork?.(n.id, v)}
+        label={`Include ${n.label} in matching`}
+        description={unavailable ? "Turn on a source for this work first." : isHidden ? "Hidden from matching. Turn on to show it." : "Used for matching. Turn off to hide it."}
+      />
+    ) : null;
     return (
       <div key={n.id} ref={reg(n.id)} className={cx("transition-opacity duration-200", dim(n.id) && "opacity-35")} {...hover(n.id)}>
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={arrive}>
           {isHidden && compact ? (
             // One of the pieces Patron left off to start: its name and its switch, under the heading that says why.
-            <div {...open({ kind: "work", id: n.id })} className={flatCard("flex h-11 cursor-pointer items-center gap-2.5 px-4")}>
-              <Icon className="size-3.5 shrink-0 text-ink-4" />
-              <p className="min-w-0 flex-1 truncate text-small font-medium text-ink-2">{n.label}</p>
-              {toggle}
+            <div className={flatCard("relative h-11")}>
+              {evidence}
+              <div className="flex h-full items-center gap-2.5 px-4">
+                <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                  <Icon className="size-3.5 shrink-0 text-ink-4" />
+                  <p className="truncate text-small font-medium text-ink-2">{n.label}</p>
+                </div>
+                {toggle}
+              </div>
             </div>
           ) : (
-            <div {...open({ kind: "work", id: n.id })} className={isHidden ? flatCard("group cursor-pointer") : raisedCard("group cursor-pointer")}>
+            <div className={isHidden ? flatCard("group relative") : raisedCard("group relative")}>
+              {evidence}
               <div className="flex items-start gap-3 px-4 pt-3">
                 <div className={cx("min-w-0 flex-1 transition-opacity duration-200", isHidden && "opacity-50")}>
                   <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-label text-ink-3">
@@ -474,7 +490,7 @@ function SourceRow({
   readOnly?: boolean;
   refFn: (el: HTMLElement | null) => void;
   hover: object;
-  open: object;
+  open: () => void;
   onToggle: (allowed: boolean) => void;
   works: number;
   extra?: React.ReactNode;
@@ -500,12 +516,13 @@ function SourceRow({
 
   const off = !source.readAllowed;
   const wrong = failed && !off;
-  const box = "cursor-pointer overflow-hidden px-3 py-2.5";
+  const box = "relative overflow-hidden px-3 py-2.5";
 
   return (
     <div ref={refFn} className={cx("transition-opacity duration-200", dim && "opacity-35")} {...hover}>
       {/* While Patron reads it the row carries the sweep and an ember edge. Switched off, it lies flat. */}
-      <div {...open} className={off ? flatCard(box) : raisedCard(cx(box, reading && "reading ring-1 ring-ember/50"))}>
+      <div className={off ? flatCard(box) : raisedCard(cx(box, reading && "reading ring-1 ring-ember/50"))}>
+        <EvidenceButton label={title} open={open} />
         <div className="flex items-center gap-2.5">
           <IconTile sm tone={off ? "off" : reading ? "ember" : wrong ? "rust" : "plain"}>
             <Icon className="size-3.5" />
@@ -518,11 +535,18 @@ function SourceRow({
               <span className={wrong ? "line-clamp-3" : "truncate"}>{status}</span>
             </p>
           </div>
-          {!readOnly ? <Toggle size="sm" on={source.readAllowed} onChange={onToggle} label={source.readAllowed ? "Patron may read this. Turning it off also removes what Patron found in it." : "Patron won’t read or use this. Turn it on, then check for updates, to bring it back."} /> : null}
+          {!readOnly ? (
+            <Toggle
+              size="graph"
+              on={source.readAllowed}
+              onChange={onToggle}
+              label={`Allow Patron to read ${title}`}
+              description={source.readAllowed ? "Patron may read this. Turning it off also removes what Patron found in it." : "Patron won’t read or use this. Turn it on, then check for updates, to bring it back."}
+            />
+          ) : null}
         </div>
         {extra && !reading ? (
-          // Buttons in here act on their own: a click doesn't also open the source's drawer.
-          <div className="mt-2 border-t border-hairline pt-2" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          <div className="relative z-20 mt-2 border-t border-hairline pt-2">
             {extra}
           </div>
         ) : null}
@@ -553,21 +577,22 @@ function ShowsGroup({ title, children }: { title: string; children: React.ReactN
   );
 }
 
-function ShowsRow({ node, label, model, hidden, dim, refFn, hover, open }: { node: GraphNode; label: string; model: FlowModel; hidden: Set<string>; dim: boolean; refFn: (el: HTMLElement | null) => void; hover: object; open: object }) {
+function ShowsRow({ node, label, model, hidden, dim, refFn, hover, open }: { node: GraphNode; label: string; model: FlowModel; hidden: Set<string>; dim: boolean; refFn: (el: HTMLElement | null) => void; hover: object; open: () => void }) {
   const ok = supported(model, node.id, hidden);
   const trust = model.bestTrust.get(node.id) ?? "self_reported";
   const strength = model.strength.get(node.id) ?? 0;
   const ticks = strength >= 0.8 ? 4 : strength >= 0.55 ? 3 : strength >= 0.3 ? 2 : 1;
   return (
-    <motion.div
+    <motion.button
+      type="button"
       ref={refFn}
       initial={{ opacity: 0, x: 8 }}
       animate={{ opacity: 1, x: 0 }}
       transition={arrive}
       {...hover}
-      {...open}
+      onClick={open}
       title={ok ? undefined : "Only hidden work shows this, so startups won’t see it."}
-      className="flex h-10 cursor-pointer items-center gap-2.5 px-3.5 transition-[background-color] duration-150 hover:bg-sunken"
+      className="flex h-10 w-full items-center gap-2.5 px-3.5 text-left focus-visible:-outline-offset-2! transition-[background-color] duration-150 hover:bg-sunken"
     >
       <span className={cx("flex min-w-0 flex-1 items-center gap-2.5 transition-opacity duration-200", dim ? "opacity-35" : !ok ? "opacity-40" : "")}>
         <TrustDot trust={trust} />
@@ -578,7 +603,7 @@ function ShowsRow({ node, label, model, hidden, dim, refFn, hover, open }: { nod
           <span key={i} className={cx("h-2.5 w-[3px] rounded-full", i <= ticks ? "bg-ink-2" : "bg-hairline")} />
         ))}
       </span>
-    </motion.div>
+    </motion.button>
   );
 }
 

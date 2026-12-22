@@ -65,25 +65,40 @@ export function ErrorNote({ children }: { children: React.ReactNode }) {
 
 /* ---------- toggle ---------- */
 
-export function Toggle({ on, onChange, label, disabled, size = "md" }: { on: boolean; onChange: (next: boolean) => void; label: string; disabled?: boolean; size?: "sm" | "md" }) {
-  const w = size === "sm" ? 30 : 36;
-  const h = size === "sm" ? 18 : 22;
+export function Toggle({ on, onChange, label, description, disabled, size = "md" }: {
+  on: boolean;
+  onChange: (next: boolean) => void;
+  label: string;
+  description?: string;
+  disabled?: boolean;
+  size?: "sm" | "md" | "graph";
+}) {
+  const w = size === "md" ? 36 : 30;
+  const h = size === "md" ? 22 : 18;
   const knob = h - 4;
+  const descriptionId = useId();
   return (
     <button
       type="button"
       role="switch"
       aria-checked={on}
       aria-label={label}
-      title={label}
+      aria-describedby={description ? descriptionId : undefined}
+      title={description ?? label}
       disabled={disabled}
       onClick={(e) => {
         e.stopPropagation();
         onChange(!on);
       }}
-      className={cx("relative shrink-0 rounded-full transition-colors duration-200 disabled:opacity-40", on ? "bg-ember" : "bg-line")}
+      className={cx(
+        "relative shrink-0 rounded-full transition-colors duration-200 disabled:opacity-40",
+        // Keep the small track and give it a 44px square target above the evidence button.
+        size === "graph" && "z-20 after:absolute after:-inset-x-[7px] after:-inset-y-[13px]",
+        on ? "bg-ember" : "bg-line",
+      )}
       style={{ width: w, height: h }}
     >
+      {description && <span hidden id={descriptionId}>{description}</span>}
       <motion.span
         className="absolute left-0.5 top-0.5 rounded-full bg-raised shadow-[0_1px_2px_rgb(32_33_37/0.25)]"
         style={{ width: knob, height: knob }}
