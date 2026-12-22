@@ -24,7 +24,7 @@ export default async function DevInboxPage() {
           ))}
         </div>
       )}
-      <Link href="/signup/startups" className="text-small text-ink underline">Back to startup sign-up</Link>
+      <Link href="/" className="text-small text-ink underline">Choose a sign-in role</Link>
     </main>
   );
 }

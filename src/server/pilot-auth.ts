@@ -1,6 +1,6 @@
 import "server-only";
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { db, ready } from "@/db/client";
 import { pilotChallenges, pilotSessions, pilotPasswords, pilotLoginLimits, pilotStartupAccounts, startups, students } from "@/db/schema";
@@ -76,6 +76,20 @@ export function dashboardPath(session: Pick<PilotSession, "role" | "subjectId">)
   return "/ocs";
 }
 
+/** Only the delivery mode is safe to pass to the sign-in form. */
+function linkDelivery(host: string | null) {
+  if (!appOrigin()) return "unavailable";
+  if (localInboxEnabled(host)) return "local";
+  const configured = process.env.PATRON_EMAIL_PROVIDER === "gmail"
+    ? gmailConfigured()
+    : !!(process.env.RESEND_API_KEY?.trim() && process.env.PATRON_AUTH_FROM?.trim());
+  return configured ? "email" : "unavailable";
+}
+
+export async function pilotLinkDelivery() {
+  return linkDelivery((await headers()).get("host"));
+}
+
 export async function requestPilotLink(emailInput: unknown, roleInput: unknown, host: string | null = null): Promise<{ status: number; message: string }> {
   const role = pilotRole(roleInput);
   if (!role) return { status: 400, message: "Choose a valid sign-in role." };
@@ -85,11 +99,11 @@ export async function requestPilotLink(emailInput: unknown, roleInput: unknown, 
   const origin = appOrigin();
   const key = process.env.RESEND_API_KEY;
   const from = process.env.PATRON_AUTH_FROM;
-  const localInbox = localInboxEnabled(host);
+  const delivery = linkDelivery(host);
   const useGmail = process.env.PATRON_EMAIL_PROVIDER === "gmail";
-  if (!origin || (!localInbox && (useGmail ? !gmailConfigured() : (!key || !from)))) return { status: 503, message: "Email sign-in is not configured yet. Contact the pilot administrator." };
+  if (!origin || delivery === "unavailable") return { status: 503, message: "Email sign-in is not configured yet. Contact the pilot administrator." };
   try { await subjectFor(role, email); }
-  catch { return { status: 403, message: "This invitation needs help from the pilot administrator." }; }
+  catch { return { status: 403, message: "Contact the pilot administrator for help with this account." }; }
   const token = newToken();
   const hash = tokenHash(token);
   await ready();
@@ -106,7 +120,7 @@ export async function requestPilotLink(emailInput: unknown, roleInput: unknown, 
   });
   if (!allowed) return { status: 429, message: "Please wait a minute before requesting another link." };
   try {
-    if (localInbox) {
+    if (delivery === "local") {
       await captureDevMessage(email, role, token);
       return { status: 200, message: "Verification link captured in the local inbox. It expires in 15 minutes." };
     }
@@ -150,9 +164,14 @@ export async function consumePilotLink(token: unknown): Promise<{ token: string;
   if (!consumed) return null;
   const origin = appOrigin();
   if (origin && localInboxEnabled(new URL(origin).host)) await removeDevMessage(hash);
-  const [password] = role === "ocs" ? [] : await db.select({ email: pilotPasswords.email }).from(pilotPasswords)
-    .where(and(eq(pilotPasswords.email, challenge.email), eq(pilotPasswords.role, role))).limit(1);
-  return { token: sessionToken, path: role !== "ocs" && !password ? "/account/password" : dashboardPath({ role, subjectId }) };
+  const setup = role !== "ocs" && !await hasPilotPassword({ email: challenge.email, role });
+  return { token: sessionToken, path: setup ? "/account/password" : dashboardPath({ role, subjectId }) };
+}
+
+export async function hasPilotPassword({ email, role }: Pick<PilotSession, "email" | "role">): Promise<boolean> {
+  const [row] = await db.select({ email: pilotPasswords.email }).from(pilotPasswords)
+    .where(and(eq(pilotPasswords.email, email), eq(pilotPasswords.role, role))).limit(1);
+  return !!row;
 }
 
 export async function endPilotSession(): Promise<void> {
@@ -184,7 +203,7 @@ export async function setPilotPassword(session: PilotSession, password: unknown)
   const passwordHash = await hashPassword(password);
   const rows = await db.insert(pilotPasswords).values({ email: session.email, role: session.role, passwordHash })
     .onConflictDoNothing().returning({ email: pilotPasswords.email });
-  if (!rows.length) throw new Error("A password is already set. Sign in with that password.");
+  if (!rows.length) throw new Error("You already have a password. Reload this page to open your workspace.");
   return dashboardPath(session);
 }
 

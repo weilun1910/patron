@@ -45,7 +45,7 @@ export default function PrivacyPage() {
             {privateOn ? " From a private repo, a founder only ever sees the general line and a label saying it came from a private repo. They never see the code, a quote, a file name, the repo’s name or a link." : ""}
           </Part>
           <Part title="Signing in">
-            Patron sends a single-use sign-in link to your Yale email. Your session gives you access to your role’s dashboard. Startup and OCS access requires an invitation. The public demo shows sample screens.
+            Students verify their Yale email. Startups verify a company email, and everyone who verifies an address at the same company domain shares the workspace. Students and startups can sign in with a password or, when email is available, a single-use link. OCS staff need an approved Yale email and use a link each time.
           </Part>
           <Part title="Taking things back">
             You can remove any source, and Patron deletes everything it found in it.
