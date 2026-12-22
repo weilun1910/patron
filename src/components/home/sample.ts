@@ -295,9 +295,10 @@ export const CANDIDATES: SampleCandidate[] = [
 
 /* ---------- after the intro: what the career office sees ---------- */
 
+/** The career office demo as it opens (../demo/ocs-counts.ts), so both pages show the same numbers. */
 export const OUTCOMES = [
   { label: "Shortlisted", value: 26 },
-  { label: "Intros requested", value: 14 },
+  { label: "Intros requested", value: 13 },
   { label: "Approved by the student", value: 9 },
   { label: "First conversations", value: 6 },
   { label: "Interviews", value: 4 },

@@ -13,6 +13,7 @@ import { ACTIVITIES, ACTIVITY_LABEL, ACTIVITY_MAX, suggestActivities } from "@/c
 import type { FounderNoteView } from "@/learning/lines";
 import { Button, Card, Heading, Hint, TextArea, TextInput, buttonClass, cx, roleTypeWord } from "../ui";
 import { ErrorNote, Segmented, arrive, useAct } from "../ui-client";
+import { confirmLeave, useUnsaved } from "../use-unsaved";
 import { Arrive, Raised } from "../kit";
 import { PanelHead } from "../kit/tool";
 
@@ -99,6 +100,7 @@ export function RoleEditor({
   // The posting is context, so it stays short until asked for. The requirements below are the thing to edit.
   const [posting, setPosting] = useState(false);
   const dirty = JSON.stringify(clean(draft)) !== JSON.stringify(clean(initial));
+  useUnsaved(dirty && !busy);
   const reqs = draft.spec.requirements;
   const usable = reqs.filter((r) => r.text.trim());
   const musts = usable.filter((r) => r.kind === "must").length;
@@ -285,7 +287,7 @@ export function RoleEditor({
                 </Button>
               ) : null}
               {onCancel ? (
-                <Button variant="quiet" disabled={busy} onClick={onCancel}>
+                <Button variant="quiet" disabled={busy} onClick={() => (!dirty || confirmLeave()) && onCancel()}>
                   Back to the shortlist
                 </Button>
               ) : null}

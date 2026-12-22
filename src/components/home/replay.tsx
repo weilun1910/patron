@@ -1,6 +1,6 @@
 /**
  * Two recordings of Patron at work, played as a band on the homepage behind two tabs: a sample student's profile
- * build, and a sample startup's search. Each recording is a plain file made with `npm run record -- <id> --public`
+ * build, and a search for a real job post (Magic Patterns). Each recording is a plain file made with `npm run record -- <id> --public`
  * (see scripts/record.ts), so this section reads no database. Everyone in them is a made-up sample student, and the
  * search file names nobody.
  */

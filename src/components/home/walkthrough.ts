@@ -75,14 +75,16 @@ export function runSample(requirements: Requirement[], options: {
 export const ORIGINAL = runSample(REQUIREMENTS);
 
 /**
+ * The pool is the number of published students on the career office demo (../demo/ocs-counts.ts).
+ *
  * The same events a real search sends, in order, with how long to hold before each one. The number of events and
  * the holds are the same for every result, so a change in step 4 updates the picture in place instead of starting
  * the search over: a slot for writing up someone who isn't sent stays in the list as a pause the funnel ignores.
  */
 export function searchEvents(result: SampleSearch): RunEvent[] {
   const out: Array<{ type: string; data: Record<string, unknown> }> = [
-    { type: "run.started", data: { pool: 48 } },
-    { type: "filter.applied", data: { eligible: 31, filteredBy: { not_open_to_type: 9, stage_preference: 4, domain_preference: 2, at_intro_cap: 2 } } },
+    { type: "run.started", data: { pool: 26 } },
+    { type: "filter.applied", data: { eligible: 14, filteredBy: { not_open_to_type: 6, stage_preference: 3, domain_preference: 2, at_intro_cap: 1 } } },
     { type: "retrieval.done", data: { kept: READ.length } },
   ];
   for (const j of result.judged) {

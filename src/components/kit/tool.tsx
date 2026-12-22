@@ -108,7 +108,7 @@ export function Head({ back, title, tag, line, aside, children }: { back?: { hre
         {line ? <p className="mt-1 max-w-[84ch] text-body text-ink-2">{line}</p> : null}
         {children ? <div className="mt-2.5">{children}</div> : null}
       </div>
-      {aside ? <div className="shrink-0">{aside}</div> : null}
+      {aside ? <div className="max-w-full shrink-0">{aside}</div> : null}
     </Arrive>
   );
 }
@@ -173,7 +173,7 @@ export function PanelHead({ title, hint, aside, wide, as: As = "h2" }: { title: 
         <As className="font-serif text-statement text-ink">{title}</As>
         {hint ? <p className={cx("mt-0.5 text-pretty text-small text-ink-3", wide ? "max-w-[124ch]" : "max-w-[88ch]")}>{hint}</p> : null}
       </div>
-      {aside ? <div className="shrink-0">{aside}</div> : null}
+      {aside ? <div className="max-w-full shrink-0">{aside}</div> : null}
     </div>
   );
 }

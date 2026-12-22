@@ -339,12 +339,22 @@ export function Reveal({ locked, children, width = 120, delay = 0, className }: 
 
 /* ---------- tag input ---------- */
 
-export function TagInput({ value, onChange, placeholder, suggestions }: { value: string[]; onChange: (next: string[]) => void; placeholder?: string; suggestions?: string[] }) {
-  const [draft, setDraft] = useState("");
+/** The tags with what is still being typed added, unless it is empty or already there. */
+export function withTag(value: string[], typed: string): string[] {
+  const t = typed.trim();
+  return !t || value.some((v) => v.toLowerCase() === t.toLowerCase()) ? value : [...value, t];
+}
+
+/** `onTyping` hears the text that isn't a tag yet, so a form can count it as a change and save it. */
+export function TagInput({ value, onChange, onTyping, placeholder, suggestions }: { value: string[]; onChange: (next: string[]) => void; onTyping?: (text: string) => void; placeholder?: string; suggestions?: string[] }) {
+  const [draft, setText] = useState("");
+  const setDraft = (text: string) => {
+    setText(text);
+    onTyping?.(text);
+  };
   const add = (raw: string) => {
-    const t = raw.trim();
-    if (!t || value.some((v) => v.toLowerCase() === t.toLowerCase())) return setDraft("");
-    onChange([...value, t]);
+    const next = withTag(value, raw);
+    if (next !== value) onChange(next);
     setDraft("");
   };
   const open = (suggestions ?? []).filter((s) => !value.some((v) => v.toLowerCase() === s.toLowerCase()));

@@ -6,6 +6,8 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { OUTCOMES } from "@/components/home/sample";
+import { ORIGINAL, READ, searchEvents } from "@/components/home/walkthrough";
 import { DemoOcs } from "@/components/demo/ocs";
 import { OCS_HISTORY, ocsCounts, visitLine, type DemoVisit } from "@/components/demo/ocs-counts";
 
@@ -23,6 +25,15 @@ const VISITS: DemoVisit[] = [
 ];
 
 describe("demo career office counts", () => {
+  it("shows the same numbers on the demo page as on the career office page when it opens", () => {
+    const c = ocsCounts(IDLE);
+    expect(OUTCOMES.map((o) => [o.label, o.value])).toEqual(c.funnel.map((f) => [f.label, f.value]));
+    const [started, filtered] = searchEvents(ORIGINAL).map((e) => e.data as { pool: number; eligible: number; filteredBy: Record<string, number> });
+    expect(started.pool).toBe(c.published);
+    expect(filtered.eligible + Object.values(filtered.filteredBy).reduce((a, b) => a + b, 0)).toBe(started.pool);
+    expect(filtered.eligible).toBeGreaterThanOrEqual(READ.length);
+  });
+
   it("starts from the history alone, with 13 requested and 9 approved", () => {
     const c = ocsCounts(IDLE);
     expect(c.requested).toBe(13);

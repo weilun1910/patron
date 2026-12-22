@@ -199,7 +199,7 @@ export function DemoDoors({ film = false }: { film?: boolean }) {
       title: "Try startup setup",
       shortTitle: "Startup setup",
       icon: IconBuilding,
-      line: "Review a job post and decide what students need to show to make the shortlist.",
+      line: "Describe your startup, then decide what students need to show to make the shortlist.",
       sample: demoEntry.shortlist,
       label: "Open the sample shortlist",
       short: "Sample shortlist",

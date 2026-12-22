@@ -11,7 +11,8 @@ import { ACTIVITIES, ACTIVITY_LABEL, ACTIVITY_MAX } from "@/core/activities";
 import { PRACTICE_MAX, PRACTICES, cleanPicks, practiceLabel } from "@/core/practices";
 import { updatePreferencesAction } from "@/app/actions";
 import { Button, TextArea, cx, stageWord } from "../ui";
-import { ErrorNote, TagInput, fade, useAct } from "../ui-client";
+import { ErrorNote, TagInput, fade, useAct, withTag } from "../ui-client";
+import { useUnsaved } from "../use-unsaved";
 import { CardFoot, Raised } from "../kit";
 import { PracticeAdd } from "../practice-add";
 
@@ -37,17 +38,33 @@ function normalize(p: Partial<StudentPreferences> | null | undefined): StudentPr
   };
 }
 
+type TagList = "roleKinds" | "domains" | "blockedCompanies" | "blockedDomains";
+
+/** The form with any half-typed tags counted in, so Save never leaves one behind. */
+function withTyped(p: StudentPreferences, typed: Partial<Record<TagList, string>>): StudentPreferences {
+  const next = { ...p };
+  for (const k of Object.keys(typed) as TagList[]) next[k] = withTag(p[k] ?? [], typed[k] ?? "");
+  return next;
+}
+
 const keyOf = (p: StudentPreferences) => JSON.stringify({ ...p, note: p.note.trim(), ...cleanPicks(p.priorities, p.dealbreakers) });
 
 export function PreferencesForm({ studentId, initial }: { studentId: string; initial: StudentPreferences }) {
   const [act, pending, error] = useAct();
   const [prefs, setPrefs] = useState(() => normalize(initial));
+  const [typed, setTyped] = useState<Partial<Record<TagList, string>>>({});
   const [baseline, setBaseline] = useState(() => keyOf(normalize(initial)));
   const [saved, setSaved] = useState(false);
   const noteId = useId();
 
-  const dirty = keyOf(prefs) !== baseline;
+  const whole = withTyped(prefs, typed);
+  const dirty = keyOf(whole) !== baseline;
   const valid = prefs.openTo.length > 0;
+  useUnsaved(dirty && !pending);
+  const typing = (list: TagList) => (text: string) => {
+    setTyped((t) => ({ ...t, [list]: text }));
+    if (text) setSaved(false);
+  };
 
   const update = (patch: Partial<StudentPreferences>) => {
     setPrefs((p) => ({ ...p, ...patch }));
@@ -56,7 +73,9 @@ export function PreferencesForm({ studentId, initial }: { studentId: string; ini
   const toggleIn = <T extends string>(list: T[], value: T, order: T[]) => (list.includes(value) ? list.filter((x) => x !== value) : order.filter((x) => x === value || list.includes(x)));
 
   const save = () => {
-    const next = { ...prefs, note: prefs.note.trim() };
+    const next = { ...whole, note: whole.note.trim() };
+    setPrefs(whole);
+    setTyped({});
     act(
       () => updatePreferencesAction(studentId, next),
       () => {
@@ -122,15 +141,15 @@ export function PreferencesForm({ studentId, initial }: { studentId: string; ini
         />
 
         <Group label="Kinds of role" hint="Type one and press Enter, or pick from the list">
-          <TagInput value={prefs.roleKinds} onChange={(roleKinds) => update({ roleKinds })} suggestions={ROLE_SUGGESTIONS} placeholder="Product engineer, design, research" />
+          <TagInput value={prefs.roleKinds} onChange={(roleKinds) => update({ roleKinds })} onTyping={typing("roleKinds")} suggestions={ROLE_SUGGESTIONS} placeholder="Product engineer, design, research" />
         </Group>
 
         <Group label="Industries" hint="Leave empty for any">
-          <TagInput value={prefs.domains} onChange={(domains) => update({ domains })} suggestions={DOMAIN_SUGGESTIONS} placeholder="Fintech, developer tools, healthcare" />
+          <TagInput value={prefs.domains} onChange={(domains) => update({ domains })} onTyping={typing("domains")} suggestions={DOMAIN_SUGGESTIONS} placeholder="Fintech, developer tools, healthcare" />
         </Group>
 
         <Group label="Never show me to" icon={<IconEyeOff className="size-3.5" />} hint="Blocking a startup hides your profile and ends your intros with it. Unblocking it won’t reopen them.">
-          <TagInput value={prefs.blockedCompanies} onChange={(blockedCompanies) => update({ blockedCompanies })} placeholder="A startup’s name or website" />
+          <TagInput value={prefs.blockedCompanies} onChange={(blockedCompanies) => update({ blockedCompanies })} onTyping={typing("blockedCompanies")} placeholder="A startup’s name or website" />
         </Group>
 
         <PracticePicks
@@ -144,7 +163,7 @@ export function PreferencesForm({ studentId, initial }: { studentId: string; ini
         />
 
         <Group label="Industries you won’t work in" icon={<IconEyeOff className="size-3.5" />} hint="Startups can’t see this">
-          <TagInput value={prefs.blockedDomains ?? []} onChange={(blockedDomains) => update({ blockedDomains })} placeholder="Gambling, defense" />
+          <TagInput value={prefs.blockedDomains ?? []} onChange={(blockedDomains) => update({ blockedDomains })} onTyping={typing("blockedDomains")} placeholder="Gambling, defense" />
         </Group>
 
         <div>

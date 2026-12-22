@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * The homepage's replay band with two recordings behind tabs: a sample student's profile build, and a sample
- * startup's search drawn as a graph (SearchGraph). Both recordings come in already public (publicRecording), so
+ * The homepage's replay band with two recordings behind tabs: a sample student's profile build, and a
+ * search for a real job post drawn as a graph (SearchGraph). Both recordings come in already public (publicRecording), so
  * nothing here reaches past what a visitor may see.
  *
  * The tab in front plays by itself, once, when the band is on screen, and rests on the finished picture. Picking a
@@ -30,7 +30,7 @@ const TABS: Array<{ id: Tab; label: string; info?: string }> = [
   {
     id: "search",
     label: "A startup’s search",
-    info: "This is a sample startup’s search. A student makes the shortlist when their own work backs up what the role asks for.",
+    info: "This is a real run on a public job post, with sample students. A student makes the shortlist when their own work backs up what the role asks for.",
   },
 ];
 
