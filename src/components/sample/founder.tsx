@@ -156,7 +156,6 @@ function RoleDetail({ role }: { role: SampleRoleState }) {
         <details className="mt-4 rounded-card border border-hairline px-4 py-3">
           <summary className="cursor-pointer text-small font-medium text-ink">Your post, as you typed it</summary>
           <p className="mt-2 whitespace-pre-wrap break-words text-small text-ink-2">{role.text}</p>
-          <p className="mt-2 text-label text-ink-3">The sample keeps your original post here for reference. You can edit the four recorded qualities in the role description.</p>
         </details>
       ) : null}
       {sample ? (

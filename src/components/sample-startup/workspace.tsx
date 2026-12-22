@@ -10,10 +10,9 @@ import type { FitLevel } from "@/core/types";
 import { Requirements, type SaveSample } from "./role-qualities";
 import { changeSample } from "../sample/store";
 import {
-  anonymous, candidateLink, founderSees, giveVerdict, introOf, JANE, proposeTime, requestIntro, saveRoleDescription, searchOf,
+  anonymous, candidateLink, founderSees, giveVerdict, introOf, isSampleRole, JANE, proposeTime, requestIntro, roleDescription, saveRoleDescription, searchOf,
 } from "../sample/workflow";
 import { InterviewTime, ProposalForm } from "../scheduling/proposal-form";
-import { INITIAL_DESCRIPTION } from "./model";
 
 interface WorkspaceProps {
   state: SampleState;
@@ -59,7 +58,7 @@ export function SampleStartupWorkspace({ state, role = state.roles[0], save = ch
   const decision = candidate && state.decisions[decisionKey(role.id, candidate.id)];
   const status = candidate && introOf(state, role.id, candidate.id);
   const revealed = candidate?.id === "c1" && founderSees(state, role.id) === "revealed";
-  const description = role.description ?? INITIAL_DESCRIPTION;
+  const description = roleDescription(role);
 
   return <div className="space-y-5">
     {result && <Panel title={`${role.title} shortlist`} hint="Names stay hidden until a student approves your request.">
@@ -138,7 +137,11 @@ export function SampleStartupWorkspace({ state, role = state.roles[0], save = ch
       <summary className="cursor-pointer font-semibold text-ink">Adjust requirements</summary>
       <div className="mt-3"><Requirements role={role} save={save} /></div>
     </details>
-    <Panel title="Role description" hint="Use one quality per line, up to eight. The sample only has evidence for the original qualities.">
+    <Panel title="Role description" hint={
+      !isSampleRole(role) && description === role.text
+        ? "The sample starts with four example qualities. To replace them, edit your post below and save it. Use one quality per line, up to eight."
+        : "Use one quality per line, up to eight. The sample only has evidence for the original qualities."
+    }>
       <form key={JSON.stringify([role.title, description])} className="space-y-3" onSubmit={(e) => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);

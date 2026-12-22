@@ -181,6 +181,7 @@ export function resumeImpact(state: SampleState): ResumeImpact {
 
 export const requirementsFor = (edits: SampleEdits): Requirement[] => REQUIREMENTS.map((r) => ({ ...r, ...edits[r.id] }));
 export const isSampleRole = (role: Pick<SampleRoleState, "id">) => role.id === SAMPLE_ROLE_ID;
+export const roleDescription = (role: SampleRoleState) => role.description ?? (isSampleRole(role) ? INITIAL_DESCRIPTION : role.text);
 export const isEditedRole = (role: SampleRoleState) => role.qualities !== undefined || Object.keys(role.edits).length > 0;
 export const draftCount = (state: SampleState) => state.roles.filter((r) => !isSampleRole(r)).length;
 
@@ -232,7 +233,7 @@ export function saveRoleDescription(state: SampleState, roleId: string, name: st
   const description = text.trim().slice(0, SAMPLE_TEXT_MAX);
   if (!title || !description) return state;
   return withRole(state, roleId, (role) => {
-    if (description === (role.description ?? INITIAL_DESCRIPTION)) return { ...role, title };
+    if (description === roleDescription(role)) return { ...role, title };
     const qualities = qualitiesFromDescription(description, roleQualities(role));
     return { ...role, title, description, qualities, edits: {}, reviewed: role.searched };
   });
@@ -240,7 +241,7 @@ export function saveRoleDescription(state: SampleState, roleId: string, name: st
 
 export function setQualities(state: SampleState, roleId: string, qualities: Quality[]): SampleState {
   return withRole(state, roleId, (role) => ({
-    ...role, description: role.description ?? INITIAL_DESCRIPTION, qualities, edits: {}, reviewed: role.searched,
+    ...role, description: roleDescription(role), qualities, edits: {}, reviewed: role.searched,
   }));
 }
 

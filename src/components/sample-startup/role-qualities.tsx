@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Panel } from "@/components/kit/tool";
 import type { SampleRoleState, SampleState } from "@/core/patron-sample";
 import { changeSample } from "../sample/store";
-import { candidateLink, isEditedRole, resetRequirements, setQualities } from "../sample/workflow";
+import { candidateLink, isEditedRole, isSampleRole, resetRequirements, setQualities } from "../sample/workflow";
 import { Button } from "../ui";
 import { roleQualities } from "./model";
 import { QualityControls } from "./quality-controls";
@@ -22,7 +22,7 @@ export function Requirements({ role, save = changeSample }: { role: SampleRoleSt
     {qualities.some((q) => q.id.startsWith("custom-") || q.id === "legacy-r1") &&
       <p className="text-small text-ink-2">Patron has no recorded evidence for new wording in this sample. You can change its priority or bring back the original description.</p>}
     {isEditedRole(role) && <Button variant="quiet" size="sm" onClick={() => save((s) => resetRequirements(s, role.id))}>
-      Restore sample description and priorities
+      {isSampleRole(role) ? "Restore sample description and priorities" : "Restore original post and sample priorities"}
     </Button>}
   </div>;
 }

@@ -57,6 +57,7 @@ describe("sample links and consent", () => {
     expect(introOf(pending, id, "c1")).toBe("idle");
     expect(founder(pending, "c2")).not.toContain("Propose time");
     expect(inbox(pending, "c2")).toContain("Approve intro");
+    expect(inbox(pending, "c2")).toContain("shares its name with the Patron platform");
     expect(inbox(pending, "c1")).not.toContain("Approve intro");
     expect(answerIntro(pending, id, "approved", "c1")).toBe(pending);
     const declined = answerIntro(pending, id, "declined", "c2");
@@ -85,6 +86,22 @@ describe("sample links and consent", () => {
 });
 
 describe("sample roles and interviews", () => {
+  it("keeps a draft's own description through priority changes, reloads, edits and reset", () => {
+    const text = "Design underwater robots";
+    const { state, id } = saveDraft(start, { title: "Engineer", text, roleType: "internship" });
+    const editor = (s: SampleState, index = 1) =>
+      renderToStaticMarkup(createElement(SampleStartupWorkspace, { state: s, role: s.roles[index] }))
+        .match(/<textarea[^>]*name="description"[^>]*>([^<]*)<\/textarea>/)?.[1];
+    expect(editor(state, 0)).toEqual(INITIAL_DESCRIPTION);
+    expect(editor(state)).toEqual(text);
+    const changed = restore(setQualities(state, id!, INITIAL_QUALITIES.map(q => ({ ...q, weight: 1 }))));
+    expect(editor(changed)).toEqual(text);
+    const edited = restore(saveRoleDescription(changed, id!, "Engineer", "Build underwater robots"));
+    expect(editor(edited)).toEqual("Build underwater robots");
+    expect(editor(resetRequirements(edited, id!))).toEqual(text);
+    expect(editor(edited, 0)).toEqual(INITIAL_DESCRIPTION);
+  });
+
   it("uses the same priorities and visible evidence in the shortlist, preview and request checks", () => {
     expect(names(start)).toEqual(["c1", "c2", "c3"]);
     const strict = setQualities(start, id, INITIAL_QUALITIES.map((q) => q.id === "r4" ? { ...q, priority: "required" } : q));
