@@ -11,7 +11,7 @@ export function demoHref(role: DemoRole, tab: string, person: DemoPerson, item?:
 }
 
 /**
- * Where the Student switch leads. While a request is waiting it opens Maya's intros, whoever was being viewed,
+ * Where picking a student in "Viewing as" leads. While a request is waiting on Maya it opens Maya's intros, whoever was being viewed,
  * because she is the one who can answer it. Otherwise it keeps the student the visitor had open.
  */
 export function studentEntry(state: DemoState, person: DemoPerson): string {

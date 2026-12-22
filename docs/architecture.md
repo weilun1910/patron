@@ -22,7 +22,7 @@ Interview feedback stays with the startup. After approval, the live scheduling f
 
 ### The two fictional workspaces
 
-Sign-in and both ends of the walkthrough use `src/components/demo-entry.ts`. The student and startup routes each open setup with `?tab=setup`. The shortcuts open Maya’s work with `?tab=work` and the startup’s sample shortlist with `?tab=role`. Switching to Student with a request waiting still opens Maya’s intros.
+Sign-in and both ends of the walkthrough use `src/components/demo-entry.ts`. The student and startup routes each open setup with `?tab=setup`. The shortcuts open Maya’s work with `?tab=work` and the startup’s sample shortlist with `?tab=role`. The demo’s top bar has no role tabs. The setup choices on `/demo` lead in, buttons such as “Answer as the student” and “See what Yale OCS sees” move between sides, and each dashboard links back to the demo home. Picking Maya under “Viewing as” with a request waiting opens Maya’s intros.
 
 `DemoWorkspace` passes the sample role’s search to `StartupSetup`. Both setup forms keep unfinished changes in the component until the student publishes or the founder chooses “Find people”. Reset increments the component key so the open form starts over even if the saved demo hasn’t changed.
 

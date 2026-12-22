@@ -46,7 +46,10 @@ export function Schedule({ state, role, side, act }: Props) {
         {!current ? (
           <Button className="min-h-11" variant="primary" onClick={() => propose(preset)}>Propose time</Button>
         ) : accepted ? (
-          <LinkButton className="min-h-11" href={other}>{startup ? "View as the student" : "View as the startup"}</LinkButton>
+          <>
+            <LinkButton className="min-h-11" variant="primary" href="/demo/ocs">See what Yale OCS sees</LinkButton>
+            <LinkButton className="min-h-11" href={other}>{startup ? "View as the student" : "View as the startup"}</LinkButton>
+          </>
         ) : mine ? (
           <LinkButton className="min-h-11" href={other} variant="primary">{startup ? "Respond as the student" : "Respond as the startup"}</LinkButton>
         ) : (

@@ -420,9 +420,7 @@ html:has(.hv2-full):not([data-bar]) body > header {
   --bar-bg: rgb(19 24 32 / var(--fill));
   --dark-ground: var(--hv2-smoke);
   --dark-label: var(--color-paper);
-  --dark-role: var(--color-paper);
   --signin-line: #ffffff73;
-  --bar-nav: rgb(19 24 32 / 50%);
   --bar-signin: #13182045;
   border-bottom-color: rgb(171 196 215 / calc(0.16 * var(--fill)));
   background: var(--bar-bg);
@@ -433,16 +431,6 @@ html:has(.hv2-full):not([data-bar]) body > header a[href="/"] {
   background: var(--bar-signin);
   backdrop-filter: blur(8px);
 }
-html:has(.hv2-full):not([data-bar]) body > header nav {
-  background: var(--bar-nav);
-  backdrop-filter: blur(8px);
-}
-html:has(.hv2-full):not([data-bar]) body > header nav a {
-  color: var(--color-paper);
-}
-html:has(.hv2-full):not([data-bar]) body > header nav a:hover {
-  text-decoration: underline;
-}
 
 /* As a band passes under the bar, mix the two grounds in sRGB. Make the middle opaque so
  * the edge can't show through the letters. Keep one solid ink colour across the whole row. */
@@ -450,8 +438,6 @@ html:has(.hv2-full) {
   --bar-paper: var(--color-paper);
   --bar-graphite: color-mix(in srgb, var(--color-night) 88%, transparent);
   --paper-ink: var(--color-ink);
-  --paper-role: var(--color-ink-3);
-  --paper-nav: var(--color-sunken);
   --paper-line: var(--color-hairline);
 }
 html:has(.hv2-full)[data-bar-crossing] body > header {
@@ -460,29 +446,17 @@ html:has(.hv2-full)[data-bar-crossing] body > header {
   --ground: color-mix(in srgb, var(--dark-ground, var(--color-night)), var(--bar-paper) var(--mix));
   --surface: color-mix(in srgb, var(--bar-bg, var(--bar-graphite)), color-mix(in srgb, var(--bar-paper) 85%, transparent) var(--mix));
   --bar-ink: color-mix(in srgb, var(--dark-label, var(--bar-paper)), white var(--middle));
-  --role-ink: color-mix(in srgb, var(--dark-role, #abc4d7), white var(--middle));
   --support: rgb(0 0 0 / 9%);
   background: color-mix(in srgb, var(--surface), var(--ground) var(--middle));
   border-bottom-color: color-mix(in srgb, rgb(171 196 215 / 16%), var(--paper-line) var(--mix));
 }
 html:has(.hv2-full)[data-bar-dark-ink] body > header {
   --bar-ink: color-mix(in srgb, var(--paper-ink), black var(--middle));
-  --role-ink: color-mix(in srgb, var(--paper-role), black var(--middle));
   --support: rgb(255 255 255 / 13%);
 }
 html:has(.hv2-full)[data-bar-crossing] body > header a,
 html:has(.hv2-full)[data-bar-crossing] body > header a[href="/demo"] > span {
   color: var(--bar-ink);
-}
-html:has(.hv2-full)[data-bar-crossing] body > header nav {
-  --chip: color-mix(in srgb, var(--bar-nav, rgb(171 196 215 / 9%)), var(--paper-nav) var(--mix));
-  background: color-mix(in srgb, var(--chip), var(--support) var(--middle));
-}
-html:has(.hv2-full)[data-bar-crossing] body > header nav a {
-  color: var(--role-ink);
-}
-html:has(.hv2-full)[data-bar-crossing] body > header nav a:hover {
-  text-decoration: underline;
 }
 html:has(.hv2-full)[data-bar-crossing] body > header a[href="/"] {
   --button: color-mix(in srgb, var(--bar-signin, transparent), transparent var(--mix));

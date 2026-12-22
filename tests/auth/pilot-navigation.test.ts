@@ -142,12 +142,11 @@ describe("public entry points", () => {
     }
   });
 
-  it.each(["student", "startup", "ocs"])("links from the %s demo to the other roles, demo home and sign-in", (role) => {
+  it.each(["student", "startup", "ocs"])("keeps the %s demo bar to demo home and sign-in, with no role tabs", (role) => {
     state.path = `/demo/${role}`;
     const header = renderToStaticMarkup(createElement(DemoHeader));
-    for (const href of ["/", "/demo", "/demo/student?person=maya", "/demo/startup?person=maya", "/demo/ocs?person=maya"]) {
-      expect(header).toContain(`href="${href}"`);
-    }
+    expect(header).toContain(">Demo home</a>");
+    expect(new Set([...header.matchAll(/href="([^"]*)"/g)].map((m) => m[1]))).toEqual(new Set(["/", "/demo"]));
     if (role === "student") expect(header).toContain('aria-label="Viewing as Maya Ferreira"');
     else expect(header).not.toContain("Maya Ferreira");
     if (role === "startup") {

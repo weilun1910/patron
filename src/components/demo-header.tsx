@@ -6,57 +6,37 @@ import { DEMO_PEOPLE, type DemoPerson } from "./demo/graph";
 import { studentEntry } from "./demo/links";
 import { waitingOnMaya, type DemoState } from "./demo/state";
 import { useDemoState } from "./demo/store";
-import { MotionConfig, motion } from "motion/react";
+import { MotionConfig } from "motion/react";
 import { STARTUP } from "./home/sample";
 import { LogoMark } from "./logo-mark";
 import { Avatar, StartupLogo } from "./faces";
 import { IconArrowLeft, IconChevronsUpDown } from "./icons";
-import { Popover, settle } from "./ui-client";
+import { Popover } from "./ui-client";
 import { cx } from "./ui";
 
-const roles = [
-  { id: "student", label: "Student", short: "Student" },
-  { id: "startup", label: "Startup", short: "Startup" },
-  { id: "ocs", label: "Yale OCS", short: "OCS" },
-] as const;
+const ROLES = ["student", "startup", "ocs"] as const;
 
 /**
- * The demo's role switcher stays inside the sample experience. It opens on Maya, the student a founder can reach.
- * While a request is waiting on her, the Student switch carries a count and opens her intros directly.
+ * The demo's bar has no role tabs, so a new visitor starts from the choices on the demo's home page. Buttons in each
+ * flow lead to the other side when it's that side's turn, and every dashboard links back to the demo home.
  */
 export function DemoHeader() {
   const path = usePathname();
   const params = useSearchParams();
   const state = useDemoState();
   const person = params.get("person") === "omar" ? "omar" : "maya";
-  const active = roles.find((role) => path === `/demo/${role.id}`);
+  const active = ROLES.find((role) => path === `/demo/${role}`);
   const tone = path === "/demo" ? "page" : "night";
-  const waiting = waitingOnMaya(state).length;
-  return <MotionConfig reducedMotion="user">
+  return <>
     <header data-tone={tone} className={cx("sticky top-0 z-30 border-b backdrop-blur-md", tone === "page" ? "border-hairline bg-paper/85" : "night border-hairline bg-night")}>
-      <div className={cx("mx-auto flex max-w-[1200px] items-center justify-between sm:h-14 sm:gap-3 sm:px-6 sm:py-0 lg:gap-6", active ? "h-[52px] px-3 min-[375px]:px-4" : "h-[67px] px-6")}>
-        <Link href="/demo" aria-label="Patron demo home" className={cx("flex items-center gap-2", active && "max-sm:-mx-2 max-sm:size-10 max-sm:justify-center")}>
+      <div className={cx("mx-auto flex max-w-[1200px] items-center sm:h-14 sm:gap-3 sm:px-6 sm:py-0 lg:gap-6", active ? "h-[52px] gap-2 px-3 min-[375px]:px-4" : "h-[67px] px-6")}>
+        <Link href="/demo" aria-label="Patron demo home" className="mr-auto flex min-h-10 items-center gap-2">
           <LogoMark className="size-6 shrink-0" />
-          <span className={cx("text-[19px] font-semibold tracking-[-0.01em] text-ink sm:text-[17px] sm:lowercase", active && "max-sm:hidden")}>Patron</span>
+          <span className="text-[19px] font-semibold tracking-[-0.01em] text-ink sm:text-[17px] sm:lowercase">Patron</span>
         </Link>
-        <div className={active ? "contents" : "hidden sm:contents"}>
-          <nav aria-label="Demo roles" className="flex items-center rounded-full bg-sunken p-0.5">
-            {roles.map((role) => {
-              const count = role.id === "student" ? waiting : 0;
-              return <Link key={role.id} href={role.id === "student" ? studentEntry(state, person) : `/demo/${role.id}?person=${person}`} aria-current={active?.id === role.id ? "page" : undefined}
-                className={cx("relative flex h-10 min-w-10 items-center justify-center gap-1 whitespace-nowrap rounded-full px-1.5 text-small font-medium transition-colors min-[375px]:px-2.5 sm:h-8 sm:gap-1.5 sm:px-2 md:px-3.5", active?.id === role.id ? "text-copper" : "text-ink-3 hover:text-ink-2")}>
-                {active?.id === role.id && <motion.span layoutId="demo-active-role" className="absolute inset-0 rounded-full bg-raised shadow-lift" transition={settle} />}
-                <span className="relative sm:hidden">{role.short}</span><span className="relative hidden sm:inline">{role.label}</span>
-                {count ? <span className="relative grid h-[18px] min-w-[18px] place-items-center rounded-full bg-ember px-1 text-[11px] font-semibold text-on-ink">
-                  {count}<span className="sr-only"> intro {count === 1 ? "request" : "requests"} waiting for the student</span>
-                </span> : null}
-              </Link>;
-            })}
-          </nav>
-          <div className="hidden min-w-0 flex-1 sm:block" />
-          {active && active.id !== "ocs" && <div className="hidden sm:block"><DemoViewer role={active.id} state={state} person={person} /></div>}
-        </div>
-        <Link href="/" className={cx("inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-full border border-line py-1.5 font-medium text-ink hover:bg-sunken focus-visible:rounded-full! sm:px-3 sm:text-small", active ? "px-2 text-small max-sm:min-h-10 min-[375px]:px-3" : "px-4 text-[14px]")}>
+        {active && active !== "ocs" && <div className="hidden sm:block"><DemoViewer role={active} state={state} person={person} /></div>}
+        {active && <Link href="/demo" className="inline-flex min-h-10 items-center whitespace-nowrap px-2 text-small font-medium text-ink-2 hover:text-ink sm:hidden">Demo home</Link>}
+        <Link href="/" className={cx("inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-full border border-line py-1.5 font-medium text-ink hover:bg-sunken focus-visible:rounded-full! sm:px-3 sm:text-small", active ? "px-3 text-small max-sm:min-h-10" : "px-4 text-[14px]")}>
           <IconArrowLeft className="hidden size-4 md:block" />
           <span className="md:hidden">Sign in</span>
           <span className="hidden md:inline">Back to sign-in</span>
@@ -64,7 +44,7 @@ export function DemoHeader() {
       </div>
     </header>
     {tone === "night" && <div aria-hidden data-rise="bar" className="bg-night"><div className="h-7 rounded-t-sheet bg-paper" /></div>}
-  </MotionConfig>;
+  </>;
 }
 
 /** On phones the name above the tabs doubles as the profile switch. Both placements use the same menu. */
