@@ -18,7 +18,11 @@ Interview feedback stays with the startup. After approval, the live scheduling f
 
 ### The two fictional workspaces
 
-The routes in `src/components/demo-entry.ts` open Maya’s setup, work, a startup shortlist or OCS. The demo keeps its state in `src/components/demo/state.ts` and `store.ts`. The sample accounts open `/sample/[role]` and use `src/core/patron-sample.ts` and `src/components/sample/store.ts`. Each workspace saves all three views together in the browser. Reset clears only that workspace. Neither needs a pilot session, a model call or live data.
+Sign-in and both ends of the walkthrough use `src/components/demo-entry.ts`. The student and startup routes each open setup with `?tab=setup`. The shortcuts open Maya’s work with `?tab=work` and the startup’s sample shortlist with `?tab=role`. Switching to Student with a request waiting still opens Maya’s intros.
+
+`DemoWorkspace` passes the sample role’s search to `StartupSetup`. Both setup forms keep unfinished changes in the component until the student publishes or the founder chooses “Find people”. Reset increments the component key so the open form starts over even if the saved demo hasn’t changed.
+
+The demo keeps its state in `src/components/demo/state.ts` and `store.ts`. The sample accounts open `/sample/[role]` and use `src/core/patron-sample.ts` and `src/components/sample/store.ts`. Each workspace saves all three views together in the browser. Reset clears only that workspace. Neither needs a pilot session, a model call or live data.
 
 Both use recorded evidence in `src/components/demo/matching.ts`. Live searches get judgments from the model. All three use `scoreJudgement` and `rankAndSelect` in `src/match/score.ts`. Hiding work or switching off a source removes its evidence from the browser search and the quotes a founder can open.
 

@@ -28,6 +28,7 @@ import type { Act, DemoSearch } from "./parts";
 import { MAYA_CARD, founderShortlist, mayaVisible } from "./reveal";
 import { SAMPLE_ROLE_ID, founderSees, introOf, isSampleRole, demoOptions, ocsFigures, requirementsFor, roleOf, waitingOnMaya, type Reach } from "./state";
 import { changeDemo, resetDemo, useDemoReady, useDemoState } from "./store";
+import { StartupSetup } from "./startup-setup";
 import { StudentSetup } from "./choices";
 import { SAMPLE_STYLE } from "./fit";
 import { StudentIntros, StudentPreferences, StudentPreview, StudentWork } from "./student";
@@ -51,6 +52,7 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
   const state = useDemoState();
   const ready = useDemoReady();
   const [wasReset, setWasReset] = useState(false);
+  const [setupKey, setSetupKey] = useState(0);
   const act: Act = (change) => {
     setWasReset(false);
     return changeDemo(change);
@@ -92,7 +94,8 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
             ["intros", "Intros"],
             ["learned", "What Patron learned"],
           ];
-  const tab = (role === "startup" && requested === "post") || names.some(([id]) => id === requested) ? requested! : names[0][0];
+  const startupForm = role === "startup" && (requested === "post" || requested === "setup");
+  const tab = requested && (startupForm || names.some(([id]) => id === requested)) ? requested : names[0][0];
   const missing = role === "startup" && tab === "role" && Boolean(item) && !asked;
 
   const nav = (
@@ -139,6 +142,11 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
         lead={role === "student" ? `${who.major}, class of ${who.year}` : undefined}
       />
       <div data-sheet className="mx-auto w-full max-w-[1200px] px-4 pb-10 pt-1 sm:px-6 sm:pt-2">
+        {role === "startup" && tab === "roles" ? (
+          <div className="mx-auto max-w-4xl px-4 sm:px-6">
+            <LinkButton href={demoHref("startup", "setup", person)} variant="quiet" className="min-h-11">Try startup setup</LinkButton>
+          </div>
+        ) : null}
         {role === "ocs" ? (
           // Counts and lines only. No name or email is ever handed to the career office view.
           <main>
@@ -186,11 +194,12 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
           />
         ) : (
           <main>
-            {role === "student" && tab === "setup" ? <StudentSetup state={state} act={act} /> : null}
+            {role === "student" && tab === "setup" ? <StudentSetup key={setupKey} state={state} act={act} /> : null}
             {role === "student" && tab === "work" ? <StudentWork key={person} state={state} person={person} reach={reach} act={act} /> : null}
             {role === "student" && tab === "preview" ? <StudentPreview key={person} state={state} person={person} name={who.name} visible={visible} act={act} /> : null}
             {role === "student" && tab === "intros" ? <StudentIntros focus={item} state={state} person={person} visible={visible} act={act} /> : null}
             {role === "student" && tab === "preferences" ? <StudentPreferences state={state} person={person} reach={reach} act={act} /> : null}
+            {role === "startup" && tab === "setup" ? <StartupSetup key={setupKey} state={state} person={person} act={act} search={searches.get(SAMPLE_ROLE_ID)!} /> : null}
             {role === "startup" && tab === "post" ? <PostRole state={state} person={person} act={act} /> : null}
             {role === "startup" && tab === "role" && !missing ? <RolePage key={open.id} state={state} role={open} search={searches.get(open.id) ?? null} person={person} act={act} /> : null}
             {missing && ready ? (
@@ -218,6 +227,7 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
             variant="quiet"
             onClick={() => {
               resetDemo();
+              setSetupKey((key) => key + 1);
               setWasReset(true);
             }}
           >
