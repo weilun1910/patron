@@ -10,7 +10,7 @@ import { Head, PanelHead } from "../kit/tool";
 import { PracticeAdd } from "../practice-add";
 import { Button, Field, Pill, TextArea, TextInput, cx } from "../ui";
 import { Segmented, Toggle } from "../ui-client";
-import { SOURCES, STUDENT } from "../home/sample";
+import { STUDENT } from "../home/sample";
 import { demoHref } from "./links";
 import { TextLink, type Act } from "./parts";
 import { OPEN_TO, setOpenTo, setPublished, updateFit, type DemoState, type OpenTo } from "./state";
@@ -118,6 +118,8 @@ export function StudentSetup({ state, act }: Props) {
   const preview = applyMayaDraft(state, draft);
   const total = MAYA_ITEMS.length;
   const next = typeof step === "number" ? MAYA_ITEMS[step] : undefined;
+  const added = MAYA_ITEMS.slice(0, typeof step === "number" ? step : 0);
+  const permissions = [...new Set(added.map((item) => item.source))];
   const allowed = MAYA_ITEMS.filter(({ source }) => !preview.off.maya.includes(source.id));
   const go = (to: typeof step) => {
     setStep(to);
@@ -147,9 +149,9 @@ export function StudentSetup({ state, act }: Props) {
                 <>
                   <section className="min-w-0">
                     <PanelHead title="Your details" hint="Startups only see your name and email after you approve an intro." />
-                    <div className="my-4 grid gap-3 sm:grid-cols-2">
-                      <Field label="Full name" className="sm:col-span-2"><TextInput readOnly value={STUDENT.name} /></Field>
-                      <Field label="Yale email" className="sm:col-span-2"><TextInput type="email" readOnly value={STUDENT.email} /></Field>
+                    <div className="my-4 grid gap-3 min-[360px]:grid-cols-[6rem_minmax(0,1fr)] sm:grid-cols-2">
+                      <Field label="Full name" className="min-[360px]:col-span-2"><TextInput readOnly value={STUDENT.name} /></Field>
+                      <Field label="Yale email" className="min-[360px]:col-span-2"><TextInput type="email" readOnly value={STUDENT.email} /></Field>
                       <Field label="Class year"><TextInput readOnly value={STUDENT.classYear} /></Field>
                       <Field label="Major"><TextInput readOnly value={STUDENT.major} /></Field>
                     </div>
@@ -192,27 +194,30 @@ export function StudentSetup({ state, act }: Props) {
                         <Button variant="primary" disabled={!allowed.length} onClick={() => go("build")} className="min-h-11">Read my work</Button>
                       )}
                     </div>
-                    {next && <ol className="mt-4 divide-y divide-hairline border-t border-hairline">
-                      {MAYA_ITEMS.slice(0, step).map((item) => (
-                        <li className="flex items-center gap-2 py-2 text-small text-ink-2" key={item.id}>
-                          <IconCheck className="size-4 text-moss-ink" />{item.label}
-                        </li>
-                      ))}
-                    </ol>}
                   </section>
                   <section className="min-w-0 border-t border-hairline pt-5 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
-                    <PanelHead title={next ? "Source permissions" : "5 items added"} hint="The write-up and study are on Maya’s site, so one switch covers both pages." />
-                    <ul className="mt-3 divide-y divide-hairline">
-                      {SOURCES.map((source) => (
-                        <li key={source.id} className="flex items-center justify-between gap-3 py-2.5">
-                          <div className="min-w-0">
-                            <p className="break-words text-body font-medium text-ink">{source.label}</p>
-                            <p className="text-label text-ink-3">{MAYA_ITEMS.filter((item) => item.source.id === source.id).map((item) => item.label).join(", ")}</p>
-                          </div>
-                          <Toggle label={`Allow Patron to read ${source.label}`} on={!preview.off.maya.includes(source.id)} onChange={(on) => changeSource(source.id, on)} />
-                        </li>
-                      ))}
-                    </ul>
+                    <PanelHead title={`${step} ${step === 1 ? "item" : "items"} added`} hint={
+                      !step ? "Add your first item to choose what Patron can read."
+                        : added.length > permissions.length ? `You have ${permissions.length} switches because the write-up and study share a switch for Maya’s site.`
+                        : "Turn off anything you want Patron to skip."
+                    } />
+                    {step > 0 && (
+                      <ul aria-label="Source permissions" className="mt-3 divide-y divide-hairline">
+                        {permissions.map((source) => {
+                          const items = added.filter((item) => item.source === source);
+                          const label = items.map((item) => item.label).join(" and ");
+                          return (
+                            <li key={source.id} className="flex items-center justify-between gap-3 py-2.5">
+                              <div className="min-w-0">
+                                {items.map((item) => <p key={item.id} className="break-words text-body font-medium text-ink">{item.label}</p>)}
+                                <p className="text-label text-ink-3">{source.kind === "url" ? source.label : items[0].kind}</p>
+                              </div>
+                              <Toggle label={`Allow Patron to read ${label}`} on={!preview.off.maya.includes(source.id)} onChange={(on) => changeSource(source.id, on)} />
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
                   </section>
                 </>
               )}

@@ -79,6 +79,32 @@ describe("Maya’s browser rehearsal", () => {
     vi.unstubAllGlobals();
   });
 
+  it("starts empty, adds each item in order and shares one permission across the two pages", async () => {
+    await act(() => root.render(createElement(StudentSetup, { state: saved, act: save })));
+    await click("Continue to linking your work");
+    const switches = () => [...host.querySelectorAll<HTMLElement>('[role="switch"]')];
+    const list = () => host.querySelector('[aria-label="Source permissions"]');
+    expect(host.textContent).toContain("0 items added");
+    expect(switches()).toHaveLength(0);
+    expect(list()).toBeNull();
+    for (const [i, count] of [1, 2, 3, 3, 4].entries()) {
+      await click("Add");
+      expect(switches()).toHaveLength(count);
+      expect(host.textContent.includes("share a switch")).toBe(i >= 3);
+      const labels = [...list()!.querySelectorAll("li")].flatMap((row) => [...row.querySelectorAll("p")].slice(0, -1).map((p) => p.textContent));
+      expect(labels).toEqual(MAYA_ITEMS.slice(0, i + 1).map((item) => item.label));
+      if (i === 2) await act(() => switches()[2].click());
+      if (i >= 2) expect(switches()[2].getAttribute("aria-checked")).toBe("false");
+    }
+    expect(host.textContent).toContain("5 items added");
+    await click("Back");
+    await click("Back");
+    expect(list()?.textContent).not.toContain(MAYA_ITEMS[3].label);
+    expect(host.textContent).not.toContain("share a switch");
+    expect(switches()).toHaveLength(3);
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it.each([false, true])("requires five Add clicks and an explicit Publish with reduced motion %s", async (reduce) => {
     reduced = reduce;
     await act(() => root.render(createElement(StudentSetup, { state: saved, act: save })));
