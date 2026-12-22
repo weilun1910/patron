@@ -14,13 +14,13 @@ import { WorkChoices } from "./choices";
 import { pinnedLines, sharedWork } from "./fit";
 import { Schedule } from "./schedule";
 import { DemoGuide, Feedback } from "./conversation";
-import { IconDashedCircle, IconEyeOff, IconMail } from "../icons";
+import { IconChevronRight, IconDashedCircle, IconEyeOff, IconMail } from "../icons";
 import { Raised } from "../kit";
 import { InfoTip } from "../kit/info-tip";
 import { StatusLine } from "../kit/student";
 import { Head, Panel } from "../kit/tool";
 import { Avatar } from "../faces";
-import { Button, EmptyState, Field, LEVEL_WORD, LevelBar, LinkButton, Pill, Redacted, SampleTag, TextArea, TextInput, cx, roleTypeWord } from "../ui";
+import { Button, EmptyState, Field, LEVEL_WORD, LevelBar, LinkButton, Pill, Redacted, SampleTag, TextArea, TextInput, cx, inputClass, roleTypeWord } from "../ui";
 import { ErrorNote, Segmented, Toggle } from "../ui-client";
 import { LEFT_OUT, POST_INTRO, POST_LINES, ROLE, STUDENT, WEIGHT_WORD, type SampleCandidate } from "../home/sample";
 import { founderCard } from "./anonymous";
@@ -66,7 +66,6 @@ const TYPES: Array<{ value: DemoRoleType; label: string }> = [
 ];
 const NUMBER_WORD = ["No one", "One person", "Two people", "Three people"];
 const NOBODY = "Nobody cleared the bar this time";
-const selectClass = "min-h-10 max-w-full rounded-control border border-ink-4/80 bg-raised px-2.5 py-1.5 text-small text-ink";
 const letter = (alias: string) => alias.replace(/^Candidate\s+/, "");
 
 /* ---------- one role ---------- */
@@ -142,22 +141,27 @@ export function RequirementList({ role, act, showSource }: RoleControls & { show
       </p>
       <ul className="mt-3 divide-y divide-hairline border-t border-hairline">
         {requirementsFor(role.edits).map((r) => (
-          <li key={r.id} className="py-4 last:pb-0">
+          <li key={r.id} className="@container py-4 last:pb-0">
             {showSource && <blockquote className="mb-1 border-l-2 border-copper pl-2 text-small text-ink-2">{POST_LINES.find(({ to }) => "req" in to && to.req === r.id)?.text}</blockquote>}
             <p className="font-medium leading-snug text-ink">{r.text}</p>
             <p className="mt-0.5 text-label text-ink-3">Shown by {r.evidenceHint}</p>
-            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <Segmented size="sm" label={`Must have or nice to have for ${r.text}`} value={r.kind} onChange={(kind) => edit(r.id, { kind })} options={KINDS} />
-              <label className="flex min-w-0 items-center">
-                <span className="sr-only">How much it matters for {r.text}</span>
-                <select className={selectClass} value={r.weight} onChange={(e) => edit(r.id, { weight: Number(e.target.value) })}>
+            <div className="mt-2.5 grid grid-cols-1 gap-2 @sm:grid-cols-[max-content_10.5rem] @sm:gap-3">
+              <Segmented size="lg" label={`Must have or nice to have for ${r.text}`} value={r.kind} onChange={(kind) => edit(r.id, { kind })} options={KINDS} />
+              <div className="relative flex min-w-0 items-center text-small">
+                <select
+                  aria-label={`How much it matters for ${r.text}`}
+                  className={cx(inputClass, "h-11 min-w-0 cursor-pointer appearance-none pr-10 hover:border-ember max-sm:h-12 forced-colors:appearance-auto")}
+                  value={r.weight}
+                  onChange={(e) => edit(r.id, { weight: Number(e.target.value) })}
+                >
                   {[1, 2, 3].map((n) => (
                     <option key={n} value={n}>
                       {WEIGHT_WORD[n]}
                     </option>
                   ))}
                 </select>
-              </label>
+                <IconChevronRight className="pointer-events-none absolute right-3 size-4 rotate-90 text-ink-2 forced-colors:hidden" />
+              </div>
             </div>
           </li>
         ))}

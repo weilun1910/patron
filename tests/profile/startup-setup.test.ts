@@ -80,8 +80,11 @@ it("shows the post first, then maps each line to an editable requirement or an e
     if ("out" in to) expect(host.textContent).toContain(LEFT_OUT[to.out].why);
     else {
       const row = [...host.querySelectorAll("li")].find((li) => li.textContent.includes(text))!;
-      expect(row.textContent).toContain(REQUIREMENTS.find((r) => r.id === to.req)!.text);
-      expect(row.querySelector("select")).toBeTruthy();
+      const requirement = REQUIREMENTS.find((r) => r.id === to.req)!;
+      expect(row.textContent).toContain(requirement.text);
+      const select = row.querySelector("select")!;
+      expect(select.getAttribute("aria-label")).toBe(`How much it matters for ${requirement.text}`);
+      expect([...select.options].map((option) => option.value)).toEqual(["1", "2", "3"]);
     }
   }
   await click("Nice to have", 0);
