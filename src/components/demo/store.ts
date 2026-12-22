@@ -5,40 +5,49 @@
  * the /sample pages and from anything signed in, and nothing here calls a server. A reload reads it back, a second
  * tab follows it, and Reset puts it back to how the demo starts.
  */
-import { useMemo, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { INITIAL_DEMO, parseDemoState, type DemoState } from "./state";
 
 const KEY = "patron-independent-demo-v2";
 /** Earlier shapes of the demo. They opened with a request already made, so they are never read. */
 const OLD_KEYS = ["patron-independent-demo-v1"];
 const EVENT = "patron-independent-demo-change";
+const RESET = "patron-independent-demo-reset";
 const initial = JSON.stringify(INITIAL_DEMO);
 /** Used when the browser won't give us local storage, so the demo still works until the tab closes. */
-let fallback = initial;
+let fallback: string | null = null;
 
 function snapshot(): string {
+  if (fallback !== null) return fallback;
   try {
-    return window.localStorage.getItem(KEY) ?? fallback;
+    return window.localStorage.getItem(KEY) ?? initial;
   } catch {
-    return fallback;
+    return initial;
   }
 }
 
 function subscribe(notify: () => void) {
-  window.addEventListener("storage", notify);
+  const fromTab = (event: StorageEvent) => {
+    if (event.key !== KEY && event.key !== null) return;
+    // A reset or a newer edit elsewhere takes precedence over this tab's in-memory copy.
+    fallback = null;
+    notify();
+  };
+  window.addEventListener("storage", fromTab);
   window.addEventListener(EVENT, notify);
   return () => {
-    window.removeEventListener("storage", notify);
+    window.removeEventListener("storage", fromTab);
     window.removeEventListener(EVENT, notify);
   };
 }
 
 function write(state: DemoState) {
-  fallback = JSON.stringify(state);
+  const next = JSON.stringify(state);
   try {
-    window.localStorage.setItem(KEY, fallback);
+    window.localStorage.setItem(KEY, next);
+    fallback = null;
   } catch {
-    /* Keep this demo in memory. */
+    fallback = next;
   }
   window.dispatchEvent(new Event(EVENT));
 }
@@ -54,11 +63,35 @@ export function changeDemo(change: (state: DemoState) => DemoState): DemoState {
 /** Puts every view of the demo back to the start and clears what earlier versions left behind. */
 export function resetDemo() {
   try {
-    for (const key of OLD_KEYS) window.localStorage.removeItem(key);
+    const storage = window.localStorage;
+    for (const key of OLD_KEYS) storage.removeItem(key);
+    // Removing an absent key sends no event. Other tabs can have unsaved forms even on a fresh visit.
+    if (storage.getItem(KEY) === null) storage.setItem(KEY, initial);
+    storage.removeItem(KEY);
+    fallback = null;
   } catch {
-    /* Nothing to clear. */
+    fallback = initial;
   }
-  write(INITIAL_DEMO);
+  window.dispatchEvent(new Event(EVENT));
+  window.dispatchEvent(new Event(RESET));
+}
+
+/** Only a reset should close a drawer or discard the open form. Ordinary edits keep the same view. */
+export function useDemoResetKey() {
+  const [key, setKey] = useState(0);
+  useEffect(() => {
+    const reset = () => setKey((n) => n + 1);
+    const fromTab = (event: StorageEvent) => {
+      if ((event.key === KEY || event.key === null) && event.newValue === null) reset();
+    };
+    window.addEventListener(RESET, reset);
+    window.addEventListener("storage", fromTab);
+    return () => {
+      window.removeEventListener(RESET, reset);
+      window.removeEventListener("storage", fromTab);
+    };
+  }, []);
+  return key;
 }
 
 /** The demo's state, re-read whenever it changes here or in another tab. The server and the first paint use the start. */

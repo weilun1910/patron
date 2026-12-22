@@ -140,7 +140,7 @@ export function StudentSetup({ state, act }: Props) {
       ) : (
         <>
           <Head title={step === "details" ? "Create your profile" : "Link your work"} tag={<Pill>Sample setup</Pill>}
-            line="Try this as Maya. Her saved profile stays the same until you publish in this browser."
+            line="Try this as Maya. If you leave setup before you publish, you’ll lose your private draft."
             aside={<TextLink href={demoHref("student", "work", "maya")}>View sample profile <IconArrowUpRight className="inline size-4" /></TextLink>}
           />
           <Arrive i={1}>
