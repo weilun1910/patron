@@ -75,8 +75,7 @@ export function PilotLogin({ role, mode = "signin", delivery = "unavailable", us
           : "You can sign in with your password. If you’ve forgotten it, Patron can’t send you a sign-in link yet."}
       </p>}
       {delivery === "local" && !passwordMode && <p className="text-small text-ink-2">Links go to the local inbox on this computer. Patron won’t send an email.</p>}
-      <Field label={role === "startups" ? "Company email" : "Yale email"}
-        hint={role === "students" ? "Use the same Yale email each time. Different addresses open separate accounts." : undefined}>
+      <Field label={role === "startups" ? "Company email" : "Yale email"}>
         <TextInput type="email" autoComplete="email" value={email} disabled={busy} onChange={(e) => { setEmail(e.target.value); clearStatus(); }} placeholder={role === "startups" ? "name@company.com" : "name@yale.edu"} required />
       </Field>
       {signin && <p className="text-small text-ink-3">For the sample, type <strong>{SAMPLE_EMAILS[role].split("@")[0]}</strong> or the full sample email.</p>}

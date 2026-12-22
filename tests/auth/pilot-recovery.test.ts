@@ -63,9 +63,6 @@ describe("pilot account recovery", () => {
     expect(signin).toContain('href="/sample/' + role + '"');
     expect(signin).toMatch(/type="password"[^>]*required/);
     expect(signin).toContain("Forgot your password?");
-    if (role === "students") {
-      for (const page of [signin, signup]) expect(page).toContain("same Yale email");
-    }
   });
 
   it("reports a missing sender before and after submission without claiming delivery", async () => {
