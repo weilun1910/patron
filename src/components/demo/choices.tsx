@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef, useState } from "react";
 import { ACTIVITIES, ACTIVITY_LABEL, ACTIVITY_MAX } from "@/core/activities";
 import { PRACTICE_MAX, practiceLabel } from "@/core/practices";
 import type { Activity } from "@/core/types";
@@ -7,13 +8,15 @@ import { IconCheck, IconArrowUpRight } from "../icons";
 import { Arrive, Raised } from "../kit";
 import { Head, PanelHead } from "../kit/tool";
 import { PracticeAdd } from "../practice-add";
-import { LinkButton, cx } from "../ui";
+import { Button, Field, Pill, TextArea, TextInput, cx } from "../ui";
 import { Segmented, Toggle } from "../ui-client";
-import { SOURCES } from "../home/sample";
+import { SOURCES, STUDENT } from "../home/sample";
 import { demoHref } from "./links";
 import { TextLink, type Act } from "./parts";
-import { OPEN_TO, setOpenTo, toggleSource, updateFit, type DemoState } from "./state";
+import { OPEN_TO, setOpenTo, setPublished, updateFit, type DemoState, type OpenTo } from "./state";
 import type { DemoPerson } from "./graph";
+import { StudentBuild } from "./student-build";
+import { MAYA_ITEMS, applyMayaDraft, type MayaDraft } from "./student-rehearsal";
 
 type Props = { state: DemoState; act: Act };
 
@@ -54,13 +57,21 @@ export function WorkChoices({ value, onChange, founder = false }: { value: Activ
 }
 
 export function StudentChoices({ state, act, person }: Props & { person: DemoPerson }) {
+  return <ChoiceFields state={state} person={person}
+    onRole={(value) => act((s) => setOpenTo(s, person, value))}
+    onActivities={(activities) => act((s) => updateFit(s, { activities }))} />;
+}
+
+function ChoiceFields({ state, person, onRole, onActivities }: {
+  state: DemoState; person: DemoPerson; onRole: (value: OpenTo) => void; onActivities: (value: Activity[]) => void;
+}) {
   return (
     <div className="space-y-5">
       <div>
         <p className="mb-2 text-small font-semibold text-ink">Open to</p>
-        <Segmented label="Open to" value={state.openTo[person]} onChange={(value) => act((s) => setOpenTo(s, person, value))} options={OPEN_TO.map((value) => ({ value, label: value }))} />
+        <Segmented label="Open to" value={state.openTo[person]} onChange={onRole} options={OPEN_TO.map((value) => ({ value, label: value }))} />
       </div>
-      {person === "maya" && <WorkChoices value={state.fit.activities} onChange={(activities) => act((s) => updateFit(s, { activities }))} />}
+      {person === "maya" && <WorkChoices value={state.fit.activities} onChange={onActivities} />}
     </div>
   );
 }
@@ -99,43 +110,116 @@ export function PrivateChoices({ state, act }: Props) {
   );
 }
 
-/** Everything on this short form is editable sample data. No file input or external read. */
+/** Setup is a private rehearsal until Publish. Leaving the tab discards the draft. */
 export function StudentSetup({ state, act }: Props) {
+  const [draft, setDraft] = useState<MayaDraft>({ sources: {}, work: {} });
+  const [step, setStep] = useState<"details" | "build" | number>("details");
+  const top = useRef<HTMLDivElement>(null);
+  const preview = applyMayaDraft(state, draft);
+  const total = MAYA_ITEMS.length;
+  const next = typeof step === "number" ? MAYA_ITEMS[step] : undefined;
+  const allowed = MAYA_ITEMS.filter(({ source }) => !preview.off.maya.includes(source.id));
+  const go = (to: typeof step) => {
+    setStep(to);
+    if (top.current && top.current.getBoundingClientRect().top < 0) top.current.scrollIntoView({ block: "start" });
+    top.current?.focus({ preventScroll: true });
+  };
+  const changeSource = (id: string, on: boolean) => setDraft((d) => ({ ...d, sources: { ...d.sources, [id]: on } }));
   return (
-    <>
-      <Head
-        title="Sample setup"
-        line="You can change Maya’s choices. Her sample work stays in this browser."
-        aside={<LinkButton className="min-h-11" variant="primary" href={demoHref("student", "work", "maya")}>View sample profile <IconArrowUpRight className="size-4" /></LinkButton>}
-      />
-      <Arrive i={1}>
-        <Raised className="grid gap-5 p-4 sm:p-6 lg:grid-cols-2 lg:gap-8">
-          <section className="min-w-0">
-            <PanelHead title="Which sources can Patron read?" hint="Turn off a source to leave its quotes out of Maya’s profile." />
-            <ul className="mt-3 divide-y divide-hairline">
-              {SOURCES.map((source, index) => (
-                <li key={source.id} className="flex items-center justify-between gap-3 py-2.5">
-                  <div className="min-w-0">
-                    <p className="break-words text-body font-medium text-ink">{source.label}</p>
-                    <p className="text-label text-ink-3">{["Project README", "Project write-up and seminar study", "Experience and coursework", "In Maya’s words"][index]}</p>
-                  </div>
-                  <Toggle label={`Allow Patron to read ${source.label}`} on={!state.off.maya.includes(source.id)} onChange={(on) => act((s) => toggleSource(s, "maya", source.id, on))} />
-                </li>
-              ))}
-            </ul>
-          </section>
-          <section className="min-w-0 border-t border-hairline pt-5 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
-            <PanelHead title="What do you want next?" />
-            <div className="mt-4">
-              <StudentChoices state={state} act={act} person="maya" />
-            </div>
-            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-small">
-              <span className="lg:hidden"><TextLink href={demoHref("student", "work", "maya")}>Continue to profile</TextLink></span>
-              <TextLink href={demoHref("student", "preferences", "maya")}>Add private preferences</TextLink>
-            </div>
-          </section>
-        </Raised>
-      </Arrive>
-    </>
+    <div ref={top} tabIndex={-1} className="scroll-mt-20 outline-none">
+      {step === "build" ? (
+        <StudentBuild
+          state={preview}
+          back={() => go(total)}
+          changeSource={changeSource}
+          changeWork={(id, on) => setDraft((d) => ({ ...d, work: { ...d.work, [id]: on } }))}
+          publish={() => act((saved) => setPublished(applyMayaDraft(saved, draft), "maya", true))}
+        />
+      ) : (
+        <>
+          <Head title={step === "details" ? "Create your profile" : "Link your work"} tag={<Pill>Sample setup</Pill>}
+            line="Try this as Maya. Her saved profile stays the same until you publish in this browser."
+            aside={<TextLink href={demoHref("student", "work", "maya")}>View sample profile <IconArrowUpRight className="inline size-4" /></TextLink>}
+          />
+          <Arrive i={1}>
+            <Raised className="grid gap-5 p-4 sm:p-6 lg:grid-cols-2 lg:gap-8">
+              {step === "details" ? (
+                <>
+                  <section className="min-w-0">
+                    <PanelHead title="Your details" hint="Startups only see your name and email after you approve an intro." />
+                    <div className="my-4 grid gap-3 sm:grid-cols-2">
+                      <Field label="Full name" className="sm:col-span-2"><TextInput readOnly value={STUDENT.name} /></Field>
+                      <Field label="Yale email" className="sm:col-span-2"><TextInput type="email" readOnly value={STUDENT.email} /></Field>
+                      <Field label="Class year"><TextInput readOnly value={STUDENT.classYear} /></Field>
+                      <Field label="Major"><TextInput readOnly value={STUDENT.major} /></Field>
+                    </div>
+                    <Button variant="primary" className="min-h-11" onClick={() => go(0)}>Continue to linking your work</Button>
+                  </section>
+                  <section className="min-w-0 border-t border-hairline pt-5 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+                    <PanelHead title="What do you want next?" />
+                    <div className="my-4">
+                      <ChoiceFields state={preview} person="maya"
+                        onRole={(openTo) => setDraft({ ...draft, openTo })}
+                        onActivities={(activities) => setDraft({ ...draft, activities })} />
+                    </div>
+                    <TextLink href={demoHref("student", "preferences", "maya")}>Edit private preferences on the saved profile</TextLink>
+                  </section>
+                </>
+              ) : (
+                <>
+                  <section className="min-w-0">
+                    <div aria-live="polite">
+                      {next ? (
+                        <>
+                          <p className="mb-1 text-small text-ink-3">Source {step + 1} of {total}</p>
+                          <PanelHead title={next.label} />
+                          <Field label={next.kind} className="mt-4">
+                            {next.source.kind === "text" ? <TextArea readOnly rows={4} value={next.value} /> : <TextInput readOnly value={next.value} />}
+                          </Field>
+                          {preview.off.maya.includes(next.source.id) && <p className="mt-2 text-small text-ink-2">You turned this source off. You can turn it back on before Patron reads your work.</p>}
+                        </>
+                      ) : (
+                        <PanelHead title="What can Patron read?" hint={allowed.length
+                          ? "Patron will build your profile from the items you leave on. You can check each quote before you publish."
+                          : "Turn on at least one source to build your profile."} />
+                      )}
+                    </div>
+                    <div className="mt-5 flex flex-wrap items-center gap-2">
+                      <Button onClick={() => go(step === 0 ? "details" : step - 1)} className="min-h-11">Back</Button>
+                      {next ? (
+                        <Button variant="primary" onClick={() => go(step + 1)} className="min-h-11">Add</Button>
+                      ) : (
+                        <Button variant="primary" disabled={!allowed.length} onClick={() => go("build")} className="min-h-11">Read my work</Button>
+                      )}
+                    </div>
+                    {next && <ol className="mt-4 divide-y divide-hairline border-t border-hairline">
+                      {MAYA_ITEMS.slice(0, step).map((item) => (
+                        <li className="flex items-center gap-2 py-2 text-small text-ink-2" key={item.id}>
+                          <IconCheck className="size-4 text-moss-ink" />{item.label}
+                        </li>
+                      ))}
+                    </ol>}
+                  </section>
+                  <section className="min-w-0 border-t border-hairline pt-5 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+                    <PanelHead title={next ? "Source permissions" : "5 items added"} hint="The write-up and study are on Maya’s site, so one switch covers both pages." />
+                    <ul className="mt-3 divide-y divide-hairline">
+                      {SOURCES.map((source) => (
+                        <li key={source.id} className="flex items-center justify-between gap-3 py-2.5">
+                          <div className="min-w-0">
+                            <p className="break-words text-body font-medium text-ink">{source.label}</p>
+                            <p className="text-label text-ink-3">{MAYA_ITEMS.filter((item) => item.source.id === source.id).map((item) => item.label).join(", ")}</p>
+                          </div>
+                          <Toggle label={`Allow Patron to read ${source.label}`} on={!preview.off.maya.includes(source.id)} onChange={(on) => changeSource(source.id, on)} />
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                </>
+              )}
+            </Raised>
+          </Arrive>
+        </>
+      )}
+    </div>
   );
 }

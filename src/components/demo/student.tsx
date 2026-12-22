@@ -186,7 +186,13 @@ export function StudentPreview({ state, person, name, visible, act }: { state: D
   return (
     <>
       <Head title="What startups see" line="Your name, email and links stay locked until you say yes."
-        aside={person === "maya" ? <LinkButton href={demoHref("startup", "role", person)} variant="primary">See the startup’s shortlist</LinkButton> : null} />
+        aside={person === "maya" ? (
+          <div className="flex max-w-[calc(100vw-3rem)] flex-wrap items-center gap-x-4 gap-y-2 text-small">
+            <LinkButton href="/demo/startup?tab=setup" variant="primary" className="min-h-11">Try startup setup</LinkButton>
+            <TextLink href={demoHref("startup", "role", person)}>See the startup’s shortlist</TextLink>
+            <TextLink href={demoHref("student", "setup", person)}>Replay student setup</TextLink>
+          </div>
+        ) : null} />
       {published ? (
         <PreviewCard
           name={name}
