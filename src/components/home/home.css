@@ -406,7 +406,7 @@ body:not(:has(> header)) .hv2-full {
   }
 }
 /* At rest the film runs under the bar. Reserve the border's pixel so the first scroll can't move the row. */
-html:has(.hv2-full):not([data-bar]) body > header:not([data-scrolled]) {
+html:has(.hv2-full):not([data-bar]):not([data-bar-scrolled]) body > header {
   border: none;
   padding-bottom: 1px;
   backdrop-filter: none;
@@ -453,7 +453,7 @@ html:has(.hv2-full) {
   --paper-nav: var(--color-sunken);
   --paper-line: var(--color-hairline);
 }
-html:has(.hv2-full) body > header[data-crossing] {
+html:has(.hv2-full)[data-bar-crossing] body > header {
   --mix: calc(100% * var(--hv2-paper));
   --middle: clamp(0%, min(var(--mix), 100% - var(--mix)) * 4, 100%);
   --ground: color-mix(in srgb, var(--dark-ground, var(--color-night)), var(--bar-paper) var(--mix));
@@ -464,26 +464,26 @@ html:has(.hv2-full) body > header[data-crossing] {
   background: color-mix(in srgb, var(--surface), var(--ground) var(--middle));
   border-bottom-color: color-mix(in srgb, rgb(171 196 215 / 16%), var(--paper-line) var(--mix));
 }
-html:has(.hv2-full) body > header[data-dark-ink] {
+html:has(.hv2-full)[data-bar-dark-ink] body > header {
   --bar-ink: color-mix(in srgb, var(--paper-ink), black var(--middle));
   --role-ink: color-mix(in srgb, var(--paper-role), black var(--middle));
   --support: rgb(255 255 255 / 13%);
 }
-html:has(.hv2-full) body > header[data-crossing] a,
-html:has(.hv2-full) body > header[data-crossing] a[href="/demo"] > span {
+html:has(.hv2-full)[data-bar-crossing] body > header a,
+html:has(.hv2-full)[data-bar-crossing] body > header a[href="/demo"] > span {
   color: var(--bar-ink);
 }
-html:has(.hv2-full) body > header[data-crossing] nav {
+html:has(.hv2-full)[data-bar-crossing] body > header nav {
   --chip: color-mix(in srgb, var(--bar-nav, rgb(171 196 215 / 9%)), var(--paper-nav) var(--mix));
   background: color-mix(in srgb, var(--chip), var(--support) var(--middle));
 }
-html:has(.hv2-full) body > header[data-crossing] nav a {
+html:has(.hv2-full)[data-bar-crossing] body > header nav a {
   color: var(--role-ink);
 }
-html:has(.hv2-full) body > header[data-crossing] nav a:hover {
+html:has(.hv2-full)[data-bar-crossing] body > header nav a:hover {
   text-decoration: underline;
 }
-html:has(.hv2-full) body > header[data-crossing] a[href="/"] {
+html:has(.hv2-full)[data-bar-crossing] body > header a[href="/"] {
   --button: color-mix(in srgb, var(--bar-signin, transparent), transparent var(--mix));
   background: color-mix(in srgb, var(--button), var(--support) var(--middle));
   border-color: color-mix(in srgb, var(--signin-line, rgb(171 196 215 / 30%)), #a3b3c0 var(--mix));
@@ -563,7 +563,7 @@ html:has(.hv2-full) body > header[data-crossing] a[href="/"] {
   html:has(.hv2-full):not([data-bar]) body > header {
     --bar-bg: rgb(19 24 32 / calc(0.84 * var(--fill)));
   }
-  html:has(.hv2-full):not([data-bar]) body > header:not([data-crossing]) {
+  html:has(.hv2-full):not([data-bar]):not([data-bar-crossing]) body > header {
     border-bottom-color: rgb(169 192 212 / calc(0.2 * var(--fill)));
     background: linear-gradient(to bottom, rgb(8 15 21 / calc(0.61 * (1 - var(--fill)))), transparent), var(--bar-bg);
     background-repeat: no-repeat;
@@ -952,7 +952,7 @@ html:has(.hv2-page)[data-bar="page"] body > header {
 .hv2-page > .hv2-band-night {
   background: var(--hv2-graphite);
 }
-html:has(.hv2-full)[data-bar="night"] body > header:not([data-crossing]) {
+html:has(.hv2-full)[data-bar="night"]:not([data-bar-crossing]) body > header {
   background-color: var(--bar-graphite);
 }
 /* Past the film the page's own ground is graphite too, so nothing warm shows under the last band. Over the film it stays the film's charcoal. */

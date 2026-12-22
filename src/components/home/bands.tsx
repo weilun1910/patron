@@ -122,12 +122,14 @@ export function BarTone() {
         if (tone) root.dataset.bar = tone;
         else delete root.dataset.bar;
       }
-      bar.style.setProperty("--hv2-bar-fill", String(fill));
-      bar.toggleAttribute("data-scrolled", fill > 0);
-      if (paper === null) bar.style.removeProperty("--hv2-paper");
-      else bar.style.setProperty("--hv2-paper", String(paper));
-      bar.toggleAttribute("data-crossing", paper !== null);
-      bar.toggleAttribute("data-dark-ink", paper !== null && darkInk);
+      // The server's header can still be waiting for hydration in a separate Suspense boundary.
+      // Keep all scroll state on the mounted root and let the header inherit the values.
+      root.style.setProperty("--hv2-bar-fill", String(fill));
+      root.toggleAttribute("data-bar-scrolled", fill > 0);
+      if (paper === null) root.style.removeProperty("--hv2-paper");
+      else root.style.setProperty("--hv2-paper", String(paper));
+      root.toggleAttribute("data-bar-crossing", paper !== null);
+      root.toggleAttribute("data-bar-dark-ink", paper !== null && darkInk);
     }
     function ask() {
       if (!frame) frame = requestAnimationFrame(read);
@@ -151,11 +153,11 @@ export function BarTone() {
       window.removeEventListener("resize", ask);
       window.removeEventListener("pageshow", ask);
       delete root.dataset.bar;
-      header?.style.removeProperty("--hv2-bar-fill");
-      header?.style.removeProperty("--hv2-paper");
-      header?.removeAttribute("data-scrolled");
-      header?.removeAttribute("data-dark-ink");
-      header?.removeAttribute("data-crossing");
+      root.style.removeProperty("--hv2-bar-fill");
+      root.style.removeProperty("--hv2-paper");
+      root.removeAttribute("data-bar-scrolled");
+      root.removeAttribute("data-bar-dark-ink");
+      root.removeAttribute("data-bar-crossing");
     };
   }, []);
   return null;
