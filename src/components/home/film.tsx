@@ -1,13 +1,14 @@
 "use client";
 
 /**
- * The hero film plays the manifest in order, with just the current and upcoming file attached. The
- * still is also the whole film for visitors who ask for less data or motion.
+ * The hero film plays the manifest in order, with just the current and upcoming file attached. A phone holds on
+ * the opening take. The still is also the whole film for visitors who ask for less data or motion.
  */
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { cx } from "../ui";
 import { nextPlayableShot, type Film as FilmList, type FilmShot } from "./film-manifest";
+import { useMediaQuery } from "./motion";
 
 const STILL_ONLY = "(prefers-reduced-motion: reduce), (prefers-reduced-data: reduce)";
 /** How often the film checks whether a shot is over, in milliseconds. A cut lands within this of its mark. */
@@ -374,9 +375,11 @@ export function Film({
   children?: React.ReactNode;
 }) {
   const stillOnly = useSyncExternalStore(watchPreference, wantsStill, () => true);
+  const phone = useMediaQuery("(max-width: 639px)");
   const root = useRef<HTMLDivElement>(null);
   const still = useRef<HTMLImageElement>(null);
-  const { shots } = film;
+  // A length past the end of the file plays the opening take right through before it comes round.
+  const shots = useMemo(() => (phone ? film.shots.slice(0, 1).map((shot) => ({ ...shot, length: 3600 })) : film.shots), [film, phone]);
   const files = useMemo(() => [...new Set(shots.map((shot) => shot.file))], [shots]);
   const [fx, fy] = film.shots[0]?.focus ?? MIDDLE;
   const objectPosition = `${fx * 100}% ${fy * 100}%`;

@@ -277,8 +277,9 @@ body:not(:has(> header)) .hv2-full {
   display: block;
   background: var(--hv2-film-shade);
 }
-.hv2-film-back .hv2-film-shot {
-  /* The same framing for the still and the full-length take, including before metadata loads. */
+.hv2-film-back .hv2-film-still,
+.hv2-film-back .hv2-film-clip[data-file="campus.mp4"] {
+  /* The same framing for the still and the campus take, including before metadata loads. film.tsx frames the rest. */
   object-position: 74% 39% !important;
 }
 .hv2-film-back[data-graded="true"] .hv2-film-shot {
@@ -544,7 +545,8 @@ html:has(.hv2-full)[data-bar-crossing] body > header a[href="/"] {
     inset: 0 0 17%;
     mask-image: linear-gradient(black 78%, transparent);
   }
-  .hv2-film-back .hv2-film-shot {
+  .hv2-film-back .hv2-film-still,
+  .hv2-film-back .hv2-film-clip[data-file="campus.mp4"] {
     object-position: 78% center !important;
   }
   .hv2-glass-door {

@@ -26,12 +26,9 @@ export function HomePage({
   /** Starts the film on its still, as if the visitor had pressed pause. */
   paused?: boolean;
 }) {
-  // The hero holds on the opening take through its natural end. Keep the full edit in the manifest.
-  const film = readFilm(clips);
-  const campus = { ...film, shots: film.shots.slice(0, 1).map((shot) => ({ ...shot, length: 3600 })) };
   return (
     <main className="hv2-page">
-      <HeroFilm film={campus} graded={graded} paused={paused} />
+      <HeroFilm film={readFilm(clips)} graded={graded} paused={paused} />
       <Band>
         <HeroPicture />
         <Sides>

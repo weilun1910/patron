@@ -21,12 +21,14 @@ interface FilmProps {
 }
 
 const BEATS = [400, 650, 650, 650] as const;
+/** Where a shot's focus point sits, across and down. The words fill the lower left, so the subject is pushed right as far as the crop allows. */
+const AT = [0.72, 0.36] as const;
 
 export function HeroFilm(film: FilmProps) {
   return (
     <MotionConfig reducedMotion="user">
       <section className="hv2-full night relative isolate">
-        <Film {...film} className="hv2-film-back" />
+        <Film {...film} at={AT} className="hv2-film-back" />
         <div className="hv2-full-column relative z-10 mx-auto flex w-full max-w-[1200px] flex-col justify-end px-6">
           <div className="hv2-full-copy flex flex-col">
             <div>

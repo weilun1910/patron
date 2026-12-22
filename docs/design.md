@@ -73,7 +73,7 @@ The story page at `/demo` (the home page in the rest of this guide) opens on Fel
 - The film panel and the ground behind it use this charcoal. Below the film, the two dark bands use graphite. The film hero has a cool tone of its own, and "The film hero's glass" below covers it.
 - On the bands below the film, `--hv2-cast` is a blue-black (`#0d151c`). Inside the film hero the cast is `#06080a`.
 - The greys for type on the film are paper mixed toward the film, at 90, 80 and 70 percent paper for `ink-2`, `ink-3` and `ink-4`. Each is about as light as the night grey it replaces, and the charcoal is a little darker than night, so no text lost contrast.
-- On every screen the campus shot fills the opening and plays to the end, then fades back to its first frame and loops. The still uses the same crop. It stays in place if the visitor requests less motion or data, or if the video can’t play.
+- From 640px up, the film plays every shot in `public/film/clips.json` in order, then starts again. The campus shot and its still share a fixed crop. The other shots push their focus point toward the right, away from the words, as far as the footage allows. On a phone the campus shot plays to the end, then fades back to its first frame and loops. The still stays in place if the visitor requests less motion or data, or if the video can’t play.
 - Copper stays apricot (`#ffb875`) on the film and the logo stays Yale Blue. Links and focus rings stay blue, apart from a role door in the film hero, whose focus ring is copper (see below).
 
 ### The film hero's glass
@@ -93,7 +93,7 @@ The light bands use the same colours as the dashboards in `src/app/globals.css`.
 To check it, open `/demo` and scroll from the hero to the end. Do it again at phone width, and once more with reduced motion on, where the film holds on its still.
 
 - Check the headline, the shorter line below it and both pairs of links against the brightest frames. Keep all four links in view on a laptop.
-- Watch the end of the campus shot. The student should stay in the same part of the frame as the still comes back.
+- On a wide screen, watch all ten shots. The words should stay readable over each one. On a phone, watch the end of the campus shot. The student should stay in the same part of the frame as the still comes back.
 - The bar takes the tone of the ground under it in the same frame, with no fade on its labels.
 - `/demo/student`, `/demo/startup` and `/demo/ocs` still open on night.
 
