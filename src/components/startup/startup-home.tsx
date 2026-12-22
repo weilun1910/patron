@@ -22,9 +22,11 @@ export interface RoleRow {
   run: MatchRunView | null;
 }
 
-export function StartupHome({ startup, rows, mine, roleHref, postHref }: {
+export function StartupHome({ startup, rows, mine, roleHref, postHref, detailsHref }: {
   startup: Startup & { roles: Role[] }; rows: RoleRow[]; mine: boolean;
   roleHref?: (id: string) => string; postHref?: string;
+  /** Where the demo edits these details. A signed-in startup edits them here. */
+  detailsHref?: string;
 }) {
   const website = startup.website ? startup.website.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/$/, "") : null;
   const facts: Array<{ label: string; value: React.ReactNode }> = [
@@ -107,7 +109,7 @@ export function StartupHome({ startup, rows, mine, roleHref, postHref }: {
             <div className="border-t border-hairline px-5 pb-5 pt-4 sm:px-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <p className="text-ink-2">{startup.oneLiner}</p>
-                {startup.isSample ? null : <EditStartup startupId={startup.id} name={startup.name} oneLiner={startup.oneLiner} stage={startup.stage} />}
+                {startup.isSample ? detailsHref && <LinkButton size="sm" href={detailsHref}>Edit details</LinkButton> : <EditStartup startupId={startup.id} name={startup.name} oneLiner={startup.oneLiner} stage={startup.stage} />}
               </div>
               <dl className="mt-3 divide-y divide-hairline">
                 {facts.map((f) => (

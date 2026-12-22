@@ -25,6 +25,7 @@ import { isInteractive, matchDemo, type MatchOptions } from "./matching";
 import { reasonsFor } from "@/learning/reasons";
 import { cleanActivities } from "@/core/activities";
 import { INITIAL_FIT, SAMPLE_WORK, readFit, type DemoFit } from "./fit";
+import { SAMPLE_COMPANY, readCompany, type DemoCompany } from "./company";
 
 export type IntroStatus = "idle" | "requested" | "approved" | "declined";
 /** A status an intro can be moved to. Idle is where it starts and is never recorded. */
@@ -57,6 +58,8 @@ export interface PostedRole {
 }
 
 export interface DemoState {
+  /** The startup, as the visitor set it up. */
+  company: DemoCompany;
   /** Maya alone can receive an intro in this demo. */
   fit: DemoFit;
   /** Sources each student switched off. */
@@ -81,6 +84,7 @@ export interface DemoState {
 const sampleRole = (): PostedRole => ({ id: SAMPLE_ROLE_ID, title: ROLE.title, text: ROLE.summary, roleType: "full_time", activities: SAMPLE_WORK, firstAsked: SAMPLE_WORK, edits: {}, reviewed: true, searched: true });
 
 export const INITIAL_DEMO: DemoState = {
+  company: SAMPLE_COMPANY,
   fit: INITIAL_FIT,
   off: { omar: [], maya: [] },
   excluded: { omar: [], maya: [] },
@@ -212,6 +216,7 @@ export function parseDemoState(raw: string | null | undefined): DemoState {
   const counted = typeof savedCount === "number" && Number.isInteger(savedCount) && savedCount >= 0 && savedCount < 1_000_000 ? savedCount : 0;
 
   return {
+    company: readCompany(saved.company),
     fit: isRecord(saved.fit) ? readFit(saved.fit) : INITIAL_FIT,
     off: perPerson<string[]>(saved.off, strings),
     excluded: perPerson<string[]>(saved.excluded, strings),
@@ -270,6 +275,14 @@ export function setReason(state: DemoState, id: string, candidate: string, reaso
 
 export function setNote(state: DemoState, on: boolean): DemoState {
   return { ...state, noteOn: on };
+}
+
+/* ---------- the startup ---------- */
+
+/** Saves what the startup says about itself. The same rules that read a saved copy decide what is kept. */
+export function setCompany(state: DemoState, patch: Partial<DemoCompany>): DemoState {
+  const company = readCompany({ ...state.company, ...patch });
+  return JSON.stringify(company) === JSON.stringify(state.company) ? state : { ...state, company };
 }
 
 /* ---------- roles ---------- */
@@ -487,7 +500,7 @@ export function mayaOptions(state: DemoState, role: PostedRole): { published: bo
 /** Only the demo has these extra choices. Other recorded samples keep their original neutral ranking. */
 export function demoOptions(state: DemoState, role: PostedRole): MatchOptions {
   const { activities, dealbreakers } = state.fit;
-  return { ...mayaOptions(state, role), activities, dealbreakers, roleActivities: role.activities };
+  return { ...mayaOptions(state, role), activities, dealbreakers, roleActivities: role.activities, workStyle: state.company.workStyle };
 }
 
 const ACTIVITY: Record<IntroMove, (title: string) => string> = {

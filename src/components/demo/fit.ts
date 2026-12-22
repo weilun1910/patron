@@ -9,8 +9,8 @@ export const SAMPLE_WORK: Activity[] = ["building", "customers"];
 export const SAMPLE_STYLE: WorkStyle = {
   practices: [
     { id: "hybrid", status: "now", example: "We spend two days a week together in New York." },
-    { id: "own_projects", status: "now", example: "The engineer who sat with the front desk also shipped the fix." },
     { id: "regular_mentoring", status: "intended", example: "" },
+    { id: "own_projects", status: "now", example: "The engineer who sat with the front desk also shipped the fix." },
   ],
   notFor: NOT_FOR_OPTIONS[0],
 };

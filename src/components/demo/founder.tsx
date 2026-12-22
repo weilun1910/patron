@@ -11,6 +11,7 @@ import { useId, useRef, useState } from "react";
 import type { Requirement } from "@/core/types";
 import { activityList } from "@/core/activities";
 import { WorkChoices } from "./choices";
+import { postIntro, type DemoCompany } from "./company";
 import { pinnedLines, sharedWork } from "./fit";
 import { Schedule } from "./schedule";
 import { DemoGuide, Feedback } from "./conversation";
@@ -22,7 +23,7 @@ import { Head, Panel } from "../kit/tool";
 import { Avatar } from "../faces";
 import { Button, EmptyState, Field, LEVEL_WORD, LevelBar, LinkButton, Pill, Redacted, SampleTag, TextArea, TextInput, cx, inputClass, roleTypeWord } from "../ui";
 import { ErrorNote, Segmented, Toggle } from "../ui-client";
-import { LEFT_OUT, LEFT_OUT_NOTE, POST_INTRO, POST_LINES, ROLE, STUDENT, WEIGHT_WORD, type SampleCandidate } from "../home/sample";
+import { LEFT_OUT, LEFT_OUT_NOTE, POST_LINES, ROLE, STUDENT, WEIGHT_WORD, type SampleCandidate } from "../home/sample";
 import { founderCard } from "./anonymous";
 import type { DemoPerson } from "./graph";
 import { demoHref } from "./links";
@@ -97,7 +98,7 @@ export function RolePage({ state, role, search, person, act }: { state: DemoStat
             <RoleKind role={role} act={act} />
             <RequirementList role={role} act={act} />
           </Panel>
-          <Posting role={role} />
+          <Posting role={role} company={state.company} />
         </div>
         <Panel
           i={2}
@@ -193,11 +194,12 @@ export function LeftOut() {
   );
 }
 
-export function SamplePosting({ read = false }: { read?: boolean }) {
+export function SamplePosting({ company, read = false }: { company: DemoCompany; read?: boolean }) {
+  const [heading, about] = postIntro(company);
   return (
     <div className="text-small leading-relaxed text-ink-2">
-      <p className="font-semibold text-ink">{POST_INTRO[0]}</p>
-      <p className="mt-1">{POST_INTRO[1]}</p>
+      <p className="font-semibold text-ink">{heading}</p>
+      <p className="mt-1">{about}</p>
       <ul className="mt-2.5 space-y-1.5">
         {POST_LINES.map((line) => (
           <li key={line.text} className="flex gap-2">
@@ -211,7 +213,7 @@ export function SamplePosting({ read = false }: { read?: boolean }) {
 }
 
 /** The post behind a role. The sample role shows which lines became requirements. A draft's text is only kept. */
-function Posting({ role }: { role: PostedRole }) {
+function Posting({ role, company }: { role: PostedRole; company: DemoCompany }) {
   if (!isSampleRole(role)) {
     return (
       <Panel title="The job post" hint="Your post, kept as you wrote it.">
@@ -229,7 +231,7 @@ function Posting({ role }: { role: PostedRole }) {
   }
   return (
     <Panel title={<span className="flex items-center gap-2">The job post <InfoTip label="About the job post">Each line of the post became one requirement, or was set aside with the reason.</InfoTip></span>}>
-      <SamplePosting read />
+      <SamplePosting company={company} read />
       <p className="mt-4 flex items-center gap-1.5 text-small font-semibold text-ink">
         <IconEyeOff className="size-3.5 text-ink-3" />
         Left out of matching
@@ -490,8 +492,6 @@ function Contact() {
 
 /* ---------- posting a role ---------- */
 
-const SAMPLE_POST_TEXT = [POST_INTRO[1], ...POST_LINES.map((line) => `- ${line.text}`)].join("\n");
-
 export function PostRole({ state, person, act }: { state: DemoState; person: DemoPerson; act: Act }) {
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
@@ -524,8 +524,9 @@ export function PostRole({ state, person, act }: { state: DemoState; person: Dem
     setType("full_time");
   };
   const useSample = () => {
-    setTitle(POST_INTRO[0]);
-    setText(SAMPLE_POST_TEXT);
+    const [heading, about] = postIntro(state.company);
+    setTitle(heading);
+    setText([about, ...POST_LINES.map((line) => `- ${line.text}`)].join("\n"));
     setSaved(null);
     setProblem(null);
   };
@@ -582,7 +583,7 @@ export function PostRole({ state, person, act }: { state: DemoState; person: Dem
         )}
       </Panel>
       <Panel i={1} title="A sample posting" hint="Use it if you don't have a post to hand.">
-        <SamplePosting />
+        <SamplePosting company={state.company} />
         {full ? null : (
           <div className="mt-4">
             <Button onClick={useSample}>Use the sample posting</Button>

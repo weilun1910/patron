@@ -15,7 +15,7 @@
  * all. Hidden work and switched-off sources take their quotes, their reasons and the levels they backed with them.
  * Nobody is added to fill a place.
  */
-import type { Activity, FitLevel, Practice, Requirement, RequirementResult, RoleType } from "@/core/types";
+import type { Activity, FitLevel, Practice, Requirement, RequirementResult, RoleType, WorkStyle } from "@/core/types";
 import { eligibility, type EligibilityStartup, type FilterReason } from "@/match/eligibility";
 import { evidenceCeiling } from "@/match/levels";
 import { mutualFit, scoreJudgement, rankAndSelect, shortfall as whyShort } from "@/match/score";
@@ -30,6 +30,8 @@ export type MatchOptions = {
   activities?: Activity[];
   roleActivities?: Activity[];
   dealbreakers?: Practice[];
+  /** What the startup says working there is like. The sample startup's answers when it's left out. */
+  workStyle?: WorkStyle;
   published: boolean;
   /** Source ids the student switched off ("s1" to "s4"). Ids this file doesn't know are ignored. */
   excludedSources: string[];
@@ -133,7 +135,7 @@ function availabilityOf(options: MatchOptions, shown: Shown): Availability {
   return eligibility(
     { published: true, preferences: { openTo, dealbreakers: options.dealbreakers, roleKinds: [], stages: [], domains: [], blockedCompanies: [], note: "" }, activeIntros: 0, declinedStartupIds: [], founderPassedOnRole: false, introducedForRole: false, visibleEvidence: shown.evidence.size },
     { type: options.roleType },
-    DEMO_STARTUP,
+    options.workStyle ? { ...DEMO_STARTUP, workStyle: options.workStyle } : DEMO_STARTUP,
   );
 }
 

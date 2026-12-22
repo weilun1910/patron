@@ -99,12 +99,12 @@ it("returns to the first candidate on reset", async () => {
   expect(tabs()[0].getAttribute("aria-selected")).toBe("true");
 });
 
-it("returns startup setup to the posting on reset", async () => {
+it("returns startup setup to the first step on reset", async () => {
   await open("setup");
-  await click("Read the posting");
+  await click("4. Requirements");
   expect(host.textContent).toContain("Check the requirements");
   await click("Reset demo");
-  expect(host.textContent).toContain("Set up your search");
+  expect(host.textContent).toContain("Tell students who you are");
 });
 
 it("closes an evidence drawer and returns student setup to the first step", async () => {

@@ -1,24 +1,46 @@
 "use client";
 
+/**
+ * The demo's startup setup. It asks what a founder is asked when they join, with the signed-in app's own fields: who
+ * the startup is, what working there is like, then the job post and its requirements. The first two save as the
+ * visitor moves on, so their answers show up wherever a student reads about the startup. The role's changes wait
+ * for Find people.
+ */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { STARTUP } from "../home/sample";
+import { companyCard } from "@/core/company-card";
+import { BLANK_STARTUP, checkStartup, type StartupForm, type StartupProblems } from "@/core/startup-form";
+import type { WorkStyle } from "@/core/types";
+import { StartupLogo } from "../faces";
 import { Head, Panel } from "../kit/tool";
 import { useReduce } from "../live/use-reduce";
 import { RunPlayer } from "../live/run-player";
 import { SearchGraph } from "../live/search-graph";
 import { paceSearchGraph, searchGraphStage } from "../live/search-graph-layout";
-import { Button, SampleTag } from "../ui";
+import { PracticeList } from "../practice-list";
+import { StartupFields } from "../startup/startup-fields";
+import { WorkStyleFields } from "../startup/work-style-fields";
+import { Button, SampleTag, cx, plural, stageWord } from "../ui";
+import { WorkChoices } from "./choices";
+import { NO_STYLE, SAMPLE_COMPANY, formOf, sameStyle } from "./company";
 import { demoSearchRecording } from "./search-replay";
 import { LeftOut, RequirementList, RoleKind, SamplePosting } from "./founder";
 import type { DemoPerson } from "./graph";
 import { demoHref } from "./links";
 import { TextLink, type Act, type DemoSearch } from "./parts";
-import { SAMPLE_ROLE_ID, roleOf, type DemoState, type PostedRole } from "./state";
+import { SAMPLE_ROLE_ID, roleOf, setCompany, setRoleWork, type DemoState, type PostedRole } from "./state";
 
 type Props = { state: DemoState; person: DemoPerson; act: Act; search: DemoSearch };
 
-type Draft = Partial<Pick<PostedRole, "roleType" | "edits">>;
+type Draft = Partial<Pick<PostedRole, "roleType" | "edits" | "activities">>;
+
+const STEPS = [
+  { id: "startup", label: "Your startup", title: "Tell students who you are" },
+  { id: "style", label: "What it’s like here", title: "What it’s like here" },
+  { id: "posting", label: "The role", title: "Post your first role" },
+  { id: "review", label: "Requirements", title: "Check the requirements" },
+] as const;
+type StepId = (typeof STEPS)[number]["id"];
 
 function applyDraft(state: DemoState, draft: Draft): DemoState {
   if (!Object.keys(draft).length) return state;
@@ -27,8 +49,16 @@ function applyDraft(state: DemoState, draft: Draft): DemoState {
 
 /** Stage the same edits as the shortlist, without changing the shortcut or creating a second role. */
 export function StartupSetup({ state, person, act, search }: Props) {
-  const [step, setStep] = useState<"posting" | "review" | "search">("posting");
+  const [step, setStep] = useState<StepId | "search">("startup");
   const [draft, setDraft] = useState<Draft>({});
+  // Only what the visitor has changed, over whatever is saved. The first paint comes before the browser's saved copy.
+  const [typed, setTyped] = useState<Partial<StartupForm>>({});
+  const [styled, setStyled] = useState<WorkStyle | null>(null);
+  const [problems, setProblems] = useState<StartupProblems>({});
+  // Swapping every answer at once starts the fields over, so none keeps an open box from the answer before.
+  const [fill, setFill] = useState(0);
+  const form = { ...formOf(state.company), ...typed };
+  const style = styled ?? state.company.workStyle;
   const pending = applyDraft(state, draft);
   const role = roleOf(pending, SAMPLE_ROLE_ID)!;
   const stage: Act = (change) => {
@@ -38,12 +68,18 @@ export function StartupSetup({ state, person, act, search }: Props) {
       ...draft,
       ...(edited.roleType !== role.roleType && { roleType: edited.roleType }),
       ...(edited.edits !== role.edits && { edits: edited.edits }),
+      ...(edited.activities !== role.activities && { activities: edited.activities }),
     });
     return next;
   };
   const href = demoHref("startup", "role", person) + "#shortlist";
   const router = useRouter();
   const reduce = useReduce();
+
+  const fields = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (Object.keys(problems).length) fields.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [problems]);
 
   const title = useRef<HTMLSpanElement>(null);
   const previous = useRef(step);
@@ -67,9 +103,87 @@ export function StartupSetup({ state, person, act, search }: Props) {
   }, [step]);
   const heading = (
     <span ref={title} tabIndex={-1} className="inline-block scroll-mt-20">
-      {step === "posting" ? "Set up your search" : step === "review" ? "Check the requirements" : "Matching the work"}
+      {STEPS.find(({ id }) => id === step)?.title ?? "Matching the work"}
     </span>
   );
+
+  /** Leaving a step keeps its answers. Details with a problem stay open, so nothing typed is lost. */
+  function go(to: StepId) {
+    const { problems: found, details } = checkStartup(form);
+    if (!details) {
+      setProblems(found);
+      setStep("startup");
+      return;
+    }
+    setProblems({});
+    act((current) => setCompany(current, { ...details, workStyle: style }));
+    setTyped({});
+    setStyled(null);
+    setStep(to);
+  }
+  function replace(next: Partial<StartupForm>, workStyle: WorkStyle) {
+    setTyped((now) => ({ ...now, ...next }));
+    setStyled(workStyle);
+    setProblems({});
+    setFill((n) => n + 1);
+  }
+
+  const steps = <Steps at={step} go={go} />;
+
+  if (step === "startup") {
+    const sample = JSON.stringify(form) === JSON.stringify(formOf(SAMPLE_COMPANY));
+    return (
+      <>
+        <Head title={heading} tag={<SampleTag />} line="Students see this when you ask to meet them, before they decide whether to say yes." aside={<TextLink href={href}>Skip to the sample shortlist</TextLink>} />
+        {steps}
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
+          <Panel
+            title="Your startup"
+            hint={sample ? "We filled this in for a made-up clinic software company that’s also called Patron. You can change it or use your own startup." : "Your answers stay in this browser."}
+            aside={sample
+              ? <Button size="sm" className="max-sm:min-h-11" onClick={() => replace(BLANK_STARTUP, NO_STYLE)}>Use my startup</Button>
+              : <Button size="sm" className="max-sm:min-h-11" onClick={() => replace(formOf(SAMPLE_COMPANY), SAMPLE_COMPANY.workStyle)}>Use the sample</Button>}
+          >
+            <form ref={fields} noValidate onSubmit={(event) => { event.preventDefault(); go("style"); }}>
+              <StartupFields key={fill} autoFocus={fill > 0 && !sample} value={form} problems={problems} onChange={(patch) => setTyped((now) => ({ ...now, ...patch }))} />
+              <div className="mt-5">
+                <Button type="submit" className="min-h-11" variant="primary">Continue</Button>
+              </div>
+            </form>
+          </Panel>
+          <StudentsSee form={form} style={style} />
+        </div>
+      </>
+    );
+  }
+
+  if (step === "style") {
+    const empty = sameStyle(style, NO_STYLE);
+    return (
+      <>
+        <Head title={heading} tag={<SampleTag />} />
+        {steps}
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
+          <Panel
+            title="Your team"
+            hint={style.practices.length === 3 ? "You’ve picked three. Clear one to answer a different question." : "Patron leaves you out when a student has ruled out something you do now."}
+            aside={empty
+              ? <Button size="sm" className="max-sm:min-h-11" onClick={() => replace({}, SAMPLE_COMPANY.workStyle)}>Use the sample</Button>
+              : <Button size="sm" className="max-sm:min-h-11" onClick={() => replace({}, NO_STYLE)}>Clear answers</Button>}
+          >
+            <form className="space-y-6" onSubmit={(event) => { event.preventDefault(); go("posting"); }}>
+              <WorkStyleFields key={fill} value={style} onChange={setStyled} />
+              <div className="flex flex-wrap gap-2">
+                <Button className="min-h-11" onClick={() => go("startup")}>Back</Button>
+                <Button type="submit" className="min-h-11" variant="primary">Continue</Button>
+              </div>
+            </form>
+          </Panel>
+          <StudentsSee form={form} style={style} practices />
+        </div>
+      </>
+    );
+  }
 
   function findPeople() {
     act((current) => applyDraft(current, draft));
@@ -77,7 +191,7 @@ export function StartupSetup({ state, person, act, search }: Props) {
     else setStep("search");
   }
 
-  if (step === "search") return <SearchReplay heading={heading} role={role} search={search} href={href} />;
+  if (step === "search") return <SearchReplay heading={heading} startup={state.company.name} role={role} search={search} href={href} />;
 
   if (step === "review") {
     return (
@@ -87,11 +201,12 @@ export function StartupSetup({ state, person, act, search }: Props) {
           tag={<SampleTag />}
           aside={
             <div className="flex items-center gap-2">
-              <Button className="max-sm:min-h-11" variant="quiet" onClick={() => setStep("posting")}>Back</Button>
+              <Button className="max-sm:min-h-11" variant="quiet" onClick={() => go("posting")}>Back</Button>
               <Button className="max-sm:min-h-11" variant="primary" onClick={findPeople}>Find people</Button>
             </div>
           }
         />
+        {steps}
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
           <Panel title={role.title} hint="Students need at least Solid on every must have. Your changes apply when you click Find people.">
             <RequirementList role={role} act={stage} showSource />
@@ -109,24 +224,23 @@ export function StartupSetup({ state, person, act, search }: Props) {
 
   return (
     <>
-      <Head title={heading} tag={<SampleTag />} aside={<Button className="max-sm:min-h-11" variant="primary" onClick={() => setStep("review")}>Read the posting</Button>} />
+      <Head title={heading} tag={<SampleTag />} aside={<Button className="max-sm:min-h-11" variant="primary" onClick={() => go("review")}>Read the posting</Button>} />
+      {steps}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
-        <Panel title="Your startup" hint="You’re hiring for a fictional healthcare software company.">
-          <p className="font-semibold text-ink">{STARTUP.name}</p>
-          <p className="mt-1 text-small text-ink-2">{STARTUP.oneLiner}</p>
-          <p className="mt-1 text-small text-ink-3">{STARTUP.stage}, {STARTUP.people}</p>
+        <Panel title="The role">
+          <RoleKind role={role} act={stage} />
           <div className="mt-4 border-t border-hairline pt-4">
-            <RoleKind role={role} act={stage} />
-            <p className="mt-4 text-small"><TextLink href={href}>Open sample shortlist</TextLink></p>
+            <WorkChoices founder value={role.activities} onChange={(activities) => stage((s) => setRoleWork(s, SAMPLE_ROLE_ID, activities))} />
           </div>
         </Panel>
-        <Panel i={1} title="The job post">
-          <SamplePosting />
+        <Panel i={1} title="The job post" hint="When you join, you paste a link or the text of your own post.">
+          <SamplePosting company={state.company} />
           <p className="mt-4 border-t border-hairline pt-3 text-small text-ink-3">
-            This demo uses a saved reading of the post. You can also <TextLink href={demoHref("startup", "post", person)}>write your own post</TextLink> and set its requirements yourself.
+            The demo reads this same clinic post for every startup. You can also <TextLink href={demoHref("startup", "post", person)}>write your own post</TextLink> and set its requirements yourself.
           </p>
-          <div className="mt-4 lg:hidden">
-            <Button className="max-sm:min-h-11" variant="primary" onClick={() => setStep("review")}>Read the posting</Button>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button className="min-h-11" onClick={() => go("style")}>Back</Button>
+            <Button className="min-h-11 lg:hidden" variant="primary" onClick={() => go("review")}>Read the posting</Button>
           </div>
         </Panel>
       </div>
@@ -134,11 +248,67 @@ export function StartupSetup({ state, person, act, search }: Props) {
   );
 }
 
+/** Where the visitor is, and a way to jump, since someone watching the demo may only want one part of it. */
+function Steps({ at, go }: { at: StepId | "search"; go: (to: StepId) => void }) {
+  const now = STEPS.findIndex(({ id }) => id === at);
+  return (
+    <nav aria-label="Setup steps" className="mb-4">
+      <p className="text-small text-ink-3 sm:hidden">Step {now + 1} of {STEPS.length}</p>
+      <ol className="flex gap-1.5 max-sm:mt-1 sm:gap-3">
+        {STEPS.map(({ id, label }, i) => (
+          <li key={id} className="min-w-0 flex-1">
+            <button
+              type="button"
+              aria-current={id === at ? "step" : undefined}
+              onClick={() => id !== at && go(id)}
+              className={cx("block w-full border-t-2 py-2.5 text-left text-small font-medium", i <= now ? "border-copper" : "border-line hover:border-ink-3", id === at ? "text-ink" : "text-ink-3 hover:text-ink")}
+            >
+              <span className="max-sm:sr-only">{i + 1}. {label}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
+/** The startup as a student reads it on a request, updated as the visitor types. */
+function StudentsSee({ form, style, practices }: { form: StartupForm; style: WorkStyle; practices?: boolean }) {
+  const card = companyCard({ preferences: null, workStyle: style, roleActivities: undefined, industries: [] });
+  const people = Number(form.headcount);
+  const facts = [form.stage && stageWord(form.stage), people > 0 && plural(people, "person", "people"), form.industry.trim()].filter(Boolean).join(", ");
+  return (
+    <Panel i={1} title="What students see" hint="This is how you look when you request an intro.">
+      <div className="flex items-start gap-3">
+        <StartupLogo name={form.name.trim() || "?"} size={40} />
+        <div className="min-w-0">
+          <p className="break-words text-heading font-semibold leading-snug text-ink">{form.name.trim() || "Your company"}</p>
+          {facts && <p className="mt-0.5 break-words text-small text-ink-2">{facts}</p>}
+        </div>
+      </div>
+      <p className="mt-3 break-words text-body text-ink">{form.oneLiner.trim() || <span className="text-ink-3">Your one line goes here.</span>}</p>
+      {practices && (
+        <div className="mt-4 space-y-3 border-t border-hairline pt-4 text-small">
+          <h3 className="font-semibold text-ink">What the team says about working here</h3>
+          {!card.practices.length && !card.notFor && <p className="text-ink-3">Your answers show up here as you pick them.</p>}
+          {card.practices.length > 0 && <PracticeList practices={card.practices} />}
+          {card.notFor && (
+            <div>
+              <p className="text-label text-ink-3">What isn’t for everyone</p>
+              <p className="mt-1 break-words text-ink">{card.notFor}</p>
+            </div>
+          )}
+        </div>
+      )}
+    </Panel>
+  );
+}
+
 /** Play the same graph as the presentation, using this search instead of the saved example. */
-function SearchReplay({ heading, role, search, href }: { heading: React.ReactNode; role: PostedRole; search: DemoSearch; href: string }) {
+function SearchReplay({ heading, startup, role, search, href }: { heading: React.ReactNode; startup: string; role: PostedRole; search: DemoSearch; href: string }) {
   const router = useRouter();
   const reduce = useReduce();
-  const recording = useMemo(() => demoSearchRecording(role, search), [role, search]);
+  const recording = useMemo(() => demoSearchRecording(role, search, startup), [role, search, startup]);
   const stage = useMemo(() => searchGraphStage(recording), [recording]);
   const leaving = useRef(false);
   const finish = useCallback(() => {

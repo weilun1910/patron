@@ -17,7 +17,7 @@ import { BackLink, WorkspaceOpening } from "../kit";
 import { Button, EmptyState, LinkButton, SampleTag, cx } from "../ui";
 import { Avatar, StartupLogo } from "../faces";
 import { StartupHome } from "../startup/startup-home";
-import { ROLE, STARTUP } from "../home/sample";
+import { ROLE } from "../home/sample";
 import { DEMO_PEOPLE, type DemoPerson } from "./graph";
 import { FounderIntros, Learned, PostRole, RolePage, type NoteEffect } from "./founder";
 import { demoHref, type DemoRole } from "./links";
@@ -30,7 +30,7 @@ import { SAMPLE_ROLE_ID, founderSees, introOf, isSampleRole, demoOptions, ocsFig
 import { changeDemo, resetDemo, useDemoReady, useDemoResetKey, useDemoState } from "./store";
 import { StartupSetup } from "./startup-setup";
 import { StudentSetup } from "./choices";
-import { SAMPLE_STYLE } from "./fit";
+import { roleSummary } from "./company";
 import { StudentIntros, StudentPreferences, StudentPreview, StudentWork } from "./student";
 
 export type { DemoRole } from "./links";
@@ -50,6 +50,7 @@ const OCS_TABS: Array<[string, string]> = [
 
 export function DemoWorkspace({ role, tab: requested, item, person }: { role: DemoRole; tab?: string; item?: string; person: DemoPerson }) {
   const state = useDemoState();
+  const { company } = state;
   const ready = useDemoReady();
   const [wasReset, setWasReset] = useState(false);
   const resetKey = useDemoResetKey();
@@ -137,10 +138,10 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
         back={<BackLink href="/demo">Demo home</BackLink>}
         mobile={role === "ocs" ? <p className="font-serif text-statement">Yale OCS</p> : <DemoViewer mobile role={role} person={person} state={state} />}
         nav={nav}
-        mark={role === "student" ? <Avatar name={who.name} photo={person === "omar" ? "/people/1fiw3bxo.jpg" : null} size={40} /> : role === "startup" ? <StartupLogo name={STARTUP.name} size={40} /> : undefined}
-        title={role === "student" ? who.name : role === "startup" ? STARTUP.name : "Yale OCS"}
+        mark={role === "student" ? <Avatar name={who.name} photo={person === "omar" ? "/people/1fiw3bxo.jpg" : null} size={40} /> : role === "startup" ? <StartupLogo name={company.name} size={40} /> : undefined}
+        title={role === "student" ? who.name : role === "startup" ? company.name : "Yale OCS"}
         tag={<SampleTag />}
-        lead={role === "student" ? `${who.major}, class of ${who.year}` : role === "startup" ? STARTUP.industry : undefined}
+        lead={role === "student" ? `${who.major}, class of ${who.year}` : role === "startup" ? company.industry : undefined}
       />
       <div key={resetKey} data-sheet className="mx-auto w-full max-w-[1200px] px-4 pb-10 pt-1 sm:px-6 sm:pt-2">
         {role === "ocs" ? (
@@ -153,14 +154,14 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
             startup={
               {
                 id: "demo-startup",
-                name: STARTUP.name,
+                name: company.name,
                 domain: "patron.com",
-                website: null,
-                oneLiner: STARTUP.oneLiner,
-                stage: "seed",
-                headcount: 14,
-                industry: STARTUP.industry,
-                workStyle: SAMPLE_STYLE,
+                website: company.website,
+                oneLiner: company.oneLiner,
+                stage: company.stage,
+                headcount: company.headcount,
+                industry: company.industry,
+                workStyle: company.workStyle.practices.length || company.workStyle.notFor ? company.workStyle : null,
                 verified: true,
                 isSample: true,
                 sourceNote: null,
@@ -176,7 +177,7 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
                 location: isSampleRole(r) ? ROLE.location : "",
                 sourceUrl: null,
                 rawText: r.text,
-                spec: { summary: r.text, activities: r.activities, outcomes: [], requirements: requirementsFor(r.edits), greatLooksLike: [], notUsed: [] },
+                spec: { summary: isSampleRole(r) ? roleSummary(company) : r.text, activities: r.activities, outcomes: [], requirements: requirementsFor(r.edits), greatLooksLike: [], notUsed: [] },
                 shortlistSize: 3,
                 status: r.searched ? ("matched" as const) : ("draft" as const),
                 createdAt: isSampleRole(r) ? "2026-11-30T15:00:00.000Z" : "",
@@ -187,6 +188,7 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
             mine
             roleHref={(id) => demoHref("startup", "role", person, id === SAMPLE_ROLE_ID ? undefined : id)}
             postHref={demoHref("startup", "post", person)}
+            detailsHref={demoHref("startup", "setup", person)}
           />
         ) : (
           <main>

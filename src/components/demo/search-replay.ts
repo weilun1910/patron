@@ -6,7 +6,7 @@ import type { PostedRole } from "./state";
 
 /** The graph can show the size of the search, but only the shortlist gets paths. Even after
  * an intro, these are the founder's anonymous summaries. No source text goes into the player. */
-export function demoSearchRecording({ id, title }: Pick<PostedRole, "id" | "title">, search: DemoSearch): Recording {
+export function demoSearchRecording({ id, title }: Pick<PostedRole, "id" | "title">, search: DemoSearch, startup: string = STARTUP.name): Recording {
   const { read: pool, requirements } = search;
   const cards = search.shortlist.map(founderCard);
   const aliases = cards.map((card) => card.alias);
@@ -33,7 +33,7 @@ export function demoSearchRecording({ id, title }: Pick<PostedRole, "id" | "titl
     finishedAt: null,
     ms: null,
     student: null,
-    startup: { id: "demo-startup", name: STARTUP.name, isSample: true, copy: false },
+    startup: { id: "demo-startup", name: startup, isSample: true, copy: false },
     role: { id, title },
     people: aliases.map((alias) => ({ studentId: alias, name: alias, alias, isSample: true, terms: [] })),
     sources: [],

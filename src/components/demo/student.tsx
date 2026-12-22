@@ -11,9 +11,10 @@ import { IconCheck } from "../icons";
 import { InfoTip } from "../kit/info-tip";
 import { Raised } from "../kit";
 import { Head, Panel, Stats } from "../kit/tool";
-import { Button, EmptyState, LinkButton, Pill, roleTypeWord } from "../ui";
+import { Button, EmptyState, LinkButton, Pill, roleTypeWord, stageWord } from "../ui";
 import { StudentChoices, PrivateChoices } from "./choices";
-import { pinnedLines, SAMPLE_STYLE } from "./fit";
+import { companyNote, peopleWord, roleSummary } from "./company";
+import { pinnedLines } from "./fit";
 import { activityList, activityOverlap } from "@/core/activities";
 import { PRACTICE_SHORT, topicOf } from "@/core/practices";
 import { companyCard } from "@/core/company-card";
@@ -24,7 +25,7 @@ import { PreviewCard, type PreviewLink } from "../student/preview-card";
 import type { FlowTarget } from "../student/profile-flow";
 import { ProfileExplorer } from "../student/profile-explorer";
 import type { FlowModel } from "../student/profile-model";
-import { ROLE, STARTUP, STUDENT } from "../home/sample";
+import { ROLE, STUDENT } from "../home/sample";
 import { demoGraph, type DemoPerson } from "./graph";
 import { demoHref } from "./links";
 import { TextLink, type Act } from "./parts";
@@ -269,12 +270,13 @@ export function StudentIntros({ state, person, visible, act, focus }: { focus?: 
 }
 
 function Request({ state, role, status, published, visible, act }: { state: DemoState; role: PostedRole; status: IntroMove; published: boolean; visible: MayaVisible; act: Act }) {
+  const { company } = state;
   const scheduling = status === "approved" && published && state.interviews[role.id];
   return (
     <Raised as="article" className="p-4 sm:p-6">
-      <h2 className="break-words text-heading font-semibold leading-snug text-ink">{role.title} at {STARTUP.name}</h2>
-      <p className="mt-1 text-small text-ink-2">{[roleTypeWord(role.roleType), isSampleRole(role) ? ROLE.location : null, STARTUP.stage, STARTUP.people].filter(Boolean).join(", ")}</p>
-      <p className="mt-1 text-small text-ink-2">{STARTUP.employerNote}</p>
+      <h2 className="break-words text-heading font-semibold leading-snug text-ink">{role.title} at {company.name}</h2>
+      <p className="mt-1 text-small text-ink-2">{[roleTypeWord(role.roleType), isSampleRole(role) ? ROLE.location : null, stageWord(company.stage), peopleWord(company)].filter(Boolean).join(", ")}</p>
+      <p className="mt-1 text-small text-ink-2">{companyNote(company)}</p>
       {/* Schedule announces the time itself. Keep its controls outside the intro's live region. */}
       <div className="mt-4" role={scheduling ? undefined : "status"}>
         {status === "requested" ? (
@@ -323,7 +325,7 @@ function Request({ state, role, status, published, visible, act }: { state: Demo
       <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-4 border-t border-hairline pt-4 sm:grid-cols-2">
         <div className="min-w-0">
           <h3 className="text-small font-semibold text-ink">The role</h3>
-          <p className="mt-1.5 line-clamp-4 whitespace-pre-line break-words text-small text-ink-2">{role.text}</p>
+          <p className="mt-1.5 line-clamp-4 whitespace-pre-line break-words text-small text-ink-2">{isSampleRole(role) ? roleSummary(company) : role.text}</p>
         </div>
         <div className="min-w-0">
           <h3 className="text-small font-semibold text-ink">Why the platform matched you</h3>
@@ -349,7 +351,7 @@ function Request({ state, role, status, published, visible, act }: { state: Demo
 }
 
 function CompanyComparison({ state, role }: { state: DemoState; role: PostedRole }) {
-  const card = companyCard({ preferences: state.fit, roleActivities: role.activities, workStyle: SAMPLE_STYLE, industries: [] });
+  const card = companyCard({ preferences: state.fit, roleActivities: role.activities, workStyle: state.company.workStyle, industries: [] });
   const { shared } = activityOverlap(state.fit.activities, role.activities);
   return (
     <div className="mt-4 border-t border-hairline pt-4 text-small">
@@ -394,8 +396,8 @@ function CompanyComparison({ state, role }: { state: DemoState; role: PostedRole
       <details className="mt-2">
         <summary className="min-h-11 cursor-pointer py-3 font-medium text-ink">What the team says about working here</summary>
         <div className="mt-2 space-y-2">
-          <PracticeList practices={card.practices} />
-          <p className="text-ink-2">{card.notFor}</p>
+          {card.practices.length > 0 && <PracticeList practices={card.practices} />}
+          {card.notFor && <p className="text-ink-2">{card.notFor}</p>}
           {card.unknown.length > 0 && <p className="text-ink-2">Ask about {card.unknown.join(", ")}.</p>}
           <TextLink href={demoHref("student", "preferences", "maya")}>Change your preferences</TextLink>
         </div>

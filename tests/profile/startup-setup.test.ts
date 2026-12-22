@@ -11,7 +11,7 @@ import { matchDemo } from "@/components/demo/matching";
 import { founderShortlist, mayaVisible } from "@/components/demo/reveal";
 import {
   INITIAL_DEMO, SAMPLE_ROLE_ID, answerIntro, demoOptions, founderSees,
-  requestIntro, saveDraft, setPublished, type DemoState,
+  parseDemoState, requestIntro, saveDraft, setCompany, setPublished, updateFit, type DemoState,
 } from "@/components/demo/state";
 import { LEFT_OUT, POST_LINES, REQUIREMENTS, STARTUP, STUDENT } from "@/components/home/sample";
 
@@ -82,7 +82,12 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-const open = () => act(() => root.render(createElement(Workspace)));
+const start = () => act(() => root.render(createElement(Workspace)));
+/** Most of these start at the job post, which the step list opens directly. */
+const open = async () => {
+  await start();
+  await click("3. The role");
+};
 const click = (text: string, index = 0) => act(() => {
   const buttons = [...host.querySelectorAll("button")].filter((b) => b.textContent.trim() === text);
   buttons[index].click();
@@ -90,8 +95,9 @@ const click = (text: string, index = 0) => act(() => {
 const tick = (ms = 30000) => act(() => { vi.advanceTimersByTime(ms); });
 
 it("shows the post first, then maps each line to an editable requirement or an exclusion", async () => {
-  await open();
+  await start();
   expect(host.textContent).toContain(STARTUP.oneLiner);
+  await click("3. The role");
   POST_LINES.forEach(({ text }) => expect(host.textContent).toContain(text));
   expect(host.textContent).not.toContain("Candidate A");
   expect(host.textContent).not.toContain(LEFT_OUT[0].why);
@@ -112,6 +118,41 @@ it("shows the post first, then maps each line to an editable requirement or an e
   expect(host.textContent).toContain("Mark at least one requirement");
   await click("Back");
   expect(saved).toBe(INITIAL_DEMO);
+});
+
+it("holds a blank startup on the first step until its details pass, then keeps them with the answers", async () => {
+  await start();
+  await click("Use my startup");
+  await click("2. What it’s like here");
+  expect(host.textContent).toContain("Add your company’s name.");
+  expect(host.textContent).toContain("Tell students who you are");
+  expect(saved).toBe(INITIAL_DEMO);
+  await click("Use the sample");
+  await click("Pre-seed");
+  await click("2. What it’s like here");
+  expect(saved.company).toEqual({ ...INITIAL_DEMO.company, stage: "pre_seed" });
+  await click("Clear answers");
+  await click("In person");
+  await click("3. The role");
+  expect(saved.company.workStyle).toEqual({ practices: [{ id: "in_person", status: "now", example: "" }], notFor: "" });
+  expect(host.textContent).toContain("Pre-seed, 14 people, New York");
+});
+
+it("leaves Maya out when the startup does something she ruled out", () => {
+  const ruledOut = updateFit(INITIAL_DEMO, { dealbreakers: ["in_person"] });
+  const onList = (state: DemoState) => matchDemo(demoOptions(state, state.roles[0])).shortlist.some((c) => c.id === "c1");
+  const style = (status: "now" | "intended") => setCompany(ruledOut, { workStyle: { practices: [{ id: "in_person", status, example: "" }], notFor: "" } });
+  expect(onList(ruledOut)).toBe(true);
+  expect(onList(style("now"))).toBe(false);
+  expect(onList(style("intended"))).toBe(true);
+});
+
+it("reads a saved startup back, and returns to the sample when the copy is broken or from before setup had one", () => {
+  const own = setCompany(INITIAL_DEMO, { name: "Bright Ledger", website: "https://brightledger.example" });
+  expect(parseDemoState(JSON.stringify(own))).toEqual(own);
+  expect(parseDemoState(JSON.stringify({ ...own, company: { ...own.company, website: "javascript:alert(1)" } })).company.website).toBeNull();
+  expect(parseDemoState(JSON.stringify({ ...own, company: { name: "" } })).company).toEqual(INITIAL_DEMO.company);
+  expect(parseDemoState(JSON.stringify({ ...own, company: undefined })).company).toEqual(INITIAL_DEMO.company);
 });
 
 it("keeps tabs above a short replay and scrolls to the heading for taller content", async () => {
