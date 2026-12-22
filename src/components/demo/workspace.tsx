@@ -90,12 +90,13 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
         ? OCS_TABS
         : [
             ["roles", "Roles"],
+            ["setup", "Sample setup"],
             ["role", open.title],
             ["intros", "Intros"],
             ["learned", "What Patron learned"],
           ];
-  const startupForm = role === "startup" && (requested === "post" || requested === "setup");
-  const tab = requested && (startupForm || names.some(([id]) => id === requested)) ? requested : names[0][0];
+  const posting = role === "startup" && requested === "post";
+  const tab = requested && (posting || names.some(([id]) => id === requested)) ? requested : names[0][0];
   const missing = role === "startup" && tab === "role" && Boolean(item) && !asked;
 
   const nav = (
@@ -139,14 +140,9 @@ export function DemoWorkspace({ role, tab: requested, item, person }: { role: De
         mark={role === "student" ? <Avatar name={who.name} photo={person === "omar" ? "/people/1fiw3bxo.jpg" : null} size={40} /> : role === "startup" ? <StartupLogo name={STARTUP.name} size={40} /> : undefined}
         title={role === "student" ? who.name : role === "startup" ? STARTUP.name : "Yale OCS"}
         tag={<SampleTag />}
-        lead={role === "student" ? `${who.major}, class of ${who.year}` : undefined}
+        lead={role === "student" ? `${who.major}, class of ${who.year}` : role === "startup" ? STARTUP.industry : undefined}
       />
       <div key={resetKey} data-sheet className="mx-auto w-full max-w-[1200px] px-4 pb-10 pt-1 sm:px-6 sm:pt-2">
-        {role === "startup" && tab === "roles" ? (
-          <div className="mx-auto max-w-4xl px-4 sm:px-6">
-            <LinkButton href={demoHref("startup", "setup", person)} variant="quiet" className="min-h-11">Try startup setup</LinkButton>
-          </div>
-        ) : null}
         {role === "ocs" ? (
           // Counts and lines only. No name or email is ever handed to the career office view.
           <main>

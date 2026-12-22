@@ -216,7 +216,6 @@ export function DemoDoors({ film = false }: { film?: boolean }) {
           )}
           <Link
             href={sample}
-            aria-label={label}
             className={cx("inline-flex min-h-11 items-center justify-center gap-1 text-[14px] font-medium text-paper underline decoration-paper/45 underline-offset-[3px] hover:decoration-paper", film ? "hv2-on-film sm:text-body" : "sm:min-h-9 sm:justify-start sm:text-small")}
           >
             {film ? short : label}

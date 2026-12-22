@@ -7,6 +7,7 @@ import { studentEntry } from "./demo/links";
 import { waitingOnMaya, type DemoState } from "./demo/state";
 import { useDemoState } from "./demo/store";
 import { MotionConfig, motion } from "motion/react";
+import { STARTUP } from "./home/sample";
 import { LogoMark } from "./logo-mark";
 import { Avatar, StartupLogo } from "./faces";
 import { IconArrowLeft, IconChevronsUpDown } from "./icons";
@@ -68,13 +69,24 @@ export function DemoHeader() {
 
 /** On phones the name above the tabs doubles as the profile switch. Both placements use the same menu. */
 export function DemoViewer({ role, person, state, mobile = false }: { role: "student" | "startup"; person: DemoPerson; state: DemoState; mobile?: boolean }) {
+  if (role === "startup") {
+    return (
+      <div className="flex items-center gap-2 text-ink">
+        {!mobile && <span className="hidden text-small text-ink-3 lg:inline">Sample startup</span>}
+        <StartupLogo name={STARTUP.name} size={mobile ? 40 : 20} />
+        <div>
+          <p className={mobile ? "font-serif text-statement" : "text-small font-medium"}>{STARTUP.name}</p>
+          {mobile && <p className="text-label text-ink-2 min-[360px]:text-small">{STARTUP.industry}</p>}
+        </div>
+      </div>
+    );
+  }
+
   const who = DEMO_PEOPLE.find((p) => p.id === person)!;
-  const viewer = role === "student" ? who.name : "Patron";
+  const viewer = who.name;
   const waiting = waitingOnMaya(state).length;
   const waitingWords = waiting === 1 ? "1 request waiting" : `${waiting} requests waiting`;
-  const mark = role === "student"
-    ? <Avatar name={viewer} photo={person === "omar" ? "/people/1fiw3bxo.jpg" : null} size={mobile ? 40 : 20} />
-    : <StartupLogo name={viewer} size={mobile ? 40 : 20} />;
+  const mark = <Avatar name={viewer} photo={person === "omar" ? "/people/1fiw3bxo.jpg" : null} size={mobile ? 40 : 20} />;
   return (
     <MotionConfig reducedMotion="user">
       <Popover width={260} align={mobile ? "left" : "right"}
@@ -84,7 +96,7 @@ export function DemoViewer({ role, person, state, mobile = false }: { role: "stu
             {mark}
             <span>
               <span className="flex items-center gap-1.5 font-serif text-statement">{viewer}<IconChevronsUpDown className="size-4 text-ink-3" /></span>
-              {role === "student" && <span className="block text-label text-ink-2 min-[360px]:text-small">{who.major}, class of {who.year}</span>}
+              <span className="block text-label text-ink-2 min-[360px]:text-small">{who.major}, class of {who.year}</span>
             </span>
           </button>
         ) : (
@@ -99,14 +111,13 @@ export function DemoViewer({ role, person, state, mobile = false }: { role: "stu
           </div>
         )}>
         {(close) => <div className="px-2 py-2">
-          <p className="px-2 pb-1 text-label font-medium text-ink-3">{role === "student" ? "Students" : "Startups"}</p>
-          {role === "student" ? DEMO_PEOPLE.map((p) => <Link key={p.id} href={p.id === "maya" && waiting ? studentEntry(state, "maya") : `/demo/student?person=${p.id}`} onClick={close}
+          <p className="px-2 pb-1 text-label font-medium text-ink-3">Students</p>
+          {DEMO_PEOPLE.map((p) => <Link key={p.id} href={p.id === "maya" && waiting ? studentEntry(state, "maya") : `/demo/student?person=${p.id}`} onClick={close}
             aria-current={p.id === person ? "true" : undefined}
             className={cx("flex items-center justify-between gap-3 max-sm:min-h-11 rounded-control px-3 py-2 text-small font-medium", p.id === person ? "bg-ember-soft text-ember-ink" : "text-ink hover:bg-sunken")}>
             <span>{p.name}</span>
             {p.id === "maya" && waiting ? <span className="text-label font-medium">{waitingWords}</span> : null}
-          </Link>)
-            : <button type="button" onClick={close} className="w-full max-sm:min-h-11 rounded-control bg-ember-soft px-3 py-2 text-left text-small font-medium text-ember-ink">{viewer}</button>}
+          </Link>)}
         </div>}
       </Popover>
     </MotionConfig>

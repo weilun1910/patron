@@ -22,7 +22,8 @@ export const STARTUP = {
   stage: "Seed",
   people: "14 people",
   industry: "Healthcare software",
-  message: "Patron, a seed healthcare software startup, wants to meet you.",
+  employerNote: "This fictional startup builds scheduling software for clinics. It shares its name with the Patron platform.",
+  message: "Patron, the fictional healthcare startup, wants to meet you.",
 };
 
 export const ROLE = {

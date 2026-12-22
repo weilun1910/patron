@@ -285,13 +285,13 @@ export function StudentIntros({ state, candidateId = "c1", roleId }: { state: Sa
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="text-heading font-semibold text-ink">{STARTUP.name}</h2>
-                <p className="text-small text-ink-2">{role.title}, {roleTypeWord(role.roleType).toLowerCase()}. {STARTUP.oneLiner}</p>
+                <p className="text-small text-ink-2">{role.title}, {roleTypeWord(role.roleType).toLowerCase()}. {STARTUP.employerNote}</p>
               </div>
               {status === "requested" ? <Pill tone="ember" dot>Waiting for you</Pill> : status === "approved" ? <Pill tone="moss"><IconCheck className="-ml-0.5 size-3.5" />You said yes</Pill> : <Pill>You said no</Pill>}
             </div>
             {status === "requested" ? (
               <>
-                <p className="mt-3 text-small text-ink-2">{STARTUP.name} read your card without your name and wants to meet. {jane ? "If you approve, they get your name, your email and the work you include in matching." : "This sample keeps your alias even after you approve."}</p>
+                <p className="mt-3 text-small text-ink-2">The startup’s hiring team read your card without your name and wants to meet. {jane ? "If you approve, they get your name, your email and the work you include in matching." : "This sample keeps your alias even after you approve."}</p>
                 <div className="mt-4 flex flex-wrap items-center gap-2">
                   <Button variant="approve" className="min-h-11" disabled={!canApprove(state, role.id, candidateId)} onClick={() => changeSample((s) => answerIntro(s, role.id, "approved", candidateId))}>Approve intro</Button>
                   <Button variant="danger" className="min-h-11" onClick={() => changeSample((s) => answerIntro(s, role.id, "declined", candidateId))}>Decline</Button>
@@ -302,13 +302,13 @@ export function StudentIntros({ state, candidateId = "c1", roleId }: { state: Sa
               <>
                 {jane && <p className="mt-3 text-small text-ink-2">
                   {state.published
-                    ? `${STARTUP.name} can see your name, your email and the work you include right now. Switch work off and it leaves their view too.`
-                    : `Your profile isn't published, so ${STARTUP.name} sees nothing about you right now.`}
+                    ? `The hiring team can see your name, your email and the work you include right now. Switch work off and it leaves their view too.`
+                    : `Your profile isn't published, so the hiring team sees nothing about you right now.`}
                 </p>}
-                {available && !state.decisions[key]?.schedule && <p className="mt-3 text-small text-ink-2">{STARTUP.name} can now propose a time to meet.</p>}
+                {available && !state.decisions[key]?.schedule && <p className="mt-3 text-small text-ink-2">The hiring team can now propose a time to meet.</p>}
               </>
             ) : (
-              <p className="mt-3 text-small text-ink-2">{STARTUP.name} isn&apos;t told why, and your name stays hidden.</p>
+              <p className="mt-3 text-small text-ink-2">The hiring team isn&apos;t told why, and your name stays hidden.</p>
             )}
             {available && status === "approved" && state.decisions[key]?.schedule &&
               <StudentSchedule key={state.decisions[key].schedule.startsAt} roleId={role.id} candidateId={candidateId} schedule={state.decisions[key].schedule} />}

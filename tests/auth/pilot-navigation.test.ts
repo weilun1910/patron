@@ -120,13 +120,16 @@ describe("public entry points", () => {
     for (const page of [home, film, closing]) {
       expect(page).toContain("Try student setup");
       expect(page).toContain("Try startup setup");
+    }
+    for (const page of [home, closing]) {
       expect(page).toContain("Open Maya’s sample profile");
       expect(page).toContain("Open the sample shortlist");
     }
     expect(film).toContain("Student setup");
     expect(film).toContain("Startup setup");
     for (const page of [home, closing]) expect(page).toContain('href="/demo/ocs"');
-    expect(film).toContain("Maya’s profile");
+    expect(film).toMatch(/<a (?![^>]*aria-label)[^>]*href="\/demo\/student\?tab=work"[^>]*>Maya’s profile/);
+    expect(film).toContain("Try the demo without an account.");
     expect(film).toContain("Sample shortlist");
   });
 
@@ -147,7 +150,11 @@ describe("public entry points", () => {
     }
     if (role === "student") expect(header).toContain('aria-label="Viewing as Maya Ferreira"');
     else expect(header).not.toContain("Maya Ferreira");
-    if (role === "startup") expect(header).toContain('aria-label="Viewing as Patron"');
+    if (role === "startup") {
+      expect(header).toContain("Sample startup");
+      expect(header).toContain(">Patron</p>");
+      expect(header).not.toContain("aria-expanded");
+    }
   });
 
   it.each(["students", "startups", "ocs"] as const)("keeps the separate %s sample available", (role) => {

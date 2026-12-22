@@ -24,14 +24,19 @@ describe("walkthrough routes", () => {
   });
 
   it("opens the startup form with the sample search and keeps the existing post and shortlist routes", async () => {
-    expect(await render("startup", { tab: "setup", person: "omar" })).toMatch(/Startup form for omar with [1-3] matches/);
+    const setup = await render("startup", { tab: "setup", person: "omar" });
+    expect(setup).toMatch(/Startup form for omar with [1-3] matches/);
+    expect(setup).toMatch(/<a [^>]*aria-current="page"[^>]*><span[^>]*>Setup<\/span>/);
+    expect(setup).toContain("Sample setup");
+    expect(setup).not.toContain("aria-expanded");
     expect(await render("startup", { tab: "post" })).toContain("Post form");
     expect(await render("startup", { tab: "role" })).toContain("Role details");
   });
 
   it("links from Roles to setup and falls back to Roles when a tab is repeated", async () => {
     const roles = await render("startup", { person: "omar" });
-    expect(roles).toContain('href="/demo/startup?tab=setup&amp;person=omar"');
+    expect(roles.split('href="/demo/startup?tab=setup&amp;person=omar"')).toHaveLength(2);
+    expect(roles).not.toContain("Try startup setup");
     expect(await render("startup", { tab: ["setup", "role"] })).toContain("Roles list");
   });
 });

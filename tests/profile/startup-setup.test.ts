@@ -114,6 +114,26 @@ it("shows the post first, then maps each line to an editable requirement or an e
   expect(saved).toBe(INITIAL_DEMO);
 });
 
+it("keeps tabs above a short replay and scrolls to the heading for taller content", async () => {
+  vi.stubGlobal("scrollY", 100);
+  vi.stubGlobal("innerHeight", 900);
+  const top = vi.fn();
+  vi.stubGlobal("scrollTo", top);
+  const bounds = vi.spyOn(host, "getBoundingClientRect");
+  bounds.mockReturnValue({ bottom: 1300 } as DOMRect);
+  await open();
+  await click("Read the posting");
+  const scroll = vi.fn();
+  host.querySelector<HTMLElement>("h1 span")!.scrollIntoView = scroll;
+  await tick(48);
+  expect(scroll).toHaveBeenCalledWith({ block: "start", behavior: "instant" });
+  expect(top).not.toHaveBeenCalled();
+  bounds.mockReturnValue({ bottom: 740 } as DOMRect);
+  await click("Find people");
+  await tick(48);
+  expect(top).toHaveBeenCalledWith({ top: 0, behavior: "instant" });
+});
+
 it("stages changes until Find people and keeps an existing intro and a separate draft when nobody qualifies", async () => {
   const approved = answerIntro(requestIntro(saved, SAMPLE_ROLE_ID), SAMPLE_ROLE_ID, "approved");
   saved = saveDraft(approved, { title: "Other role", text: "A different role", roleType: "full_time" }).state;

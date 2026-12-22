@@ -269,12 +269,11 @@ export function StudentIntros({ state, person, visible, act, focus }: { focus?: 
 }
 
 function Request({ state, role, status, published, visible, act }: { state: DemoState; role: PostedRole; status: IntroMove; published: boolean; visible: MayaVisible; act: Act }) {
-  const team = `the team at ${STARTUP.name}`;
   return (
     <Raised as="article" className="p-4 sm:p-6">
       <h2 className="break-words text-heading font-semibold leading-snug text-ink">{role.title} at {STARTUP.name}</h2>
       <p className="mt-1 text-small text-ink-2">{[roleTypeWord(role.roleType), isSampleRole(role) ? ROLE.location : null, STARTUP.stage, STARTUP.people].filter(Boolean).join(", ")}</p>
-      <p className="mt-1 text-small text-ink-2">{STARTUP.oneLiner}</p>
+      <p className="mt-1 text-small text-ink-2">{STARTUP.employerNote}</p>
       <div className="mt-4" role="status">
         {status === "requested" ? (
           <>
@@ -294,7 +293,7 @@ function Request({ state, role, status, published, visible, act }: { state: Demo
             </div>
             <p className="mt-2 text-small text-ink-2">
               {published
-                ? `If you approve, ${team} can see your name, Yale email and the work you’ve left visible.`
+                ? "If you approve, the startup’s hiring team can see your name, Yale email and the work you’ve left visible."
                 : "Your profile is unpublished, so approving is paused. Publish again to say yes. Declining still works, and it shares nothing."}
             </p>
           </>
@@ -302,7 +301,7 @@ function Request({ state, role, status, published, visible, act }: { state: Demo
           published ? (
             state.interviews[role.id] ? <Schedule state={state} role={role} side="student" act={act} /> : (
               <>
-                <p className="mb-3 text-small text-moss-ink">You approved the intro. {STARTUP.name} can now see your name, Yale email and work.</p>
+                <p className="mb-3 text-small text-moss-ink">You approved the intro. The startup’s hiring team can now see your name, Yale email and work.</p>
                 <LinkButton variant="primary" className="min-h-11" href={demoHref("startup", "role", "maya", role.id)}>Propose a time as the startup</LinkButton>
               </>
             )
@@ -325,7 +324,7 @@ function Request({ state, role, status, published, visible, act }: { state: Demo
           <p className="mt-1.5 line-clamp-4 whitespace-pre-line break-words text-small text-ink-2">{role.text}</p>
         </div>
         <div className="min-w-0">
-          <h3 className="text-small font-semibold text-ink">Why Patron matched you</h3>
+          <h3 className="text-small font-semibold text-ink">Why the platform matched you</h3>
           {visible.reasons.length ? (
             <ul className="mt-1 space-y-2">
               {visible.reasons.slice(0, 2).map((line) => (

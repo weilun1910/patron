@@ -48,14 +48,25 @@ export function StartupSetup({ state, person, act, search }: Props) {
   const title = useRef<HTMLSpanElement>(null);
   const previous = useRef(step);
   useEffect(() => {
-    if (step !== previous.current) {
-      title.current?.focus({ preventScroll: true });
-      title.current?.scrollIntoView?.({ block: "start" });
-      previous.current = step;
-    }
+    if (step === previous.current) return;
+    previous.current = step;
+    const heading = title.current;
+    heading?.focus({ preventScroll: true });
+    // The replay sizes itself after the first layout. Keep the tabs fully visible if the step fits.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        const main = heading?.closest("main");
+        if (main && main.getBoundingClientRect().bottom + window.scrollY <= window.innerHeight) {
+          window.scrollTo({ top: 0, behavior: "instant" });
+        } else {
+          heading?.scrollIntoView?.({ block: "start", behavior: "instant" });
+        }
+      });
+    });
+    return () => cancelAnimationFrame(frame);
   }, [step]);
   const heading = (
-    <span ref={title} tabIndex={-1} className="inline-block scroll-mt-24">
+    <span ref={title} tabIndex={-1} className="inline-block scroll-mt-20">
       {step === "posting" ? "Set up your search" : step === "review" ? "Check the requirements" : "Matching the work"}
     </span>
   );

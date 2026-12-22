@@ -37,8 +37,8 @@ export function HeroFilm(film: FilmProps) {
                 Yale students meet early-stage tech startups through their work. You decide who sees your name.
               </p>
             </div>
-            <div className="hv2-full-in mt-6 max-w-[560px] [--i:2] sm:mt-8 sm:max-w-[30rem]">
-              <p className="hv2-on-film mb-3 hidden text-[14px] font-medium text-paper/90 sm:block">Try the demo without an account.</p>
+            <div className="hv2-full-in mt-3 max-w-[560px] [--i:2] sm:mt-8 sm:max-w-[30rem]">
+              <p className="hv2-on-film mb-1.5 text-[14px] font-medium text-paper/90 sm:mb-3">Try the demo without an account.</p>
               <DemoDoors film />
             </div>
           </div>
@@ -72,7 +72,7 @@ export function HeroPicture() {
           </a>
         </nav>
         <p className="mb-6 mt-7 text-pretty text-body text-ink-2 sm:text-heading lg:mt-0 lg:font-serif lg:text-chapter lg:text-ink">
-          <span className="sm:hidden">Try the demo without an account. </span>Patron matches Yale juniors and seniors with engineering, product, design, growth and operations roles.
+          Patron matches Yale juniors and seniors with engineering, product, design, growth and operations roles.
         </p>
       </div>
       <Picture active={seen} />
