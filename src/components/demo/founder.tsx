@@ -74,19 +74,8 @@ const letter = (alias: string) => alias.replace(/^Candidate\s+/, "");
 /** `search` is null for a draft that hasn't been searched. Its shortlist has already been through `founderShortlist`. */
 export function RolePage({ state, role, search, person, act }: { state: DemoState; role: PostedRole; search: DemoSearch | null; person: DemoPerson; act: Act }) {
   const sample = isSampleRole(role);
-  const requirements = requirementsFor(role.edits);
   const shown = search?.shortlist ?? [];
-  // The app won't search without a must have, so the last one can't be turned off here either.
-  const [needsMust, setNeedsMust] = useState(false);
-  const edit = (id: string, patch: Partial<Pick<Requirement, "kind" | "weight">>) => {
-    if (patch.kind === "nice" && isLastMust(role, id)) return setNeedsMust(true);
-    setNeedsMust(false);
-    act((s) => editRequirement(s, role.id, id, patch));
-  };
-  const putBack = () => {
-    setNeedsMust(false);
-    act((s) => resetRequirements(s, role.id));
-  };
+  const putBack = () => act((s) => resetRequirements(s, role.id));
 
   return (
     <>
@@ -106,54 +95,111 @@ export function RolePage({ state, role, search, person, act }: { state: DemoStat
             title={<span className="flex items-center gap-2">Requirements <InfoTip label="About requirements">Patron matches on things a person has done. A must have sets the bar, and how much a requirement matters decides who comes first.</InfoTip></span>}
             hint={role.searched ? "Change what matters and the shortlist follows." : "These start as the sample role's requirements. Set them to fit your post."}
           >
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <p className="text-small font-medium text-ink">Kind of role</p>
-              <Segmented size="sm" label="Kind of role" value={role.roleType} onChange={(roleType) => act((s) => setRoleType(s, role.id, roleType))} options={TYPES} />
-            </div>
-            <p className="mt-1 text-label text-ink-3">Patron only sends people who are open to this kind of role.</p>
-            <p className="mt-3 text-label font-medium text-ink" aria-live="polite">
-              {needsMust ? "Mark at least one requirement as a must have. That is what sets the bar." : null}
-            </p>
-            <ul className="mt-3 divide-y divide-hairline border-t border-hairline">
-              {requirements.map((r) => (
-                <li key={r.id} className="py-4 last:pb-0">
-                  <p className="font-medium leading-snug text-ink">{r.text}</p>
-                  <p className="mt-0.5 text-label text-ink-3">Shown by {r.evidenceHint}</p>
-                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                    <Segmented size="sm" label={`Must have or nice to have for ${r.text}`} value={r.kind} onChange={(kind) => edit(r.id, { kind })} options={KINDS} />
-                    <label className="flex min-w-0 items-center">
-                      <span className="sr-only">How much it matters for {r.text}</span>
-                      <select className={selectClass} value={r.weight} onChange={(e) => edit(r.id, { weight: Number(e.target.value) })}>
-                        {[1, 2, 3].map((n) => (
-                          <option key={n} value={n}>
-                            {WEIGHT_WORD[n]}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  </div>
-                </li>
-              ))}
-            </ul>
-            {isEditedRole(role) ? (
-              <div className="mt-3">
-                <Button variant="quiet" onClick={putBack}>
-                  Put the requirements back
-                </Button>
-              </div>
-            ) : null}
+            <RoleKind role={role} act={act} />
+            <RequirementList role={role} act={act} />
           </Panel>
           <Posting role={role} />
         </div>
         <Panel
           i={2}
-          title={role.searched && shown.length ? `Shortlist (${shown.length})` : "Shortlist"}
+          title={<span id="shortlist" tabIndex={-1} className="scroll-mt-6">{role.searched && shown.length ? `Shortlist (${shown.length})` : "Shortlist"}</span>}
           hint={!role.searched ? "Check the requirements before searching." : "Names stay hidden until a student says yes."}
         >
           {search ? <Shortlist key={role.id} state={state} role={role} search={search} shown={shown} person={person} act={act} onPutBack={putBack} /> : <Unsearched role={role} act={act} />}
         </Panel>
       </div>
     </>
+  );
+}
+
+type RoleControls = { role: PostedRole; act: Act };
+
+export function RoleKind({ role, act }: RoleControls) {
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <p className="text-small font-medium text-ink">Kind of role</p>
+        <Segmented size="sm" label="Kind of role" value={role.roleType} onChange={(roleType) => act((s) => setRoleType(s, role.id, roleType))} options={TYPES} />
+      </div>
+      <p className="mt-1 text-label text-ink-3">Patron only sends people who are open to this kind of role.</p>
+    </>
+  );
+}
+
+export function RequirementList({ role, act, showSource }: RoleControls & { showSource?: boolean }) {
+  // The app won't search without a must have, so the last one can't be turned off here either.
+  const [blocked, setBlocked] = useState<string | null>(null);
+  const edit = (id: string, patch: Partial<Pick<Requirement, "kind" | "weight">>) => {
+    if (patch.kind === "nice" && isLastMust(role, id)) return setBlocked(id);
+    setBlocked(null);
+    act((s) => editRequirement(s, role.id, id, patch));
+  };
+
+  return (
+    <>
+      <p className="mt-3 text-label font-medium text-ink" aria-live="polite">
+        {blocked && isLastMust(role, blocked) ? "Mark at least one requirement as a must have. That is what sets the bar." : null}
+      </p>
+      <ul className="mt-3 divide-y divide-hairline border-t border-hairline">
+        {requirementsFor(role.edits).map((r) => (
+          <li key={r.id} className="py-4 last:pb-0">
+            {showSource && <blockquote className="mb-1 border-l-2 border-copper pl-2 text-small text-ink-2">{POST_LINES.find(({ to }) => "req" in to && to.req === r.id)?.text}</blockquote>}
+            <p className="font-medium leading-snug text-ink">{r.text}</p>
+            <p className="mt-0.5 text-label text-ink-3">Shown by {r.evidenceHint}</p>
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <Segmented size="sm" label={`Must have or nice to have for ${r.text}`} value={r.kind} onChange={(kind) => edit(r.id, { kind })} options={KINDS} />
+              <label className="flex min-w-0 items-center">
+                <span className="sr-only">How much it matters for {r.text}</span>
+                <select className={selectClass} value={r.weight} onChange={(e) => edit(r.id, { weight: Number(e.target.value) })}>
+                  {[1, 2, 3].map((n) => (
+                    <option key={n} value={n}>
+                      {WEIGHT_WORD[n]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {isEditedRole(role) ? (
+        <div className="mt-3">
+          <Button variant="quiet" onClick={() => act((s) => resetRequirements(s, role.id))}>
+            Put the requirements back
+          </Button>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+export function LeftOut() {
+  return (
+    <ul className="mt-2 space-y-2.5">
+      {LEFT_OUT.map((item) => (
+        <li key={item.text}>
+          <p className="text-small text-ink-2 line-through decoration-line">{item.text}</p>
+          <p className="text-label text-ink-3">{item.why}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function SamplePosting({ read = false }: { read?: boolean }) {
+  return (
+    <div className="text-small leading-relaxed text-ink-2">
+      <p className="font-semibold text-ink">{POST_INTRO[0]}</p>
+      <p className="mt-1">{POST_INTRO[1]}</p>
+      <ul className="mt-2.5 space-y-1.5">
+        {POST_LINES.map((line) => (
+          <li key={line.text} className="flex gap-2">
+            <span aria-hidden className={cx("mt-[9px] size-1 shrink-0 rounded-full", read && "req" in line.to ? "bg-ember" : "bg-ink-4")} />
+            <span className={read && "out" in line.to ? "line-through decoration-line" : undefined}>{line.text}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -176,30 +222,12 @@ function Posting({ role }: { role: PostedRole }) {
   }
   return (
     <Panel title={<span className="flex items-center gap-2">The job post <InfoTip label="About the job post">Each line of the post became one requirement, or was set aside with the reason.</InfoTip></span>}>
-      <div className="text-small leading-relaxed text-ink-2">
-        <p className="font-semibold text-ink">{POST_INTRO[0]}</p>
-        <p className="mt-1">{POST_INTRO[1]}</p>
-        <ul className="mt-2.5 space-y-1.5">
-          {POST_LINES.map((line) => (
-            <li key={line.text} className="flex gap-2">
-              <span aria-hidden className={cx("mt-[9px] size-1 shrink-0 rounded-full", "out" in line.to ? "bg-ink-4" : "bg-ember")} />
-              <span className={"out" in line.to ? "line-through decoration-line" : undefined}>{line.text}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <SamplePosting read />
       <p className="mt-4 flex items-center gap-1.5 text-small font-semibold text-ink">
         <IconEyeOff className="size-3.5 text-ink-3" />
         Left out of matching
       </p>
-      <ul className="mt-2 space-y-2.5">
-        {LEFT_OUT.map((item) => (
-          <li key={item.text}>
-            <p className="text-small text-ink-2 line-through decoration-line">{item.text}</p>
-            <p className="text-label text-ink-3">{item.why}</p>
-          </li>
-        ))}
-      </ul>
+      <LeftOut />
     </Panel>
   );
 }
@@ -547,18 +575,7 @@ export function PostRole({ state, person, act }: { state: DemoState; person: Dem
         )}
       </Panel>
       <Panel i={1} title="A sample posting" hint="Use it if you don't have a post to hand.">
-        <div className="text-small leading-relaxed text-ink-2">
-          <p className="font-semibold text-ink">{POST_INTRO[0]}</p>
-          <p className="mt-1">{POST_INTRO[1]}</p>
-          <ul className="mt-2.5 space-y-1.5">
-            {POST_LINES.map((line) => (
-              <li key={line.text} className="flex gap-2">
-                <span aria-hidden className="mt-[9px] size-1 shrink-0 rounded-full bg-ink-4" />
-                <span>{line.text}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <SamplePosting />
         {full ? null : (
           <div className="mt-4">
             <Button onClick={useSample}>Use the sample posting</Button>
