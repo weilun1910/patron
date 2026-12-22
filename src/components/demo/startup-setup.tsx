@@ -52,7 +52,7 @@ export function StartupSetup({ state, person, act, search }: Props) {
     }
   }, [step]);
   const heading = (
-    <span ref={title} tabIndex={-1} className="scroll-mt-6">
+    <span ref={title} tabIndex={-1} className="inline-block scroll-mt-24">
       {step === "posting" ? "Set up your search" : step === "review" ? "Check the requirements" : "Matching the work"}
     </span>
   );
@@ -73,8 +73,8 @@ export function StartupSetup({ state, person, act, search }: Props) {
           tag={<SampleTag />}
           aside={
             <div className="flex items-center gap-2">
-              <Button variant="quiet" onClick={() => setStep("posting")}>Back</Button>
-              <Button variant="primary" onClick={findPeople}>Find people</Button>
+              <Button className="max-sm:min-h-11" variant="quiet" onClick={() => setStep("posting")}>Back</Button>
+              <Button className="max-sm:min-h-11" variant="primary" onClick={findPeople}>Find people</Button>
             </div>
           }
         />
@@ -82,7 +82,7 @@ export function StartupSetup({ state, person, act, search }: Props) {
           <Panel title={role.title} hint="Students need at least Solid on every must have. Your changes apply when you click Find people.">
             <RequirementList role={role} act={stage} showSource />
             <div className="mt-4 border-t border-hairline pt-4">
-              <Button variant="primary" onClick={findPeople}>Find people</Button>
+              <Button className="max-sm:min-h-11" variant="primary" onClick={findPeople}>Find people</Button>
             </div>
           </Panel>
           <Panel title="Left out of matching" className="order-first lg:order-none">
@@ -95,7 +95,7 @@ export function StartupSetup({ state, person, act, search }: Props) {
 
   return (
     <>
-      <Head title={heading} tag={<SampleTag />} aside={<Button variant="primary" onClick={() => setStep("review")}>Read the posting</Button>} />
+      <Head title={heading} tag={<SampleTag />} aside={<Button className="max-sm:min-h-11" variant="primary" onClick={() => setStep("review")}>Read the posting</Button>} />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
         <Panel title="Your startup" hint="You’re hiring for a fictional healthcare software company.">
           <p className="font-semibold text-ink">{STARTUP.name}</p>
@@ -112,7 +112,7 @@ export function StartupSetup({ state, person, act, search }: Props) {
             This demo uses a saved reading of the post. You can also <TextLink href={demoHref("startup", "post", person)}>write your own post</TextLink> and set its requirements yourself.
           </p>
           <div className="mt-4 lg:hidden">
-            <Button variant="primary" onClick={() => setStep("review")}>Read the posting</Button>
+            <Button className="max-sm:min-h-11" variant="primary" onClick={() => setStep("review")}>Read the posting</Button>
           </div>
         </Panel>
       </div>
@@ -151,8 +151,8 @@ function SearchReplay({ heading, search, href }: { heading: React.ReactNode; sea
         tag={<SampleTag />}
         aside={
           <div className="flex items-center gap-2">
-            <Button variant="quiet" onClick={() => setPaused(!paused)}>{paused ? "Resume" : "Pause"}</Button>
-            <Button onClick={() => setSkip(true)}>Skip to shortlist</Button>
+            <Button className="max-sm:min-h-11" variant="quiet" onClick={() => setPaused(!paused)}>{paused ? "Resume" : "Pause"}</Button>
+            <Button className="max-sm:min-h-11" onClick={() => setSkip(true)}>Skip to shortlist</Button>
           </div>
         }
       />

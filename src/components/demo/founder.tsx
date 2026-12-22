@@ -102,7 +102,7 @@ export function RolePage({ state, role, search, person, act }: { state: DemoStat
         </div>
         <Panel
           i={2}
-          title={<span id="shortlist" tabIndex={-1} className="scroll-mt-6">{role.searched && shown.length ? `Shortlist (${shown.length})` : "Shortlist"}</span>}
+          title={<span id="shortlist" tabIndex={-1} className="inline-block scroll-mt-24">{role.searched && shown.length ? `Shortlist (${shown.length})` : "Shortlist"}</span>}
           hint={!role.searched ? "Check the requirements before searching." : "Names stay hidden until a student says yes."}
         >
           {search ? <Shortlist key={role.id} state={state} role={role} search={search} shown={shown} person={person} act={act} onPutBack={putBack} /> : <Unsearched role={role} act={act} />}
