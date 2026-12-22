@@ -29,6 +29,10 @@ import { pilotLinkDelivery, requestPilotLink } from "@/server/pilot-auth";
 import { PilotLogin, VerifyPilotLink } from "@/components/pilot-login";
 import PasswordPage from "@/app/account/password/page";
 import LoginPage from "@/app/login/[role]/page";
+import { POST as requestLink } from "@/app/api/auth/request/route";
+import { POST as passwordLogin } from "@/app/api/auth/password/login/route";
+import { POST as passwordSetup } from "@/app/api/auth/password/setup/route";
+import { POST as logout } from "@/app/api/auth/logout/route";
 import { POST as verify } from "@/app/api/auth/verify/route";
 
 afterEach(() => {
@@ -59,6 +63,9 @@ describe("pilot account recovery", () => {
     expect(signin).toContain('href="/sample/' + role + '"');
     expect(signin).toMatch(/type="password"[^>]*required/);
     expect(signin).toContain("Forgot your password?");
+    if (role === "students") {
+      for (const page of [signin, signup]) expect(page).toContain("same Yale email");
+    }
   });
 
   it("reports a missing sender before and after submission without claiming delivery", async () => {
@@ -86,6 +93,20 @@ describe("pilot account recovery", () => {
       expect(page).toContain('href="/login/' + role + '?method=link"');
       const next = await LoginPage({ params: Promise.resolve({ role }), searchParams: Promise.resolve({ method: "link" }) });
       expect(renderToStaticMarkup(next)).toContain("Send sign-in link");
+    }
+  });
+
+  it("rejects missing or mismatched origins and directs the visitor to the configured site", async () => {
+    const origin = "https://patron.example";
+    vi.stubEnv("PATRON_APP_URL", origin);
+    for (const endpoint of [requestLink, passwordLogin, passwordSetup, verify, logout]) {
+      for (const bad of ["", "https://another.invalid"]) {
+        const response = await endpoint(new Request(origin, { method: "POST", headers: { host: "another.invalid", ...(bad && { origin: bad }) } }));
+        expect(response.status).toBe(403);
+        const message = await response.text();
+        expect(message).toContain(origin);
+        expect(message).not.toContain("another.invalid");
+      }
     }
   });
 

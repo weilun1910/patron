@@ -65,6 +65,20 @@ describe.skipIf(!ok)("verified workspace access", () => {
       const first = await auth.passwordSignIn("startups", emails[0], "a test password long enough");
       expect(first?.path).toBe(`/startup/${company}`);
       if (first) tokens.push(core.tokenHash(first.token));
+
+      await db.update(s.startups).set({ removedAt: new Date() }).where(inArray(s.startups.id, created));
+      for (const email of [emails[1], emails[2]]) {
+        await issue(email);
+        expect(await auth.pilotSession()).toBeNull();
+        await expect(create(email)).rejects.toThrow("Sign in");
+      }
+      expect(created).toHaveLength(2);
+      const active = marker + "-active";
+      await db.insert(s.startups).values({ id: active, name: marker, domain, oneLiner: "Test", stage: "seed", industry: "Test", isSample: false, verified: true });
+      created.push(active);
+      await issue(emails[1]);
+      expect((await auth.pilotSession())?.subjectId).toBe(active);
+      expect(await create(emails[1])).toBe(active);
     } finally {
       await db.delete(s.pilotPasswords).where(inArray(s.pilotPasswords.email, emails.slice(0, 2)));
       await db.delete(s.pilotStartupAccounts).where(inArray(s.pilotStartupAccounts.startupId, created.length ? created : ["none"]));
@@ -74,6 +88,74 @@ describe.skipIf(!ok)("verified workspace access", () => {
       await closeDb();
     }
   });
+  it.each(["students", "startups"] as const)("requires a fresh link to replace a %s password and revokes prior access", async (role) => {
+    const auth = await import("../../src/server/pilot-auth");
+    const core = await import("../../src/core/pilot-auth");
+    const { POST: verify } = await import("../../src/app/api/auth/verify/route");
+    const { db, ready, closeDb } = await import("../../src/db/client");
+    const s = await import("../../src/db/schema");
+    const { eq } = await import("drizzle-orm");
+    const origin = "https://patron.example";
+    vi.stubEnv("PATRON_APP_URL", origin);
+    const email = `test-${crypto.randomUUID()}@${role === "students" ? "yale.edu" : "example.invalid"}`;
+    const oldPass = "old fictional password";
+    const password = "new fictional password";
+    const account = { role, email, subjectId: null };
+    const issue = async (ttl = 60_000) => {
+      const token = core.newToken();
+      await db.insert(s.pilotChallenges).values({ role, email, tokenHash: core.tokenHash(token), expiresAt: new Date(Date.now() + ttl) });
+      return token;
+    };
+    const post = (body: object) => verify(new Request(origin + "/api/auth/verify", {
+      method: "POST", headers: { origin }, body: JSON.stringify(body),
+    }));
+    const reset = (token?: string) => post({ intent: "reset", token, password });
+    try {
+      await ready();
+      const first = await issue();
+      expect(await auth.pilotResetEmail(first)).toBeNull();
+      expect((await reset(first)).status).toBe(400);
+      expect((await auth.consumePilotLink(first))?.path).toBe("/account/password");
+      await auth.setPilotPassword(account, oldPass);
+      const login = await auth.passwordSignIn(role, email, oldPass);
+      browser.token = login!.token;
+      expect(await auth.pilotSession()).toEqual(account);
+      await expect(auth.setPilotPassword(account, password)).rejects.toThrow("already have a password");
+      expect((await reset()).status).toBe(400);
+      expect((await reset(browser.token)).status).toBe(400);
+      expect((await reset(first)).status).toBe(400);
+      expect((await reset(await issue(-1000))).status).toBe(400);
+      const usual = await auth.consumePilotLink(await issue());
+      expect(usual?.path).toBe(auth.dashboardPath(account));
+      const token = await issue();
+      const other = await issue();
+      const options = await post({ intent: "reset-options", token });
+      expect(options.headers.get("cache-control")).toBe("no-store");
+      expect(await options.json()).toEqual({ email });
+      expect((await post({ token, password })).status).toBe(400);
+      expect((await post({ token, intent: "reset", password: "short" })).status).toBe(422);
+      expect(await auth.pilotSession()).toEqual(account);
+      const attempts = await Promise.all([reset(token), reset(other)]);
+      expect(attempts.map((r) => r.status).sort()).toEqual([200, 400]);
+      expect(await attempts.find((r) => r.ok)!.json()).toEqual({ path: auth.dashboardPath(account) });
+      expect((await reset(token)).status).toBe(400);
+      expect(await auth.consumePilotLink(other)).toBeNull();
+      expect(await auth.pilotSession()).toBeNull();
+      browser.token = usual!.token;
+      expect(await auth.pilotSession()).toBeNull();
+      expect(await auth.passwordSignIn(role, email, oldPass)).toBeNull();
+      expect((await auth.passwordSignIn(role, email, password))?.path).toBe(auth.dashboardPath(account));
+    } finally {
+      browser.token = "";
+      vi.unstubAllEnvs();
+      await db.delete(s.pilotChallenges).where(eq(s.pilotChallenges.email, email));
+      await db.delete(s.pilotSessions).where(eq(s.pilotSessions.email, email));
+      await db.delete(s.pilotPasswords).where(eq(s.pilotPasswords.email, email));
+      await db.delete(s.pilotLoginLimits).where(eq(s.pilotLoginLimits.key, "email:" + core.tokenHash(email)));
+      await closeDb();
+    }
+  });
+
   it("verifies an emailed link before setting a password for a Yale student", async () => {
     const auth = await import("../../src/server/pilot-auth");
     const core = await import("../../src/core/pilot-auth");

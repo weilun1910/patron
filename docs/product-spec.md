@@ -10,6 +10,8 @@ The public landing page offers Students, Startups and OCS in that order, with a 
 
 Students and startups verify their email and set a password. A new workspace starts with the person's own details and work or role postings. Verified company colleagues share a workspace by exact email domain. The designated Gmail test mailbox has its own workspace. Fictional student recommendations carry the Sample tag and can be used to simulate an intro.
 
+Students and startups can reset their password when they open a fresh sign-in link. Choosing “Confirm sign-in” keeps their current password. A reset signs them out on their other devices and cancels their other links for that account. If the only workspace for a domain was removed, the pilot administrator has to help before anyone can sign up there again.
+
 ### Demo and sample dashboards
 
 Both run on fictional work in the browser. They have separate saves. Reset restores the student, startup and OCS views in the current workspace. Neither needs a login, reads pilot data, calls a model or sends email.

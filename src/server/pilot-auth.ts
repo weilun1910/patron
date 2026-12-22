@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, sql } from "drizzle-orm";
 import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { db, ready } from "@/db/client";
@@ -24,17 +24,20 @@ async function subjectFor(role: PilotRole, email: string, reader: Pick<typeof db
   }
   // A consumer mailbox cannot establish a company domain. The test account owns only its mapped workspace.
   if (isStartupTestEmail(email)) {
-    const [row] = await reader.select({ id: startups.id }).from(pilotStartupAccounts)
+    const [row] = await reader.select({ id: startups.id, removedAt: startups.removedAt }).from(pilotStartupAccounts)
       .innerJoin(startups, eq(startups.id, pilotStartupAccounts.startupId))
       .where(and(eq(pilotStartupAccounts.email, email), eq(startups.isSample, false),
-        isNull(startups.sampleOf), isNull(startups.removedAt))).limit(1);
+        isNull(startups.sampleOf))).limit(1);
+    if (row?.removedAt) throw new Error("Your startup workspace needs help from the pilot administrator.");
     return row?.id ?? null;
   }
   const domain = email.split("@")[1];
-  const rows = await reader.select({ id: startups.id }).from(startups)
+  const rows = await reader.select({ id: startups.id, removedAt: startups.removedAt }).from(startups)
     .where(and(sql`lower(${startups.domain}) = ${domain}`, eq(startups.isSample, false),
-      isNull(startups.sampleOf), isNull(startups.removedAt))).limit(2);
-  if (rows.length > 1) throw new Error("Your startup workspace needs help from the pilot administrator.");
+      isNull(startups.sampleOf)))
+    .orderBy(asc(sql`${startups.removedAt} is not null`)).limit(2);
+  // Prefer a single active workspace. A removed domain alone must never trigger new setup.
+  if (rows[0]?.removedAt || (rows[1] && !rows[1].removedAt)) throw new Error("Your startup workspace needs help from the pilot administrator.");
   return rows[0]?.id ?? null;
 }
 
@@ -68,6 +71,11 @@ export async function actionRole(role?: PilotRole): Promise<PilotSession> {
 export function sameOrigin(request: Request): boolean {
   const origin = appOrigin();
   return !!origin && request.headers.get("origin") === origin;
+}
+
+export function authOriginMessage(): string {
+  const origin = appOrigin();
+  return origin ? `Open ${origin} in your browser and try again.` : "Ask the pilot administrator for the correct Patron address.";
 }
 
 export function dashboardPath(session: Pick<PilotSession, "role" | "subjectId">): string {
@@ -143,28 +151,53 @@ export async function requestPilotLink(emailInput: unknown, roleInput: unknown, 
   return { status: 200, message: "Check your inbox for a sign-in link. It expires in 15 minutes." };
 }
 
-export async function consumePilotLink(token: unknown): Promise<{ token: string; path: string } | null> {
+async function activeChallenge(token: unknown) {
   if (!validToken(token)) return null;
   await ready();
   const hash = tokenHash(token);
   const [challenge] = await db.select().from(pilotChallenges).where(eq(pilotChallenges.tokenHash, hash)).limit(1);
   const role = pilotRole(challenge?.role);
   if (!challenge || !role || !roleAllowed(role, challenge.email) || challenge.usedAt || challenge.expiresAt <= new Date()) return null;
+  return { hash, role, email: challenge.email };
+}
+
+/** Let the inbox owner see the reset option before consuming the email link. */
+export async function pilotResetEmail(token: unknown): Promise<string | null> {
+  const account = await activeChallenge(token);
+  if (!account || account.role === "ocs" || !await hasPilotPassword(account)) return null;
+  return account.email;
+}
+
+export async function consumePilotLink(token: unknown, reset?: { password: string }): Promise<{ token: string; path: string } | null> {
+  const account = await activeChallenge(token);
+  if (!account || (reset && (account.role === "ocs" || !validPassword(reset.password)))) return null;
+  const { hash, role, email } = account;
   let subjectId: string | null;
-  try { subjectId = await subjectFor(role, challenge.email); } catch { return null; }
+  try { subjectId = await subjectFor(role, email); } catch { return null; }
   const sessionToken = newToken();
   const consumed = await db.transaction(async (tx) => {
+    // Serialize sign-ins and resets for this account, including two different outstanding links.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`patron-account:${role}:${email}`}))`);
+    if (reset && !(await tx.select({ email: pilotPasswords.email }).from(pilotPasswords)
+      .where(and(eq(pilotPasswords.email, email), eq(pilotPasswords.role, role))).limit(1)).length) return false;
     const rows = await tx.update(pilotChallenges).set({ usedAt: new Date() })
       .where(and(eq(pilotChallenges.tokenHash, hash), isNull(pilotChallenges.usedAt), gt(pilotChallenges.expiresAt, new Date())))
       .returning({ hash: pilotChallenges.tokenHash });
     if (!rows.length) return false;
-    await tx.insert(pilotSessions).values({ tokenHash: tokenHash(sessionToken), email: challenge.email, role, expiresAt: new Date(Date.now() + SESSION_SECONDS * 1000) });
+    if (reset) {
+      await tx.update(pilotPasswords).set({ passwordHash: await hashPassword(reset.password) })
+        .where(and(eq(pilotPasswords.email, email), eq(pilotPasswords.role, role)));
+      await tx.delete(pilotSessions).where(and(eq(pilotSessions.email, email), eq(pilotSessions.role, role)));
+      await tx.update(pilotChallenges).set({ usedAt: new Date() })
+        .where(and(eq(pilotChallenges.email, email), eq(pilotChallenges.role, role), isNull(pilotChallenges.usedAt)));
+    }
+    await tx.insert(pilotSessions).values({ tokenHash: tokenHash(sessionToken), email, role, expiresAt: new Date(Date.now() + SESSION_SECONDS * 1000) });
     return true;
   });
   if (!consumed) return null;
   const origin = appOrigin();
   if (origin && localInboxEnabled(new URL(origin).host)) await removeDevMessage(hash);
-  const setup = role !== "ocs" && !await hasPilotPassword({ email: challenge.email, role });
+  const setup = !reset && role !== "ocs" && !await hasPilotPassword(account);
   return { token: sessionToken, path: setup ? "/account/password" : dashboardPath({ role, subjectId }) };
 }
 
@@ -237,6 +270,13 @@ export async function passwordSignIn(roleInput: unknown, emailInput: unknown, pa
   if (!await verifyPassword(password, row?.passwordHash ?? dummy) || !row) return null;
   const subjectId = await subjectFor(role, email);
   const token = newToken();
-  await db.insert(pilotSessions).values({ tokenHash: tokenHash(token), email, role, expiresAt: new Date(Date.now() + SESSION_SECONDS * 1000) });
-  return { token, path: dashboardPath({ role, subjectId }) };
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`patron-account:${role}:${email}`}))`);
+    // The password could have changed while the derivation was running.
+    const [current] = await tx.select({ hash: pilotPasswords.passwordHash }).from(pilotPasswords)
+      .where(and(eq(pilotPasswords.email, email), eq(pilotPasswords.role, role))).limit(1);
+    if (current?.hash !== row.passwordHash) return null;
+    await tx.insert(pilotSessions).values({ tokenHash: tokenHash(token), email, role, expiresAt: new Date(Date.now() + SESSION_SECONDS * 1000) });
+    return { token, path: dashboardPath({ role, subjectId }) };
+  });
 }

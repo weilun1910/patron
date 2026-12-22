@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { PilotRole } from "@/core/pilot-auth";
 import { SAMPLE_EMAILS, sampleLoginRole } from "@/core/patron-sample";
+import { PasswordSetup } from "@/components/password-setup";
 import { Button, Field, TextInput } from "@/components/ui";
 
 type LoginProps = {
@@ -74,7 +75,8 @@ export function PilotLogin({ role, mode = "signin", delivery = "unavailable", us
           : "You can sign in with your password. If you’ve forgotten it, Patron can’t send you a sign-in link yet."}
       </p>}
       {delivery === "local" && !passwordMode && <p className="text-small text-ink-2">Links go to the local inbox on this computer. Patron won’t send an email.</p>}
-      <Field label={role === "startups" ? "Company email" : "Yale email"}>
+      <Field label={role === "startups" ? "Company email" : "Yale email"}
+        hint={role === "students" ? "Use the same Yale email each time. Different addresses open separate accounts." : undefined}>
         <TextInput type="email" autoComplete="email" value={email} disabled={busy} onChange={(e) => { setEmail(e.target.value); clearStatus(); }} placeholder={role === "startups" ? "name@company.com" : "name@yale.edu"} required />
       </Field>
       {signin && <p className="text-small text-ink-3">For the sample, type <strong>{SAMPLE_EMAILS[role].split("@")[0]}</strong> or the full sample email.</p>}
@@ -86,8 +88,10 @@ export function PilotLogin({ role, mode = "signin", delivery = "unavailable", us
       </Button>
       {signin && role !== "ocs" && !sample && !unavailable && <button type="button" disabled={busy} className="block text-small font-medium text-ember underline hover:text-ember-ink"
         onClick={() => { setPasswordMode(!passwordMode); setPassword(""); clearStatus(); }}>
-        {passwordMode ? "Forgot your password? Use an email link instead" : "Sign in with a password"}
+        {passwordMode ? "Forgot your password? Get an email link" : "Sign in with a password"}
       </button>}
+      {signin && !passwordMode && !sample && role !== "ocs" && !unavailable &&
+        <p className="text-small text-ink-2">Open the link to sign in or reset your password.</p>}
       {localInbox && <Link href="/dev-inbox" className="block text-small font-medium text-ember underline hover:text-ember-ink">Open local inbox</Link>}
       {message ? <p role={sent ? "status" : "alert"} className={sent ? "text-small text-moss-ink" : "text-small text-rust"}>{message}</p> : null}
       {signin && (role === "startups" ? (
@@ -120,8 +124,24 @@ function ConfirmLink({ token }: { token: string | null }) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [invalid, setInvalid] = useState(false);
+  const [resetEmail, setResetEmail] = useState("");
+  const [resetting, setResetting] = useState(false);
   const broken = token !== null && !/^[A-Za-z0-9_-]{43}$/.test(token);
   const error = broken ? "This link is incomplete. Request a new one." : message;
+  useEffect(() => {
+    if (!token || broken) return;
+    const controller = new AbortController();
+    // This read cannot consume a link. Confirmation still needs a button press.
+    void fetch("/api/auth/verify", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token, intent: "reset-options" }), signal: controller.signal,
+    }).then(async (res) => {
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!controller.signal.aborted && typeof data.email === "string") setResetEmail(data.email);
+    }).catch(() => { /* The ordinary confirmation button still works. */ });
+    return () => controller.abort();
+  }, [token, broken]);
   async function verify() {
     if (!token || busy) return;
     setBusy(true);
@@ -139,7 +159,15 @@ function ConfirmLink({ token }: { token: string | null }) {
   }
   return (
     <div className="space-y-4">
-      {!broken && !invalid && <Button type="button" variant="signIn" size="lg" disabled={busy || !token} onClick={verify}>{busy ? "Signing in" : "Confirm sign-in"}</Button>}
+      {resetting && resetEmail && token && !invalid ? <>
+        <p className="text-small text-ink-2">Resetting the password for {resetEmail} signs you out on your other devices.</p>
+        <PasswordSetup resetToken={token} onCancel={() => setResetting(false)}
+          onInvalid={(reason) => { setInvalid(true); setMessage(reason); }} />
+      </> : !broken && !invalid && <>
+        <Button type="button" variant="signIn" size="lg" disabled={busy || !token} onClick={verify}>{busy ? "Signing in" : "Confirm sign-in"}</Button>
+        {resetEmail && <button type="button" disabled={busy} className="block text-small font-medium text-ember underline hover:text-ember-ink"
+          onClick={() => { setMessage(""); setResetting(true); }}>Reset your password</button>}
+      </>}
       {error && <>
         <p role="alert" className="text-small text-rust">{error}</p>
         <nav aria-label="Request a new link" className="flex flex-wrap gap-4 text-small font-medium text-ember underline">

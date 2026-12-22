@@ -16,6 +16,10 @@ Use an exact `@yale.edu` address at `/signup/students` or a company email at `/s
 
 Sign up sends a single-use link that expires after 15 minutes. After opening and confirming the link, set a password of 12 to 128 characters. Later sign-ins use the email and password. An email link remains available from the sign-in screen. Sessions last seven days.
 
+Use the same Yale email each time. Different addresses open separate accounts.
+
+If you forget your password, choose “Forgot your password?” on the sign-in page and request a link. Open it and choose “Reset your password” before confirming sign-in. Enter your new password twice and choose “Reset password and sign in”. Patron signs you out on your other devices. You can also choose “Confirm sign-in” to keep your current password.
+
 A verified company email opens the non-sample workspace for its exact domain or can create one. Everyone with a verified address at that domain shares access. The first person enters the company details. New students enter their own details and link their work before publishing.
 
 ## Fictional students for startup testing

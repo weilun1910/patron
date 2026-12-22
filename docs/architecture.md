@@ -14,6 +14,10 @@ The public landing page links to three role sign-in pages. `src/server/pilot-aut
 
 Student and startup sign-up starts at `/signup/students` and `/signup/startups`. Students and startups verify their email with a single-use link, then set a salted scrypt password. Password sign-in has database-backed attempt limits. Company sessions resolve by exact email domain. The one allowed Gmail test mailbox resolves through `pilot_startup_accounts` instead. Fictional fixture sources can be staged unpublished, then built with the existing profile pipeline and published for matching. Sample intro approval can be simulated only by the owning startup for a fictional student.
 
+The confirmation page checks the email link before offering a password reset. This check leaves the link unused. Resetting requires the original unexpired link and an explicit reset request. In one transaction, Patron consumes the link, replaces the existing password, revokes prior sessions and unused links for that email and role, and starts a new session. Password sign-in checks the stored hash again under the same account lock. A session alone can only set the first password. OCS uses email links only.
+
+Startup sign-in looks for one active workspace at the verified domain. It ignores removed workspaces if an active one exists. If only removed workspaces exist, sign-up stops before creating a duplicate.
+
 Interview feedback stays with the startup. After approval, the live scheduling form prepares a `mailto` draft with a proposed time and time zone. The founder sends it through their email client.
 
 ### The two fictional workspaces

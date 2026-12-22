@@ -1,7 +1,7 @@
-import { pilotSession, sameOrigin, setPilotPassword } from "@/server/pilot-auth";
+import { authOriginMessage, pilotSession, sameOrigin, setPilotPassword } from "@/server/pilot-auth";
 
 export async function POST(request: Request) {
-  if (!sameOrigin(request)) return Response.json({ message: "Invalid request." }, { status: 403 });
+  if (!sameOrigin(request)) return Response.json({ message: authOriginMessage() }, { status: 403 });
   const session = await pilotSession();
   if (!session) return Response.json({ message: "Verify your email first." }, { status: 401 });
   const body = await request.json().catch(() => null);
