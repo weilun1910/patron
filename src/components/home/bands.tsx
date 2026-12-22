@@ -15,6 +15,7 @@
  */
 import { useEffect } from "react";
 import { cx } from "../ui";
+import { barPosition } from "./bar-position";
 
 export function Band({ tone = "paper", id, children, className }: { tone?: "paper" | "night"; id?: string; children: React.ReactNode; className?: string }) {
   return (
@@ -92,45 +93,69 @@ export function Arrivals() {
   return null;
 }
 
-/**
- * Marks <html> with what is under the top bar: nothing for the film hero, "night" for a dark band, "page" for
- * paper. home.css restyles the bar from that mark, so top-bar.tsx is untouched. The page opens on the film, which
- * is why the film is the unmarked case: the bar is right before any script has run.
- */
+/** Measure the moving edge once per frame. A layout change can move it even when the scroll position stays put. */
 export function BarTone() {
   useEffect(() => {
     const root = document.documentElement;
-    const grounds = [...document.querySelectorAll<HTMLElement>(".hv2-page > .hv2-full, .hv2-page > .hv2-band")];
+    const bands = [...document.querySelectorAll<HTMLElement>(".hv2-page > .hv2-band")];
     let frame = 0;
-    const read = () => {
+    let header: HTMLElement | null = null;
+    let darkInk = false;
+    function read() {
       frame = 0;
-      // The ground at the foot of the bar, so the bar has changed before the next ground is under its words. Halfway
-      // down the bar was too late: light labels sat on paper while a sheet came up. A band lies over the one before
-      // it, so the last match wins.
-      const bar = document.querySelector("body > header");
-      const line = Math.max(0, (bar?.getBoundingClientRect().height ?? 57) - 4);
-      let under: HTMLElement | undefined;
-      for (const ground of grounds) {
-        const box = ground.getBoundingClientRect();
-        if (box.top <= line && box.bottom > line) under = ground;
+      const bar = document.querySelector<HTMLElement>("body > header");
+      if (!bar) return;
+      if (bar !== header) {
+        mounted.disconnect();
+        if (header) observer.unobserve(header);
+        header = bar;
+        observer.observe(bar);
       }
-      const tone = !under ? "page" : under.classList.contains("hv2-full") ? "" : under.classList.contains("night") ? "night" : "page";
-      root.toggleAttribute("data-film-scrolled", !tone && window.scrollY > 8);
-      if (tone) root.dataset.bar = tone;
-      else delete root.dataset.bar;
-    };
-    const ask = () => {
+      const positions = bands.map((band) => ({
+        top: band.getBoundingClientRect().top,
+        night: band.classList.contains("night"),
+      }));
+      const position = barPosition(window.scrollY, bar.getBoundingClientRect().height, positions, darkInk);
+      const { tone, fill, paper } = position;
+      darkInk = position.darkInk;
+      if (root.dataset.bar !== tone) {
+        if (tone) root.dataset.bar = tone;
+        else delete root.dataset.bar;
+      }
+      bar.style.setProperty("--hv2-bar-fill", String(fill));
+      bar.toggleAttribute("data-scrolled", fill > 0);
+      if (paper === null) bar.style.removeProperty("--hv2-paper");
+      else bar.style.setProperty("--hv2-paper", String(paper));
+      bar.toggleAttribute("data-crossing", paper !== null);
+      bar.toggleAttribute("data-dark-ink", paper !== null && darkInk);
+    }
+    function ask() {
       if (!frame) frame = requestAnimationFrame(read);
-    };
+    }
+    const mounted = new MutationObserver(ask);
+    const observer = new ResizeObserver(ask);
+    for (const band of bands) observer.observe(band);
+    const film = document.querySelector(".hv2-full");
+    if (film) observer.observe(film);
     read();
+    // The demo header can mount after its Suspense boundary resolves.
+    if (!header) mounted.observe(document.body, { childList: true });
     window.addEventListener("scroll", ask, { passive: true });
     window.addEventListener("resize", ask);
+    window.addEventListener("pageshow", ask);
     return () => {
       cancelAnimationFrame(frame);
+      observer.disconnect();
+      mounted.disconnect();
       window.removeEventListener("scroll", ask);
       window.removeEventListener("resize", ask);
+      window.removeEventListener("pageshow", ask);
       delete root.dataset.bar;
-      root.removeAttribute("data-film-scrolled");
+      header?.style.removeProperty("--hv2-bar-fill");
+      header?.style.removeProperty("--hv2-paper");
+      header?.removeAttribute("data-scrolled");
+      header?.removeAttribute("data-dark-ink");
+      header?.removeAttribute("data-crossing");
     };
   }, []);
   return null;

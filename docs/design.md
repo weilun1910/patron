@@ -73,21 +73,18 @@ The story page at `/demo` (the home page in the rest of this guide) opens on Fel
 - The film panel and the ground behind it use this charcoal. Below the film, the two dark bands use graphite. The film hero has a cool tone of its own, and "The film hero's glass" below covers it.
 - On the bands below the film, `--hv2-cast` is a blue-black (`#0d151c`). Inside the film hero the cast is `#06080a`.
 - The greys for type on the film are paper mixed toward the film, at 90, 80 and 70 percent paper for `ink-2`, `ink-3` and `ink-4`. Each is about as light as the night grey it replaces, and the charcoal is a little darker than night, so no text lost contrast.
-- The footage is left as it was. The filter on `.hv2-film-shot` is the grade, and it didn't change. Neither did the film's size or its framing. Only what sits over the footage and around it changed.
+- On every screen the campus shot fills the opening and plays to the end, then fades back to its first frame and loops. The still uses the same crop. It stays in place if the visitor requests less motion or data, or if the video can’t play.
 - Copper stays apricot (`#ffb875`) on the film and the logo stays Yale Blue. Links and focus rings stay blue, apart from a role door in the film hero, whose focus ring is copper (see below).
 
 ### The film hero's glass
 
 This covers the film hero on `/demo`. Felix found saturated blue buttons on the film "too much and too inelegant", and asked for a little blue or copper in the ambiance so the highlighted parts make sense. So the doors stay smoked glass, and the blue is only in small details. The Figma source is the [Patron Film Light demo guide in the Matching System file](https://www.figma.com/design/IhPwYV5PJPMJDdyG6nArpn/Matching-System?node-id=65-383), with the hero at node `65:184` and the role component set at `65:183`.
 
-- The glass is `--hv2-smoke` (`#131820`). It is 52 percent on the two doors, 58 percent on the picture and 48 percent on the top bar while the bar is over the film. A door under the pointer or the keyboard is `#222932` at 60 percent. The blur is the same as before.
-- The detail colour is `--hv2-mineral` (`#a9c0d4`), a pale mineral blue. The edge of the picture and the hairline under the bar use it at 20 percent. A door's edge uses it at 34 percent, and at 78 percent on hover and focus.
-- A door's person or building icon is mineral. Its arrow is mineral at 70 percent, and at full strength on hover and focus. The small arrows on the links are mineral too. The words stay white.
-- A door with keyboard focus also gets a 2px copper outline (`#ffb875`), 2px away from its edge.
-- The film's shade keeps its three gradients and takes `#0e131a`. The lift on the blacks is `#1c2633` at 24 percent. The grade on the footage, its brightness, saturation and blur are the same as before.
-- The glass casts `#06080a` at 60 percent, and white words on the film cast it at 40 percent. The ivory line inside the top of the glass stays.
-- In the four steps, a finished step has a mineral ring at 78 percent and a full mineral icon, and the rail drawn down from it is mineral at 78 percent. A waiting step has a mineral ring at 34 percent and an icon at 70 percent. Only the step lit right now is copper, so the picture ends with copper on the last step alone. With reduced motion it opens that way.
-- Below 640px the student stays in frame above the headline. The campus shot stays sharp, with the same crop on the still for reduced motion. The student and hiring links share one row. The short walkthrough, Yale OCS and recorded runs are just below the film on paper. There a finished step is slate and the current step is copper.
+- Keep the phone footage sharp. From 640px up, soften both the video and the still slightly so the fine artifacts are less visible. On a wide screen, shade the top for the bar and the lower left for the headline and setup links. Leave the student in the clear on the right. Below 640px the student stays above the words, and the picture fades to a dark ground at the bottom.
+- The top bar starts transparent and darkens as you scroll. Keep the role links visible on wider screens. On a phone the Patron mark and Sign in share one row.
+- Student setup and Startup setup sit side by side. Each has a shortcut to its sample just below it. The longer descriptions stay with the choices at the end of the page.
+- The two buttons use smoked glass with a pale mineral blue edge and arrow (`#a9c0d4`). Hovering or focusing brings up the edge to 78 percent and the arrow to full strength. The glass turns `#222932` at 60 percent. Keyboard focus adds a 2px copper outline (`#ffb875`), 2px from the edge.
+- The first paper band shows the four steps and links to the walkthrough, Yale OCS and the recorded runs. Completed steps are mineral blue and the current one is copper. With reduced motion the last step is already lit and Replay is available.
 
 ### Mineral Paper below the film
 
@@ -95,11 +92,9 @@ The light bands use the same colours as the dashboards in `src/app/globals.css`.
 
 To check it, open `/demo` and scroll from the hero to the end. Do it again at phone width, and once more with reduced motion on, where the film holds on its still.
 
-- There is no navy on the page. Look at the top bar over the film, the glass panel, the two doors, both dark bands and the ground under the last one.
-- There is no blue strip behind the top bar. The phone bar has the Patron mark and Sign in on one row. It darkens as the headline scrolls under it. In a demo dashboard the role links and the account switch share a second row, even with an intro pending.
-- Nothing flashes blue when one scene gives way to the next. The film panel's own ground is the charcoal, so a frame that arrives late shows charcoal.
+- Check the headline, the shorter line below it and both pairs of links against the brightest frames. Keep all four links in view on a laptop.
+- Watch the end of the campus shot. The student should stay in the same part of the frame as the still comes back.
 - The bar takes the tone of the ground under it in the same frame, with no fade on its labels.
-- The white headline, the line under it and the three links stay readable over the brightest frames, like the sky in the campus shot.
 - `/demo/student`, `/demo/startup` and `/demo/ocs` still open on night.
 
 ## The kit

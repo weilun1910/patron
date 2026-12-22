@@ -119,11 +119,11 @@ export function Panel({ caption, info, action, children, className, flush, repla
  * Plays a piece again from the top. By default it shows once the piece has finished playing, and it stays hidden
  * for a visitor who asked for less motion, because then nothing played. The icon is 14px in a 32px target.
  */
-export function ReplayButton({ shown, onClick, className, strong, calmToo }: { shown: boolean; onClick: () => void; className?: string; /** A step darker, for the glass over the film. */ strong?: boolean; /** Keeps replay available for visitors who prefer less motion. */ calmToo?: boolean }) {
+export function ReplayButton({ shown, onClick, className, calmToo }: { shown: boolean; onClick: () => void; className?: string; /** Keeps replay available for visitors who prefer less motion. */ calmToo?: boolean }) {
   const calm = useCalm();
   if (calm && !calmToo) return null;
   return (
-    <button type="button" aria-label="Replay" title="Replay" data-shown={shown} onClick={onClick} className={cx("hv2-replay grid size-8 shrink-0 place-items-center rounded-full hover:bg-sunken hover:text-ink", strong ? "text-ink-2" : "text-ink-3", className)}>
+    <button type="button" aria-label="Replay" title="Replay" data-shown={shown} onClick={onClick} className={cx("hv2-replay grid size-8 shrink-0 place-items-center rounded-full text-ink-3 hover:bg-sunken hover:text-ink", className)}>
       <IconRefresh className="size-3.5" />
     </button>
   );
@@ -187,7 +187,7 @@ export function DemoDoors({ film = false }: { film?: boolean }) {
     {
       setup: demoEntry.studentSetup,
       title: "Try student setup",
-      mobileTitle: "Student setup",
+      shortTitle: "Student setup",
       icon: IconPerson,
       line: "Choose which of Maya’s projects to share and build her profile.",
       sample: demoEntry.work,
@@ -197,7 +197,7 @@ export function DemoDoors({ film = false }: { film?: boolean }) {
     {
       setup: demoEntry.startupSetup,
       title: "Try startup setup",
-      mobileTitle: "Startup setup",
+      shortTitle: "Startup setup",
       icon: IconBuilding,
       line: "Review a job post and decide what students need to show to make the shortlist.",
       sample: demoEntry.shortlist,
@@ -207,15 +207,19 @@ export function DemoDoors({ film = false }: { film?: boolean }) {
   ];
   return (
     <nav aria-label="Try the demo without an account" className={cx("grid gap-2.5 sm:grid-cols-2 sm:gap-3", film && "grid-cols-2")}>
-      {choices.map(({ setup, title, mobileTitle, icon, line, sample, label, short }) => (
+      {choices.map(({ setup, title, shortTitle, icon, line, sample, label, short }) => (
         <div key={setup} className="grid grid-rows-[1fr_auto] gap-1">
-          <Door href={setup} title={title} mobileTitle={film ? mobileTitle : undefined} icon={icon} line={line} className={film ? "hv2-glass-door" : undefined} />
+          {film ? (
+            <Door href={setup} title={shortTitle} label={title} className="hv2-glass-door" />
+          ) : (
+            <Door href={setup} title={title} icon={icon} line={line} />
+          )}
           <Link
             href={sample}
             aria-label={label}
-            className={cx("inline-flex min-h-11 items-center justify-center gap-1 text-[14px] font-medium text-paper underline decoration-paper/45 underline-offset-[3px] hover:decoration-paper sm:min-h-9 sm:justify-start sm:text-small", film && "hv2-on-film")}
+            className={cx("inline-flex min-h-11 items-center justify-center gap-1 text-[14px] font-medium text-paper underline decoration-paper/45 underline-offset-[3px] hover:decoration-paper", film ? "hv2-on-film sm:text-body" : "sm:min-h-9 sm:justify-start sm:text-small")}
           >
-            {film ? <><span className="sm:hidden">{short}</span><span className="hidden sm:inline">{label}</span></> : label}
+            {film ? short : label}
             <IconArrowRight className="size-3.5 shrink-0" />
           </Link>
         </div>
@@ -225,22 +229,17 @@ export function DemoDoors({ film = false }: { film?: boolean }) {
 }
 
 /** A way into one side of the app. */
-export function Door({ href, title, mobileTitle, line, icon: Icon, className }: { href: string; title: string; mobileTitle?: string; line: string; icon?: IconComponent; className?: string }) {
+export function Door({ href, title, label, line, icon: Icon, className }: { href: string; title: string; label?: string; line?: string; icon?: IconComponent; className?: string }) {
   return (
-    <Link href={href} className={cx("group block rounded-card border border-line bg-raised p-4 transition-colors hover:border-ember", className)}>
+    <Link href={href} aria-label={label} className={cx("group block rounded-card border border-line bg-raised p-4 transition-colors hover:border-ember", className)}>
       <span className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-2 font-semibold text-ink">
           {Icon ? <Icon className="size-4 shrink-0 text-ink-2" /> : null}
-          {mobileTitle ? (
-            <>
-              <span className="max-sm:sr-only">{title}</span>
-              <span aria-hidden className="whitespace-nowrap sm:hidden">{mobileTitle}</span>
-            </>
-          ) : title}
+          {title}
         </span>
         <IconArrowRight className="size-4 text-ink-3 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-ember" />
       </span>
-      <span className="mt-1 block text-small text-ink-2">{line}</span>
+      {line && <span className="mt-1 block text-small text-ink-2">{line}</span>}
     </Link>
   );
 }

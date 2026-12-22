@@ -103,9 +103,7 @@ html:has(.hv2-page) {
   /* A cast shadow: the same charcoal most of the way to black. Never plain black, and never the ink, which leans cool. */
   --hv2-cast: color-mix(in srgb, var(--color-film) 40%, black);
   /*
-   * The film hero's two cool tones. The glass over the footage is a smoked blue-black, and its edges, icons and
-   * finished steps are a pale mineral blue. Both are used in the hero and in the top bar over the film, and nowhere
-   * else. Below the film the page returns to graphite.
+   * The role buttons use smoked blue-black glass with pale mineral edges and arrows.
    */
   --hv2-smoke: #131820;
   --hv2-mineral: #a9c0d4;
@@ -135,8 +133,7 @@ html:has(.hv2-page):has(.hv2-full):not([data-bar="page"]):not([data-bar="night"]
  * The film panel and its look. This block is the only place the look is set, so it is the same for whatever
  * footage is listed in public/film/clips.json. It is a light touch: contrast comes down a little, colour comes
  * down a little, the blacks are lifted a few points toward a warm brown, and there is fine grain on top. It adds
- * no colour of its own. The film is there for atmosphere, so the hero then sets it back a step further: dark and
- * out of focus behind the words (dim, below).
+ * no colour of its own. The campus hero overrides this grade below.
  */
 .hv2-film {
   position: relative;
@@ -187,13 +184,13 @@ html:has(.hv2-page):has(.hv2-full):not([data-bar="page"]):not([data-bar="night"]
   z-index: 3;
   pointer-events: none;
 }
-/* Lifts the blacks a few points instead of leaving them at zero. It lifts them toward the film's charcoal, so a shadow in the footage never picks up blue. The dim film in the hero has its own cool lift, set below. */
+/* Lifts the blacks a few points instead of leaving them at zero. It lifts them toward the film's charcoal, so a shadow in the footage never picks up blue. The campus shot skips this layer. */
 .hv2-film-lift {
   background: var(--color-film);
   mix-blend-mode: screen;
   opacity: 0.4;
 }
-/* Nothing until the hero sets the film back (dim, below). */
+/* The hero shades just the parts of the film behind the type. */
 .hv2-film-veil {
   display: none;
 }
@@ -237,117 +234,79 @@ html:has(.hv2-page):has(.hv2-full):not([data-bar="page"]):not([data-bar="night"]
   }
 }
 
-/*
- * The film behind the whole hero, with white words on it.
- *
- * On wide screens, the footage is softened behind two columns. On phones the campus shot stays sharp above
- * the words. It runs under the top bar on both. Everything that stands on it is one
- * family of smoked glass with a hairline of light around it: the top bar, the two doors and the picture.
- */
+/* The campus hero fills the viewport. Only the two setup links use smoked glass. */
 .hv2-full {
   --hv2-bar: 57px;
   margin-top: calc(var(--hv2-bar) * -1);
-  /* What the glass and the white words cast on the film. It is a cool near-black to go with the smoked glass. The bands below keep the charcoal cast. */
   --hv2-cast: #06080a;
-  /* On the film a door is smoked glass, darker than the film behind it. On a plain dark band it is the kit's faint lift. */
   --color-raised: color-mix(in srgb, var(--hv2-smoke) 52%, transparent);
-  --hv2-glass-blur: blur(22px) saturate(1.25);
-  --hv2-glass-shadow: 0 24px 56px -20px color-mix(in srgb, var(--hv2-cast) 60%, transparent), inset 0 1px 0 rgb(248 246 241 / 0.05);
+  --hv2-glass-blur: blur(9px);
+  --hv2-glass-shadow: 0 0 0 1px #1113;
 }
 /* Keep the same frame while the demo bar is waiting for its search parameters. */
 body:not(:has(> header)) .hv2-full {
   margin-top: 0;
 }
-/* The headline: the top of the page's type scale. */
 .hv2-headline {
-  font-size: 2.5rem;
-  line-height: 2.75rem;
-  letter-spacing: -0.018em;
-}
-@media (min-width: 640px) {
-  .hv2-headline {
-    font-size: var(--text-display, 3rem);
-    line-height: 3.25rem;
-  }
-}
-@media (min-width: 1280px) {
-  .hv2-headline {
-    font-size: var(--text-hero, 3.75rem);
-    line-height: var(--text-hero--line-height, 4rem);
-    letter-spacing: var(--text-hero--letter-spacing, -0.022em);
-  }
+  font-size: clamp(3rem, min(6.2vw, 9.8svh), 6rem);
+  line-height: 1.01;
+  letter-spacing: -0.033em;
+  color: white;
+  text-shadow: 0 2px 18px #000a;
 }
 .hv2-full-column {
-  min-height: min(100svh, 900px);
-  padding-top: calc(var(--hv2-bar) + 56px);
-  /* The block sits at the foot of the film. The first band covers the last 28px. */
-  padding-bottom: 72px;
+  min-height: 100svh;
+  padding-top: calc(var(--hv2-bar) + 32px);
+  padding-bottom: clamp(2rem, 7svh, 6rem);
 }
-/* Beside the picture the block is taller on a taller window, and the spare height goes between its groups. */
-@media (min-width: 1024px) {
-  .hv2-full-two {
-    min-height: clamp(30rem, 100svh - 360px, 35rem);
-  }
+.hv2-full-copy {
+  max-width: max(22rem, 53vw);
 }
 .hv2-film.hv2-film-back {
   position: absolute;
   inset: 0;
   border-radius: 0;
-}
-/*
- * Dim: the picture is taken down a step and out of focus, then darkened further only where words sit: down the
- * left for the headline, along the foot for the links, and a little at the top for the bar. --hv2-film-shade is
- * those three. Contrast goes up a little as brightness comes down and the blacks are left nearly black, so a window
- * and the light it throws on a wall stay the brightest things in the shot. That is what keeps a dark, soft picture
- * reading as a room and not as brown.
- *
- * The shade is a blue-grey near-black (--hv2-shade) laid over the warm film, so the dark it adds carries a little of
- * the cool the glass uses. The panel's ground is still the film's charcoal, and that is all that shows if a frame arrives late, so a cut never flashes blue.
- * The filters on the footage below are the grade, and they stay as they were.
- */
-.hv2-film-dim {
   background: var(--color-film);
-  /* The shade is a blue-black, so the dark parts of the picture carry a little of the blue the glass edges use. The gradients are the same. */
-  --hv2-shade: #0e131a;
+  /* Shade the header and the lower left. Leave the student's face and the sky above it clear. */
   --hv2-film-shade:
-    linear-gradient(to bottom, color-mix(in srgb, var(--hv2-shade) 40%, transparent) 0%, transparent 20%),
-    linear-gradient(to top, color-mix(in srgb, var(--hv2-shade) 62%, transparent) 0%, color-mix(in srgb, var(--hv2-shade) 20%, transparent) 34%, transparent 58%),
-    linear-gradient(to right, color-mix(in srgb, var(--hv2-shade) 52%, transparent) 0%, color-mix(in srgb, var(--hv2-shade) 36%, transparent) 46%, color-mix(in srgb, var(--hv2-shade) 12%, transparent) 100%);
+    linear-gradient(to bottom, rgb(8 15 21 / 80%), transparent 9rem),
+    radial-gradient(ellipse 75% 103% at 6% 91%, rgb(9 15 21 / 94%), rgb(9 15 21 / 62%) 50%, transparent 88%),
+    linear-gradient(to top, rgb(9 15 21 / 48%), transparent 30%);
 }
-.hv2-film-dim .hv2-film-veil {
+.hv2-film-back .hv2-film-veil {
   display: block;
   background: var(--hv2-film-shade);
 }
-.hv2-film-dim .hv2-film-lift {
-  background: #1c2633;
-  opacity: 0.24;
-}
-/* The reel reaches past the panel so the blur never thins out at an edge. */
-.hv2-film-back .hv2-film-reel {
-  inset: -24px;
+.hv2-film-back .hv2-film-shot {
+  /* The same framing for the still and the full-length take, including before metadata loads. */
+  object-position: 74% 39% !important;
 }
 .hv2-film-back[data-graded="true"] .hv2-film-shot {
-  filter: brightness(0.8) contrast(1.12) saturate(0.92) blur(6px);
+  filter: contrast(1.05) saturate(0.93);
+}
+/* Mild softness hides fine artifacts in the enlarged take. Overscan keeps the edges opaque. */
+@media (min-width: 640px) {
+  .hv2-film-back[data-graded="true"] .hv2-film-reel {
+    inset: -8px;
+  }
+  .hv2-film-back[data-graded="true"] .hv2-film-shot {
+    filter: contrast(1.05) saturate(0.93) blur(clamp(1.25px, 0.125vw, 2.3px));
+  }
+}
+.hv2-film-back .hv2-film-lift,
+.hv2-film-back .hv2-film-grain {
+  display: none;
 }
 /* White words on the film get a faint shadow of their own, for the frames where the picture behind them is pale. It is the hero's cast (#06080a) at 40 percent. */
 .hv2-on-film {
   text-shadow: 0 1px 14px color-mix(in srgb, var(--hv2-cast) 40%, transparent);
 }
-/* The four steps share one panel of smoked glass over the film. */
-.hv2-glass {
-  border: 1px solid color-mix(in srgb, var(--hv2-mineral) 20%, transparent);
-  border-radius: 20px;
-  background: color-mix(in srgb, var(--hv2-smoke) 58%, transparent);
-  -webkit-backdrop-filter: var(--hv2-glass-blur);
-  backdrop-filter: var(--hv2-glass-blur);
-  box-shadow: var(--hv2-glass-shadow);
-}
-/*
- * A door keeps its own shape. It is smoked glass at rest and under the pointer, and the blue is only in its details:
- * a mineral edge, a mineral icon and a mineral arrow. Hover and focus lift the glass a little and bring the edge and
- * the arrow up to full strength.
- */
 .hv2-glass-door {
+  display: grid;
+  align-items: center;
+  min-height: 56px;
+  padding: 0 1.125rem;
+  white-space: nowrap;
   border-color: color-mix(in srgb, var(--hv2-mineral) 34%, transparent);
   -webkit-backdrop-filter: var(--hv2-glass-blur);
   backdrop-filter: var(--hv2-glass-blur);
@@ -363,10 +322,6 @@ body:not(:has(> header)) .hv2-full {
   outline: 2px solid var(--color-copper);
   outline-offset: 2px;
 }
-/* The person or the building beside the title. */
-.hv2-glass-door > span:first-child > span > svg {
-  color: var(--hv2-mineral);
-}
 /* The arrow at the right. */
 .hv2-glass-door > span:first-child > svg {
   color: color-mix(in srgb, var(--hv2-mineral) 70%, transparent);
@@ -380,12 +335,7 @@ body:not(:has(> header)) .hv2-full {
   color: var(--hv2-mineral);
 }
 
-/*
- * The four steps (hero-film.tsx). A step that is done has a mineral ring and icon, and the rail drawn down from it is
- * mineral too. Only the step that is lit right now is copper, so the picture ends with copper on the last step alone.
- * A step still waiting is faint. On paper, where the picture sits on a phone, done is slate and now is the paper's
- * copper, which keep their contrast there.
- */
+/* The current step is copper. The paper band sets the colour of completed steps below. */
 .hv2-steps {
   --hv2-step-done: var(--color-slate);
   --hv2-step-done-edge: var(--color-slate);
@@ -393,14 +343,6 @@ body:not(:has(> header)) .hv2-full {
   --hv2-step-track: var(--color-line);
   --hv2-step-wait: var(--color-ink-3);
   --hv2-step-wait-edge: var(--color-line);
-}
-.hv2-glass .hv2-steps {
-  --hv2-step-done: var(--hv2-mineral);
-  --hv2-step-done-edge: color-mix(in srgb, var(--hv2-mineral) 78%, transparent);
-  --hv2-step-rail: color-mix(in srgb, var(--hv2-mineral) 78%, transparent);
-  --hv2-step-track: color-mix(in srgb, var(--hv2-mineral) 20%, transparent);
-  --hv2-step-wait: color-mix(in srgb, var(--hv2-mineral) 70%, transparent);
-  --hv2-step-wait-edge: color-mix(in srgb, var(--hv2-mineral) 34%, transparent);
 }
 .hv2-step-track {
   background: var(--hv2-step-track);
@@ -463,32 +405,88 @@ body:not(:has(> header)) .hv2-full {
     animation-duration: calc(var(--arrive-time, 640ms) * 1.25);
   }
 }
-/*
- * The top bar. It takes its tone from what is under it, which bands.tsx marks on <html>: over the film it is
- * smoked glass with light type, over a dark band it is that band's ground, and over paper it is the paper bar it
- * always was. This is keyed on the hero being on the page, so no other page's bar changes and top-bar.tsx is
- * untouched. If this ships, the bar should get a tone of its own instead.
- *
- * The ground and the type change in the same frame, with no fade: while one faded and the other had already
- * changed, the labels were light on paper or dark on film. bands.tsx makes the change as the next ground reaches
- * the foot of the bar, before it is under the words.
- */
-/* The bar's links and buttons fade their colours on hover (150ms). That fade would leave their labels behind the bar's ground. */
+/* At rest the film runs under the bar. Reserve the border's pixel so the first scroll can't move the row. */
+html:has(.hv2-full):not([data-bar]) body > header:not([data-scrolled]) {
+  border: none;
+  padding-bottom: 1px;
+  backdrop-filter: none;
+}
 html:has(.hv2-full) body > header :is(a, button) {
   transition: none;
 }
-/* Over the film the bar is the same smoked glass as the doors and the picture, with the same mineral hairline. Over a dark band it is the film's charcoal (next rule), so no navy strip sits across the page. */
-html:has(.hv2-full):not([data-bar="page"]) body > header {
-  color: var(--color-ink);
-  border-bottom-color: var(--color-hairline);
-  background-color: color-mix(in srgb, var(--hv2-smoke) 48%, transparent);
+html:has(.hv2-full):not([data-bar]) body > header {
+  --fill: var(--hv2-bar-fill, 0);
+  --bar-bg: rgb(19 24 32 / var(--fill));
+  --dark-ground: var(--hv2-smoke);
+  --dark-label: var(--color-paper);
+  --dark-role: var(--color-paper);
+  --signin-line: #ffffff73;
+  --bar-nav: rgb(19 24 32 / 50%);
+  --bar-signin: #13182045;
+  border-bottom-color: rgb(171 196 215 / calc(0.16 * var(--fill)));
+  background: var(--bar-bg);
+  backdrop-filter: blur(calc(12px * var(--fill)));
 }
-html:has(.hv2-full):not([data-bar="page"]):not([data-bar="night"]) body > header {
-  border-bottom-color: color-mix(in srgb, var(--hv2-mineral) 20%, transparent);
+html:has(.hv2-full):not([data-bar]) body > header a[href="/"] {
+  border-color: #ffffff73;
+  background: var(--bar-signin);
+  backdrop-filter: blur(8px);
 }
-/* Over a dark band a lit panel scrolls under the bar, so there it is nearly solid. */
-html:has(.hv2-full)[data-bar="night"] body > header {
-  background-color: color-mix(in srgb, var(--color-film) 88%, transparent);
+html:has(.hv2-full):not([data-bar]) body > header nav {
+  background: var(--bar-nav);
+  backdrop-filter: blur(8px);
+}
+html:has(.hv2-full):not([data-bar]) body > header nav a {
+  color: var(--color-paper);
+}
+html:has(.hv2-full):not([data-bar]) body > header nav a:hover {
+  text-decoration: underline;
+}
+
+/* As a band passes under the bar, mix the two grounds in sRGB. Make the middle opaque so
+ * the edge can't show through the letters. Keep one solid ink colour across the whole row. */
+html:has(.hv2-full) {
+  --bar-paper: var(--color-paper);
+  --bar-graphite: color-mix(in srgb, var(--color-night) 88%, transparent);
+  --paper-ink: var(--color-ink);
+  --paper-role: var(--color-ink-3);
+  --paper-nav: var(--color-sunken);
+  --paper-line: var(--color-hairline);
+}
+html:has(.hv2-full) body > header[data-crossing] {
+  --mix: calc(100% * var(--hv2-paper));
+  --middle: clamp(0%, min(var(--mix), 100% - var(--mix)) * 4, 100%);
+  --ground: color-mix(in srgb, var(--dark-ground, var(--color-night)), var(--bar-paper) var(--mix));
+  --surface: color-mix(in srgb, var(--bar-bg, var(--bar-graphite)), color-mix(in srgb, var(--bar-paper) 85%, transparent) var(--mix));
+  --bar-ink: color-mix(in srgb, var(--dark-label, var(--bar-paper)), white var(--middle));
+  --role-ink: color-mix(in srgb, var(--dark-role, #abc4d7), white var(--middle));
+  --support: rgb(0 0 0 / 9%);
+  background: color-mix(in srgb, var(--surface), var(--ground) var(--middle));
+  border-bottom-color: color-mix(in srgb, rgb(171 196 215 / 16%), var(--paper-line) var(--mix));
+}
+html:has(.hv2-full) body > header[data-dark-ink] {
+  --bar-ink: color-mix(in srgb, var(--paper-ink), black var(--middle));
+  --role-ink: color-mix(in srgb, var(--paper-role), black var(--middle));
+  --support: rgb(255 255 255 / 13%);
+}
+html:has(.hv2-full) body > header[data-crossing] a,
+html:has(.hv2-full) body > header[data-crossing] a[href="/demo"] > span {
+  color: var(--bar-ink);
+}
+html:has(.hv2-full) body > header[data-crossing] nav {
+  --chip: color-mix(in srgb, var(--bar-nav, rgb(171 196 215 / 9%)), var(--paper-nav) var(--mix));
+  background: color-mix(in srgb, var(--chip), var(--support) var(--middle));
+}
+html:has(.hv2-full) body > header[data-crossing] nav a {
+  color: var(--role-ink);
+}
+html:has(.hv2-full) body > header[data-crossing] nav a:hover {
+  text-decoration: underline;
+}
+html:has(.hv2-full) body > header[data-crossing] a[href="/"] {
+  --button: color-mix(in srgb, var(--bar-signin, transparent), transparent var(--mix));
+  background: color-mix(in srgb, var(--button), var(--support) var(--middle));
+  border-color: color-mix(in srgb, var(--signin-line, rgb(171 196 215 / 30%)), #a3b3c0 var(--mix));
 }
 
 /* ==========================================================================================================
@@ -518,26 +516,27 @@ html:has(.hv2-full)[data-bar="night"] body > header {
 .hv2-band:last-of-type {
   padding-bottom: calc(var(--hv2-band-pad) * 0.6);
 }
+.hv2-full + .hv2-band {
+  margin-top: 0;
+  border-radius: 0;
+  padding-top: clamp(2rem, 6vw, 6rem);
+}
 /* Phones keep the campus shot above the headline. Both the still and the moving shot use the same crop. */
 @media (max-width: 639px) {
   .hv2-full {
     --hv2-bar: 68px;
-    --hv2-glass-blur: blur(9px);
-    --hv2-glass-shadow: 0 0 0 1px #1113;
+  }
+  .hv2-full-copy {
+    max-width: none;
   }
   .hv2-full-column {
-    min-height: 100svh;
     padding-top: max(14rem, 43svh);
     padding-bottom: max(22px, env(safe-area-inset-bottom));
   }
   .hv2-headline {
     font-size: clamp(2.25rem, min(12vw, 6svh), 3.375rem);
-    line-height: 1.01;
-    letter-spacing: -0.033em;
-    color: white;
-    text-shadow: 0 2px 18px #000a;
   }
-  .hv2-film-back {
+  .hv2-film.hv2-film-back {
     background-color: #0c151d;
     --hv2-film-shade: linear-gradient(to bottom, rgb(9 13 16 / 12%), transparent 26%, rgb(8 16 22 / 23%) 40%, rgb(9 15 21 / 84%) 65%, #0c151d);
   }
@@ -546,21 +545,9 @@ html:has(.hv2-full)[data-bar="night"] body > header {
     mask-image: linear-gradient(black 78%, transparent);
   }
   .hv2-film-back .hv2-film-shot {
-    /* Override the inline framing for the wide, multi-shot edit. */
     object-position: 78% center !important;
   }
-  .hv2-film-back[data-graded="true"] .hv2-film-shot {
-    filter: contrast(1.05) saturate(0.93);
-  }
-  .hv2-film-back .hv2-film-lift,
-  .hv2-film-back .hv2-film-grain,
-  .hv2-glass-door > span:nth-child(2),
-  .hv2-glass-door > span:first-child > span > svg {
-    display: none;
-  }
   .hv2-glass-door {
-    display: grid;
-    align-items: center;
     min-height: 51px;
     padding: 0 clamp(8px, 50vw - 172px, 13px);
     border-color: #aec5d272;
@@ -571,23 +558,16 @@ html:has(.hv2-full)[data-bar="night"] body > header {
     color: var(--hv2-mineral);
   }
   .hv2-full + .hv2-band {
-    margin-top: 0;
     padding-top: 0;
-    border-radius: 0;
   }
   html:has(.hv2-full):not([data-bar]) body > header {
-    background-color: rgb(19 24 32 / 84%);
+    --bar-bg: rgb(19 24 32 / calc(0.84 * var(--fill)));
   }
-  html:has(.hv2-full):not([data-bar]):not([data-film-scrolled]) body > header {
-    border: none;
-    padding-bottom: 1px;
-    background: linear-gradient(to bottom, rgb(8 15 21 / 61%), transparent);
-    backdrop-filter: none;
-  }
-  html:has(.hv2-full):not([data-bar]) body > header a[href="/"] {
-    border-color: #ffffff73;
-    background: #13182045;
-    backdrop-filter: blur(8px);
+  html:has(.hv2-full):not([data-bar]) body > header:not([data-crossing]) {
+    border-bottom-color: rgb(169 192 212 / calc(0.2 * var(--fill)));
+    background: linear-gradient(to bottom, rgb(8 15 21 / calc(0.61 * (1 - var(--fill)))), transparent), var(--bar-bg);
+    background-repeat: no-repeat;
+    background-origin: border-box;
   }
 }
 @media (max-width: 359px) {
@@ -612,7 +592,7 @@ html:has(.hv2-full)[data-bar="night"] body > header {
   .hv2-film-back .hv2-film-reel {
     bottom: 24%;
   }
-  .hv2-full-two p {
+  .hv2-full-copy p {
     font-size: 0.9375rem;
   }
 }
@@ -961,7 +941,7 @@ html:has(.hv2-page)[data-bar="page"] body > header {
 .hv2-page #how > div > div > p.rounded-full > svg {
   color: var(--hv2-link);
 }
-/* The picture of the four steps on paper, where a phone shows it: done is mineral, and only the lit step is copper. */
+/* The four steps on paper. Done is mineral and only the active step is copper. */
 .hv2-band .hv2-steps {
   --hv2-step-done: var(--hv2-link);
   --hv2-step-done-edge: var(--hv2-link);
@@ -972,8 +952,8 @@ html:has(.hv2-page)[data-bar="page"] body > header {
 .hv2-page > .hv2-band-night {
   background: var(--hv2-graphite);
 }
-html:has(.hv2-full)[data-bar="night"] body > header {
-  background-color: color-mix(in srgb, var(--hv2-graphite) 88%, transparent);
+html:has(.hv2-full)[data-bar="night"] body > header:not([data-crossing]) {
+  background-color: var(--bar-graphite);
 }
 /* Past the film the page's own ground is graphite too, so nothing warm shows under the last band. Over the film it stays the film's charcoal. */
 html:has(.hv2-page)[data-bar] body {

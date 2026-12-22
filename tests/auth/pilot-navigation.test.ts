@@ -114,7 +114,7 @@ describe("public entry points", () => {
     for (const href of ["/login/students", "/login/startups", "/login/ocs", "/privacy", "/demo"]) {
       expect(home).toContain(`href="${href}"`);
     }
-    for (const href of ["/demo/student?tab=setup", "/demo/student?tab=work", "/demo/startup?tab=setup", "/demo/startup?tab=role", "/demo/ocs"]) {
+    for (const href of ["/demo/student?tab=setup", "/demo/student?tab=work", "/demo/startup?tab=setup", "/demo/startup?tab=role"]) {
       for (const page of [home, film, closing]) expect(page).toContain(`href="${href}"`);
     }
     for (const page of [home, film, closing]) {
@@ -125,13 +125,18 @@ describe("public entry points", () => {
     }
     expect(film).toContain("Student setup");
     expect(film).toContain("Startup setup");
-    expect(film).toContain('href="#how"');
-    expect(film).toContain('href="#runs"');
+    for (const page of [home, closing]) expect(page).toContain('href="/demo/ocs"');
+    expect(film).toContain("Maya’s profile");
+    expect(film).toContain("Sample shortlist");
   });
 
-  it("keeps all three secondary links beside the walkthrough on phones", () => {
+  it("keeps the four steps and secondary links together below the film", () => {
+    const film = renderToStaticMarkup(createElement(HeroFilm, { film: { poster: null, dissolve: 0, shots: [] }, paused: true }));
     const picture = renderToStaticMarkup(createElement(HeroPicture));
-    for (const href of ["#how", "/demo/ocs", "#runs"]) expect(picture).toContain(`href="${href}"`);
+    for (const marker of ['aria-label="How Patron works"', 'href="#how"', 'href="/demo/ocs"', 'href="#runs"']) {
+      expect(picture).toContain(marker);
+      expect(film).not.toContain(marker);
+    }
   });
 
   it.each(["student", "startup", "ocs"])("links from the %s demo to the other roles, demo home and sign-in", (role) => {
