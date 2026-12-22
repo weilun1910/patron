@@ -46,7 +46,7 @@ export function checkStartup(form: StartupForm): { problems: StartupProblems; de
   if (form.oneLiner.trim().length < 8) problems.oneLiner = "Say what you do in a few words.";
   if (headcount !== null && (!Number.isInteger(headcount) || headcount < 1 || headcount > 100000)) problems.headcount = "Use a whole number, like 12.";
   if (!form.industry.trim()) problems.industry = "Add an industry, like fintech or dev tools.";
-  if (!form.stage) problems.stage = "Choose your company's stage.";
+  if (!form.stage) problems.stage = "Choose your company’s stage.";
   if (Object.keys(problems).length || !form.stage) return { problems, details: null };
   return { problems, details: { name: form.name.trim(), website, oneLiner: form.oneLiner.trim(), stage: form.stage, headcount, industry: form.industry.trim() } };
 }

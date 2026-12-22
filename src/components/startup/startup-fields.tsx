@@ -51,7 +51,7 @@ export function StartupFields({ value, problems: found, onChange, domain, autoFo
               aria-pressed={value.stage === stage}
               data-invalid={(i === 0 && !!problems.stage) || undefined}
               onClick={() => onChange({ stage })}
-              className={cx("h-9 rounded-full border px-3.5 text-small font-medium transition-colors", value.stage === stage ? "border-ink bg-ink text-on-ink" : "border-line bg-raised text-ink hover:border-ink-3")}
+              className={cx("h-9 max-sm:h-11 rounded-full border px-3.5 text-small font-medium transition-colors", value.stage === stage ? "border-ink bg-ink text-on-ink" : "border-line bg-raised text-ink hover:border-ink-3")}
             >
               {label}
             </button>

@@ -38,9 +38,9 @@ export function StartupHome({ startup, rows, mine, roleHref, postHref, detailsHr
           {
             label: "Website",
             value: (
-              <a href={startup.website!} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-line bg-raised px-3 py-1.5 text-small font-medium text-ink hover:border-ink-3">
-                {website}
-                <IconArrowUpRight className="size-3 text-ink-3" />
+              <a href={startup.website!} target="_blank" rel="noreferrer" className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-line bg-raised px-3 py-1.5 text-small font-medium text-ink hover:border-ink-3">
+                <span className="min-w-0 truncate">{website}</span>
+                <IconArrowUpRight className="size-3 shrink-0 text-ink-3" />
               </a>
             ),
           },
@@ -68,7 +68,7 @@ export function StartupHome({ startup, rows, mine, roleHref, postHref, detailsHr
             <CopyNote startupId={startup.id} name={startup.name} mine={mine} />
           </div>
         ) : null}
-        <div className="mx-auto grid max-w-4xl gap-5">
+        <div className="mx-auto grid max-w-4xl grid-cols-[minmax(0,1fr)] gap-5">
           {startup.verified ? null : <VerifyCard startupId={startup.id} name={startup.name} domain={startup.domain} />}
           <Panel
             as="h1"
@@ -109,14 +109,14 @@ export function StartupHome({ startup, rows, mine, roleHref, postHref, detailsHr
             <summary className="cursor-pointer px-5 py-4 font-semibold text-ink sm:px-6">Startup details</summary>
             <div className="border-t border-hairline px-5 pb-5 pt-4 sm:px-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <p className="text-ink-2">{startup.oneLiner}</p>
+                <p className="min-w-0 wrap-anywhere text-ink-2">{startup.oneLiner}</p>
                 {startup.isSample ? detailsHref && <LinkButton size="sm" href={detailsHref}>Edit details</LinkButton> : <EditStartup startupId={startup.id} name={startup.name} oneLiner={startup.oneLiner} stage={startup.stage} />}
               </div>
               <dl className="mt-3 divide-y divide-hairline">
                 {facts.map((f) => (
                   <div key={f.label} className="flex min-h-10 items-center justify-between gap-4 py-2 text-small">
                     <dt className="shrink-0 text-ink-3">{f.label}</dt>
-                    <dd className="min-w-0 text-right font-medium text-ink">{f.value}</dd>
+                    <dd className="min-w-0 wrap-anywhere text-right font-medium text-ink">{f.value}</dd>
                   </div>
                 ))}
               </dl>

@@ -99,7 +99,7 @@ export function WorkspaceOpening({ back, mobile, mark, title, tag, lead, nav }: 
           {mark}
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-3">
-              <p className="font-serif text-statement">{title}</p>
+              <p className="min-w-0 wrap-anywhere font-serif text-statement">{title}</p>
               {tag}
             </div>
             {lead && <p className="text-small text-ink-2">{lead}</p>}

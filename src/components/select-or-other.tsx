@@ -9,7 +9,9 @@ const OTHER = "__other";
 
 export function SelectOrOther({ id, options, empty, value, onChange, maxLength, placeholder }: { id: string; options: string[]; empty: string; value: string; onChange: (value: string) => void; maxLength: number; placeholder?: string }) {
   const picked = value ? findOption(options, value) : undefined;
-  const [other, setOther] = useState(!!value && picked === undefined);
+  const [chosen, setOther] = useState(false);
+  // Any other text belongs in the box, wherever it came from. `chosen` is for the moment before anything is typed.
+  const other = value ? picked === undefined : chosen;
   return (
     <>
       <select

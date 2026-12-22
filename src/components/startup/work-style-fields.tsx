@@ -41,7 +41,7 @@ export function WorkStyleFields({ value, onChange }: { value: WorkStyle; onChang
                         aria-pressed={pick?.id === id}
                         disabled={!pick && full}
                         onClick={() => answer(t, pick?.id === id ? "" : id)}
-                        className={cx("h-8 rounded-full border px-3.5 text-small font-medium transition-colors disabled:opacity-40", pick?.id === id ? "border-ink bg-ink text-on-ink" : "border-line bg-raised text-ink hover:border-ink-3")}
+                        className={cx("h-8 max-sm:h-11 rounded-full border px-3.5 text-small font-medium transition-colors disabled:opacity-40", pick?.id === id ? "border-ink bg-ink text-on-ink" : "border-line bg-raised text-ink hover:border-ink-3")}
                       >
                         {PRACTICE_SHORT[id]}
                       </button>
@@ -75,17 +75,18 @@ export function WorkStyleFields({ value, onChange }: { value: WorkStyle; onChang
 
 /** Under a picked answer: whether it's only intended, and a follow-up question that opens a box when it's pressed. */
 function PickDetails({ pick, onChange }: { pick: Answer; onChange: (patch: Partial<Answer>) => void }) {
-  const [open, setOpen] = useState(!!pick.example);
+  const [asked, setOpen] = useState(!!pick.example);
+  const open = asked || !!pick.example;
   const now = pick.status === "now";
   return (
     <div className="mt-2">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-label text-ink-2">
-        <label className="inline-flex items-center gap-1.5">
+        <label className="inline-flex items-center gap-1.5 max-sm:min-h-11">
           <input type="checkbox" checked={!now} onChange={(event) => onChange({ status: event.target.checked ? "intended" : "now" })} />
           Intended
         </label>
         {now && !open ? (
-          <button type="button" className="text-left underline decoration-line underline-offset-2 hover:text-ink" onClick={() => setOpen(true)}>
+          <button type="button" className="text-left underline decoration-line underline-offset-2 hover:text-ink max-sm:min-h-11" onClick={() => setOpen(true)}>
             {topicOf(pick.id).ask}
           </button>
         ) : null}
@@ -93,7 +94,7 @@ function PickDetails({ pick, onChange }: { pick: Answer; onChange: (patch: Parti
       {now && open ? (
         <div className="mt-2">
           <Field label={topicOf(pick.id).ask}>
-            <TextArea value={pick.example} maxLength={EXAMPLE_MAX} onChange={(event) => onChange({ example: event.target.value })} />
+            <TextArea autoFocus={!pick.example} value={pick.example} maxLength={EXAMPLE_MAX} onChange={(event) => onChange({ example: event.target.value })} />
           </Field>
         </div>
       ) : null}

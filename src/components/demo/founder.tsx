@@ -198,8 +198,8 @@ export function SamplePosting({ company, read = false }: { company: DemoCompany;
   const [heading, about] = postIntro(company);
   return (
     <div className="text-small leading-relaxed text-ink-2">
-      <p className="font-semibold text-ink">{heading}</p>
-      <p className="mt-1">{about}</p>
+      <p className="wrap-anywhere font-semibold text-ink">{heading}</p>
+      <p className="mt-1 wrap-anywhere">{about}</p>
       <ul className="mt-2.5 space-y-1.5">
         {POST_LINES.map((line) => (
           <li key={line.text} className="flex gap-2">

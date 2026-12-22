@@ -28,7 +28,7 @@ export function WorkStylePanel({ startupId, saved, canEdit }: { startupId: strin
           {saved.notFor ? (
             <div className={saved.practices.length ? "mt-4 border-t border-hairline pt-3" : undefined}>
               <p className="text-label text-ink-3">What isn’t for everyone</p>
-              <p className="mt-1 text-small text-ink">{saved.notFor}</p>
+              <p className="mt-1 wrap-anywhere text-small text-ink">{saved.notFor}</p>
             </div>
           ) : null}
         </>

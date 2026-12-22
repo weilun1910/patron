@@ -14,7 +14,7 @@ export function PracticeList({ practices }: { practices: WorkStyle["practices"] 
               {p.status === "intended" ? <span className="font-normal text-ink-3"> (intended)</span> : null}
             </dd>
           </div>
-          {p.example ? <p className="mt-0.5 text-label text-ink-2">{p.example}</p> : null}
+          {p.example ? <p className="mt-0.5 wrap-anywhere text-label text-ink-2">{p.example}</p> : null}
         </div>
       ))}
     </dl>

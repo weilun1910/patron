@@ -275,10 +275,10 @@ function Request({ state, role, status, published, visible, act }: { state: Demo
   return (
     <Raised as="article" className="p-4 sm:p-6">
       <h2 className="break-words text-heading font-semibold leading-snug text-ink">{role.title} at {company.name}</h2>
-      <p className="mt-1 text-small text-ink-2">{[roleTypeWord(role.roleType), isSampleRole(role) ? ROLE.location : null, stageWord(company.stage), peopleWord(company), company.industry].filter(Boolean).join(", ")}</p>
-      <p className="mt-1 text-small text-ink-2">{companyNote(company)}</p>
+      <p className="mt-1 wrap-anywhere text-small text-ink-2">{[roleTypeWord(role.roleType), isSampleRole(role) ? ROLE.location : null, stageWord(company.stage), peopleWord(company), company.industry].filter(Boolean).join(", ")}</p>
+      <p className="mt-1 wrap-anywhere text-small text-ink-2">{companyNote(company)}</p>
       {company.website && (
-        <p className="mt-1 break-words text-small">
+        <p className="mt-1 wrap-anywhere text-small">
           <a href={company.website} target="_blank" rel="noreferrer" className="font-medium text-ember underline underline-offset-2 hover:text-ember-ink">{siteName(company.website)}</a>
         </p>
       )}
@@ -402,7 +402,7 @@ function CompanyComparison({ state, role }: { state: DemoState; role: PostedRole
         <summary className="min-h-11 cursor-pointer py-3 font-medium text-ink">What the team says about working here</summary>
         <div className="mt-2 space-y-2">
           {card.practices.length > 0 && <PracticeList practices={card.practices} />}
-          {card.notFor && <p className="text-ink-2">{card.notFor}</p>}
+          {card.notFor && <p className="wrap-anywhere text-ink-2">{card.notFor}</p>}
           {card.unknown.length > 0 && <p className="text-ink-2">Ask about {card.unknown.join(", ")}.</p>}
           <TextLink href={demoHref("student", "preferences", "maya")}>Change your preferences</TextLink>
         </div>

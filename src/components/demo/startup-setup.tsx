@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { companyCard } from "@/core/company-card";
 import { BLANK_STARTUP, checkStartup, type StartupForm, type StartupProblems } from "@/core/startup-form";
+import { PRACTICE_MAX } from "@/core/practices";
 import type { WorkStyle } from "@/core/types";
 import { StartupLogo } from "../faces";
 import { Head, Panel } from "../kit/tool";
@@ -37,7 +38,7 @@ type Draft = Partial<Pick<PostedRole, "roleType" | "edits" | "activities">>;
 const STEPS = [
   { id: "startup", label: "Your startup", short: "Startup", title: "Tell students who you are" },
   { id: "style", label: "What it’s like here", short: "Team", title: "What it’s like here" },
-  { id: "posting", label: "The role", short: "Role", title: "Post your first role" },
+  { id: "posting", label: "The role", short: "Role", title: "Set up the role" },
   { id: "review", label: "Requirements", short: "Review", title: "Check the requirements" },
 ] as const;
 type StepId = (typeof STEPS)[number]["id"];
@@ -152,7 +153,7 @@ export function StartupSetup({ state, person, act, search }: Props) {
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
           <Panel
             title="Your startup"
-            hint={sample ? "We filled this in for a made-up clinic software company that’s also called Patron. You can change it or use your own startup." : "Your answers stay in this browser."}
+            hint={sample ? "We filled this in for a made-up clinic software company that’s also called Patron. Change any of it, or press Use my startup to start blank." : "Your answers stay in this browser."}
             aside={sample
               ? <Button size="sm" className="max-sm:min-h-11" onClick={() => startOver(true)}>Use my startup</Button>
               : <Button size="sm" className="max-sm:min-h-11" onClick={() => startOver(false)}>Use the sample</Button>}
@@ -183,12 +184,13 @@ export function StartupSetup({ state, person, act, search }: Props) {
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
           <Panel
             title="Your team"
-            hint={style.practices.length === 3 ? "You’ve picked three. Clear one to answer a different question." : "Patron leaves you out when a student has ruled out something you do now."}
+            hint="Patron leaves you out when a student has ruled out something you do now."
             aside={empty
               ? <Button size="sm" className="max-sm:min-h-11" onClick={() => { answer(SAMPLE_COMPANY.workStyle); setFill((n) => n + 1); }}>Use the sample</Button>
               : <Button size="sm" className="max-sm:min-h-11" onClick={() => { answer(NO_STYLE); setFill((n) => n + 1); }}>Clear answers</Button>}
           >
             <form className="space-y-6" onSubmit={(event) => { event.preventDefault(); go("posting"); }}>
+              <p role="status" className={style.practices.length === PRACTICE_MAX ? "text-small font-medium text-ink" : "sr-only"}>{style.practices.length === PRACTICE_MAX && "You’ve picked three. Clear one to answer a different question."}</p>
               <WorkStyleFields key={fill} value={style} onChange={answer} />
               <div className="flex flex-wrap gap-2">
                 <Button className="min-h-11" onClick={() => go("startup")}>Back</Button>
@@ -241,7 +243,12 @@ export function StartupSetup({ state, person, act, search }: Props) {
 
   return (
     <>
-      <Head title={heading} tag={<SampleTag />} aside={<Button className="max-sm:min-h-11" variant="primary" onClick={() => go("review")}>Read the posting</Button>} />
+      <Head title={heading} tag={<SampleTag />} aside={
+        <div className="hidden items-center gap-2 lg:flex">
+          <Button variant="quiet" onClick={() => go("style")}>Back</Button>
+          <Button variant="primary" onClick={() => go("review")}>Read the posting</Button>
+        </div>
+      } />
       {steps}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
         <Panel title="The role">
@@ -255,9 +262,9 @@ export function StartupSetup({ state, person, act, search }: Props) {
           <p className="mt-4 border-t border-hairline pt-3 text-small text-ink-3">
             The demo reads this same clinic post for every startup. You can also <TextLink href={demoHref("startup", "post", person)} onClick={() => act((s) => applyDraft(s, { ...(draft.roleType && { roleType: draft.roleType }), ...(draft.activities && { activities: draft.activities }) }))}>write your own post</TextLink> and set its requirements yourself.
           </p>
-          <div className="mt-4 flex flex-wrap gap-2">
+          <div className="mt-4 flex flex-wrap gap-2 lg:hidden">
             <Button className="min-h-11" onClick={() => go("style")}>Back</Button>
-            <Button className="min-h-11 lg:hidden" variant="primary" onClick={() => go("review")}>Read the posting</Button>
+            <Button className="min-h-11" variant="primary" onClick={() => go("review")}>Read the posting</Button>
           </div>
         </Panel>
       </div>
@@ -300,12 +307,12 @@ function StudentsSee({ form, style, practices }: { form: StartupForm; style: Wor
       <div className="flex items-start gap-3">
         <StartupLogo name={form.name.trim() || "?"} size={40} />
         <div className="min-w-0">
-          <p className="break-words text-heading font-semibold leading-snug text-ink">{form.name.trim() || "Your company"}</p>
-          {facts && <p className="mt-0.5 break-words text-small text-ink-2">{facts}</p>}
+          <p className="wrap-anywhere text-heading font-semibold leading-snug text-ink">{form.name.trim() || "Your company"}</p>
+          {facts && <p className="mt-0.5 wrap-anywhere text-small text-ink-2">{facts}</p>}
         </div>
       </div>
-      <p className="mt-3 break-words text-body text-ink">{form.oneLiner.trim() || <span className="text-ink-3">Your one line goes here.</span>}</p>
-      {details?.website && <p className="mt-1 break-words text-small text-ink-2">{siteName(details.website)}</p>}
+      <p className="mt-3 wrap-anywhere text-body text-ink">{form.oneLiner.trim() || <span className="text-ink-3">Your one line goes here.</span>}</p>
+      {details?.website && <p className="mt-1 wrap-anywhere text-small text-ink-2">{siteName(details.website)}</p>}
       {practices && (
         <div className="mt-4 space-y-3 border-t border-hairline pt-4 text-small">
           <h3 className="font-semibold text-ink">What the team says about working here</h3>
@@ -314,7 +321,7 @@ function StudentsSee({ form, style, practices }: { form: StartupForm; style: Wor
           {card.notFor && (
             <div>
               <p className="text-label text-ink-3">What isn’t for everyone</p>
-              <p className="mt-1 break-words text-ink">{card.notFor}</p>
+              <p className="mt-1 wrap-anywhere text-ink">{card.notFor}</p>
             </div>
           )}
         </div>

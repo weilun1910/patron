@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { DEMO_PEOPLE, type DemoPerson } from "./demo/graph";
 import { studentEntry } from "./demo/links";
+import { isSampleCompany } from "./demo/company";
 import { waitingOnMaya, type DemoState } from "./demo/state";
 import { useDemoState } from "./demo/store";
 import { MotionConfig } from "motion/react";
@@ -51,11 +52,11 @@ export function DemoViewer({ role, person, state, mobile = false }: { role: "stu
   if (role === "startup") {
     return (
       <div className="flex items-center gap-2 text-ink">
-        {!mobile && <span className="hidden text-small text-ink-3 lg:inline">Sample startup</span>}
+        {!mobile && <span className="hidden text-small text-ink-3 lg:inline">{isSampleCompany(state.company) ? "Sample startup" : "Your startup"}</span>}
         <StartupLogo name={state.company.name} size={mobile ? 40 : 20} />
-        <div>
-          <p className={mobile ? "font-serif text-statement" : "text-small font-medium"}>{state.company.name}</p>
-          {mobile && <p className="text-label text-ink-2 min-[360px]:text-small">{state.company.industry}</p>}
+        <div className="min-w-0">
+          <p className={mobile ? "wrap-anywhere font-serif text-statement" : "max-w-[180px] truncate text-small font-medium"}>{state.company.name}</p>
+          {mobile && <p className="wrap-anywhere text-label text-ink-2 min-[360px]:text-small">{state.company.industry}</p>}
         </div>
       </div>
     );
