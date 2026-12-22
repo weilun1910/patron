@@ -184,14 +184,32 @@ export function Reset({ onClick, label }: { onClick: () => void; label: string }
 /** Keep each shortcut directly below the corresponding setup, including on a phone. */
 export function DemoDoors({ film = false }: { film?: boolean }) {
   const choices = [
-    { setup: demoEntry.studentSetup, title: "Try student setup", icon: IconPerson, line: "Choose which of Maya’s projects to share and build her profile.", sample: demoEntry.work, label: "Open Maya’s sample profile", short: "Maya’s profile" },
-    { setup: demoEntry.startupSetup, title: "Try startup setup", icon: IconBuilding, line: "Review a job post and decide what students need to show to make the shortlist.", sample: demoEntry.shortlist, label: "Open the sample shortlist", short: "Sample shortlist" },
+    {
+      setup: demoEntry.studentSetup,
+      title: "Try student setup",
+      mobileTitle: "Student setup",
+      icon: IconPerson,
+      line: "Choose which of Maya’s projects to share and build her profile.",
+      sample: demoEntry.work,
+      label: "Open Maya’s sample profile",
+      short: "Maya’s profile",
+    },
+    {
+      setup: demoEntry.startupSetup,
+      title: "Try startup setup",
+      mobileTitle: "Startup setup",
+      icon: IconBuilding,
+      line: "Review a job post and decide what students need to show to make the shortlist.",
+      sample: demoEntry.shortlist,
+      label: "Open the sample shortlist",
+      short: "Sample shortlist",
+    },
   ];
   return (
     <nav aria-label="Try the demo without an account" className={cx("grid gap-2.5 sm:grid-cols-2 sm:gap-3", film && "grid-cols-2")}>
-      {choices.map(({ setup, title, icon, line, sample, label, short }) => (
+      {choices.map(({ setup, title, mobileTitle, icon, line, sample, label, short }) => (
         <div key={setup} className="grid grid-rows-[1fr_auto] gap-1">
-          <Door href={setup} title={title} icon={icon} line={line} className={film ? "hv2-glass-door" : undefined} />
+          <Door href={setup} title={title} mobileTitle={film ? mobileTitle : undefined} icon={icon} line={line} className={film ? "hv2-glass-door" : undefined} />
           <Link
             href={sample}
             aria-label={label}
@@ -207,13 +225,18 @@ export function DemoDoors({ film = false }: { film?: boolean }) {
 }
 
 /** A way into one side of the app. */
-export function Door({ href, title, line, icon: Icon, className }: { href: string; title: string; line: string; icon?: IconComponent; className?: string }) {
+export function Door({ href, title, mobileTitle, line, icon: Icon, className }: { href: string; title: string; mobileTitle?: string; line: string; icon?: IconComponent; className?: string }) {
   return (
     <Link href={href} className={cx("group block rounded-card border border-line bg-raised p-4 transition-colors hover:border-ember", className)}>
       <span className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-2 font-semibold text-ink">
           {Icon ? <Icon className="size-4 shrink-0 text-ink-2" /> : null}
-          {title}
+          {mobileTitle ? (
+            <>
+              <span className="max-sm:sr-only">{title}</span>
+              <span aria-hidden className="whitespace-nowrap sm:hidden">{mobileTitle}</span>
+            </>
+          ) : title}
         </span>
         <IconArrowRight className="size-4 text-ink-3 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-ember" />
       </span>

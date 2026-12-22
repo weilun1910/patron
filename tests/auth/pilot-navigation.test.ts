@@ -123,6 +123,8 @@ describe("public entry points", () => {
       expect(page).toContain("Open Maya’s sample profile");
       expect(page).toContain("Open the sample shortlist");
     }
+    expect(film).toContain("Student setup");
+    expect(film).toContain("Startup setup");
     expect(film).toContain('href="#how"');
     expect(film).toContain('href="#runs"');
   });
