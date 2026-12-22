@@ -13,7 +13,8 @@ import { type FlowModel, WORK_WORD } from "./profile-model";
 const PIN_MAX = 3;
 
 export function ProfileExplorer({
-  model, hidden, unavailableWork, sourcePermissionNote, readOnly, live, building, showGraph = false, onOpen, onToggleWork, onToggleSource,
+  model, hidden, unavailableWork, sourcePermissionNote, readOnly, live, building, showGraph = false, defaultExpanded = false,
+  onOpen, onToggleWork, onToggleSource,
   sourcesFooter, sourceExtra, waitingCheck, emptyWork, pinned, onPinWork,
 }: {
   model: FlowModel;
@@ -24,6 +25,8 @@ export function ProfileExplorer({
   live?: Map<string, LiveSource> | null;
   building?: boolean;
   showGraph?: boolean;
+  /** Follow this default until the visitor chooses a view. */
+  defaultExpanded?: boolean;
   onOpen: (target: FlowTarget) => void;
   onToggleWork?: (id: string, visible: boolean) => void;
   onToggleSource?: (id: string, allowed: boolean) => void;
@@ -36,7 +39,7 @@ export function ProfileExplorer({
   onPinWork?: (id: string, pinned: boolean) => void;
 }) {
   const pinFull = (pinned?.size ?? 0) >= PIN_MAX;
-  const [expanded, setExpanded] = useState(false);
+  const [expanded = defaultExpanded, setExpanded] = useState<boolean>();
   const graph = expanded || showGraph;
   const listClass = readOnly
     ? "mt-2 divide-y divide-hairline border-t border-hairline"

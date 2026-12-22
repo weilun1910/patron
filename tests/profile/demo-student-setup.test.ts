@@ -12,8 +12,7 @@ const push = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("next/link", () => ({ default: ({ children }: { children: ReactNode }) => children }));
 vi.mock("@/app/actions", () => ({}));
-// The graph's measurements and the animated drawer need a browser.
-vi.mock("@/components/student/profile-flow", () => ({ ProfileFlow: () => null }));
+// The animated drawer needs a browser.
 vi.mock("@/components/ui-client", async (orig) => ({
   ...await orig<typeof import("@/components/ui-client")>(),
   Drawer: ({ open, children, onClose }: { open: boolean; children: ReactNode; onClose: () => void }) =>
@@ -55,15 +54,22 @@ describe("Maya’s browser rehearsal", () => {
   let host: HTMLElement;
   let root: Root;
   let saved: DemoState;
-  let reduced = false;
+  let reduced: boolean;
+  let desktop: boolean;
   const save = vi.fn((change: (state: DemoState) => DemoState) => (saved = change(saved)));
   const button = (label: string) => [...host.querySelectorAll("button")].find((b) => b.textContent.trim() === label);
   const click = async (label: string) => act(() => button(label)!.click());
 
   beforeEach(() => {
     vi.clearAllMocks();
+    reduced = false;
+    desktop = false;
     const { window, document } = parseHTML("<html><body><main></main></body></html>");
-    window.matchMedia = () => ({ matches: reduced, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList;
+    window.matchMedia = (query) => ({
+      matches: query === "(min-width: 64rem)" ? desktop : query === "(prefers-reduced-motion: reduce)" && reduced,
+      addEventListener() {}, removeEventListener() {},
+    }) as unknown as MediaQueryList;
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
     vi.stubGlobal("window", window);
     vi.stubGlobal("document", document);
     vi.stubGlobal("Element", window.Element);
@@ -76,7 +82,40 @@ describe("Maya’s browser rehearsal", () => {
   });
   afterEach(async () => {
     await act(() => root.unmount());
+    vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it.each([false, true])("keeps the desktop graph editable after reading, replay and skip with reduced motion %s", async (reduce) => {
+    vi.useFakeTimers();
+    reduced = reduce;
+    desktop = true;
+    await act(() => root.render(createElement(StudentSetup, { state: saved, act: save })));
+    await click("Continue to linking your work");
+    for (let i = 0; i < MAYA_ITEMS.length; i++) await click("Add");
+    await click("Read my work");
+    if (!reduce) {
+      for (let i = 0; i < MAYA_ITEMS.length; i++) await act(() => { vi.advanceTimersByTime(3200); });
+    }
+    expect(host.textContent).toContain("What it shows");
+    expect(button("Show simple view")?.getAttribute("aria-expanded")).toBe("true");
+    const work = host.querySelector<HTMLElement>('[aria-label^="Used for matching"]')!;
+    await act(() => work.closest<HTMLElement>('[role="button"]')!.click());
+    expect(host.querySelector("aside")?.textContent).toContain(EVIDENCE[0].quote);
+    await click("Close");
+    await act(() => work.click());
+    expect(work.getAttribute("aria-checked")).toBe("false");
+    await click("Show simple view");
+    expect(host.textContent).not.toContain("What it shows");
+    expect(host.textContent).toContain("Excluded from matching");
+    await click("Replay build");
+    await click("Skip to profile");
+    expect(host.textContent).toContain("What it shows");
+    expect(host.querySelector('[aria-label^="Hidden from matching"]')).toBeTruthy();
+    const source = host.querySelector<HTMLElement>('[aria-label^="Patron may read"]')!;
+    await act(() => source.click());
+    expect(source.getAttribute("aria-checked")).toBe("false");
+    expect(save).not.toHaveBeenCalled();
   });
 
   it("starts empty, adds each item in order and shares one permission across the two pages", async () => {
@@ -130,6 +169,9 @@ describe("Maya’s browser rehearsal", () => {
     expect(host.querySelector("aside")?.textContent).toContain(EVIDENCE[0].quote);
     await click("Close");
     await click("Skip to profile");
+    expect(host.textContent).not.toContain("What it shows");
+    await click("See how it works");
+    expect(host.textContent).toContain("What it shows");
     expect(save).not.toHaveBeenCalled();
     expect(saved.published.maya).toBe(false);
     await click("Publish to startups");

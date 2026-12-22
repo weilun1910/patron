@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { useMediaQuery } from "../home/motion";
 import { Raised } from "../kit";
 import { Head } from "../kit/tool";
 import { useReduce } from "../live/use-reduce";
@@ -26,6 +27,7 @@ interface BuildProps {
 export function StudentBuild({ state, back, publish, changeWork, changeSource }: BuildProps) {
   const router = useRouter();
   const reduce = useReduce();
+  const desktop = useMediaQuery("(min-width: 64rem)"); // Match the replay's lg breakpoint.
   const [index, setIndex] = useState<number | null>(() => reduce ? null : 0);
   const [target, setTarget] = useState<FlowTarget | null>(null);
   const { model, hidden } = useMemo(() => demoGraph("maya", new Set(state.off.maya), new Set(state.excluded.maya)), [state.off.maya, state.excluded.maya]);
@@ -97,7 +99,8 @@ export function StudentBuild({ state, back, publish, changeWork, changeSource }:
               ? `Patron found ${model.evidenceCount} ${model.evidenceCount === 1 ? "quote" : "quotes"}. You’ve included ${visible.length} of ${model.work.length} pieces of work in matching.`
               : "Turn on a source and include at least one piece of work before publishing."}
           </p>
-          <ProfileExplorer model={model} hidden={hidden} unavailableWork={unavailable} onOpen={setTarget} onToggleWork={changeWork} onToggleSource={changeSource} />
+          <ProfileExplorer defaultExpanded={desktop} model={model} hidden={hidden} unavailableWork={unavailable}
+            onOpen={setTarget} onToggleWork={changeWork} onToggleSource={changeSource} />
         </>
       )}
       <EvidenceDrawer readOnly target={target} model={current?.frame ?? model} hidden={hidden} onClose={() => setTarget(null)} />
