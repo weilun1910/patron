@@ -9,7 +9,7 @@ import { companyCard } from "../core/company-card";
 import { id as newId } from "../core/ids";
 import type { Activity, CheckIn, Intro, LogoRef, ProfileGraph, Role, RoleSpec, RoleType, Startup, StudentPreferences, ViewLog } from "../core/types";
 import { db, ready } from "../db/client";
-import { candidates, checkIns, founderFeedback, intros, outcomeReasons, outcomes, roles, startups, viewLogs, withdrawals } from "../db/schema/matching";
+import { candidates, checkIns, founderFeedback, intros, matchRuns, outcomeReasons, outcomes, roles, startups, viewLogs, withdrawals } from "../db/schema/matching";
 import { students } from "../db/schema/profile";
 import { domainMatches, isBlocked, type EligibilityStartup } from "../match/eligibility";
 import { identityFor, loadBundles, visibleEvidenceIds, WORK_NODE_TYPES, type StudentBundle } from "../match/store";
@@ -29,7 +29,7 @@ import {
   type StudentIntro,
 } from "../match/views";
 import { citedEvidenceIds, NOT_AVAILABLE, studentAccess, visibleOnly, withoutReasons, type StudentAccess } from "./access";
-import { ENDED_BY, ENDED_REASON, LEFT_LINE, LEFT_REASON, isEndedReason, type EndedBy, type IntroEnding } from "./lines";
+import { ENDED_BY, ENDED_REASON, LEFT_LINE, LEFT_REASON, cancelledByRoleClose, isEndedReason, type EndedBy, type IntroEnding } from "./lines";
 import { detachSource, learnFrom, reasonResults, type LearnOpts, type ReasonItem } from "../learning/learn";
 import type { NoteResult } from "../learning/lines";
 import { assertApproved, assertCanApprove, furthest, INTRO_CAP, introMessage } from "./rules";
@@ -116,14 +116,17 @@ async function accessFor(studentIds: string[], startup: AccessStartup, roleTypes
     ? await Promise.all([
         loadBundles(ids, q),
         q.select().from(withdrawals).where(and(inArray(withdrawals.studentId, ids), eq(withdrawals.startupId, startup.id))),
-        q.select({ studentId: intros.studentId, roleId: intros.roleId, status: intros.status }).from(intros).where(and(inArray(intros.studentId, ids), eq(intros.startupId, startup.id))),
+        q.select({
+          studentId: intros.studentId, roleId: intros.roleId, status: intros.status,
+          stage: intros.stage, closedReason: intros.closedReason, respondedAt: intros.respondedAt,
+        }).from(intros).where(and(inArray(intros.studentId, ids), eq(intros.startupId, startup.id))),
       ])
     : [[], [], []];
   const byStudent = new Map(bundles.map((b) => [b.student.id, b]));
   const withdrawn = new Set(wd.map((w) => w.studentId));
   const declinedElsewhere = (studentId: string, roleId: string | null) => {
     const mine = ins.filter((i) => i.studentId === studentId);
-    if (roleId && mine.some((i) => i.roleId === roleId)) return false;
+    if (roleId && mine.some((i) => i.roleId === roleId && !cancelledByRoleClose(i))) return false;
     return mine.some((i) => i.status === "declined");
   };
   return {
@@ -373,7 +376,8 @@ export async function founderCandidates(rows: CandidateRow[]): Promise<FounderCa
     const acc = await accessFor([r.studentId], su, roleTypes);
     const a = acc.access(r.studentId, r.roleId);
     const b = acc.bundle(r.studentId);
-    const intro = ctx.introByCandidate.get(r.id) ?? ctx.introByStudentRole.get(`${r.studentId}:${r.roleId}`) ?? null;
+    const prior = ctx.introByCandidate.get(r.id) ?? ctx.introByStudentRole.get(`${r.studentId}:${r.roleId}`) ?? null;
+    const intro = prior && cancelledByRoleClose(prior) && await canRequestAgain(r, su.id, db) ? null : prior;
     const view = cardViewFor(toRecord(r), a, b, intro, ctx.feedback.get(r.id) ?? null, roleActivities.get(r.roleId) ?? []);
     if (!view) continue;
     out.push(guardPrivate(view.revealed ? view : guardCard(view, await identityGuardStrings(r.studentId)), b));
@@ -561,6 +565,19 @@ export function toStartup(s: typeof startups.$inferSelect): Startup {
   };
 }
 
+/** In addition to the usual consent check, a fresh request needs a current shortlist and room for another intro. */
+async function canRequestAgain(c: CandidateRow, startupId: string, q: typeof db | Tx): Promise<boolean> {
+  const [last] = await q.select({ id: matchRuns.id, status: roles.status }).from(matchRuns)
+    .innerJoin(roles, eq(roles.id, matchRuns.roleId))
+    .where(and(eq(matchRuns.roleId, c.roleId), eq(matchRuns.status, "done")))
+    .orderBy(desc(matchRuns.startedAt)).limit(1);
+  if (last?.id !== c.matchRunId || (last.status !== "open" && last.status !== "matched")) return false;
+  const [passed] = await q.select({ id: founderFeedback.id }).from(founderFeedback).where(and(
+    eq(founderFeedback.roleId, c.roleId), eq(founderFeedback.studentId, c.studentId), eq(founderFeedback.verdict, "not_a_fit"),
+  )).limit(1);
+  return !passed && await activeIntrosFor(c.studentId, await seerForStartup(startupId, q), q) < INTRO_CAP;
+}
+
 export async function requestIntro(candidateId: string, founderNote?: string | null): Promise<FounderIntro> {
   await ready();
   const [c] = await db.select().from(candidates).where(eq(candidates.id, candidateId));
@@ -572,15 +589,23 @@ export async function requestIntro(candidateId: string, founderNote?: string | n
     if (found.role.status === "closed") throw new Error(CLOSED_REQUEST);
     // Serialize requests with the student's answers and the role closing, including duplicate clicks.
     await tx.execute(sql`select id from students where id = ${c.studentId} for update`);
-    const [again] = await tx.select({ id: intros.id }).from(intros).where(and(eq(intros.studentId, c.studentId), eq(intros.roleId, c.roleId)));
-    if (again) return found.role;
+    const [again] = await tx.select().from(intros).where(and(eq(intros.studentId, c.studentId), eq(intros.roleId, c.roleId))).for("update");
+    if (again && !cancelledByRoleClose(again)) return found.role;
     if (c.verdict !== "shortlisted") throw new Error("Only shortlisted candidates can be introduced");
+    if (again) {
+      if (again.startupId !== found.startup.id || !found.startup.verified || found.startup.removedAt) return null;
+      const [current] = await tx.select({ verdict: candidates.verdict }).from(candidates).where(eq(candidates.id, candidateId));
+      if (current?.verdict !== "shortlisted" || !(await canRequestAgain(c, found.startup.id, tx))) return null;
+    }
     const ok = await recheckConsent([c], found.startup, new Set(), tx);
     if (!ok.length) return null;
-    await tx
-      .insert(intros)
-      .values({ id: newId("intro"), candidateId, roleId: c.roleId, startupId: found.startup.id, studentId: c.studentId, status: "requested", founderNote: founderNote?.trim() || null })
-      .onConflictDoNothing();
+    const request = { id: newId("intro"), candidateId, status: "requested", founderNote: founderNote?.trim() || null };
+    if (again) {
+      // One row per student and role. A fresh ID prevents an old tab from answering the new request.
+      await tx.update(intros).set({ ...request, requestedAt: new Date(), closedReason: null, closedAt: null }).where(eq(intros.id, again.id));
+    } else {
+      await tx.insert(intros).values({ ...request, roleId: c.roleId, startupId: found.startup.id, studentId: c.studentId }).onConflictDoNothing();
+    }
     return found.role;
   });
   if (!role) throw new Error("This candidate is no longer available");

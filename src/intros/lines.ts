@@ -17,6 +17,11 @@ export interface IntroEnding {
 export const ENDED_REASON: Record<EndedBy, string> = { startup: "startup ended it", student: "student ended it", role_closed: "role closed" };
 export const isEndedReason = (r: string | null | undefined): boolean => !!r && Object.values(ENDED_REASON).includes(r);
 
+/** Only the founder's cancellation of a still-unanswered request permits a fresh request. */
+export function cancelledByRoleClose(i: { status: string; closedReason: string | null; respondedAt: Date | null; stage: string }): boolean {
+  return i.status === "withdrawn" && i.closedReason === ENDED_REASON.role_closed && i.respondedAt === null && i.stage === "none";
+}
+
 const WHEN: Record<Intro["stage"], string> = {
   none: "before a first conversation",
   conversation: "after the first conversation",

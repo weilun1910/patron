@@ -47,7 +47,7 @@ export interface EligibilityStudent {
   withdrawnStartupIds?: string[];
   /** Founder of this role said "not a fit" for this student on an earlier run. */
   founderPassedOnRole: boolean;
-  /** An intro already exists for this student and role (any status). */
+  /** An intro exists for this role, excluding unanswered requests cancelled by closing the role. */
   introducedForRole: boolean;
   /** Count of evidence items under visible work from allowed sources. */
   visibleEvidence: number;

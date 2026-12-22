@@ -28,7 +28,12 @@ const fingerprint = (reqs: Requirement[]) => reqs.map((r) => `${r.id}|${r.kind}|
 
 const PREPARING: FunnelState = { ...EMPTY_FUNNEL, phase: "preparing" };
 
-export function RoleWorkspace({
+// Closing or reopening starts a new view, even when a tab was editing or following a search.
+export function RoleWorkspace(props: React.ComponentProps<typeof RoleView>) {
+  return <RoleView key={props.role.status === "closed" ? "closed" : "active"} {...props} />;
+}
+
+function RoleView({
   startup,
   role,
   run,
@@ -56,10 +61,11 @@ export function RoleWorkspace({
 }) {
   const router = useRouter();
   const [act, busy, error] = useAct();
-  const [view, setView] = useState<"edit" | "match">(run && role.status !== "draft" && !startEditing ? "match" : "edit");
+  const closed = role.status === "closed";
+  const [view, setView] = useState<"edit" | "match">(closed || (run && role.status !== "draft" && !startEditing) ? "match" : "edit");
   const [preparing, setPreparing] = useState(false);
   // The search being watched live. A search already running when the page opens is picked up too.
-  const [following, setFollowing] = useState<string | null>(run?.status === "running" ? run.id : null);
+  const [following, setFollowing] = useState<string | null>(!closed && run?.status === "running" ? run.id : null);
   // The search that was on the page when a new one was started here. Until the page catches up, its
   // results are the old ones and must not be shown as the new search's.
   const [prior, setPrior] = useState<string | null>(null);
@@ -86,7 +92,7 @@ export function RoleWorkspace({
   if (following && over && run && run.id !== following && run.id !== prior) setFollowing(run.status === "running" ? run.id : null);
 
   // Nothing is being watched and the page says a search is running (another tab started it): watch it.
-  if (!following && !preparing && run?.status === "running" && run.id !== stepped?.id) setFollowing(run.id);
+  if (!closed && !following && !preparing && run?.status === "running" && run.id !== stepped?.id) setFollowing(run.id);
 
   // The live search is over and the page has that search's finished results, not an earlier one's. The
   // saved search wins over the live feed: a feed that lost its connection can end in "failed" for a
@@ -129,7 +135,7 @@ export function RoleWorkspace({
   }, [steppedRunning, router]);
 
   // While someone has been asked, keep looking for their answer so the reveal happens in front of the founder.
-  const waiting = candidates.some((c) => c.intro?.status === "requested");
+  const waiting = !closed && candidates.some((c) => c.intro?.status === "requested");
   useEffect(() => {
     if (!waiting || searching) return;
     const t = setInterval(() => {
@@ -263,8 +269,6 @@ export function RoleWorkspace({
           blocker && blockerText ? ` The must have people missed most was "${blockerText}", and ${blocker.missed} of ${blocker.of} didn’t show it.` : ""
         }`
       : null;
-  // A closed role keeps its last shortlist to read, and searching or asking for intros waits until it reopens.
-  const closed = role.status === "closed";
   // A finished search is four tiles. The whole funnel, dots and reasons, is one click behind them.
   const whole = searching || failed || detail;
 
@@ -352,7 +356,12 @@ export function RoleWorkspace({
                     Your latest search didn’t finish. {failureNote} Below is the last search that did{shownRun.finishedAt ? `, from ${timeAgo(shownRun.finishedAt)}` : ""}.
                   </Card>
                 ) : null}
-                {editedSince && (showShortlist || nobody) ? (
+                {closed ? (
+                  <Card className="mb-3 px-4 py-2.5 text-small text-ink-2">
+                    {nobody ? "No one is available from the last search. " : ""}
+                    Reopen this role to edit it, search for people or request an intro. Reopening won’t send any requests.
+                  </Card>
+                ) : editedSince && (showShortlist || nobody) ? (
                   <Card className="mb-3 px-4 py-2.5 text-small text-ink-2">You’ve changed what you’re looking for since this search, which used your earlier list. Search again to use the new one.</Card>
                 ) : null}
 
@@ -390,7 +399,7 @@ export function RoleWorkspace({
 
                 {!searching ? <ErrorNote>{error}</ErrorNote> : null}
 
-                {failed ? (
+                {failed && !closed ? (
                   <div className="mt-5 flex flex-wrap items-center gap-2">
                     <Button variant="primary" disabled={busy || !startup.verified} onClick={() => start(null)}>
                       Try the search again
@@ -419,13 +428,13 @@ export function RoleWorkspace({
                       }
                     />
                     <div className="mt-4">
-                      <CandidateShortlist candidates={candidates} requirements={shown} startupId={startup.id} fresh={fresh} />
+                      <CandidateShortlist candidates={candidates} requirements={shown} startupId={startup.id} fresh={fresh} roleClosed={closed} />
                     </div>
                   </section>
                 ) : null}
 
                 {/* Nobody was sent: say why, and offer the quickest way to a search that finds someone. */}
-                {nobody ? (
+                {nobody && !closed ? (
                   <Arrive as="section" i={2} className="mt-7 max-w-[760px]">
                     <PanelHead
                       title={lost ? "Nobody from this search is available any more" : noneOpen ? (nonePublished ? "No student has published a profile yet" : asideOther ? "Nobody is available for this role right now" : "Nobody is open to a role like this right now") : heldBack ? "Nobody to send this time" : "Nobody cleared the bar this time"}

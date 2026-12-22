@@ -32,12 +32,14 @@ export function CandidateShortlist({
   requirements,
   startupId,
   fresh,
+  roleClosed = false,
 }: {
   candidates: FounderCandidate[];
   requirements: Requirement[];
   startupId: string;
   /** The results arrived while the founder watched the search, so they come in a beat after it settles. */
   fresh?: boolean;
+  roleClosed?: boolean;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
   const current = candidates.find((c) => c.id === selected);
@@ -86,7 +88,7 @@ export function CandidateShortlist({
             <Button variant="quiet" onClick={(event) => event.currentTarget.closest("dialog")?.close()}>Back to shortlist</Button>
           </div>
           <div className="p-3 sm:p-5">
-            <CandidateDetail c={current} requirements={requirements} startupId={startupId} />
+            <CandidateDetail c={current} requirements={requirements} startupId={startupId} roleClosed={roleClosed} />
           </div>
         </dialog>
       )}
@@ -122,7 +124,7 @@ function IntroWord({ c }: { c: FounderCandidate }) {
   return null;
 }
 
-function CandidateDetail({ c, requirements, startupId }: { c: FounderCandidate; requirements: Requirement[]; startupId: string }) {
+function CandidateDetail({ c, requirements, startupId, roleClosed }: { c: FounderCandidate; requirements: Requirement[]; startupId: string; roleClosed: boolean }) {
   const rev = c.revealed;
   const first = rev?.name.split(/\s+/)[0] ?? "";
   // The wash goes on one quote only: the first one this person has let the founder read.
@@ -156,6 +158,8 @@ function CandidateDetail({ c, requirements, startupId }: { c: FounderCandidate; 
             <div>
               <Pill>No longer available</Pill>
             </div>
+          ) : roleClosed && (!c.intro || c.intro.status === "requested") ? (
+            <Pill>Role closed</Pill>
           ) : (
             <IntroPanel c={c} first={first} startupId={startupId} />
           )}
@@ -241,9 +245,9 @@ function CandidateDetail({ c, requirements, startupId }: { c: FounderCandidate; 
         ) : null}
       </div>
 
-      <CardFoot className="px-6 py-6 md:px-9">
+      {!roleClosed && <CardFoot className="px-6 py-6 md:px-9">
         <Feedback key={c.id + (c.feedback?.verdict ?? "")} c={c} requirements={requirements} />
-      </CardFoot>
+      </CardFoot>}
     </Raised>
   );
 }

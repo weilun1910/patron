@@ -7,6 +7,7 @@ import { db } from "../db/client";
 import { artifacts, evidence, graphEdges, graphNodes, sources, students } from "../db/schema/profile";
 import { founderFeedback, intros, withdrawals } from "../db/schema/matching";
 import { introsSeen, seerForRole } from "../intros/sandbox";
+import { cancelledByRoleClose } from "../intros/lines";
 import type { StudentPreferences } from "../core/types";
 import { privateTerms } from "../ingest/types";
 import { storedPrivateIdentity } from "../core/private-evidence";
@@ -237,7 +238,7 @@ export async function loadPool(roleId: string): Promise<PoolStudent[]> {
         declinedStartupIds: [...new Set(mine.filter((i) => i.status === "declined").map((i) => i.startupId))],
         withdrawnStartupIds: wd.filter((w) => w.studentId === b.student.id).map((w) => w.startupId),
         founderPassedOnRole: fb.some((f) => f.studentId === b.student.id),
-        introducedForRole: mine.some((i) => i.roleId === roleId),
+        introducedForRole: mine.some((i) => i.roleId === roleId && !cancelledByRoleClose(i)),
       });
     });
 }

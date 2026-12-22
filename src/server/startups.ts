@@ -36,7 +36,7 @@ import { learnedFor, roleNotesFor, roleSuggestionsFor, type Learned, type RoleNo
 import type { FounderNoteView, NoteResult } from "../learning/lines";
 import type { Seer } from "../intros/sandbox";
 import { ENDED_REASON } from "../intros/lines";
-import { CLOSED_SEARCH, SEARCH_STOPPED } from "../roles/lifecycle";
+import { CLOSED_EDIT, CLOSED_SEARCH, SEARCH_STOPPED } from "../roles/lifecycle";
 import { hostOf } from "../match/eligibility";
 import { latestRun, startMatch as start, toMatchRun, type MatchRunRecord } from "../match/run";
 import type { FounderCandidate, FounderIntro, StudentIntro } from "../match/views";
@@ -212,6 +212,7 @@ export async function updateRole(roleId: string, patch: Partial<Pick<Role, "titl
   await ready();
   const [r] = await db.select().from(roles).where(eq(roles.id, roleId));
   if (!r) throw new Error("Role not found");
+  if (r.status === "closed") throw new Error(CLOSED_EDIT);
   const set: Partial<typeof roles.$inferInsert> = {};
   if (patch.title !== undefined) set.title = patch.title.trim();
   if (patch.type !== undefined) set.type = patch.type;
@@ -251,8 +252,10 @@ export async function updateRole(roleId: string, patch: Partial<Pick<Role, "titl
     });
     set.spec = next;
   }
-  if (Object.keys(set).length) await db.update(roles).set(set).where(eq(roles.id, roleId));
-  const [u] = await db.select().from(roles).where(eq(roles.id, roleId));
+  if (!Object.keys(set).length) return toRole(r);
+  // A founder in another tab can close the role while the text guard is running.
+  const [u] = await db.update(roles).set(set).where(and(eq(roles.id, roleId), ne(roles.status, "closed"))).returning();
+  if (!u) throw new Error(CLOSED_EDIT);
   // A suggestion from feedback counts as added once the saved role does what it asks.
   if (set.spec) await settleSuggestions(roleId, u.spec as RoleSpec);
   return toRole(u);

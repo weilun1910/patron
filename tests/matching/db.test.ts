@@ -508,7 +508,7 @@ describe.skipIf(!ok)("database flows (test database)", () => {
     const r2 = await m.run.startMatch(su2.roleId, quota as never);
     const failed = await m.run.waitForRun(r2.runId);
     expect(failed?.status).toBe("failed");
-    expect(failed?.note).toBe("Matching paused: Patron's AI quota for today is used up. It resets at midnight Pacific time (3 AM Eastern).");
+    expect(failed?.note).toBe("Matching paused: Patron’s AI quota for today is used up. It resets at midnight Pacific time (3 AM Eastern).");
   });
 
   it("undoOutcome steps back one stage at a time, reopens only a hire it closed, and never goes below a check-in", async () => {
@@ -744,8 +744,12 @@ describe.skipIf(!ok)("database flows (test database)", () => {
       await m.db.update(m.s.roles).set({ status }).where(m.eq(m.s.roles.id, roleId));
       const closed = await Promise.all([m.startups.closeRole(roleId), m.startups.closeRole(roleId)]);
       expect(closed.map((r) => r.status)).toEqual(["closed", "closed"]);
+      await expect(m.startups.updateRole(roleId, { title: "Stale edit" })).rejects.toThrow("Reopen this role before editing it.");
+      await expect(m.startups.openRole(roleId)).rejects.toThrow(/Reopen/);
+      await expect(m.startups.relaxRequirement(roleId, "r1", spec.requirements[0].text)).rejects.toThrow(/Reopen/);
       const reopened = await Promise.all([m.startups.reopenRole(roleId), m.startups.reopenRole(roleId)]);
       expect(reopened.map((r) => r.status)).toEqual([status, status]);
+      expect(reopened[0].title).toBe("Data Engineer");
     }
     // A pre-feature closed role can still reopen.
     await m.db.update(m.s.roles).set({ status: "closed", statusBeforeClose: null }).where(m.eq(m.s.roles.id, roleId));
@@ -798,6 +802,56 @@ describe.skipIf(!ok)("database flows (test database)", () => {
     const fresh = await seedStudent("closereopened");
     const freshCard = await seedCard(roleId, fresh, P + "close_reopened");
     expect((await intros.requestIntro(freshCard)).status).toBe("requested");
+  });
+
+  it("only replaces an unanswered cancellation on a fresh request and rejects stale answers", async () => {
+    const { db, s, p, eq, intros, startups } = m;
+    const { startupId, roleId } = await seedStartup("renew", true);
+    await db.update(s.startups).set({ isSample: false }).where(eq(s.startups.id, startupId));
+    const student = await seedStudent("renew");
+    const card = await seedCard(roleId, student, P + "renew_card");
+    const first = await intros.requestIntro(card, "Original note");
+    await startups.closeRole(roleId);
+    await startups.reopenRole(roleId);
+    const { loadPool } = await import("../../src/match/store");
+    expect((await loadPool(roleId)).find((x) => x.id === student)?.introducedForRole).toBe(false);
+    expect((await startups.getShortlist(roleId)).candidates[0]).toMatchObject({ intro: null, revealed: null });
+    expect((await intros.getIntrosForStudent(student))[0]).toMatchObject({ id: first.id, status: "closed" });
+    await db.update(p.students).set({ published: false }).where(eq(p.students.id, student));
+    await expect(intros.requestIntro(card)).rejects.toThrow(/no longer available/);
+    await db.update(p.students).set({ published: true }).where(eq(p.students.id, student));
+    const latest = await seedCard(roleId, student, P + "renew_new_card");
+    await expect(intros.requestIntro(card)).rejects.toThrow(/no longer available/);
+    const [a, b] = await Promise.all([intros.requestIntro(latest), intros.requestIntro(latest)]);
+    expect(a.id).not.toBe(first.id);
+    expect(b.id).toBe(a.id);
+    expect(a).toMatchObject({ status: "requested", revealed: null, founderNote: null });
+    await expect(intros.respondToIntro(first.id, true)).rejects.toThrow();
+    expect(await db.select().from(s.intros).where(eq(s.intros.roleId, roleId))).toMatchObject([
+      { id: a.id, status: "requested", candidateId: latest, respondedAt: null, closedAt: null, closedReason: null },
+    ]);
+    await intros.respondToIntro(a.id, false);
+    await startups.closeRole(roleId);
+    await startups.reopenRole(roleId);
+    expect(await intros.requestIntro(latest)).toMatchObject({ id: a.id, status: "declined", revealed: null });
+    expect((await loadPool(roleId)).find((x) => x.id === student)?.introducedForRole).toBe(true);
+  });
+
+  it("respects a decline on another role after an unanswered request was cancelled", async () => {
+    const { db, s, eq, intros, startups } = m;
+    const { startupId, roleId } = await seedStartup("declinerenew", true);
+    await db.update(s.startups).set({ isSample: false }).where(eq(s.startups.id, startupId));
+    const student = await seedStudent("declinerenew");
+    const card = await seedCard(roleId, student, P + "declinerenew_first");
+    await intros.requestIntro(card);
+    await startups.closeRole(roleId);
+    const other = roleId + "_2";
+    await db.insert(s.roles).values({ id: other, startupId, title: "Analyst", type: "internship", location: "NYC", rawText: "x", spec: spec as never, status: "open" });
+    const declined = await intros.requestIntro(await seedCard(other, student, P + "declinerenew_other"));
+    await intros.respondToIntro(declined.id, false);
+    await startups.reopenRole(roleId);
+    expect((await startups.getShortlist(roleId)).candidates).toEqual([]);
+    await expect(intros.requestIntro(card)).rejects.toThrow(/no longer available/);
   });
 
   it("serializes a close with a request and an answer from stale tabs", async () => {
