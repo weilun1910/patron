@@ -84,7 +84,7 @@ This covers the film hero on `/demo`. Felix found saturated blue buttons on the 
 - The top bar starts transparent and darkens as you scroll. Keep the role links visible on wider screens. On a phone the Patron mark and Sign in share one row.
 - Student setup and Startup setup sit side by side. Each has a shortcut to its sample just below it. The longer descriptions stay with the choices at the end of the page.
 - The two buttons use smoked glass with a pale mineral blue edge and arrow (`#a9c0d4`). Hovering or focusing brings up the edge to 78 percent and the arrow to full strength. The glass turns `#222932` at 60 percent. Keyboard focus adds a 2px copper outline (`#ffb875`), 2px from the edge.
-- The first paper band shows the four steps and links to the walkthrough, Yale OCS and the recorded runs. Completed steps are mineral blue and the current one is copper. With reduced motion the last step is already lit and Replay is available.
+- The first paper band shows the four steps and links to the walkthrough, the recorded runs and Yale OCS. From 1024px up, the sentence sits on top, the steps run left to right in one full-width card and the links share a row below. Narrower screens stack the steps down the card. Completed steps are mineral blue and the current one is copper. With reduced motion the last step is already lit and Replay is available.
 
 ### Mineral Paper below the film
 

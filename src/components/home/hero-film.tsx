@@ -4,7 +4,7 @@
 import { useRef } from "react";
 import Link from "next/link";
 import { MotionConfig } from "motion/react";
-import { IconArrowRight, IconBuilding, IconCheck, IconLink, IconPlay, IconQuote } from "../icons";
+import { IconArrowRight, IconBuilding, IconCheck, IconLink, IconQuote } from "../icons";
 import { cx } from "../ui";
 import { demoEntry } from "../demo-entry";
 import { Film } from "./film";
@@ -54,37 +54,36 @@ export function HeroPicture() {
   const ref = useRef<HTMLDivElement>(null);
   const seen = useSeen(ref);
   return (
-    <div ref={ref} className="pb-14 sm:mx-auto sm:max-w-[540px] lg:grid lg:max-w-none lg:grid-cols-2 lg:items-center lg:gap-16 lg:pb-24">
-      <div className="lg:flex lg:flex-col-reverse">
-        <nav aria-label="More about Patron" className="flex flex-wrap items-center justify-between gap-x-3 border-b border-hairline py-2 text-small font-medium text-ember sm:text-body lg:flex-col lg:items-start lg:border-y-0 lg:py-0">
-          <a href="#how" className="inline-flex min-h-11 items-center gap-2 hover:underline">
-            <span className="lg:hidden">How it works</span>
-            <span className="hidden lg:inline">See how it works, step by step</span>
-            <IconArrowRight className="hidden size-4 rotate-90 lg:block" />
-          </a>
-          <Link href={demoEntry.ocs} className="inline-flex min-h-11 items-center gap-2 hover:underline">
-            <span className="lg:hidden">Yale OCS</span>
-            <span className="hidden lg:inline">Yale career office dashboard</span>
-            <IconArrowRight className="hidden size-4 lg:block" />
-          </Link>
-          <a href="#runs" className="inline-flex min-h-11 items-center gap-2 hover:underline">
-            <span className="lg:hidden">Watch a run</span>
-            <span className="hidden lg:inline">Watch a real run</span>
-            <IconPlay className="hidden size-4 lg:block" />
-          </a>
-        </nav>
-        <p className="mb-6 mt-7 text-pretty text-body text-ink-2 sm:text-heading lg:mt-0 lg:font-serif lg:text-chapter lg:text-ink">
-          Patron matches Yale juniors and seniors with engineering, product, design, growth and operations roles.
-        </p>
-      </div>
+    <div ref={ref} className="flex flex-col pb-14 lg:pb-24">
+      {/* On a phone or tablet the links come first, right under the film. On a wide screen they close the section in one row. */}
+      <nav aria-label="More about Patron" className="flex flex-wrap items-center justify-between gap-x-3 border-b border-hairline py-2 text-small font-medium text-ember sm:text-body lg:order-3 lg:mt-5 lg:justify-start lg:gap-x-10 lg:border-b-0 lg:py-0">
+        <a href="#how" className="inline-flex min-h-11 items-center gap-2 hover:underline">
+          <span className="lg:hidden">How it works</span>
+          <span className="hidden lg:inline">See how it works, step by step</span>
+          <IconArrowRight className="hidden size-4 rotate-90 lg:block" />
+        </a>
+        <a href="#runs" className="inline-flex min-h-11 items-center gap-2 hover:underline">
+          <span className="lg:hidden">Watch a run</span>
+          <span className="hidden lg:inline">Watch a real run</span>
+          <IconArrowRight className="hidden size-4 rotate-90 lg:block" />
+        </a>
+        <Link href={demoEntry.ocs} className="inline-flex min-h-11 items-center gap-2 hover:underline">
+          <span className="lg:hidden">Yale OCS</span>
+          <span className="hidden lg:inline">Yale career office dashboard</span>
+          <IconArrowRight className="hidden size-4 lg:block" />
+        </Link>
+      </nav>
+      <p className="mb-6 mt-7 text-pretty text-body text-ink-2 sm:text-heading lg:mb-10 lg:mt-0 lg:max-w-[46ch] lg:text-balance lg:font-serif lg:text-chapter lg:text-ink">
+        Patron matches Yale juniors and seniors with engineering, product, design, growth and operations roles.
+      </p>
       <Picture active={seen} />
     </div>
   );
 }
 
 /**
- * The whole loop in four steps on one thin rail. Every step is there from the first frame, faint, and they light
- * up one after another: the node turns copper, the words come up to full strength and the rail draws down to the
+ * The whole loop in four steps on one thin rail, down the card on a phone or tablet and across it on a wide screen. Every step is there from the first frame, faint, and they light
+ * up one after another: the node turns copper, the words come up to full strength and the rail draws on to the
  * next step. It plays once when it comes into view.
  *
  * A replay button shows on the last step's row once it has played. Under reduced motion nothing plays by itself:
@@ -106,8 +105,8 @@ function Picture({ active }: { active: boolean }) {
   ];
 
   return (
-    <div className="relative mx-auto w-full max-w-[540px] rounded-card border border-hairline bg-surface p-5 sm:p-7">
-      <ol key={run} role="list" aria-label="How Patron works" className={cx("hv2-steps flex flex-col", leaving && "hv2-leave")}>
+    <div className="relative w-full rounded-card border border-hairline bg-surface p-5 sm:p-7">
+      <ol key={run} role="list" aria-label="How Patron works" className={cx("hv2-steps flex flex-col lg:grid lg:grid-cols-4 lg:gap-x-8", leaving && "hv2-leave")}>
         {steps.map(({ Icon, line }, i) => {
           const lit = step > i;
           // Only the step lit last is copper. The ones before it are done, and home.css colours all three states.
@@ -115,12 +114,12 @@ function Picture({ active }: { active: boolean }) {
           // How the mark ends. Under reduced motion the first paint shows this, before the page knows the visitor's setting.
           const rest = i === steps.length - 1 ? "now" : "done";
           return (
-            <li key={line} className="relative flex items-start gap-4 pb-6 last:pb-0 last:pr-10">
+            <li key={line} className="relative flex items-start gap-4 pb-6 last:pb-0 last:pr-10 lg:flex-col lg:pb-0 lg:last:pr-0">
               {i < steps.length - 1 && (
-                <span aria-hidden="true" className="hv2-step-track absolute top-7 bottom-0 left-3.5 w-px -translate-x-1/2">
+                <span aria-hidden="true" className="hv2-step-track absolute top-7 bottom-0 left-3.5 w-px -translate-x-1/2 lg:top-3.5 lg:-right-8 lg:bottom-auto lg:left-7 lg:h-px lg:w-auto lg:translate-x-0 lg:-translate-y-1/2">
                   <span className={cx(
-                    "hv2-step-rail block h-full origin-top transition-[scale,opacity] duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)]",
-                    lit ? "delay-[250ms]" : "motion-safe:scale-y-0",
+                    "hv2-step-rail block h-full origin-top lg:origin-left transition-[scale,opacity] duration-[400ms] ease-[cubic-bezier(0.22,1,0.36,1)]",
+                    lit ? "delay-[250ms]" : "motion-safe:max-lg:scale-y-0 motion-safe:lg:scale-x-0",
                     !lit && !firstView && "motion-reduce:opacity-0",
                   )} />
                 </span>
@@ -147,7 +146,7 @@ function Picture({ active }: { active: boolean }) {
         shown={!leaving && (settled || (calm && firstView))}
         onClick={again}
         calmToo
-        className={cx("absolute right-3 bottom-[18px] sm:right-5 sm:bottom-[26px]", firstView && !leaving && "motion-reduce:visible! motion-reduce:opacity-100!")}
+        className={cx("absolute right-3 bottom-[18px] sm:right-5 sm:bottom-[26px] lg:top-[26px] lg:bottom-auto", firstView && !leaving && "motion-reduce:visible! motion-reduce:opacity-100!")}
       />
     </div>
   );
