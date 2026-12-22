@@ -60,6 +60,7 @@ vi.mock("@/server/ownership", () => ({
 
 import Home from "../../src/app/page";
 import { DemoHeader } from "../../src/components/demo-header";
+import { Closing } from "../../src/components/home/after";
 import { HeroFilm, HeroPicture } from "../../src/components/home/hero-film";
 import { PilotLogin } from "../../src/components/pilot-login";
 import NewStudent from "../../src/app/student/new/page";
@@ -109,11 +110,18 @@ describe("public entry points", () => {
   it("offers the same demo from sign-in and the film while keeping sign-in separate", () => {
     const home = renderToStaticMarkup(createElement(Home));
     const film = renderToStaticMarkup(createElement(HeroFilm, { film: { poster: null, dissolve: 0, shots: [] }, paused: true }));
+    const closing = renderToStaticMarkup(createElement(Closing));
     for (const href of ["/login/students", "/login/startups", "/login/ocs", "/privacy", "/demo"]) {
       expect(home).toContain(`href="${href}"`);
     }
-    for (const href of ["/demo/student?tab=setup", "/demo/student?tab=work", "/demo/startup?tab=role", "/demo/ocs"]) {
-      for (const page of [home, film]) expect(page).toContain(`href="${href}"`);
+    for (const href of ["/demo/student?tab=setup", "/demo/student?tab=work", "/demo/startup?tab=setup", "/demo/startup?tab=role", "/demo/ocs"]) {
+      for (const page of [home, film, closing]) expect(page).toContain(`href="${href}"`);
+    }
+    for (const page of [home, film, closing]) {
+      expect(page).toContain("Try student setup");
+      expect(page).toContain("Try startup setup");
+      expect(page).toContain("Open Maya’s sample profile");
+      expect(page).toContain("Open the sample shortlist");
     }
     expect(film).toContain('href="#how"');
     expect(film).toContain('href="#runs"');

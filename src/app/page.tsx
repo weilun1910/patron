@@ -10,9 +10,10 @@ const roles = [
 ];
 
 const demoLinks = [
-  { label: "Try student setup", href: demoEntry.setup },
+  { label: "Try student setup", href: demoEntry.studentSetup },
   { label: "Open Maya’s sample profile", href: demoEntry.work },
-  { label: "Review the startup’s shortlist", href: demoEntry.shortlist },
+  { label: "Try startup setup", href: demoEntry.startupSetup },
+  { label: "Open the sample shortlist", href: demoEntry.shortlist },
   { label: "See the OCS dashboard", href: demoEntry.ocs },
 ];
 

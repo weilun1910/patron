@@ -6,6 +6,7 @@ import Link from "next/link";
 import { motion, useInView, useScroll, useTransform } from "motion/react";
 import type { FitLevel } from "@/core/types";
 import { type IconComponent, IconArrowRight, IconBuilding, IconPerson, IconRefresh } from "../icons";
+import { demoEntry } from "../demo-entry";
 import { LogoMark } from "../logo-mark";
 import { InfoTip } from "../kit/info-tip";
 import { cx, LEVEL_WORD, SampleTag } from "../ui";
@@ -177,6 +178,31 @@ export function Reset({ onClick, label }: { onClick: () => void; label: string }
       <span className="sm:hidden">Reset</span>
       <span className="hidden sm:inline">{label}</span>
     </button>
+  );
+}
+
+/** Keep each shortcut directly below the corresponding setup, including on a phone. */
+export function DemoDoors({ film = false }: { film?: boolean }) {
+  const choices = [
+    { setup: demoEntry.studentSetup, title: "Try student setup", icon: IconPerson, line: "Choose which of Maya’s projects to share and build her profile.", sample: demoEntry.work, label: "Open Maya’s sample profile", short: "Maya’s profile" },
+    { setup: demoEntry.startupSetup, title: "Try startup setup", icon: IconBuilding, line: "Review a job post and decide what students need to show to make the shortlist.", sample: demoEntry.shortlist, label: "Open the sample shortlist", short: "Sample shortlist" },
+  ];
+  return (
+    <nav aria-label="Try the demo without an account" className={cx("grid gap-2.5 sm:grid-cols-2 sm:gap-3", film && "grid-cols-2")}>
+      {choices.map(({ setup, title, icon, line, sample, label, short }) => (
+        <div key={setup} className="grid grid-rows-[1fr_auto] gap-1">
+          <Door href={setup} title={title} icon={icon} line={line} className={film ? "hv2-glass-door" : undefined} />
+          <Link
+            href={sample}
+            aria-label={label}
+            className={cx("inline-flex min-h-11 items-center justify-center gap-1 text-[14px] font-medium text-paper underline decoration-paper/45 underline-offset-[3px] hover:decoration-paper sm:min-h-9 sm:justify-start sm:text-small", film && "hv2-on-film")}
+          >
+            {film ? <><span className="sm:hidden">{short}</span><span className="hidden sm:inline">{label}</span></> : label}
+            <IconArrowRight className="size-3.5 shrink-0" />
+          </Link>
+        </div>
+      ))}
+    </nav>
   );
 }
 

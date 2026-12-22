@@ -2,10 +2,11 @@
 
 /** What happens after an intro: the career office sees how matches turn out, in counts. Then who pays, and the ways in. */
 import { useRef } from "react";
-import { IconBuilding, IconCoin, IconLandmark, IconPerson } from "../icons";
+import { demoEntry } from "../demo-entry";
+import { IconCoin, IconLandmark, IconPerson } from "../icons";
 import { FunnelBars, SplitBar } from "../ocs/bars";
 import { useCalm, useReplay, useSeen, useSettled } from "./motion";
-import { Door, Panel } from "./parts";
+import { DemoDoors, Door, Panel } from "./parts";
 import { OUTCOMES } from "./sample";
 
 /** How long the bars take to grow once the panel is seen. */
@@ -95,10 +96,9 @@ export function Closing() {
           <h2 className="text-[1.625rem] font-semibold leading-[2rem] tracking-[-0.012em] text-ink sm:text-title">Start from your side.</h2>
           <p className="mt-2 max-w-[40ch] text-ink-2">Each step above is a screen in the app. Open the side you’d use.</p>
         </div>
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
-          <Door href="/demo/student" title="I’m a student" icon={IconPerson} line="Link your work once. Decide who gets to meet you." />
-          <Door href="/demo/startup" title="I’m hiring" icon={IconBuilding} line="Paste a job post. See up to three students whose work fits the role." />
-          <Door href="/demo/ocs" title="I’m at the career office" icon={IconLandmark} line="See startups, roles and intros in counts, with no student named." className="sm:col-span-2" />
+        <div className="grid gap-3">
+          <DemoDoors />
+          <Door href={demoEntry.ocs} title="I’m at the career office" icon={IconLandmark} line="See startups, roles and intros in counts, with no student named." />
         </div>
       </div>
       <p className="mt-14 border-t border-hairline pt-5 text-label text-ink-3">Patron is a proof of concept. Maya, the sample startup, the job post and the career office’s numbers are made up to show how it works. The two recordings are real runs of Patron, on made-up students and a made-up startup.</p>

@@ -1,8 +1,7 @@
 "use client";
 
 /**
- * The top of the homepage, with a film behind it. The words and the two doors are the ones the first hero had
- * (hero.tsx).
+ * The student and startup setup links sit over the film, each with a shortcut to its sample.
  *
  * The film runs edge to edge behind the whole hero and up under the top bar. On phones the campus shot stays
  * sharp above the words, and the picture sits just below the film with the secondary links. The picture
@@ -15,13 +14,13 @@
 import { useRef } from "react";
 import Link from "next/link";
 import { MotionConfig } from "motion/react";
-import { IconArrowRight, IconBuilding, IconCheck, IconLink, IconPerson, IconPlay, IconQuote } from "../icons";
+import { IconArrowRight, IconBuilding, IconCheck, IconLink, IconPlay, IconQuote } from "../icons";
 import { cx } from "../ui";
 import { demoEntry } from "../demo-entry";
 import { Film } from "./film";
 import type { Film as FilmList } from "./film-manifest";
 import { useCalm, useReplay, useSeen, useSequence, useSettled } from "./motion";
-import { Door, ReplayButton } from "./parts";
+import { DemoDoors, ReplayButton } from "./parts";
 
 interface FilmProps {
   film: FilmList;
@@ -61,16 +60,9 @@ export function HeroFilm(film: FilmProps) {
               </div>
               <div className="hv2-full-in mt-6 max-w-[560px] [--i:2] sm:mt-8 lg:max-w-none">
                 <p className="hv2-on-film mb-3 hidden sm:block text-small font-medium text-paper/90">Try the demo without an account.</p>
-                <nav aria-label="Try the demo without an account" className="grid grid-cols-2 gap-2.5 sm:gap-3">
-                  <Door href={demoEntry.setup} title="I’m a student" icon={IconPerson} line="Set up Maya’s sample profile and choose which work startups can see." className="hv2-glass-door" />
-                  <Door href={demoEntry.shortlist} title="I’m hiring" icon={IconBuilding} line="Review a tech startup’s shortlist, see how each student’s work fits the role and ask for an intro." className="hv2-glass-door" />
-                </nav>
+                <DemoDoors film />
               </div>
-              <div className="hv2-full-in mt-3 grid grid-cols-1 justify-items-center gap-x-5 gap-y-1 [--i:3] sm:mt-7 sm:grid-cols-2 sm:justify-items-start sm:self-start">
-                <Link href={demoEntry.work} className="hv2-on-film inline-flex min-h-11 items-center gap-1.5 text-[14px] font-medium text-ink-2 decoration-paper/45 underline-offset-[3px] hover:underline hover:decoration-paper sm:min-h-9 sm:gap-1 sm:text-small sm:text-paper sm:underline">
-                  Open Maya’s sample profile
-                  <IconArrowRight className="size-3.5" />
-                </Link>
+              <div className="hv2-full-in mt-3 hidden flex-wrap items-center gap-x-5 gap-y-1 [--i:3] sm:flex">
                 <Link href={demoEntry.ocs} className="hv2-on-film hidden sm:inline-flex min-h-9 items-center gap-1 text-small font-medium text-paper underline decoration-paper/45 underline-offset-[3px] hover:decoration-paper">
                   Yale career office dashboard
                   <IconArrowRight className="size-3.5" />
